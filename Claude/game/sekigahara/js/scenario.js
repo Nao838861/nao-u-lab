@@ -143,7 +143,9 @@ export const EVENTS = {
     body: '笹尾山から石田の旗が消えた。陣を保ってきた島津勢は、味方が退くと敵中に取り残された。家康のもとへ討ち入ると言い出した義弘を、甥の豊久が引き止めたと伝わる。' },
   pursuit: { title: '追手、迫る', tag: '通説', who: ['ii', 'tadayoshi', 'honda'], focus: ['honda', 'tadayoshi', 'ii', 'shimazu'], slow: true,
     body: '井伊直政・松平忠吉・本多忠勝が馬を飛ばして追う。狙うは義弘の首。勝負の決まった戦場に残った、最後の大手柄だ。' },
-  sute_again: { title: 'また一組、残る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
+  sute_first: { title: '最初の一組が残る', tag: '通説', slow: true, freezeOnEvent: true,
+    body: '街道に一組が踏みとどまる。義弘の旗は、その先へ遠ざかっていく。' },
+  sute_again: { title: 'また一組、残る', tag: '通説', slow: true, freezeOnEvent: true,
     body: '追手が追いつくたびに、次の組が道に座りこむ。追う側は進むほどに、先頭を駆ける大将が撃たれていく。' },
   toyohisa_stand: { title: '豊久、踏みとどまる', tag: '通説', who: ['toyohisa', 'shimazu'], focus: ['toyohisa', 'shimazu'], slow: true,
     body: '追手がまた迫る。甥の豊久は手勢とともに道に踏みとどまり、追手の前に立ちふさがった。伯父を逃がすための、最後の大きな捨て奸だった。' },
@@ -151,7 +153,7 @@ export const EVENTS = {
     body: '敵に背を見せず、前へ逃げた島津に家康は手を焼いた。島津家は領地を守り抜き、260年後、その薩摩が徳川の幕府を倒す。鹿児島では今も、鎧姿でこの日を偲んで歩く「妙円寺詣り」が続いている。' },
   breakout: { title: '島津の退き口——前へ退く', tag: '通説', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa', 'ieyasu'], slow: true,
     body: '義弘が選んだ退路は、後ろの伊吹山ではなく前だった。山へ逃げれば、逃げ惑う味方と追う敵に呑まれて全滅する。勝ちに浮かれた敵のど真ん中を突き抜け、伊勢街道から薩摩を目指す。' },
-  sutegamari: { title: '捨て奸（すてがまり）', tag: '通説', who: ['shimazu'], focus: ['sute1', 'shimazu'], slow: true,
+  sutegamari: { title: '捨て奸（すてがまり）', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true, freezeOnEvent: true,
     body: '追手が迫ると、島津は数人から数十人をその場に残す。残った兵は座り込んで鉄砲を構え、馬上の大将を狙い撃つ。生きて帰る望みはない。全滅するまで撃ち続け、そのあいだに本隊が逃げる。これが「捨て奸」だ。' },
   ii_wound: { title: '井伊直政、撃たれる', tag: '通説', who: ['ii'], focus: ['ii'], slow: true,
     body: '捨て奸の一発が、先頭を駆ける井伊直政を撃ち抜いた。直政は落馬し、この傷がもとで2年後に世を去る。' },
@@ -159,7 +161,7 @@ export const EVENTS = {
     body: '本多忠勝の馬が撃たれ、忠勝は地面に投げ出される。生涯57度の戦で傷一つ負わなかった猛将の足が、ここで止まる。' },
   toyohisa_die: { title: '島津豊久、討死', tag: '通説', who: ['toyohisa'], focus: ['toyohisa'], slow: true,
     body: '豊久が、烏頭坂のあたりで討たれた。31歳。伯父を逃がすための、最後の盾だった。' },
-  chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
+  chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', slow: true, freezeOnEvent: true,
     body: '家老の長寿院盛淳は、義弘の陣羽織をまとって「我こそ島津兵庫頭」と名乗り、追手を引きつけて討死した。' },
   shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
@@ -344,6 +346,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   const CHASERS = ['ii', 'tadayoshi', 'honda'];
   const V_SHIMAZU = 1.5, V_CHASE = 2.8;   // m/s
   const SUTE_MARGIN = 130;                  // 追手が本隊に接する130m手前で捨て奸を残す
+  const guardSpeakers = []; // 同時に別の組が残っても、本人が離れるまで声を保留する。
   const rearOf = (S) => U(S, 'shimazu');   // 列の最後尾は義弘の本隊（豊久は列の前を進み、最後に殿として引き返す）
   // 道（route）の上で、u に最も近い先の経由点
   const nextOnRoute = (R, u) => {
@@ -404,6 +407,10 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     if (S.units.some((u) => u.hidden && u.used && u.status !== 'gone' && Math.hypot(u.x - best.x, u.z - best.z) < best.r + 70)) return;
     const d = S.units.find((u) => u.hidden && u.status === 'gone' && !u.used);
     if (!d || s.n < 120) return;
+    if (!S.fired.has('sutegamari')) {
+      S.emit('sutegamari');
+      return; // ここで説明を読み、次の刻みから兵が列を離れる。
+    }
     const k = Math.max(20, Math.min(50, Math.round(s.n * 0.08)));   // 本隊から20〜50人
     const ux = (best.x - rear.x) / bd, uz = (best.z - rear.z) / bd;
     const face = (Math.atan2(ux, -uz) * 180 / Math.PI + 360) % 360;   // 追手の方を向く
@@ -414,8 +421,20 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
     S.flags.suteCool = S.t + 60; S.flags.suteCount = (S.flags.suteCount || 0) + 1;
     S.emit('sute:' + d.id, { unit: d.id, n: k });
-    if (S.flags.suteCount === 1) S.emit('sutegamari', { speakerUnit: d.id });
-    if (S.flags.suteCount === 9) S.emit('sute_again', { speakerUnit: d.id });
+    if (S.flags.suteCount === 1 || S.flags.suteCount === 9) {
+      guardSpeakers.push({ guard: d, cue: S.flags.suteCount === 1 ? 'sute_first' : 'sute_again' });
+    }
+  } });
+  rules.push({ id: 'guard_speaks', repeat: true, when: () => guardSpeakers.length > 0, fn: S => {
+    const main = U(S, 'shimazu'), column = Cohorts.center(main);
+    for (const entry of [...guardSpeakers]) {
+      const { guard, cue } = entry, place = Cohorts.center(guard);
+      if (place && guard.status !== 'gone') {
+        if (column && Math.hypot(place.x - column.x, place.z - column.z) < main.r + 20) continue;
+        S.emit(cue, { speakerUnit: guard.id, place });
+      }
+      guardSpeakers.splice(guardSpeakers.indexOf(entry), 1);
+    }
   } });
   // 捨て奸を片づけた追手は、隊を立て直すのにしばらく止まる
   rules.push({ id: 'sute_cleared', repeat: true, when: (S) => S.flags.chasing && S.units.some((u) => u.hidden && u.used && u.status === 'gone' && !u.cleared), fn: (S) => {
@@ -469,8 +488,8 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       d.hx = d.x; d.hz = d.z; d.order = { type: 'hold' };
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
       S.flags.suteCool = S.t + 120;
-    } else Cohorts.removePeople(s,k,S.onCohortLoss);
-    S.emit('chojuin', { speakerUnit: d && best ? d.id : s.id });
+      guardSpeakers.push({ guard: d, cue: 'chojuin' });
+    }
   });
   when('shimazu_escape', (S) => { const o = U(S, 'shimazu').order; return o.type === 'path' && o.i >= o.pts.length; }, (S) => {
     // 義弘は逃げ切った。追手は、まだ道に踏みとどまる豊久へ向かう

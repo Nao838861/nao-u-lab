@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Cohorts } from './cohorts.js';
 import { UNITS, SIDE } from './units.js';
 import { createSim, stepSim, prepare, hhmm, koku, sideTotals, isBroken, T_START, T_END, SIM_DT } from './sim.js';
 import { createMarch, stepMarch, marchPosition } from './march.js';
@@ -909,12 +910,12 @@ function queueTalk(info, e) {
   if (!lines?.length) return 0;
   const unitOf = (who) => (CARD_FACES[who] ? PERSON_UNIT[who] ?? who : null);
   const named = lines.map(([who]) => unitOf(who));
-  const fallback = e.speakerUnit ?? (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
+  const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   const scale = info.talkTimeScale ?? TALK_TIME_SCALE;
   let t = 900;
   const items = lines.map(([who, say, visiting], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
-    let unit = visiting ?? named[i];
+    let unit = visiting ?? e.speakerUnit ?? named[i];
     for (let k = 1; !unit && k < lines.length; k++) unit = named[i - k] ?? named[i + k];
     unit = unit ?? fallback;
     const d = CARD_FACES[who] ?? SUPPORTING_SPEAKERS[who];
@@ -1018,7 +1019,8 @@ function updateTalk() {
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
-    const anchor = fixedAnchor ?? labels.find(l => l.V.id === it.unit)?.anchor;
+    const unitAnchor = labels.find(l => l.V.id === it.unit)?.anchor;
+    const anchor = talk.event.speakerUnit && SIM.byId[it.unit]?.n ? unitAnchor : fixedAnchor ?? unitAnchor;
     const w = it.el.offsetWidth, h = it.el.offsetHeight;
     const x0 = right - left >= w ? left + w / 2 : w / 2;
     const x1 = right - left >= w ? right - w / 2 : innerWidth - w / 2;
@@ -1201,9 +1203,11 @@ function updateLabels(a) {
     const army = SIM.byId[V.id], u = SIM.byId[V.unitId];
     const st = (V.label ? army : u).status;
     if (V.label) updateUnitLabel(L, army, st === 'gone' || st === 'rout' ? st : '');
-    const [ax, az] = marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
+    if (u.hidden && !u.used) { L.el.style.display = 'none'; continue; }
+    const men = u.hidden && Cohorts.center(u, a);
+    const [ax, az] = men ? [men.x, men.z] : marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
     L.anchor ??= new THREE.Vector3();
-    L.anchor.set(ax, heightAt(ax, az) + (V.label ? 40 : 12), az);
+    L.anchor.set(ax, heightAt(ax, az) + (u.hidden ? 8 : V.label ? 40 : 12), az);
     tmp.copy(L.anchor);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
@@ -1444,12 +1448,18 @@ function updateRetreatCamera(dt, a) {
     }
   }
   const speakingGuard = SIM.byId[talk?.event.speakerUnit];
-  if (speakingGuard) units.add(speakingGuard);
+  if (speakingGuard?.hidden) {
+    // 台詞の間は、本隊の旗と実際に残った兵が見分けられる距離に寄る。
+    units.clear();
+    units.add(main);
+    units.add(speakingGuard);
+  }
 
   const bounds = new THREE.Box3();
   const projected = new THREE.Vector3();
   for (const unit of units) {
-    for (const p of unit.march.points) {
+    const points = unit.hidden ? unit.cohorts.filter(g => g.n) : unit.march.points;
+    for (const p of points) {
       const x = THREE.MathUtils.lerp(p.px, p.x, a), z = THREE.MathUtils.lerp(p.pz, p.z, a);
       tmp.set(x, heightAt(x, z), z);
       bounds.expandByPoint(projected.set(tmp.dot(retreatRight), tmp.dot(retreatUp), tmp.dot(retreatEye)));

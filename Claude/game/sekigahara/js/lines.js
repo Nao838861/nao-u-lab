@@ -131,7 +131,7 @@ export const LINES = {
     ['ii', '義弘の首、この井伊直政が取る！'],
     ['honda', '逃がすな！　追え、追えぇ！'],
   ],
-  sutegamari: [['shimazu_rearguard_first', 'ここは我らが引き受け申す！　殿、お先に！']],
+  sute_first: [['shimazu_rearguard_first', 'ここは我らが引き受け申す！　殿、お先に！']],
   sute_again: [['shimazu_rearguard_next', '次は我らが残る！　薩摩で会いましょうぞ！']],
   ii_wound: [['ii', 'ぐあっ……！']],
   honda_fall: [['honda', 'ぬうっ、馬が……！']],

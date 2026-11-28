@@ -760,7 +760,17 @@ const Cohorts = (() => {
     if (u.status !== 'rout') u.morale -= (loss / u.n0) * u.msens;
     u.settled = settled && !u.contacts.length;
   }
-  return { init, exchange, tick, deploy, removePeople, merge };
+  // 描画と同じ補間で、生きている兵が実際に立っている位置を取る。
+  function center(unit, alpha = 1) {
+    let x = 0, z = 0, count = 0;
+    for (const g of unit.cohorts) {
+      x += g.n * (g.px + (g.x - g.px) * alpha);
+      z += g.n * (g.pz + (g.z - g.pz) * alpha);
+      count += g.n;
+    }
+    return count ? { x: x / count, z: z / count } : null;
+  }
+  return { init, exchange, tick, deploy, removePeople, merge, center };
 })();
 
 // 部隊シミュレーション層（描画から独立。Node でもそのまま動く）
@@ -1512,7 +1522,9 @@ const EVENTS = {
     body: '笹尾山から石田の旗が消えた。陣を保ってきた島津勢は、味方が退くと敵中に取り残された。家康のもとへ討ち入ると言い出した義弘を、甥の豊久が引き止めたと伝わる。' },
   pursuit: { title: '追手、迫る', tag: '通説', who: ['ii', 'tadayoshi', 'honda'], focus: ['honda', 'tadayoshi', 'ii', 'shimazu'], slow: true,
     body: '井伊直政・松平忠吉・本多忠勝が馬を飛ばして追う。狙うは義弘の首。勝負の決まった戦場に残った、最後の大手柄だ。' },
-  sute_again: { title: 'また一組、残る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
+  sute_first: { title: '最初の一組が残る', tag: '通説', slow: true, freezeOnEvent: true,
+    body: '街道に一組が踏みとどまる。義弘の旗は、その先へ遠ざかっていく。' },
+  sute_again: { title: 'また一組、残る', tag: '通説', slow: true, freezeOnEvent: true,
     body: '追手が追いつくたびに、次の組が道に座りこむ。追う側は進むほどに、先頭を駆ける大将が撃たれていく。' },
   toyohisa_stand: { title: '豊久、踏みとどまる', tag: '通説', who: ['toyohisa', 'shimazu'], focus: ['toyohisa', 'shimazu'], slow: true,
     body: '追手がまた迫る。甥の豊久は手勢とともに道に踏みとどまり、追手の前に立ちふさがった。伯父を逃がすための、最後の大きな捨て奸だった。' },
@@ -1520,7 +1532,7 @@ const EVENTS = {
     body: '敵に背を見せず、前へ逃げた島津に家康は手を焼いた。島津家は領地を守り抜き、260年後、その薩摩が徳川の幕府を倒す。鹿児島では今も、鎧姿でこの日を偲んで歩く「妙円寺詣り」が続いている。' },
   breakout: { title: '島津の退き口——前へ退く', tag: '通説', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa', 'ieyasu'], slow: true,
     body: '義弘が選んだ退路は、後ろの伊吹山ではなく前だった。山へ逃げれば、逃げ惑う味方と追う敵に呑まれて全滅する。勝ちに浮かれた敵のど真ん中を突き抜け、伊勢街道から薩摩を目指す。' },
-  sutegamari: { title: '捨て奸（すてがまり）', tag: '通説', who: ['shimazu'], focus: ['sute1', 'shimazu'], slow: true,
+  sutegamari: { title: '捨て奸（すてがまり）', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true, freezeOnEvent: true,
     body: '追手が迫ると、島津は数人から数十人をその場に残す。残った兵は座り込んで鉄砲を構え、馬上の大将を狙い撃つ。生きて帰る望みはない。全滅するまで撃ち続け、そのあいだに本隊が逃げる。これが「捨て奸」だ。' },
   ii_wound: { title: '井伊直政、撃たれる', tag: '通説', who: ['ii'], focus: ['ii'], slow: true,
     body: '捨て奸の一発が、先頭を駆ける井伊直政を撃ち抜いた。直政は落馬し、この傷がもとで2年後に世を去る。' },
@@ -1528,7 +1540,7 @@ const EVENTS = {
     body: '本多忠勝の馬が撃たれ、忠勝は地面に投げ出される。生涯57度の戦で傷一つ負わなかった猛将の足が、ここで止まる。' },
   toyohisa_die: { title: '島津豊久、討死', tag: '通説', who: ['toyohisa'], focus: ['toyohisa'], slow: true,
     body: '豊久が、烏頭坂のあたりで討たれた。31歳。伯父を逃がすための、最後の盾だった。' },
-  chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
+  chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', slow: true, freezeOnEvent: true,
     body: '家老の長寿院盛淳は、義弘の陣羽織をまとって「我こそ島津兵庫頭」と名乗り、追手を引きつけて討死した。' },
   shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
@@ -1713,6 +1725,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   const CHASERS = ['ii', 'tadayoshi', 'honda'];
   const V_SHIMAZU = 1.5, V_CHASE = 2.8;   // m/s
   const SUTE_MARGIN = 130;                  // 追手が本隊に接する130m手前で捨て奸を残す
+  const guardSpeakers = []; // 同時に別の組が残っても、本人が離れるまで声を保留する。
   const rearOf = (S) => U(S, 'shimazu');   // 列の最後尾は義弘の本隊（豊久は列の前を進み、最後に殿として引き返す）
   // 道（route）の上で、u に最も近い先の経由点
   const nextOnRoute = (R, u) => {
@@ -1773,6 +1786,10 @@ function makeBrain(opts = DEFAULT_OPTS) {
     if (S.units.some((u) => u.hidden && u.used && u.status !== 'gone' && Math.hypot(u.x - best.x, u.z - best.z) < best.r + 70)) return;
     const d = S.units.find((u) => u.hidden && u.status === 'gone' && !u.used);
     if (!d || s.n < 120) return;
+    if (!S.fired.has('sutegamari')) {
+      S.emit('sutegamari');
+      return; // ここで説明を読み、次の刻みから兵が列を離れる。
+    }
     const k = Math.max(20, Math.min(50, Math.round(s.n * 0.08)));   // 本隊から20〜50人
     const ux = (best.x - rear.x) / bd, uz = (best.z - rear.z) / bd;
     const face = (Math.atan2(ux, -uz) * 180 / Math.PI + 360) % 360;   // 追手の方を向く
@@ -1783,8 +1800,20 @@ function makeBrain(opts = DEFAULT_OPTS) {
     const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
     S.flags.suteCool = S.t + 60; S.flags.suteCount = (S.flags.suteCount || 0) + 1;
     S.emit('sute:' + d.id, { unit: d.id, n: k });
-    if (S.flags.suteCount === 1) S.emit('sutegamari', { speakerUnit: d.id });
-    if (S.flags.suteCount === 9) S.emit('sute_again', { speakerUnit: d.id });
+    if (S.flags.suteCount === 1 || S.flags.suteCount === 9) {
+      guardSpeakers.push({ guard: d, cue: S.flags.suteCount === 1 ? 'sute_first' : 'sute_again' });
+    }
+  } });
+  rules.push({ id: 'guard_speaks', repeat: true, when: () => guardSpeakers.length > 0, fn: S => {
+    const main = U(S, 'shimazu'), column = Cohorts.center(main);
+    for (const entry of [...guardSpeakers]) {
+      const { guard, cue } = entry, place = Cohorts.center(guard);
+      if (place && guard.status !== 'gone') {
+        if (column && Math.hypot(place.x - column.x, place.z - column.z) < main.r + 20) continue;
+        S.emit(cue, { speakerUnit: guard.id, place });
+      }
+      guardSpeakers.splice(guardSpeakers.indexOf(entry), 1);
+    }
   } });
   // 捨て奸を片づけた追手は、隊を立て直すのにしばらく止まる
   rules.push({ id: 'sute_cleared', repeat: true, when: (S) => S.flags.chasing && S.units.some((u) => u.hidden && u.used && u.status === 'gone' && !u.cleared), fn: (S) => {
@@ -1838,8 +1867,8 @@ function makeBrain(opts = DEFAULT_OPTS) {
       d.hx = d.x; d.hz = d.z; d.order = { type: 'hold' };
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
       S.flags.suteCool = S.t + 120;
-    } else Cohorts.removePeople(s,k,S.onCohortLoss);
-    S.emit('chojuin', { speakerUnit: d && best ? d.id : s.id });
+      guardSpeakers.push({ guard: d, cue: 'chojuin' });
+    }
   });
   when('shimazu_escape', (S) => { const o = U(S, 'shimazu').order; return o.type === 'path' && o.i >= o.pts.length; }, (S) => {
     // 義弘は逃げ切った。追手は、まだ道に踏みとどまる豊久へ向かう
@@ -2065,7 +2094,7 @@ const LINES = {
     ['ii', '義弘の首、この井伊直政が取る！'],
     ['honda', '逃がすな！　追え、追えぇ！'],
   ],
-  sutegamari: [['shimazu_rearguard_first', 'ここは我らが引き受け申す！　殿、お先に！']],
+  sute_first: [['shimazu_rearguard_first', 'ここは我らが引き受け申す！　殿、お先に！']],
   sute_again: [['shimazu_rearguard_next', '次は我らが残る！　薩摩で会いましょうぞ！']],
   ii_wound: [['ii', 'ぐあっ……！']],
   honda_fall: [['honda', 'ぬうっ、馬が……！']],
@@ -4148,12 +4177,12 @@ function queueTalk(info, e) {
   if (!lines?.length) return 0;
   const unitOf = (who) => (CARD_FACES[who] ? PERSON_UNIT[who] ?? who : null);
   const named = lines.map(([who]) => unitOf(who));
-  const fallback = e.speakerUnit ?? (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
+  const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   const scale = info.talkTimeScale ?? TALK_TIME_SCALE;
   let t = 900;
   const items = lines.map(([who, say, visiting], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
-    let unit = visiting ?? named[i];
+    let unit = visiting ?? e.speakerUnit ?? named[i];
     for (let k = 1; !unit && k < lines.length; k++) unit = named[i - k] ?? named[i + k];
     unit = unit ?? fallback;
     const d = CARD_FACES[who] ?? SUPPORTING_SPEAKERS[who];
@@ -4257,7 +4286,8 @@ function updateTalk() {
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
-    const anchor = fixedAnchor ?? labels.find(l => l.V.id === it.unit)?.anchor;
+    const unitAnchor = labels.find(l => l.V.id === it.unit)?.anchor;
+    const anchor = talk.event.speakerUnit && SIM.byId[it.unit]?.n ? unitAnchor : fixedAnchor ?? unitAnchor;
     const w = it.el.offsetWidth, h = it.el.offsetHeight;
     const x0 = right - left >= w ? left + w / 2 : w / 2;
     const x1 = right - left >= w ? right - w / 2 : innerWidth - w / 2;
@@ -4440,9 +4470,11 @@ function updateLabels(a) {
     const army = SIM.byId[V.id], u = SIM.byId[V.unitId];
     const st = (V.label ? army : u).status;
     if (V.label) updateUnitLabel(L, army, st === 'gone' || st === 'rout' ? st : '');
-    const [ax, az] = marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
+    if (u.hidden && !u.used) { L.el.style.display = 'none'; continue; }
+    const men = u.hidden && Cohorts.center(u, a);
+    const [ax, az] = men ? [men.x, men.z] : marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
     L.anchor ??= new THREE.Vector3();
-    L.anchor.set(ax, heightAt(ax, az) + (V.label ? 40 : 12), az);
+    L.anchor.set(ax, heightAt(ax, az) + (u.hidden ? 8 : V.label ? 40 : 12), az);
     tmp.copy(L.anchor);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
@@ -4683,12 +4715,18 @@ function updateRetreatCamera(dt, a) {
     }
   }
   const speakingGuard = SIM.byId[talk?.event.speakerUnit];
-  if (speakingGuard) units.add(speakingGuard);
+  if (speakingGuard?.hidden) {
+    // 台詞の間は、本隊の旗と実際に残った兵が見分けられる距離に寄る。
+    units.clear();
+    units.add(main);
+    units.add(speakingGuard);
+  }
 
   const bounds = new THREE.Box3();
   const projected = new THREE.Vector3();
   for (const unit of units) {
-    for (const p of unit.march.points) {
+    const points = unit.hidden ? unit.cohorts.filter(g => g.n) : unit.march.points;
+    for (const p of points) {
       const x = THREE.MathUtils.lerp(p.px, p.x, a), z = THREE.MathUtils.lerp(p.pz, p.z, a);
       tmp.set(x, heightAt(x, z), z);
       bounds.expandByPoint(projected.set(tmp.dot(retreatRight), tmp.dot(retreatUp), tmp.dot(retreatEye)));

@@ -24,11 +24,20 @@ export function run(opts = {}, trace = false) {
   const ukita = S.byId.ukita;
   const formation = { attackingFront: false, partialRout: false, totalsMatch: true, maxWidth: 0,
     commandRoutTime: null, atCollapse: null };
+  const guards = { explainedBeforeDrop: false, calls: [] };
   const defense = { inContactAtCard: false, retreats: 0 };
   const fromMatsuo = () => Math.hypot(kobayakawa.x - kobayakawa.def0x(), kobayakawa.z - kobayakawa.def0z());
   let retreatStart = null;
   let maxCampOffset = 0, atBreakout = null;
   S.listeners.push((e) => {
+    if (e.id === 'sutegamari') guards.explainedBeforeDrop = !S.units.some(u => u.hidden && u.used);
+    if (['sute_first','sute_again','chojuin'].includes(e.id)) {
+      const guard = S.byId[e.speakerUnit];
+      const x = guard.cohorts.reduce((sum, g) => sum + g.n * g.x, 0) / guard.n;
+      const z = guard.cohorts.reduce((sum, g) => sum + g.n * g.z, 0) / guard.n;
+      guards.calls.push(guard.used && guard.n > 0 && Math.hypot(x - e.place.x, z - e.place.z) < 0.01 &&
+        Math.hypot(x - shimazu.x, z - shimazu.z) > 35 && e.speakerUnit === ({sute_first:'sute1', sute_again:'sute9', chojuin:'sute11'})[e.id]);
+    }
     if (e.id === 'sakon') foot.woundedAt = e.t;
     if (e.id === 'ukita_flee') formation.atCollapse = {
       t: e.t, present: ukita.parts.filter(p => p.status !== 'gone').length,
@@ -82,14 +91,14 @@ export function run(opts = {}, trace = false) {
         .map((u) => `${u.name.slice(0, 4)}${u.side}:${Math.round(u.n)}/${u.morale.toFixed(2)}${u.status === 'rout' ? 'R' : u.status === 'gone' ? 'G' : ''}`).join(' '));
     }
   }
-  return { S, ev, maxCampOffset, atBreakout, foot, formation, defense };
+  return { S, ev, maxCampOffset, atBreakout, foot, formation, defense, guards };
 }
 
 const args = process.argv.slice(2);
 const opt = {};
 const i = args.indexOf('--if');
 if (i >= 0) for (const kv of args[i + 1].split(',')) { const [k, v] = kv.split('='); opt[k] = v; }
-const { S, ev, maxCampOffset, atBreakout, foot, formation, defense } = run(opt, args.includes('--trace'));
+const { S, ev, maxCampOffset, atBreakout, foot, formation, defense, guards } = run(opt, args.includes('--trace'));
 console.log(ev.filter((e) => !e.includes('gone:')).join('\n'));
 const T = sideTotals(S);
 console.log(`結果: ${S.result?.winner} @${S.result ? hhmm(S.result.t) : '-'}  西軍損害 ${Math.round(T.W.killed)} / 東軍損害 ${Math.round(T.E.killed)}`);
@@ -115,6 +124,9 @@ if (!Object.keys(opt).length) {
     ['東軍勝利 13:00〜14:45', t('east_win') >= 13 && t('east_win') <= 14.75],
     ['宇喜多潰走は小西潰走より後', t('ukita_flee') >= t('konishi_flee')],
     ['石田隊は正午まで持ちこたえる', t('mitsunari_flee') >= 12.5],
+    ['初回の捨て奸は説明・分遣・発話の順で、説明中は分遣兵がいない', guards.explainedBeforeDrop &&
+      t('sutegamari') < t('sute:sute1') && t('sute:sute1') < t('sute_first')],
+    ['最初の組・九組目・盛淳の声は、それぞれ本隊を離れた生存兵の位置に出る', guards.calls.length === 3 && guards.calls.every(Boolean)],
     ['島津の退き口が起きる', t('breakout') !== null],
     ['島津の生還 30〜400', (() => { const e = S.log.find((x) => x.id === 'shimazu_escape'); return e && e.n >= 30 && e.n <= 400; })()],
     ['豊久討死', t('toyohisa_die') !== null],

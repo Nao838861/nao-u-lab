@@ -396,5 +396,15 @@ export const Cohorts = (() => {
     if (u.status !== 'rout') u.morale -= (loss / u.n0) * u.msens;
     u.settled = settled && !u.contacts.length;
   }
-  return { init, exchange, tick, deploy, removePeople, merge };
+  // 描画と同じ補間で、生きている兵が実際に立っている位置を取る。
+  function center(unit, alpha = 1) {
+    let x = 0, z = 0, count = 0;
+    for (const g of unit.cohorts) {
+      x += g.n * (g.px + (g.x - g.px) * alpha);
+      z += g.n * (g.pz + (g.z - g.pz) * alpha);
+      count += g.n;
+    }
+    return count ? { x: x / count, z: z / count } : null;
+  }
+  return { init, exchange, tick, deploy, removePeople, merge, center };
 })();
