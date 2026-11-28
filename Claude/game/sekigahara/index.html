@@ -3155,7 +3155,7 @@ function startTalk(info, e) {
       + `<div class="tb"><b>${d ? d.name : who}</b><span>${say}</span></div>`;
     el.hidden = true;
     talkEl.appendChild(el);
-    const dur = Math.max(3200, say.length * 160);
+    const dur = Math.max(3840, say.length * 192);
     const it = { el, unit, t0: t, t1: t + dur };
     t += dur + 350;
     return it;
@@ -3172,12 +3172,18 @@ function updateTalk() {
   const x0 = (lg ? lg.right : 0) + 175, x1 = (pn ? pn.left : innerWidth) - 175;
   const y0 = Math.max(cd ? cd.bottom + 80 : 0, 90), y1 = (tl ? tl.top : innerHeight) - 16;
   const its = talk.items;
-  if (now > its[its.length - 1].t1 + 1800) { stopTalk(); return; }
+  if (now > its[its.length - 1].t1 + 3000) { stopTalk(); return; }
   for (let i = its.length - 1; i >= 0; i--) {
     const it = its[i], next = its[i + 1];
     const end = next ? next.t1 : it.t1 + 1800;
-    if (now < it.t0 || now > end) { it.el.hidden = true; continue; }
+    if (now < it.t0) { it.el.hidden = true; continue; }
+    if (!it.shown) {
+      it.shown = true;
+      // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
+      if (play.autoCam && !movementKeys.size && !draggingMap && SIM.byId[it.unit]) focusUnits([it.unit], 520, 0.6, 1.4);
+    }
     it.el.hidden = false;
+    it.el.classList.toggle('gone', now > end); // 消える時はフェードで
     it.el.classList.toggle('old', now > it.t1);
     // 話し手が画面の外（カメラの後ろ）にいる時は、画面の下から声だけ届く
     const L = labels.find((l) => l.V.id === it.unit && l.front);
@@ -3437,7 +3443,7 @@ const PRESETS = {
   nangu: () => presetFrom(136.5066, 35.3498, 40, 136.4800, 35.3660),
   road: () => presetFrom(136.47537, 35.36290, 4.7, 136.47503, 35.36285),
 };
-function focusUnits(ids, minDist = 600, frameY = 0.5) {
+function focusUnits(ids, minDist = 600, frameY = 0.5, dur = 2.2) {
   const us = ids.map((id) => SIM.byId[id]).filter(Boolean).flatMap(u => {
     if (!u.parts) return [u];
     const onField = u.parts.filter(p => p.status !== 'gone');
@@ -3454,7 +3460,7 @@ function focusUnits(ids, minDist = 600, frameY = 0.5) {
     const offset = (frameY - 0.5) * 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     t.addScaledVector(up, offset); p.addScaledVector(up, offset);
   }
-  flyCam(p, t);
+  flyCam(p, t, dur);
 }
 function focusEvent(info, id) {
   if (movementKeys.size || draggingMap) return;
