@@ -3174,6 +3174,24 @@ function startTalk(info, e) {
   talk = { items, start: performance.now() };
   return t + 1500;
 }
+// 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
+// 備えに分かれた軍勢は、戦っている備え（なければ相手に近い先陣の二つ）だけを映して、ぶつかり合いを見せる
+function talkShot(it, its) {
+  const pos = (id) => SIM.byId[id];
+  const partners = [...new Set(its.map((o) => o.unit))].filter((id) => id && id !== it.unit && pos(id) && pos(it.unit)
+    && Math.hypot(pos(id).x - pos(it.unit).x, pos(id).z - pos(it.unit).z) < 1500);
+  const frontOf = (id, others) => {
+    const u = pos(id);
+    if (!u?.parts) return [id];
+    const live = u.parts.filter((p) => p.status !== 'gone');
+    const fighting = live.filter((p) => p.fighting);
+    if (fighting.length) return fighting.map((p) => p.id);
+    if (!others.length || !live.length) return [id];
+    const ox = others.reduce((a, o) => a + pos(o).x, 0) / others.length, oz = others.reduce((a, o) => a + pos(o).z, 0) / others.length;
+    return live.sort((p, q) => Math.hypot(p.x - ox, p.z - oz) - Math.hypot(q.x - ox, q.z - oz)).slice(0, 2).map((p) => p.id);
+  };
+  return [...frontOf(it.unit, partners), ...partners.flatMap((id) => frontOf(id, [it.unit]))];
+}
 // 台詞の演出中（自動カメラが有効な時）は、カメラの手動操作を止める
 const camLocked = () => !!talk && play.autoCam;
 function updateTalk() {
@@ -3194,7 +3212,7 @@ function updateTalk() {
     if (!it.shown) {
       it.shown = true;
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
-      if (play.autoCam && SIM.byId[it.unit]) focusUnits([it.unit], 520, 0.6, 1.4);
+      if (play.autoCam && SIM.byId[it.unit]) focusUnits(talkShot(it, its), 520, 0.6, 1.4);
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
@@ -3459,11 +3477,13 @@ const PRESETS = {
   nangu: () => presetFrom(136.5066, 35.3498, 40, 136.4800, 35.3660),
   road: () => presetFrom(136.47537, 35.36290, 4.7, 136.47503, 35.36285),
 };
-function focusUnits(ids, minDist = 600, frameY = 0.5, dur = 2.2) {
+// front: 備えに分かれた軍勢は、いま戦っている備えだけを映す（先陣の戦いを見せる）
+function focusUnits(ids, minDist = 600, frameY = 0.5, dur = 2.2, front = false) {
   const us = ids.map((id) => SIM.byId[id]).filter(Boolean).flatMap(u => {
     if (!u.parts) return [u];
     const onField = u.parts.filter(p => p.status !== 'gone');
-    return onField.length ? onField : [u];
+    const fighting = front ? onField.filter(p => p.fighting) : [];
+    return fighting.length ? fighting : onField.length ? onField : [u];
   });
   if (!us.length) return;
   let cx = 0, cz = 0; for (const u of us) { cx += u.x; cz += u.z; } cx /= us.length; cz /= us.length;
