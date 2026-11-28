@@ -957,6 +957,26 @@ function camLocked(now = performance.now()) {
   const talk = talks[0];
   return play.autoCam && !!talk && now < talk.start + talk.items.at(-1).t0;
 }
+// 可視範囲から外れた声は、戦場の表示領域の中心から話者へ向かう直線と端の交点に置く。
+function talkPosition(anchor, x0, x1, y0, y1) {
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  if (!anchor) return { x: cx, y: cy };
+  tmp.set(anchor.x, anchor.y, anchor.z).applyMatrix4(camera.matrixWorldInverse);
+  const depth = -tmp.z;
+  const focal = innerHeight * camera.projectionMatrix.elements[5] / 2;
+  const dx = tmp.x * focal + Math.max(0, depth) * (innerWidth / 2 - cx);
+  const dy = -tmp.y * focal + Math.max(0, depth) * (innerHeight / 2 - 34 - cy);
+  const hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+  if (depth > 0 && Math.abs(dx) <= hw * depth && Math.abs(dy) <= hh * depth) {
+    return { x: cx + dx / depth, y: cy + dy / depth };
+  }
+  // カメラの後方でも左右を反転させず、真横（深度ゼロ）でも有限の座標を返す。
+  if (Math.abs(dx) + Math.abs(dy) < 1e-6) return { x: cx, y: y1, edge: 'horizontal' };
+  if (Math.abs(dx) * hh > Math.abs(dy) * hw && dx !== 0) {
+    return { x: dx > 0 ? x1 : x0, y: cy + dy * hw / Math.abs(dx), edge: 'side' };
+  }
+  return { x: dy ? cx + dx * hh / Math.abs(dy) : cx, y: dy < 0 ? y0 : y1, edge: 'horizontal' };
+}
 function updateTalk() {
   const time = performance.now();
   while (talks.length && time > talks[0].end) {
@@ -975,13 +995,7 @@ function updateTalk() {
   const top = cd && innerWidth > 900 ? cd.bottom + 6 : 6;
   const bottom = cd && innerWidth <= 900 ? cd.top - 6 : (tl?.top ?? innerHeight) - 16;
   const place = talk.event.place;
-  let fixedAnchor = null;
-  if (place) {
-    tmp.set(place.x, heightAt(place.x, place.z) + 22, place.z).project(camera);
-    if (tmp.z < 1 && Math.abs(tmp.x) < 1.3 && Math.abs(tmp.y) < 1.3) {
-      fixedAnchor = { sx: (1 + tmp.x) * innerWidth / 2, sy: (1 - tmp.y) * innerHeight / 2 };
-    }
-  }
+  const fixedAnchor = place && { x: place.x, y: heightAt(place.x, place.z) + 22, z: place.z };
   const its = talk.items;
   for (let i = its.length - 1; i >= 0; i--) {
     const it = its[i], next = its[i + 1];
@@ -997,16 +1011,23 @@ function updateTalk() {
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
-    // 話し手が画面の外（カメラの後ろ）にいる時は、画面の下から声だけ届く
-    const L = place ? fixedAnchor : labels.find((l) => l.V.id === it.unit && l.front);
-    it.el.classList.toggle('off', !L);
+    const anchor = fixedAnchor ?? labels.find(l => l.V.id === it.unit)?.anchor;
     const w = it.el.offsetWidth, h = it.el.offsetHeight;
     const x0 = right - left >= w ? left + w / 2 : w / 2;
     const x1 = right - left >= w ? right - w / 2 : innerWidth - w / 2;
-    const x = THREE.MathUtils.clamp(L ? L.sx : (left + right) / 2, x0, x1);
-    let y = THREE.MathUtils.clamp(L ? L.sy - 34 : bottom - 20, top + h, Math.max(top + h, bottom));
+    const pos = talkPosition(anchor, x0, x1, top + h, Math.max(top + h, bottom));
+    let { x, y } = pos;
+    it.el.classList.toggle('off', !!pos.edge);
     for (const p of placed) {
       if (Math.abs(p.x - x) < (p.w + w) / 2 && y > p.y - p.h && y - h < p.y) {
+        if (pos.edge === 'horizontal') {
+          const gap = (p.w + w) / 2 + 6;
+          const fitsLeft = p.x - gap >= x0, fitsRight = p.x + gap <= x1;
+          if (fitsLeft || fitsRight) {
+            x = fitsLeft && (!fitsRight || x < p.x) ? p.x - gap : p.x + gap;
+            continue;
+          }
+        }
         const above = p.y - p.h - 6;
         y = above - h >= top ? above : Math.min(bottom, p.y + h + 6);
       }
@@ -1174,11 +1195,11 @@ function updateLabels(a) {
     const st = (V.label ? army : u).status;
     if (V.label) updateUnitLabel(L, army, st === 'gone' || st === 'rout' ? st : '');
     const [ax, az] = marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
-    tmp.set(ax, heightAt(ax, az) + (V.label ? 40 : 12), az);
+    L.anchor ??= new THREE.Vector3();
+    L.anchor.set(ax, heightAt(ax, az) + (V.label ? 40 : 12), az);
+    tmp.copy(L.anchor);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
-    L.front = tmp.z < 1 && Math.abs(tmp.x) < 1.3 && Math.abs(tmp.y) < 1.3;
-    L.sx = (tmp.x * 0.5 + 0.5) * w; L.sy = (-tmp.y * 0.5 + 0.5) * h;
     const minor = army.n0 < 3000 && d > 3500;
     const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) || (st === 'gone' && V.vis < 0.05);
     if (hide || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) {
