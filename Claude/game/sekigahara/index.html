@@ -3163,7 +3163,10 @@ function startTalk(info, e) {
   talk = { items, start: performance.now() };
   return t + 1500;
 }
+// 台詞の演出中（自動カメラが有効な時）は、カメラの手動操作を止める
+const camLocked = () => !!talk && play.autoCam;
 function updateTalk() {
+  controls.enabled = !camLocked();
   if (!talk) return;
   const now = performance.now() - talk.start, placed = [];
   // 吹き出しを置ける範囲：左の出来事一覧・右のパネル・上のカード・下の再生バーを避ける
@@ -3180,7 +3183,7 @@ function updateTalk() {
     if (!it.shown) {
       it.shown = true;
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
-      if (play.autoCam && !movementKeys.size && !draggingMap && SIM.byId[it.unit]) focusUnits([it.unit], 520, 0.6, 1.4);
+      if (play.autoCam && SIM.byId[it.unit]) focusUnits([it.unit], 520, 0.6, 1.4);
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
@@ -3381,7 +3384,7 @@ let draggingMap = false;
 const editingControl = (el) => el?.isContentEditable || el?.matches?.('select, input, textarea');
 addEventListener('keydown', (e) => {
   if (!['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code) || e.ctrlKey || e.metaKey || e.altKey ||
-      e.isComposing || editingControl(e.target)) return;
+      e.isComposing || editingControl(e.target) || camLocked()) return;
   e.preventDefault();
   movementKeys.add(e.code);
   fly = null;
@@ -3399,6 +3402,7 @@ controls.addEventListener('end', () => { draggingMap = false; });
 renderer.domElement.addEventListener('pointercancel', () => { draggingMap = false; });
 
 function moveCamera(dt) {
+  if (camLocked()) movementKeys.clear();
   if (!movementKeys.size) return;
   const forward = Number(movementKeys.has('KeyW')) - Number(movementKeys.has('KeyS'));
   const right = Number(movementKeys.has('KeyD')) - Number(movementKeys.has('KeyA'));
@@ -3416,6 +3420,7 @@ function moveCamera(dt) {
 }
 
 renderer.domElement.addEventListener('dblclick', (e) => {
+  if (camLocked()) return;
   const rect = renderer.domElement.getBoundingClientRect();
   const cursor = new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1,
                                    1 - (e.clientY - rect.top) / rect.height * 2);
