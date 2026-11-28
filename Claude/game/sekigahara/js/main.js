@@ -257,8 +257,10 @@ const MAT = { body: bodyMaterial(), flag: flagMaterial() };
 // 地面の高さは DEM テクスチャから頂点シェーダで引く。
 const demTex = new THREE.DataTexture(DEM, DW, DH, THREE.RedFormat, THREE.FloatType);
 demTex.needsUpdate = true;
+const CROWD_SAMPLES=12, CROWD_INTERVAL=0.45;
 const SHARED = {
   footMap: { value: null }, cohortMap: { value: null }, cohortAlpha: { value: 1 },
+  crowdMap: { value: null }, crowdHead: { value: 0 }, crowdPhase: { value: 0 }, crowdTime: { value: 0 },
   uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, uTime: { value: 0 }, uAnim: { value: 0 },
 };
 const UNIT_PARS = `
@@ -277,6 +279,29 @@ vec2 rotY(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x +
 float wrapA(float a) { return mod(a + PI, 2.0 * PI) - PI; }
 float hash1(float n) { return fract(sin(n) * 43758.5453); }
 float soldierSeed() { return fract(aRank*271.79+fract(aCohort*0.7548777)*17.1); }
+uniform sampler2D crowdMap;
+uniform int crowdHead;
+uniform float crowdPhase, crowdTime;
+vec4 crowdSample(int id, int age) {
+  int layer=(crowdHead+${CROWD_SAMPLES}-age)%${CROWD_SAMPLES};
+  return texelFetch(crowdMap,ivec2(id%64,(id/64)*${CROWD_SAMPLES}+layer),0);
+}
+// xyは組の足取り、zは列の向き、wは移動・交戦による列の乱れ。各兵が違う時点を辿る。
+vec4 delayedPose(int id, vec4 now, float seconds) {
+  float age=seconds/${CROWD_INTERVAL}-crowdPhase;
+  vec4 recent, older;
+  float t;
+  if (age<=0.0) {
+    older=crowdSample(id,0); recent=now;
+    recent.w=mix(older.w,now.w,0.5*crowdPhase);
+    t=clamp(seconds/(${CROWD_INTERVAL}*max(crowdPhase,0.0001)),0.0,1.0);
+  } else {
+    int i=int(floor(age));
+    recent=crowdSample(id,i); older=crowdSample(id,i+1);
+    t=fract(age);
+  }
+  return vec4(mix(recent.xy,older.xy,t),recent.z+wrapA(older.z-recent.z)*t,mix(recent.w,older.w,t));
+}
 // xy は地上の位置、zw はその場所の歩行速度。遠景の色面も同じ六点に張る。
 vec4 marchAt(vec2 slot) {
   float col = (slot.x / uExtent.x + 1.0) * 0.5, row = slot.y / uExtent.y + 1.0;
@@ -292,54 +317,76 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
     vec4 track=marchAt(slot); foot=track.xy + uRout.xy*uRout.z; yaw=uLook.y; act=0.0;
     vExit=1.0-smoothstep(5.5,7.0,uRout.z); return;
   }
-  int id=int(aCohort), col=(id%64)*4, row=id/64;
+  int id=int(aCohort), col=(id%64)*3, row=id/64;
   vec4 path=texelFetch(cohortMap,ivec2(col,row),0);
   vec4 pose=texelFetch(cohortMap,ivec2(col+1,row),0);
   vec4 state=texelFetch(cohortMap,ivec2(col+2,row),0);
+  if (aRank>pose.w) { foot=path.zw; yaw=pose.z; act=-1.0; return; }
   // 組と兵の番号で決める。描画人数が変わっても同じ兵と指物は同じ一歩を踏む。
   float seed=soldierSeed();
-  float rear=clamp(0.5-slot.y*0.10,0.0,1.0);
-  float delay=0.06+0.54*seed+0.40*rear;
-  float alpha=cohortAlpha+(0.65-1.45*delay)*cohortAlpha*(1.0-cohortAlpha);
-  vec2 local=slot+vec2(seed-0.5,hash1(seed*57.7)-0.5)*(1.0-state.y)*1.8;
+  float side=hash1(seed*57.7), phase=6.2831853*side;
+  vec2 local=slot+vec2(seed-0.5,side-0.5)*(1.0-state.y)*1.8;
   vec4 personal=vec4(0.0);
   if (aFoot>=0.0) {
     int person=int(aFoot);
     personal=texelFetch(footMap,ivec2(person%256,person/256),0);
   }
+  // 待機が続いた組は履歴を読まない。個別の足取りを持つ兵は最後の一歩まで描く。
+  if (state.x<0.0) {
+    yaw=pose.y+wrapA(pose.z-pose.y)*cohortAlpha;
+    foot=path.zw+rotY(local,state.z); act=0.0;
+    if (aFoot>=0.0) {
+      vec2 walk=personal.zw-personal.xy;
+      foot=mix(personal.xy,personal.zw,cohortAlpha);
+      act=clamp(length(walk)/2.4,0.0,1.0);
+      if (length(walk)>0.3) yaw=atan(walk.x,walk.y);
+    }
+    return;
+  }
+  // 数人ずつ先に出る場所と後に続く場所を作り、同じ場所でも全員は同時に出さない。
+  float pocket=0.5+0.5*sin(slot.x*0.46+slot.y*0.21+aCohort*4.7);
+  float reaction=smoothstep(0.12,0.87,0.59*seed+0.31*pocket+0.10*clamp(0.5-slot.y*0.1,0.0,1.0));
+  float delay=reaction*(4.15+0.55*sin(crowdTime*1.65+phase));
+  float alpha=cohortAlpha;
+  vec2 center=mix(path.xy,path.zw,alpha);
+  float rankYaw=pose.x+wrapA(state.z-pose.x)*alpha;
+  if (state.w>0.0) { center=path.xy; rankYaw=pose.x; }
+  float motion=state.w>0.0?0.0:max(state.x,smoothstep(0.02,0.75,length(path.zw-path.xy)));
+  vec4 past=delayedPose(id,vec4(center,rankYaw,motion),delay);
+  vec2 behind=past.xy-center;
+  behind*=min(1.0,28.0/max(0.001,length(behind)));
+  // 横を回り込む兵と一歩ずつ押し引きする兵。数秒かけて収束し、静止時にはずれを残さない。
+  float push=sin(crowdTime*(0.72+0.50*seed)+phase+3.1*pocket);
+  vec2 detour=vec2((side-0.5)*8.0+2.2*sin(crowdTime*0.87+phase),
+                   (pocket-0.5)*7.0+push*4.2)*past.w;
+  vec2 offset=behind+rotY(detour,past.z);
   if (state.w > 0.0) {
     // 潰走を始めた足元から、再生倍率に依存しない走幅で逃がす。旗も持ち主と同じ軌跡を取る。
     float age=max(0.0,uAnim-(state.w-1.0));
     float heading=pose.z+(seed-0.5)*0.38;
-    float runAge=max(0.0,age-delay*0.55);
+    float runAge=max(0.0,age-reaction*2.8);
     vec2 start=aFoot>=0.0?personal.zw:path.xy+rotY(local,pose.x);
-    if (aFoot<0.0) {
-      vec2 lag=texelFetch(cohortMap,ivec2(col+3,row),0).zw;
-      start+=(lag*delay+vec2(-lag.y,lag.x)*((seed-0.5)*0.12))*(1.0-smoothstep(0.0,0.8,age));
-    }
+    start+=offset*(1.0-smoothstep(1.0,4.5,age));
     foot=start+vec2(sin(heading),cos(heading))*runAge*(aFoot>=0.0?1.30:mix(4.2,5.4,seed));
     yaw=pose.y+wrapA(heading-pose.y)*smoothstep(0.0,0.4,age);
     act=1.4*smoothstep(0.0,0.18,runAge);
     float leave=3.0+3.5*hash1(aCohort*3.7+aRank*79.0);
     vExit=1.0-smoothstep(leave,leave+1.4,age);
   } else if (aFoot>=0.0) {
-    foot=mix(personal.xy,personal.zw,alpha);
+    foot=mix(personal.xy,personal.zw,alpha)+offset;
     vec2 walk=personal.zw-personal.xy;
     yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
     act=clamp(length(walk)/2.4,0.0,1.0);
     if (length(walk)>0.3 && state.x<0.5) yaw=atan(walk.x,walk.y);
   } else {
-    vec4 trail=texelFetch(cohortMap,ivec2(col+3,row),0);
-    vec2 lag=mix(trail.xy,trail.zw,alpha);
-    foot=mix(path.xy,path.zw,alpha)+rotY(local,pose.x+wrapA(state.z-pose.x)*alpha)
-      +lag*delay+vec2(-lag.y,lag.x)*((seed-0.5)*0.12);
+    foot=center+rotY(local,past.z)+offset;
     yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
-    vec2 walk=path.zw-path.xy+(trail.zw-trail.xy)*delay;
-    act=clamp(length(walk)*0.55+state.x*0.45,0.0,1.0);
-    if (state.x>0.0) foot+=vec2(sin(yaw),cos(yaw))*sin(uAnim*2.2+seed*40.0)*0.65;
+    act=past.w;
   }
-  if (aRank>pose.w) act=-1.0;
-
+  if (state.w<=0.0) {
+    yaw+=wrapA(past.z-rankYaw)+(side-0.5)*0.75*past.w;
+    act=min(1.0,max(act,past.w)*(0.58+0.42*sin(crowdTime*1.65+phase)));
+  }
 }
 #endif
 `;
@@ -908,44 +955,93 @@ function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
 // 離脱の刻みでは生還した兵を街道に残し、義弘の最後の声を見届ける。
 const departing = u => u.id === 'shimazu' && SIM.flags.escapeAt === SIM.t;
 let uploadedSim=null, uploadedTick=-1, uploadedSeek=-1;
-function storeLag(data, index, x, z) {
-  const lengthSq=x*x+z*z;
-  const scale=lengthSq<0.000001 ? 0 : lengthSq>36 ? 6/Math.sqrt(lengthSq) : 1;
-  data[index]=x*scale;
-  data[index+1]=z*scale;
+let crowdGameT=0, crowdSampleTime=0;
+let quietSamples;
+function fillCrowdHistory(data,start,x,z,yaw) {
+  for (let j=0;j<CROWD_SAMPLES;j++) {
+    const i=start+j*64*4;
+    data[i]=x; data[i+1]=z; data[i+2]=yaw; data[i+3]=0;
+  }
 }
+function updateCrowdHistory(a,rate,reset) {
+  const height=Math.ceil(SIM.cohorts.length/64)*CROWD_SAMPLES;
+  let tex=SHARED.crowdMap.value;
+  if (!tex || tex.image.height!==height) {
+    tex?.dispose();
+    tex=new THREE.DataTexture(new Float32Array(64*height*4),64,height,THREE.RGBAFormat,THREE.FloatType);
+    SHARED.crowdMap.value=tex;
+    quietSamples=new Uint8Array(64*height/CROWD_SAMPLES);
+    reset=true;
+  }
+  // 同じ画面上の反応時間を等速・早送りで使う。停止中とシーク中は過去の列を進めない。
+  const clock=SHARED.crowdTime, head=SHARED.crowdHead;
+  if (reset) {
+    clock.value=0; crowdSampleTime=0; head.value=0;
+  } else if (rate>0) {
+    clock.value+=Math.max(0,Math.min(1,(play.gameT-crowdGameT)/rate));
+  }
+  crowdGameT=play.gameT;
+  const elapsed=clock.value-crowdSampleTime;
+  const count=Math.floor(elapsed/CROWD_INTERVAL);
+  SHARED.crowdPhase.value=elapsed/CROWD_INTERVAL-count;
+  if (!reset && count===0) return;
+  const data=tex.image.data, stride=64*4;
+  for (const g of SIM.cohorts) {
+    const start=((g.id>>6)*CROWD_SAMPLES*64+(g.id%64))*4;
+    const rout=g.company.unit.routView && g.routOrigin;
+    const x=rout?rout.x:g.px+(g.x-g.px)*a, z=rout?rout.z:g.pz+(g.z-g.pz)*a;
+    const yaw=rout?rout.rankYaw:g.prevRankYaw+shortTurn(g.rankYaw-g.prevRankYaw)*a;
+    if (reset) {
+      fillCrowdHistory(data,start,x,z,yaw);
+      quietSamples[g.id]=CROWD_SAMPLES;
+      continue;
+    }
+    const prev=start+head.value*stride;
+    const dx=x-data[prev], dz=z-data[prev+1], turn=shortTurn(yaw-data[prev+2]);
+    const active=rout?0:g.phase==='contact'?1:THREE.MathUtils.smoothstep(Math.hypot(g.x-g.px,g.z-g.pz),0.02,0.75);
+    let strength=data[prev+3];
+    const still=active===0 && strength===0 && Math.abs(dx)+Math.abs(dz)<0.001 && Math.abs(turn)<0.0001;
+    quietSamples[g.id]=still?Math.min(CROWD_SAMPLES,quietSamples[g.id]+count):0;
+    for (let j=1;j<=count;j++) {
+      const i=start+((head.value+j)%CROWD_SAMPLES)*stride, t=j*CROWD_INTERVAL/elapsed;
+      strength+=(active-strength)*0.5;
+      data[i]=data[prev]+dx*t; data[i+1]=data[prev+1]+dz*t; data[i+2]=data[prev+2]+turn*t;
+      data[i+3]=strength<0.002?0:strength;
+    }
+  }
+  head.value=(head.value+count)%CROWD_SAMPLES;
+  crowdSampleTime+=count*CROWD_INTERVAL;
+  tex.needsUpdate=true;
+}
+function shortTurn(angle) { return angle-2*Math.PI*Math.round(angle/(2*Math.PI)); }
 function updateCohortMap(a, rate) {
   SHARED.cohortAlpha.value=a;
+  const reset=uploadedSim!==SIM || uploadedSeek!==seekVersion;
+  updateCrowdHistory(a,rate,reset);
   if (uploadedSim===SIM && uploadedTick===SIM.t && uploadedSeek===seekVersion) return;
   const h=Math.ceil(SIM.cohorts.length/64);
   let tex=SHARED.cohortMap.value;
   if(!tex || tex.image.height!==h) {
     if(tex)tex.dispose();
-    tex=new THREE.DataTexture(new Float32Array(256*h*4),256,h,THREE.RGBAFormat,THREE.FloatType);
+    tex=new THREE.DataTexture(new Float32Array(192*h*4),192,h,THREE.RGBAFormat,THREE.FloatType);
     SHARED.cohortMap.value=tex;
   }
   const data=tex.image.data;
-  // 組ごとに遅れて追う位置を一つだけ持ち、兵それぞれの遅れはGPUで混ぜる。
-  // 早送りで描画を飛ばした分も減衰させる。シーク先と新しく現れた組は現地から始める。
-  const carry=uploadedSim===SIM && uploadedSeek===seekVersion && !play.seeking && SIM.t>uploadedTick;
-  const response=Math.min(8,1.15+rate*0.12);
-  const keep=Math.exp(-SIM_DT/response);
-  const gapKeep=carry ? Math.exp(-Math.max(0,SIM.t-uploadedTick-SIM_DT)/response) : 0;
+  let deployed=false;
   for(const g of SIM.cohorts) {
-    const i=g.id*16, u=g.company.unit;
-    if (!carry || !g.n || data[i+7]<=0 || g.firstFoot!==undefined) {
-      data[i+12]=data[i+13]=data[i+14]=data[i+15]=0;
-    } else if (!u.routView) {
-      const dx=(data[i+2]-g.px+data[i+14])*gapKeep;
-      const dz=(data[i+3]-g.pz+data[i+15])*gapKeep;
-      // 判定上の持ち場から最大6m。急な切り返しでも過去の位置まで引き戻さない。
-      storeLag(data,i+12,dx,dz);
-      storeLag(data,i+14,(data[i+12]+g.px-g.x)*keep,(data[i+13]+g.pz-g.z)*keep);
+    const i=g.id*12, u=g.company.unit;
+    if (!reset && data[i+7]===0 && g.n && u.status!=='gone') {
+      const start=((g.id>>6)*CROWD_SAMPLES*64+g.id%64)*4;
+      fillCrowdHistory(SHARED.crowdMap.value.image.data,start,g.px,g.pz,g.prevRankYaw);
+      quietSamples[g.id]=CROWD_SAMPLES;
+      deployed=true;
     }
     data[i]=g.px;data[i+1]=g.pz;data[i+2]=g.x;data[i+3]=g.z;
     data[i+4]=g.prevRankYaw;data[i+5]=g.prevYaw??g.yaw;data[i+6]=g.yaw;
     data[i+7]=u.status==='gone' && !u.routView && !departing(u)?0:g.n/g.cap;
     data[i+8]=Number(g.phase==='contact');data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
+    if (quietSamples[g.id]===CROWD_SAMPLES && !u.routView && g.phase!=='contact' &&
+        g.x===g.px && g.z===g.pz && g.rankYaw===g.prevRankYaw) data[i+8]=-1;
     data[i+11]=0;
     if (g.routOrigin && u.routView) {
       data[i]=g.routOrigin.x; data[i+1]=g.routOrigin.z;
@@ -954,6 +1050,7 @@ function updateCohortMap(a, rate) {
     }
   }
   tex.needsUpdate=true;uploadedSim=SIM;uploadedTick=SIM.t;uploadedSeek=seekVersion;
+  if (deployed) SHARED.crowdMap.value.needsUpdate=true;
 }
 // 煙は直近に発生したものだけを記録する。樹木や人形のメッシュは再利用する。
 function captureReplayPoint() {
