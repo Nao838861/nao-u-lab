@@ -1,5 +1,4 @@
 // 解説カードに添える地図（SVG）。座標は経緯度で書き、正距円筒で投影する。
-import { JAPAN_COAST } from './coast.js';
 
 function proj(b, w, h) {
   const k = Math.cos(((b.s + b.n) / 2) * Math.PI / 180);
@@ -10,11 +9,11 @@ function proj(b, w, h) {
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const path = (P, pts) => pts.map((p, i) => (i ? 'L' : 'M') + P(p).map((v) => v.toFixed(1)).join(' ')).join('');
 
-function frame(w, h, body, note) {
-  return `<svg class="cardmap" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+function frame(w, h, body, note, description) {
+  return `<svg class="cardmap" ${description ? `role="img" aria-label="${esc(description)}"` : ''} viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
   <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
   ${body}
-  <g transform="translate(${w - 34},26)"><path d="M0 -14L5 2L0 -2L-5 2z" fill="#3a3024"/><text y="14" text-anchor="middle" font-size="10" fill="#3a3024">北</text></g>
+  <g transform="translate(${description ? 17 : w - 34},26)"><path d="M0 -14L5 2L0 -2L-5 2z" fill="#3a3024"/><text y="14" text-anchor="middle" font-size="10" fill="#3a3024">北</text></g>
   ${note ? `<text x="8" y="${h - 7}" font-size="10" fill="#423a2d" paint-order="stroke" stroke="#f6f1e6" stroke-width="3" stroke-linejoin="round">${esc(note)}</text>` : ''}
 </svg>`;
 }
@@ -37,23 +36,25 @@ function label(P, ll, text, o = {}) {
   return `<text x="${x}" y="${y}" font-size="${o.size || 11}" text-anchor="${o.anchor || 'middle'}" fill="${o.color || '#3a3024'}" font-style="${o.italic ? 'italic' : 'normal'}" font-weight="${o.bold ? 700 : 400}" paint-order="stroke" stroke="rgba(246,241,230,.85)" stroke-width="3">${esc(text)}</text>`;
 }
 
-const BIWA = [[136.08, 35.56], [136.17, 35.50], [136.25, 35.42], [136.27, 35.33], [136.22, 35.22], [136.12, 35.15], [136.00, 35.10], [135.93, 35.05], [135.88, 35.00], [135.86, 35.03], [135.92, 35.12], [135.98, 35.23], [136.02, 35.33], [136.00, 35.43], [136.03, 35.52]];
-const water = (P, poly) => `<path d="${path(P, poly)}z" fill="#9db4bf" stroke="#7a95a2" stroke-width="1"/>`;
 const SEKI = [136.466, 35.364];
 const mapBounds = {
   intro: { w: 136.42, e: 136.66, s: 35.315, n: 35.41 },
-  hidetada: { w: 135.9, e: 140.1, s: 34.55, n: 36.75 },
-  otsu: { w: 135.40, e: 136.62, s: 34.56, n: 35.62 },
 };
 const mapTitles = {
   intro: '大垣から関ヶ原へ',
   fuwa: '関ヶ原で交わる三つの街道',
-  hidetada: '江戸から西へ向かった二つの軍',
-  otsu: '琵琶湖を挟む大津と関ヶ原',
+  hidetada: '海沿いを進む家康、信濃を回る秀忠',
+  otsu: '大津城から関ヶ原へ続く湖東の街道',
 };
-function land(P) {
-  const outline = JAPAN_COAST.map((ring) => path(P, ring) + 'Z').join('');
-  return `<path d="${outline}" fill="#ded8b9" stroke="#818969" stroke-width=".8" stroke-linejoin="round"/>`;
+// 地形画像の四隅に地図枠を合わせ、経路や城の位置も同じ投影で重ねる。
+function reliefView(key) {
+  const b = window.CARD_RELIEF[key], w = 460;
+  const h = w * (b.n - b.s) / ((b.e - b.w) * Math.cos((b.n + b.s) * Math.PI / 360));
+  return { w, h, P: proj(b, w, h) };
+}
+function casedRoute(P, pts, color, opts = {}) {
+  return route(P, pts, '#fff8df', { w: (opts.w || 3) + 2, op: .85 })
+    + route(P, pts, color, opts);
 }
 function relief(P, area) {
   const { w, e, s, n, url } = window.CARD_RELIEF[area];
@@ -82,9 +83,14 @@ function regionalMap() {
 export function cardMaps(key) {
   const region = key === 'intro'
     ? `<figure class="region"><figcaption>近江と濃尾平野をつなぐ関ヶ原</figcaption>${regionalMap()}</figure>` : '';
-  const source = key === 'intro' || key === 'fuwa'
-    ? '<small class="relief-credit">緑は山地、淡い黄は平地。地形は<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院の標高タイル</a>を加工</small>' : '';
-  return `${region}<figure class="detail"><figcaption>${mapTitles[key]}</figcaption>${MAPS[key]()}${source}</figure>`;
+  const notes = {
+    hidetada: '実線は東海道と上田までの進路、破線は上田合戦後に秀忠が木曽路へ向かった道筋。経路は概略。',
+    otsu: '茶線は京と美濃を結ぶ街道の概略。青い二重丸は立花宗茂ら西軍が包囲した城。',
+  };
+  const note = notes[key] ? `<small class="route-note">${notes[key]}</small>` : '';
+  const lakes = notes[key] ? '。湖岸は<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener">国土数値情報（2005年）</a>を加工' : '';
+  const source = `<small class="relief-credit">緑は山地、淡い黄は平地。地形は<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院の標高タイル</a>を加工${lakes}</small>`;
+  return `${region}<figure class="detail"><figcaption>${mapTitles[key]}</figcaption>${MAPS[key]()}${note}${source}</figure>`;
 }
 
 export const MAPS = {
@@ -111,45 +117,74 @@ export const MAPS = {
     body += mtn(P, [136.4884, 35.3654], '桃配山（家康）', { dy: 14 });
     return frame(w, h, body, '色線は三つの街道の概略');
   },
-  // 来ない3万8千（家康と秀忠の進路）
+  // 宇都宮から小諸へ向かった秀忠と、江戸から東海道を進んだ家康。
   hidetada() {
-    const w = 420, h = 250;
-    const P = proj(mapBounds.hidetada, w, h);
-    let body = `<rect width="${w}" height="${h}" fill="#e1edf0"/>` + land(P) + water(P, BIWA);
-    const tokaido = [[139.76, 35.68], [139.15, 35.25], [138.38, 34.97], [137.73, 34.71], [137.16, 34.95], [136.90, 35.15], [136.76, 35.42], [136.575, 35.39], SEKI];
-    const nakasendo = [[139.76, 35.68], [139.00, 36.32], [138.60, 36.33], [138.25, 36.40], [138.08, 36.08], [137.72, 35.85], [137.50, 35.49], [137.20, 35.40], [136.76, 35.42]];
-    body += route(P, tokaido, '#c4891c', { w: 4, arrow: true });
-    body += route(P, nakasendo.slice(0, 4), '#b0331f', { w: 4, arrow: true });
-    body += route(P, nakasendo.slice(3, 7), '#b0331f', { w: 3, dash: '6 5', op: 0.85 });
-    body += route(P, nakasendo.slice(6), '#b0331f', { w: 2, dash: '2 6', op: 0.6 });
-    body += label(P, [138.45, 35.03], '家康 約3万（東海道）', { color: '#8a5a10', bold: true });
-    body += label(P, [138.85, 36.62], '秀忠 約3万8千（中山道）', { color: '#b0331f', bold: true, anchor: 'start' });
-    body += label(P, [137.55, 35.95], '合戦の日はまだ木曽路の途中', { color: '#b0331f', size: 10, anchor: 'start' });
-    body += dot(P, [139.76, 35.68], '江戸', { bold: true });
-    body += dot(P, [139.80, 36.31], '小山（会津攻めから反転）', { anchor: 'end', dx: -7, size: 10 });
-    body += dot(P, [138.25, 36.40], '上田城：真田昌幸が足止め', { fill: '#b0331f', dx: -8, anchor: 'end', bold: true, size: 11 });
-    body += dot(P, [136.61, 35.36], '大垣（西軍）', { fill: '#2f55b4', dy: 15, dx: 2, size: 10 });
-    body += dot(P, SEKI, '関ヶ原', { fill: '#8a2a1a', bold: true, anchor: 'middle', dx: 0, dy: -9, size: 13, r: 5 });
-    return frame(w, h, body, '経路は概略。破線は秀忠が西へ向かう道筋');
+    const { P, w, h } = reliefView('hidetada');
+    const edo = [139.75,35.68], utsunomiya = [139.88,36.56], ueda = [138.25,36.40];
+    const komoro = [138.42,36.33], akasaka = [136.57,35.39];
+    const coastRoad = [edo,[139.73,35.54],[139.62,35.47],[139.53,35.40],[139.48,35.34],
+      [139.30,35.33],[139.16,35.25],[139.02,35.20],[138.92,35.12],[138.86,35.13],
+      [138.68,35.16],[138.63,35.12],[138.49,35.04],[138.38,34.98],[138.27,34.87],
+      [138.18,34.87],[138.13,34.83],[138.02,34.78],[137.85,34.71],[137.73,34.71],
+      [137.57,34.69],[137.49,34.70],[137.39,34.77],[137.32,34.84],[137.17,34.96],
+      [137.08,35.00],[136.91,35.12],[136.84,35.21],[136.78,35.30],[136.76,35.41],
+      [136.68,35.40],akasaka,[136.53,35.37],SEKI];
+    const inland = [utsunomiya,[139.74,36.48],[139.53,36.31],[139.46,36.32],
+      [139.33,36.29],[139.16,36.31],[139.01,36.32],[138.90,36.33],[138.80,36.32],
+      [138.70,36.34],[138.64,36.36],[138.58,36.34],komoro,[138.33,36.36],ueda];
+    const kiso = [komoro,[138.48,36.27],[138.46,36.18],[138.36,36.17],[138.27,36.15],
+      [138.20,36.15],[138.14,36.10],[138.09,36.07],[138.02,36.12],[137.95,36.11],
+      [137.90,36.08],[137.82,36.00],[137.78,35.97],[137.76,35.94],[137.70,35.88],
+      [137.69,35.84],[137.63,35.79],[137.58,35.69],[137.61,35.60],[137.59,35.57],
+      [137.57,35.53],[137.53,35.53],[137.50,35.49]];
+    const gold = '#885118', red = '#9a3529';
+    let body = relief(P, 'hidetada');
+    body += casedRoute(P, coastRoad, gold, { w: 2.8 });
+    body += casedRoute(P, inland, red, { w: 2.8 });
+    body += casedRoute(P, kiso, red, { w: 2.4, dash: '4 4' });
+    body += label(P, [138.1,35.52], '赤石山脈', { color: '#40583f', size: 11 });
+    body += label(P, [136.05,35.44], '琵琶湖', { color: '#315b69', size: 10 });
+    body += label(P, [138.76,34.76], '駿河湾', { color: '#315b69', size: 11 });
+    body += label(P, [137.65,34.51], '家康 約3万・東海道', { color: gold, bold: true, size: 13 });
+    body += label(P, [138.65,36.62], '秀忠 約3万8千', { color: red, bold: true, size: 13 });
+    body += label(P, [137.43,35.87], '木曽路', { color: red, size: 11 });
+    body += dot(P, edo, '江戸', { bold: true, dy: 15, dx: 1 });
+    body += dot(P, utsunomiya, '宇都宮', { anchor: 'end', dx: -8, dy: -5, size: 11 });
+    body += dot(P, komoro, '小諸', { dx: 8, dy: 15, size: 10, r: 2.8 });
+    body += dot(P, ueda, '上田城', { fill: red, dx: -7, dy: 2, anchor: 'end', bold: true, size: 13 });
+    body += dot(P, akasaka, '赤坂', { dx: 8, dy: 14, size: 10, r: 2.8 });
+    body += dot(P, SEKI, '関ヶ原', { fill: '#842d24', bold: true, anchor: 'middle', dx: 0, dy: -10, size: 15 });
+    return frame(w, h, body, '',
+      '家康は江戸から東海道を西へ進み関ヶ原に到着。秀忠は宇都宮から小諸・上田へ向かい、木曽路を西へ進んだが決戦に間に合わなかった。');
   },
-  // もう一つの戦場、大津城
+  // 大津城の籠城と、湖東の平地を北東へたどる京・美濃間の街道。
   otsu() {
-    const w = 420, h = 260;
-    const P = proj(mapBounds.otsu, w, h);
-    let body = `<rect width="${w}" height="${h}" fill="#e1edf0"/>` + land(P) + water(P, BIWA);
-    const naka = [[135.76, 35.01], [135.86, 35.0], [135.96, 35.02], [136.0, 35.1], [136.2, 35.17], [136.27, 35.29], [136.33, 35.33], [136.42, 35.36], SEKI];
-    body += route(P, naka, '#b0331f', { w: 3, op: 0.75 });
-    body += label(P, [136.16, 35.09], '中山道 約60km', { color: '#b0331f', size: 10, anchor: 'start' });
-    body += route(P, [[135.62, 35.16], [135.83, 35.03]], '#2f55b4', { w: 4, arrow: true });
-    body += label(P, [135.55, 35.21], '立花宗茂ら 西軍1万5千', { color: '#2f55b4', bold: true, anchor: 'start', size: 11 });
-    body += dot(P, [135.86, 35.0], '大津城（京極高次）', { fill: '#c4511c', bold: true, dy: 15, dx: 6 });
-    body += dot(P, [135.76, 35.01], '京', { anchor: 'end', dx: -7 });
-    body += dot(P, [135.52, 34.69], '大坂城（毛利輝元）', { size: 11 });
-    body += dot(P, [136.27, 35.28], '佐和山城（三成の居城）', { size: 10, dx: 8 });
-    body += dot(P, SEKI, '関ヶ原', { fill: '#8a2a1a', bold: true, size: 13, r: 5 });
-    body += label(P, [136.10, 35.37], '琵琶湖', { color: '#4a6a7a', size: 11 });
-    body += label(P, [136.02, 34.82], '15日に開城。この兵は関ヶ原に間に合わなかった', { color: '#3a3024', size: 10 });
-    return frame(w, h, body, '城と街道の位置関係を示す略図');
+    const { P, w, h } = reliefView('otsu');
+    const otsu = [135.864,35.012], kyoto = [135.773,35.01], kusatsu = [135.96,35.017];
+    const road = [kyoto,[135.79,35.005],[135.81,34.991],[135.823,34.99],
+      [135.848,34.992],[135.858,35.003],otsu,[135.88,35.001],[135.897,34.978],
+      [135.906,34.974],[135.925,34.987],kusatsu,[135.995,35.049],[136.023,35.069],
+      [136.073,35.12],[136.116,35.146],[136.161,35.175],[136.199,35.21],
+      [136.237,35.24],[136.27,35.28],[136.29,35.305],[136.318,35.319],
+      [136.35,35.325],[136.369,35.343],[136.40,35.345],[136.436,35.355],SEKI];
+    let body = relief(P, 'otsu');
+    body += casedRoute(P, road, '#795837', { w: 2.3 });
+    body += label(P, [136.10,35.37], '琵琶湖', { color: '#305564', bold: true, size: 15 });
+    body += label(P, [135.88,35.25], '比良山地', { color: '#41593e', size: 11 });
+    body += label(P, [136.43,35.10], '鈴鹿山脈', { color: '#41593e', size: 12 });
+    body += label(P, [136.14,35.09], '中山道', { color: '#654426', size: 10 });
+    body += dot(P, kyoto, '京', { dx: -6, anchor: 'end', dy: 5, size: 11, r: 3 });
+    body += dot(P, kusatsu, '草津', { dx: 6, dy: 12, size: 10, r: 2.8 });
+    body += dot(P, [136.271,35.279], '佐和山城', { dx: 8, dy: 9, size: 11, r: 3 });
+    body += dot(P, SEKI, '関ヶ原', { fill: '#842d24', bold: true, dx: 8, size: 15, r: 4.5 });
+    // 包囲の場所を示す。街道を西軍の実際の進軍線と混同させない。
+    const [cx, cy] = P(otsu);
+    body += `<circle cx="${cx}" cy="${cy}" r="7.5" fill="none" stroke="#fff8df" stroke-width="4"/>
+      <circle cx="${cx}" cy="${cy}" r="7.5" fill="none" stroke="#364f83" stroke-width="2.4"/>`;
+    body += dot(P, otsu, '大津城', { fill: '#364f83', color: '#253f76', bold: true, dx: -7, dy: 22, anchor: 'end', size: 15, r: 3 });
+    body += label(P, [135.84,34.91], '9月15日 開城', { color: '#253f76', size: 11 });
+    return frame(w, h, body, '',
+      '大津城は琵琶湖の南端にあり、関ヶ原は湖の北東。京極高次が大津城に籠城し、立花宗茂ら西軍は関ヶ原に間に合わなかった。');
   },
   // 前夜の移動（大垣から関ヶ原へ）
   intro() {

@@ -143,6 +143,7 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 #card .withmap:has(.region) { grid-template-areas: "region detail" "copy detail"; }
 #card .relief-credit { display: block; margin-top: 2px; color: #594e40; font-size: 11px; }
 #card .relief-credit a { color: inherit; }
+#card .route-note { display: block; margin: 4px 0 2px; color: #493e30; font: 12px/1.5 system-ui, sans-serif; }
 #card .region { grid-area: region; }
 #card .detail { grid-area: detail; }
 #card .map-copy { grid-area: copy; }

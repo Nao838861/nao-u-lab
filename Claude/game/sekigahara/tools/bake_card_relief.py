@@ -1,11 +1,18 @@
-"""解説図用の段彩陰影図を作る。国土地理院 DEM10B、琵琶湖の湖岸は Natural Earth 1:10m。"""
+"""解説図用の段彩陰影図を作る。依存は numpy、Pillow、scipy、pyshp。
+
+地形は国土地理院 DEM10B。湖岸は冒頭の地域図が Natural Earth 1:10m、
+秀忠・大津の図が国土数値情報「湖沼データ」（平成17年）。
+"""
 import base64
 import io
 import json
+import zipfile
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 import numpy as np
+import shapefile
 from PIL import Image, ImageDraw
 from scipy.ndimage import map_coordinates
 
@@ -36,8 +43,16 @@ def render(name, bounds, width, zoom):
     mosaic = np.empty(((ty1-ty0+1)*256, (tx1-tx0+1)*256))
     for ty in range(ty0, ty1 + 1):
         for tx in range(tx0, tx1 + 1):
-            data = cached(f'{zoom}_{tx}_{ty}.png',
-                          f'https://cyberjapandata.gsi.go.jp/xyz/dem_png/{zoom}/{tx}/{ty}.png')
+            try:
+                data = cached(f'{zoom}_{tx}_{ty}.png',
+                              f'https://cyberjapandata.gsi.go.jp/xyz/dem_png/{zoom}/{tx}/{ty}.png')
+            except HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                # 広域図の海上には標高タイル自体がない。
+                row, col = (ty - ty0) * 256, (tx - tx0) * 256
+                mosaic[row:row+256, col:col+256] = np.nan
+                continue
             rgb = np.array(Image.open(io.BytesIO(data)).convert('RGB'), dtype=np.int32)
             code = rgb[:, :, 0] * 65536 + rgb[:, :, 1] * 256 + rgb[:, :, 2]
             dem = np.where(code >= 2**23, code - 2**24, code) * 0.01
@@ -67,6 +82,21 @@ def render(name, bounds, width, zoom):
             pixels = [((a-west)/(east-west)*width, (north-b)/(north-south)*height) for a, b in ring]
             ImageDraw.Draw(mask).polygon(pixels, fill=0 if i else 255)
         image.paste(WATER, (0, 0, width, height), mask)
+    if name in ('otsu', 'hidetada'):
+        archive = cached('W09-05_GML.zip',
+            'https://nlftp.mlit.go.jp/ksj/gml/data/W09/W09-05/W09-05_GML.zip')
+        mask = Image.new('L', image.size, 0)
+        draw = ImageDraw.Draw(mask)
+        with zipfile.ZipFile(io.BytesIO(archive)) as files:
+            with shapefile.Reader(shp=io.BytesIO(files.read('W09-05-g_Lake.shp'))) as lakes:
+                for lake in lakes.iterShapes(bbox=(west, south, east, north)):
+                    geom = lake.__geo_interface__
+                    polys = geom['coordinates'] if geom['type'] == 'MultiPolygon' else [geom['coordinates']]
+                    for poly in polys:
+                        for i, ring in enumerate(poly):
+                            pixels = [((x-west)*width/(east-west), (north-y)*height/(north-south)) for x, y in ring]
+                            draw.polygon(pixels, fill=0 if i else 255)
+        image.paste(WATER, (0, 0, width, height), mask)
     buf = io.BytesIO()
     image.save(buf, format='WEBP', quality=87, method=6)
     return dict(w=west, s=south, e=east, n=north,
@@ -76,5 +106,7 @@ def render(name, bounds, width, zoom):
 if __name__ == '__main__':
     CACHE.mkdir(parents=True, exist_ok=True)
     maps = dict(region=render('region', (135.72, 34.84, 137.20, 35.69), 940, 10),
-                local=render('local', (136.39, 35.27, 136.69, 35.44), 1400, 12))
+                local=render('local', (136.39, 35.27, 136.69, 35.44), 1400, 12),
+                hidetada=render('hidetada', (135.52, 34.43, 140.35, 36.80), 1400, 9),
+                otsu=render('otsu', (135.53, 34.88, 136.95, 35.60), 1280, 10))
     (ROOT / 'data' / 'card_relief.js').write_text('window.CARD_RELIEF=' + json.dumps(maps) + ';\n', encoding='utf8')
