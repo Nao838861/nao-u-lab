@@ -82,7 +82,23 @@ try {
     Math.hypot(downhill.k.x - slope.k.x, downhill.k.y - slope.k.y) > 10,
     JSON.stringify({ slope, downhill }));
   await snapshot('matsuo-descent');
-  console.log(JSON.stringify({ order, reverse, first, downhill }));
+  await page.select('#speed', '60');
+  await page.waitForFunction(() => {
+    const s = window.__sim(), label = document.querySelector('.lbl[data-unit="otani"]');
+    return s.fired.has('rule:otani_meet') && !s.fired.has('otani_push') &&
+      label.getBoundingClientRect().width > 0 && 100000 - Number(label.style.zIndex) < 550;
+  }, { timeout: 60000 });
+  await snapshot('otani-meets-vanguard');
+  await waitLine('とうに読んでおったわ');
+  await page.waitForFunction(() => {
+    const s = window.__sim(), { otani, kobayakawa } = s.byId;
+    const engaged = otani.cohorts.some(g => g.n && g.phase === 'contact' &&
+      s.cohorts[g.contactWith]?.company.unit === kobayakawa);
+    const label = document.querySelector('.lbl[data-unit="otani"]');
+    return engaged && label.getBoundingClientRect().width > 0 && 100000 - Number(label.style.zIndex) < 300;
+  }, { timeout: 20000 });
+  await snapshot('otani-counter');
+  console.log(JSON.stringify({ order, reverse, first, downhill, counter: await shot() }));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

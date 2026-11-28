@@ -5381,6 +5381,23 @@ function focusGround(cx, cz, d, frameY, dur) {
 function frameEngagement(units) {
   focusUnits(units, 600, 0.54, 1.8, true);
 }
+function frameOtaniFront() {
+  const { otani, kobayakawa } = SIM.byId;
+  const advance = new THREE.Vector2(kobayakawa.x - otani.x, kobayakawa.z - otani.z).normalize();
+  // 吉継の側面から先手越しに松尾山側を見る。両隊の後列は画角に合わせない。
+  const eye = new THREE.Vector3(-0.75 * advance.y - 0.65 * advance.x, 0.51,
+    0.75 * advance.x - 0.65 * advance.y).normalize();
+  const frame = fieldFrame(eye);
+  for (const [unit, opponent] of [[otani, kobayakawa], [kobayakawa, otani]]) {
+    const live = unit.cohorts.filter(g => g.n && g.role !== 'nimotsu');
+    const engaged = live.filter(g => g.phase === 'contact' && SIM.cohorts[g.contactWith]?.company.unit === opponent);
+    const distance = g => Math.hypot(g.x - opponent.x, g.z - opponent.z);
+    const front = engaged.length ? engaged : live.sort((a, b) => distance(a) - distance(b)).slice(0, 4);
+    for (const g of front.length ? front : [unit]) frame.add(g.x, g.z, 3);
+  }
+  const { target, position } = frame.fit(170, 0.57, 14);
+  flyCam(position, target, 1.8);
+}
 // 隊の後方にカメラを置き、その隊越しに行き先を見る。視点も注視点もその場所の地形に合わせる。
 function lookOverUnit(unit, toward, setback, eyeHeight, lookAhead) {
   const dir = new THREE.Vector2(toward.x - unit.x, toward.z - unit.z).normalize();
@@ -5464,6 +5481,7 @@ function focusEvent(info, e) {
     const target = position.clone().addScaledVector(sight, 600);
     flyCam(position, target, 2.8);
   } else if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
+  else if (e.id === 'otani_push') frameOtaniFront();
   else if (info.shot === 'clash' || e.id === 'ukita_flee') frameEngagement(info.focus);
   else if (info.focus) focusUnits(info.focus);
 }
@@ -5488,7 +5506,7 @@ function updateDescentShot() {
     flyCam(position, target, duration, { bend, subject: new THREE.Vector3(ranks.x, ground + 20, ranks.z) });
   } else if (cameraScene?.shot === 'descent' && SIM.fired.has('rule:otani_meet')) {
     cameraScene.shot = 'clash';
-    frameEngagement(['otani', 'kobayakawa']);
+    frameOtaniFront();
   }
 }
 
