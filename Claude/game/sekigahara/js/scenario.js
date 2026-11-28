@@ -6,8 +6,8 @@ const H = (h, m = 0) => h * 3600 + m * 60;
 // 部隊ごとの能力（q=戦闘力倍率, fort=陣地の守りの堅さ, morale=初期士気, msens=損害に対する士気の脆さ, retreat=敗走先）
 export const PARAMS = {
   ishida: { fixedHQ: true, q: 1.25, fort: 2.2, homeR: 400, msens: 0.7, retreat: [136.4579, 35.3740] },
-  sakon: { q: 1.4, fort: 1.8, msens: 0.6, retreat: [136.4470, 35.3890] },
-  gamo: { q: 1.2, fort: 2.8, msens: 0.9, noRout: true, retreat: [136.4470, 35.3890] },
+  sakon: { q: 1.4, fort: 1.8, holdRadius: 40, msens: 0.6, retreat: [136.4588, 35.3705] },
+  gamo: { q: 1.2, fort: 2.8, holdRadius: 35, msens: 0.9, noRout: true, retreat: [136.4588, 35.3705] },
   shimazu: { q: 2.2, fort: 1.8, morale: 0.95, msens: 0.5, noRout: true },
   toyohisa: { q: 2.0, fort: 1.8, morale: 0.95, msens: 0.5, noRout: true },
   konishi: { q: 0.8, fort: 1.9, homeR: 400, morale: 0.82, msens: 1.1, retreat: [136.4400, 35.3850] },
@@ -53,11 +53,11 @@ export const EVENTS = {
   fukushima_clash: { title: '福島正則 vs 宇喜多秀家', tag: '通説', focus: ['fukushima', 'ukita'], slow: true,
     body: '先を越された福島隊が、宇喜多隊へ猛然と襲いかかる。宇喜多の先鋒・明石全登も一歩も引かず、福島隊の旗は何度も押し戻された。' },
   ishida_attack: { title: '石田隊へ殺到する東軍', tag: '通説', focus: ['ishida', 'kuroda', 'hosokawa'], slow: true,
-    body: '黒田・細川・加藤・田中らが、三成の笹尾山へ殺到する。三成を憎む豊臣恩顧の大名たちだ。前衛の島左近・蒲生郷舎が柵を盾に迎え撃つ。' },
+    body: '黒田・細川らの部隊が笹尾山に迫る。三成の本陣は高みにあり、その麓を家臣が守る。ここでは伝承に従い、島左近が柵の前で敵を迎え、その後ろの柵内に蒲生郷舎を置いた。' },
   otani_front: { title: '藤堂・京極 vs 大谷隊', tag: '通説', focus: ['todo', 'kyogoku', 'otani2'],
     body: '藤堂高虎・京極高知が大谷隊に攻めかかる。南西の松尾山では、小早川の1万5千がまだ動かない。' },
   gamo_merge: { title: '蒲生郷舎、石田本隊へ退く', tag: '戦況', focus: ['gamo', 'ishida'], slow: true,
-    body: '猛攻を受け続けた蒲生郷舎の前衛は、兵の多くを失い、笹尾山の三成本隊へ退いた。' },
+    body: '麓で戦ってきた蒲生隊は、独立して持ち場を守れる兵が少なくなった。この再現では残兵を石田本隊に合流させる。郷舎本人がその後どこで戦ったかは詳しく伝わらない。' },
   ishida_fence: { title: '笹尾山の二重の柵', tag: '通説', focus: ['ishida', 'sakon', 'kuroda'], slow: true,
     body: '笹尾山の斜面には竹の柵が二重に結われ、その内側から鉄砲が火を噴く。石田隊約6千に対し、攻め手は2万近い。頼みは柵と高所だ。' },
   sakon_voice: { title: '鬼左近の「かかれ」', tag: '逸話', focus: ['sakon'],
@@ -83,7 +83,7 @@ export const EVENTS = {
   epi_execution: { title: 'その後④：六条河原', tag: '史実', focus: ['ishida'], slow: true,
     body: '10月1日、三成は小西行長・安国寺恵瓊とともに京の六条河原で斬られた。41歳。居城の佐和山城は、すでに小早川らに落とされていた。' },
   sakon: { title: '島左近、撃たれる', tag: '通説', focus: ['sakon', 'kuroda'], slow: true,
-    body: '黒田隊は鉄砲隊を側面の丘に回し、島左近を横から撃たせた。左近は深手を負い、柵の内へ運ばれた。' },
+    body: '笹尾山の麓で黒田の鉄砲衆が島隊を押し返した。左近自身も撃たれ、柵内へ運ばれたと伝わる。この再現では、島隊の旗も前線を離れて柵の内へ下がる。' },
   taiho: { title: '石田隊の大筒', tag: '通説', focus: ['ishida'],
     body: '石田隊が大筒（大砲）を撃ち放つ。笹尾山の前は硝煙に包まれた。' },
   noroshi: { title: '狼煙、上がる', tag: '通説', focus: ['ishida', 'kobayakawa', 'mori'], cam: 'overview', slow: true,
@@ -175,7 +175,7 @@ export function routText(S, e) {
   const u = S.byId[e.unit];
   const by = (e.by || []).slice(0, 4).join('・');
   const cause = e.why === 'loss' ? '兵の多くを失い' : e.why === 'collapse' ? '味方の総崩れに巻き込まれ' : '士気が持たずに';
-  const dir = u.origSide === 'W' ? (u.retreat ? '後方の山へ' : '西へ') : '東へ';
+  const dir = ['sakon', 'gamo'].includes(u.id) ? '笹尾山の麓の陣へ' : u.origSide === 'W' ? (u.retreat ? '後方の山へ' : '西へ') : '東へ';
   return { title: `${u.name}隊、崩れる`, tag: '戦況', focus: [u.id], slow: true, pause: true,
     body: `${by ? by + 'の攻撃を受けて、' : ''}${u.name}隊が${cause}崩れた。残る約${Math.round(u.n).toLocaleString()}人が${dir}退いていく（死傷 約${Math.round(u.killed).toLocaleString()}人）。` };
 }
@@ -232,8 +232,12 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   when('sakon_last', (S) => S.fired.has('mitsunari_flee') && S.t >= (S.flags.sakonLastAt ||= S.t + 150), (S) => S.emit('sakon_last'));
   when('breakout_ieyasu', (S) => U(S, 'shimazu').order.type === 'path' && Math.hypot(U(S, 'shimazu').x - U(S, 'ieyasu').x, U(S, 'shimazu').z - U(S, 'ieyasu').z) < 520, (S) => S.emit('breakout_ieyasu'));
   when('sakon', (S) => S.t >= H(9, 50) && U(S, 'sakon').fighting && !isBroken(U(S, 'sakon')), (S) => {
-    const u = U(S, 'sakon'); u.morale -= 0.35; u.q *= 0.6; S.emit('sakon');
+    const u = U(S, 'sakon');
+    setOrder(S, u.id, { type: 'path', pts: [S.xz(136.4597, 35.3701)], i: 0, speed: u.speed });
+    u.morale -= 0.12; u.q *= 0.6; S.emit('sakon');
   });
+  when('sakon_inside', (S) => !isBroken(U(S, 'sakon')) && U(S, 'sakon').order.done,
+    (S) => setOrder(S, 'sakon', { type: 'hold' }));
   at(H(10, 12), 'taiho', (S) => { S.flags.cannon = S.t; S.emit('taiho'); });
   at(H(10, 40), 'noroshi', (S) => {
     S.flags.noroshi = S.t;
@@ -474,10 +478,14 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   when('end_w', (S) => S.result && S.result.winner === 'W' && S.t >= S.result.t + 2400, (S) => { S.over = true; });
   when('draw', (S) => !S.result && S.t >= H(17, 0) - 4, (S) => { S.result = { winner: 'D', t: S.t }; S.emit('draw'); S.over = true; });
 
-  // 蒲生郷舎は石田隊の前衛として最後まで踏みとどまり、本隊とともに崩れる
+  // 蒲生のその後は不詳。前備の残兵が本陣の麓まで下がったら石田隊に数え入れる。
   when('gamo_merge', (S) => !isBroken(U(S, 'gamo')) && !isBroken(U(S, 'ishida')) && U(S, 'gamo').n < 0.4 * U(S, 'gamo').n0, (S) => {
-    const g = U(S, 'gamo'), i = U(S, 'ishida');
+    const g = U(S, 'gamo');
+    setOrder(S, 'gamo', { type: 'path', pts: [S.xz(136.4593, 35.3709)], i: 0, speed: g.speed });
     S.emit('gamo_merge', { n: Math.round(g.n) });
+  });
+  when('gamo_joined', (S) => !isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')) && U(S, 'gamo').order.done, (S) => {
+    const g = U(S, 'gamo'), i = U(S, 'ishida');
     i.n += g.n; i.morale = Math.min(i.morale0, i.morale + 0.05); g.n = 0; g.status = 'gone';
   });
   when('gamo_fall', (S) => isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')), (S) => { U(S, 'gamo').noRout = false; rout(S, U(S, 'gamo'), 'collapse'); });

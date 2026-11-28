@@ -27,7 +27,7 @@ export function createSim(units, xz, params, bounds) {
       id: d.id, def: d, name: d.name, side: d.side, origSide: d.side,
       n: d.n, n0: d.n, killed: 0, morale: p.morale ?? 0.9, morale0: p.morale ?? 0.9, msens: p.msens ?? 1.6,
       q: p.q ?? 1, fort: p.fort ?? 1, x, z, hx: x, hz: z, face: d.face, homeFace: d.face,
-      fixedHQ: !!p.fixedHQ,
+      fixedHQ: !!p.fixedHQ, holdRadius: p.holdRadius,
       r: Math.min(190, Math.max(25, Math.sqrt(d.n) * 1.4)),
       order: { type: d.idle ? 'idle' : 'hold' }, status: d.hidden ? 'gone' : 'hold', hidden: !!d.hidden, contacts: [],
       moving: 0, fighting: 0, fire: 0, retreat: p.retreat ? xz(...p.retreat) : null, speed: p.speed ?? 0.9, noRout: !!p.noRout, homeR: p.homeR ?? 150,
@@ -219,6 +219,11 @@ export function stepSim(S, brain) {
   }
   // 向き
   for (const u of U) {
+    // 柵の持ち場を守る隊には、敵味方の重なりを解いた後にも移動幅を適用する。
+    if (u.holdRadius != null && u.order.type === 'hold') {
+      const dx = u.x - u.hx, dz = u.z - u.hz, d = Math.hypot(dx, dz);
+      if (d > u.holdRadius) { u.x = u.hx + dx / d * u.holdRadius; u.z = u.hz + dz / d * u.holdRadius; }
+    }
     let want = u.homeFace;
     if (u.contacts.length) {
       const e = u.contacts.reduce((m, c) => (dist(u, c) < dist(u, m) ? c : m));

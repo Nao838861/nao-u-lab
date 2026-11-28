@@ -11,10 +11,10 @@ export const UNITS = [
   // ───────── 西軍 ─────────
   { id: 'ishida', name: '石田三成', portrait: 'ishida-painted.jpg', side: 'W', n: 4000, lon: 136.458746, lat: 35.371796, pos: 'stele', face: 100, color: '#ece6d4', place: '笹尾山',
     note: '西軍の実質的な総指揮者。笹尾山に本陣を置き、前面に柵（竹矢来）を二重に構えた。旗印「大一大万大吉」で知られる。' },
-  { id: 'sakon', name: '島左近', side: 'W', n: 1000, lon: 136.461746, lat: 35.370596, pos: 'parent', face: 100, color: '#ddd5bc', place: '笹尾山前面', parent: 'ishida',
+  { id: 'sakon', name: '島左近', side: 'W', n: 1000, lon: 136.4610, lat: 35.3703, face: 100, color: '#ddd5bc', place: '笹尾山の麓・柵の前', parent: 'ishida',
     note: '「三成に過ぎたるもの」とうたわれた家老。石田隊の前衛として黒田・細川らと戦い、鉄砲で負傷したとされる。' },
-  { id: 'gamo', name: '蒲生郷舎', side: 'W', n: 1000, lon: 136.461546, lat: 35.372596, pos: 'parent', face: 95, color: '#d4ccb2', place: '笹尾山前面', parent: 'ishida',
-    note: '旧蒲生家臣で、のち石田家に仕えた。島左近とともに石田隊の前衛を担った。' },
+  { id: 'gamo', name: '蒲生郷舎', side: 'W', n: 1000, lon: 136.4599, lat: 35.3706, face: 95, color: '#d4ccb2', place: '笹尾山の麓・柵の内', parent: 'ishida',
+    note: '石田三成の家臣。この再現では、島左近を柵の前、蒲生郷舎をその内側に置く布陣の伝承に従った。' },
   { id: 'shimazu', name: '島津義弘', side: 'W', n: 900, lon: 136.459197, lat: 35.367067, pos: 'stele', face: 95, color: '#222222', place: '小池村',
     note: '兵は約1,500（諸説あり）と少数。三成の使者の出陣要請に応じず、陣に近づく者は敵味方を問わず寄せつけなかったと伝わる。最後は敵の正面を突破して戦場を離脱する「島津の退き口」。' },
   { id: 'toyohisa', name: '島津豊久', side: 'W', n: 600, lon: 136.461197, lat: 35.366167, pos: 'parent', face: 95, color: '#333333', place: '小池村（前備）', parent: 'shimazu',
