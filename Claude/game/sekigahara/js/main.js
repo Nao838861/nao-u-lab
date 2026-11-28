@@ -873,6 +873,7 @@ function spawnCorpses() {
 }
 function seek(t) {
   cameraScene = null;
+  trackingRetreat = false;
   fly = null;
   pendingCards.length = 0;
   closeCard();
@@ -945,7 +946,7 @@ function queueTalk(info, e) {
   if (!lines?.length) return 0;
   const unitOf = (who) => (CARD_FACES[who] ? PERSON_UNIT[who] ?? who : null);
   const named = lines.map(([who]) => unitOf(who));
-  const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
+  const fallback = e.speakerUnit ?? (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   let t = 900;
   const items = lines.map(([who, say], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
@@ -990,7 +991,8 @@ function talkShot(it, its) {
   return [...frontOf(it.unit, partners), ...partners.flatMap((id) => frontOf(id, [it.unit]))];
 }
 // 台詞の演出中（自動カメラが有効な時）は、カメラの手動操作を止める
-const camLocked = () => talks.length > 0 && play.autoCam;
+const followingRetreat = () => play.autoCam && SIM?.fired.has('sutegamari') && !SIM.fired.has('shimazu_escape');
+const camLocked = () => play.autoCam && (talks.length > 0 || followingRetreat());
 function updateTalk() {
   const time = performance.now();
   while (talks.length && time > talks[0].end) {
@@ -1024,7 +1026,7 @@ function updateTalk() {
     if (!it.shown) {
       it.shown = true;
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
-      if (!place && play.autoCam && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
+      if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
         if (!cameraScene.shot) focusUnits(talkShot(it, its), 520, 0.6, 1.4);
         else if (cameraScene.shot === 'order' && it.unit === 'kobayakawa') focusUnits([it.unit], 540, 0.62, 1.1);
       }
@@ -1349,7 +1351,7 @@ function lookOverUnit(unit, toward, setback, eyeHeight, lookAhead) {
   flyCam(new THREE.Vector3(x, heightAt(x, z) + eyeHeight, z), new THREE.Vector3(tx, heightAt(tx, tz) + 45, tz));
 }
 function focusEvent(info, e) {
-  if (movementKeys.size || draggingMap) return;
+  if (movementKeys.size || draggingMap || followingRetreat()) return;
   if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
   } else if (info.shot === 'order') {
@@ -1372,6 +1374,64 @@ function updateDescentShot() {
     cameraScene.shot = 'slope';
     lookOverUnit(k, o, 340, 135, 190);
   }
+}
+
+// 街道を横から見る固定の向きで、義弘の列と追手の先頭を同じ画面に追い続ける。
+const retreatEye = new THREE.Vector3(-0.72, 0.78, 0.45).normalize();
+const retreatRight = new THREE.Vector3(retreatEye.z, 0, -retreatEye.x).normalize();
+const retreatUp = new THREE.Vector3().crossVectors(retreatEye, retreatRight);
+let trackingRetreat = false;
+function updateRetreatCamera(dt, a) {
+  if (!followingRetreat()) { trackingRetreat = false; return; }
+  const main = SIM.byId.shimazu;
+  const pursuers = Object.keys(SIM.flags.chasing).filter(id => SIM.flags.chasing[id])
+    .map(id => SIM.byId[id]).filter(u => !isBroken(u));
+  const distance = u => Math.hypot(u.x - main.x, u.z - main.z);
+  const lead = pursuers.reduce((nearest, u) => !nearest || distance(u) < distance(nearest) ? u : nearest, null);
+  const units = new Set([main]);
+  if (lead) units.add(lead);
+  if (SIM.flags.rearStand && !isBroken(SIM.byId.toyohisa)) units.add(SIM.byId.toyohisa);
+  // 追撃を離れた隊の古い位置は追わず、いま台詞を出す殿軍・武将だけ画角に加える。
+  const talk = talks[0];
+  if (talk) {
+    for (const it of talk.items) {
+      if (it.unit === 'toyohisa' || Object.hasOwn(SIM.flags.chasing, it.unit)) units.add(SIM.byId[it.unit]);
+    }
+  }
+  const speakingGuard = SIM.byId[talk?.event.speakerUnit];
+  if (speakingGuard) units.add(speakingGuard);
+
+  const bounds = new THREE.Box3();
+  const projected = new THREE.Vector3();
+  for (const unit of units) {
+    for (const p of unit.march.points) {
+      const x = THREE.MathUtils.lerp(p.px, p.x, a), z = THREE.MathUtils.lerp(p.pz, p.z, a);
+      tmp.set(x, heightAt(x, z), z);
+      bounds.expandByPoint(projected.set(tmp.dot(retreatRight), tmp.dot(retreatUp), tmp.dot(retreatEye)));
+    }
+  }
+  // 名札と開いたカードの余白も取り、距離が開いたら引き、詰まったら寄る。
+  const center = bounds.getCenter(tmp);
+  const target = retreatRight.clone().multiplyScalar(center.x)
+    .addScaledVector(retreatUp, center.y).addScaledVector(retreatEye, center.z);
+  const size = bounds.getSize(tmp);
+  const top = innerWidth > 900 && !cardEl.hidden ? cardEl.getBoundingClientRect().bottom : 0;
+  const bottom = innerWidth <= 900 && !cardEl.hidden ? cardEl.getBoundingClientRect().top : $('timeline').getBoundingClientRect().top;
+  const usableHeight = Math.max(0.25, (bottom - top) / innerHeight);
+  const left = logEl.getBoundingClientRect().right, right = $('panel').getBoundingClientRect().left;
+  const usableWidth = Math.max(0.15, (right - left) / innerHeight);
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const d = Math.max(360, size.z / 2 + Math.max((size.x / 2 + 35) / usableWidth, (size.y / 2 + 65) / usableHeight) / tan);
+  target.addScaledVector(retreatRight, (innerWidth - left - right) / innerHeight * d * tan);
+  target.addScaledVector(retreatUp, ((top + bottom) / innerHeight - 1) * d * tan);
+  const eye = target.clone().addScaledVector(retreatEye, d);
+  // 高速再生でも先頭がパネルの下へ走り抜けないよう、追従の遅れを余白の範囲に収める。
+  const travel = Math.max(controls.target.distanceTo(target), camera.position.distanceTo(eye), 1);
+  const blend = trackingRetreat ? Math.max(-Math.expm1(-dt * 7), 1 - 30 / travel) : 1;
+  controls.target.lerp(target, blend);
+  camera.position.lerp(eye, blend);
+  trackingRetreat = true;
+  fly = null;
 }
 
 // ───────────────── 時刻による霧と光 ─────────────────
@@ -1503,6 +1563,7 @@ function loop() {
   updateEnvironment(play.gameT);
   moveCamera(dt);
   updateDescentShot();
+  updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);
     const e = fly.k < 0.5 ? 2 * fly.k * fly.k : 1 - Math.pow(-2 * fly.k + 2, 2) / 2;

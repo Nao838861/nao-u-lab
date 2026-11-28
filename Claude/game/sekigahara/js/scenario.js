@@ -413,6 +413,8 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
     S.flags.suteCool = S.t + 60; S.flags.suteCount = (S.flags.suteCount || 0) + 1;
     S.emit('sute:' + d.id, { unit: d.id, n: k });
+    if (S.flags.suteCount === 1) S.emit('sutegamari', { speakerUnit: d.id });
+    if (S.flags.suteCount === 9) S.emit('sute_again', { speakerUnit: d.id });
   } });
   // 捨て奸を片づけた追手は、隊を立て直すのにしばらく止まる
   rules.push({ id: 'sute_cleared', repeat: true, when: (S) => S.flags.chasing && S.units.some((u) => u.hidden && u.used && u.status === 'gone' && !u.cleared), fn: (S) => {
@@ -422,8 +424,6 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       for (const id of CHASERS) { const u = U(S, id); if (S.flags.chasing[id] && Math.hypot(u.x - g.x, u.z - g.z) < u.r + 60) { u.stunUntil = Math.max(u.stunUntil || 0, S.t + 40); setOrder(S, id, { type: 'hold' }); } }
     }
   } });
-  when('sutegamari', (S) => S.fired.has('sute:sute1'), (S) => S.emit('sutegamari'));
-  when('sute_again', (S) => (S.flags.suteCount || 0) >= 9, (S) => S.emit('sute_again'));
   // 追手の大将が撃たれるのは、捨て奸か殿と接している時
   const vsRearguard = (u) => u.contacts.some((c) => (c.hidden || c.blocker || c.id === 'toyohisa') && c.side !== u.side);
   when('ii_wound', (S) => S.flags.chasing && (S.flags.suteCount || 0) >= 6 && vsRearguard(U(S, 'ii')), (S) => {
@@ -468,7 +468,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
       S.flags.suteCool = S.t + 120;
     } else s.killed += k;
-    S.emit('chojuin');
+    S.emit('chojuin', { speakerUnit: d && best ? d.id : s.id });
   });
   when('shimazu_escape', (S) => { const o = U(S, 'shimazu').order; return o.type === 'path' && o.i >= o.pts.length; }, (S) => {
     // 義弘は逃げ切った。追手は、まだ道に踏みとどまる豊久へ向かう
