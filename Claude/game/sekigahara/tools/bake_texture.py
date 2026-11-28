@@ -84,20 +84,37 @@ def noise(scale, seed):
     return np.array(Image.fromarray(small, mode='F').resize((OW + scale, OH + scale), Image.BICUBIC))[:OH, :OW]
 n1, n2, n3 = noise(40, 1), noise(9, 2), noise(3, 3)
 
-# 谷ごとに緩く向きが違う耕地区を作る。各帯の幅・長さ・切れ目も変える。
+# 谷ごとに緩く向きが違う耕地区を作る。帯の幅・区画の長さを大きくばらつかせ、
+# 一部の帯は二つに割り、一部の隣り合う区画は一枚にまとめて、同じ長方形が並ばないようにする。
+# 畦は色に焼かず、畦をはさんで符号の変わる距離(m)を3系統で返す：帯の境、区画の境、耕地区の境。
+# 符号付きの距離は畦の位置で直線的に0をまたぐので、粗い画素から補間しても畦が途切れない。
 def field_parcels():
     spacing = 190
     dx = cell / S
     sy, sx = np.mgrid[-1:int(OH * dx / spacing) + 2, -1:int(OW * dx / spacing) + 2]
     seeds = np.column_stack((sx.ravel(), sy.ravel())) * spacing
-    seeds = seeds + rng.uniform(-0.42, 0.42, seeds.shape) * spacing
+    seeds = seeds + rng.uniform(-0.45, 0.45, seeds.shape) * spacing
     tree = cKDTree(seeds)
-    directions = rng.uniform(-0.92, 1.12, len(seeds))
-    widths = rng.uniform(14, 34, len(seeds))
-    lengths = rng.uniform(30, 76, len(seeds))
+    nreg = len(seeds)
+    directions = rng.uniform(-0.92, 1.12, nreg)
+    widths = rng.uniform(16, 42, nreg)
+    lengths = rng.uniform(26, 96, nreg)
+    split_of = lambda seed: (seed * 37 % 100) < 38
+    merged_of = lambda seed, k: ((seed * 71 + k * 113) % 97) < 30
+    # 帯ごとの符号：耕地区ごとに、帯 j より手前の細帯(割った帯は2本)の数の偶奇
+    J = 900
+    js = np.arange(-J, J + 1, dtype=np.int64)
+    m = 1 + split_of((js[None, :] * 7919 + np.arange(nreg, dtype=np.int64)[:, None] * 241) % 1009)
+    strip_par = (np.concatenate((np.zeros((nreg, 1), np.int64), np.cumsum(m, axis=1)[:, :-1]), axis=1)) % 2
+    # 区画ごとの符号：細帯の種ごとに、区画 p より手前にある畦の数の偶奇（まとめた組の中ほどには畦がない）
+    PL = 1000
+    ps = np.arange(-PL, PL + 1, dtype=np.int64)
+    seeds_all = np.arange(1009 + 503, dtype=np.int64)[:, None]
+    has_left = ~((ps % 2 == 1)[None, :] & merged_of(seeds_all, (ps - 1) // 2))
+    plot_par = np.cumsum(has_left, axis=1) % 2
     angle = np.empty_like(h)
     soil = np.empty_like(h)
-    bank = np.empty_like(h)
+    fields = np.empty(h.shape + (3,), np.float32)
     xs = np.arange(OW, dtype=np.float32)[None, :] * dx
     for y0 in range(0, OH, 64):
         rows = slice(y0, min(y0 + 64, OH))
@@ -110,38 +127,62 @@ def field_parcels():
         u = x * np.cos(a) + y * np.sin(a)
         v = -x * np.sin(a) + y * np.cos(a)
         width = widths[region]
-        strip = np.floor(v / width).astype(np.int32)
+        strip = np.floor(v / width).astype(np.int64)
         # 整数で種を混ぜる。大きな座標を浮動小数でハッシュすると縞が生じる。
         seed = (strip * 7919 + region * 241) % 1009
-        length = lengths[region] * (0.68 + (seed * 193 % 997) / 997)
+        lv = v - strip * width
+        split = split_of(seed)
+        half = split & (lv > width / 2)
+        dv = np.minimum(lv, width - lv)
+        dv = np.where(split, np.minimum(dv, abs(lv - width / 2)), dv)
+        sv = 1 - 2 * ((strip_par[region, np.clip(strip + J, 0, 2 * J)] + half) % 2)
+        seed = seed + half * 503
+        length = lengths[region] * (0.55 + 0.9 * (seed * 193 % 997) / 997)
         along = u + (seed * 181 % 127)
-        plot = np.floor(along / length).astype(np.int32)
-        crop = ((seed * 59 + plot * 139) % 251) / 250
-        dv = abs((v + width / 2) % width - width / 2)
-        du = abs((along + length / 2) % length - length / 2)
-        edge = np.minimum(np.minimum(dv, du), (dist[..., 1] - dist[..., 0]) * 0.48)
-        bank[rows] = np.clip((2.0 - edge) / 2.4, 0, 1)
+        plot = np.floor(along / length).astype(np.int64)
+        frac = along / length - plot
+        k = plot // 2
+        merged = merged_of(seed, k)
+        pid = np.where(merged, k * 2, plot)
+        crop = ((seed * 59 + pid * 139) % 251) / 250
+        left_ok = ~((plot % 2 == 1) & merged_of(seed, (plot - 1) // 2))
+        right_ok = ~((plot % 2 == 0) & merged)
+        du = np.minimum(np.where(left_ok, frac, frac + 1), np.where(right_ok, 1 - frac, 2 - frac)) * length
+        su = 1 - 2 * plot_par[seed, np.clip(plot + PL, 0, 2 * PL)]
+        sr = np.where(ids[..., 0] < ids[..., 1], 1, -1)
+        fields[rows] = np.stack((sv * dv, su * du, sr * (dist[..., 1] - dist[..., 0]) * 0.5), axis=-1)
         angle[rows] = (a + 1.0) / 2.2
         soil[rows] = crop
-    return angle, soil, bank
+    return angle, soil, fields
 
-angle, crop, levee = field_parcels()
+angle, crop, levee_f = field_parcels()
 
 def rgb(c): return np.array(c, np.float32) / 255
-stubble = rgb((176, 150, 92)); stubble2 = rgb((150, 124, 74))
-leveec = rgb((118, 112, 66))
 grass = rgb((150, 140, 88)); grass2 = rgb((122, 122, 72))
 cedar = rgb((38, 56, 34)); broad = rgb((72, 84, 44)); autumn = rgb((128, 92, 44)); autumn2 = rgb((140, 70, 40))
 water = rgb((70, 92, 96))
 
 img = np.zeros((OH, OW, 3), np.float32)
 # 田
-# 刈田・休ませた土・草の混じる畑。畦だけに草色を残す。
-pf = stubble2 + (stubble - stubble2) * crop[..., None]
-rest = np.clip((0.25 - crop) * 5, 0, 1)[..., None]
-pf = pf * (1 - rest) + rgb((128, 120, 78)) * rest
-pf *= (0.89 + 0.13 * n1 + 0.10 * n2)[..., None]
-pf = pf * (1 - levee[..., None]) + leveec * levee[..., None]
+# 旧暦9月15日(10月下旬)の田畑。刈り終えた田が多く、刈り残しの稲、麦を蒔くために起こした土、
+# 休ませて草の伸びた区画が混じる。区画ごとの作物は景観上の仮定。
+kinds = [  # (crop の上限, 色, 細部の強さ)
+    (0.40, (172, 146, 90), 1.0),   # 刈田（稲株）
+    (0.54, (188, 158, 74), 0.85),  # 刈り残しの稲（黄金色）
+    (0.66, (138, 112, 78), 0.55),   # 麦蒔き前に起こした土
+    (0.80, (150, 126, 80), 0.9),   # 刈田（干した藁の色が濃い）
+    (0.90, (128, 122, 80), 0.35),  # 休ませた田（草）
+    (1.01, (116, 110, 76), 0.45),  # ふけ田（湿った泥と草）
+]
+pf = np.zeros(h.shape + (3,), np.float32); kind_detail = np.zeros_like(h)
+lo = 0.0
+for hi, col, det in kinds:
+    sel = (crop >= lo) & (crop < hi)
+    pf[sel] = rgb(col); kind_detail[sel] = det
+    lo = hi
+# 区画ごとに明るさを少し変え、区画の中も土のむらで揺らす
+jit = 0.92 + 0.16 * ((crop * 997) % 1)
+pf *= (jit * (0.89 + 0.13 * n1 + 0.10 * n2))[..., None]
 # 草地
 gr = grass * (1 - n1[..., None]) + grass2 * n1[..., None]
 gr *= (0.89 + 0.15 * n2 + 0.08 * n3)[..., None]
@@ -218,7 +259,7 @@ road_edge[riv] = 10
 road_cover = np.clip(0.5 - road_edge / meters, 0, 1)[..., None]
 road_color = rgb((151, 127, 91)) * (0.92 + 0.14 * n2 + 0.05 * n3)[..., None]
 img = img * (1 - road_cover) + road_color * road_cover
-field_cover = w_field * (1 - levee) * (0.30 + 0.70 * np.clip(crop * 3.7, 0, 1))
+field_cover = w_field * kind_detail
 field_cover[riv] = 0
 # R=水面(0) / 陸(0.15)〜田(1)、G=田の向き、B=道の縁からの距離(-4〜10m)
 mask = np.stack((np.where(riv, 0, 0.15 + 0.85 * field_cover), angle, (road_edge + 4) / 14), axis=2)
@@ -233,9 +274,13 @@ pil = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
 pil.save(os.path.join(D, 'ground.jpg'), quality=85)
 # 道の距離を正確に保つため、最終出力は原寸のまま可逆圧縮する。
 mask_img = Image.fromarray(np.round(np.clip(mask, 0, 1) * 255).astype(np.uint8))
+# 畦の符号付き距離(±8m)を RGB に入れる。田でない場所は畦なし(+8m)。描画側は3つの絶対値の最小を畦までの距離とする。
+levee_f = np.where(((w_field > 0.45) & ~riv)[..., None], levee_f, 8.0)
+levee_img = Image.fromarray(np.round(np.clip((levee_f + 8) / 16, 0, 1) * 255).astype(np.uint8), mode='RGB')
 with open(os.path.join(D, 'ground.js'), 'w', encoding='utf-8') as f:
     f.write('window.GROUND_JPG=' + json.dumps(encoded_image(pil, 'JPEG', quality=85)) + ';\n')
     f.write('window.GROUND_MASK=' + json.dumps(encoded_image(mask_img, 'PNG')) + ';\n')
+    f.write('window.GROUND_LEVEE=' + json.dumps(encoded_image(levee_img, 'PNG', optimize=True)) + ';\n')
 with open(os.path.join(D, 'geo.js'), 'w', encoding='utf-8') as f:
     f.write('window.GEO=' + json.dumps(geo, ensure_ascii=False) + ';\n')
 print(OW, OH)

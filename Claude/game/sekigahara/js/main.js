@@ -95,12 +95,15 @@ let updateStubble, terrain;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const mat = new THREE.MeshLambertMaterial({ map: tex });
-  const cover = loader.load(window.GROUND_MASK, (texture) => {
-    updateStubble = nearbyStubble(THREE, scene, texture.image, SX, SY, heightAt);
-  });
+  // 刈株は材質マスクと畦の距離場の両方が読めてから立てる（畦の上には立てない）
+  let pending = 2;
+  const stubbleReady = () => { if (--pending === 0) updateStubble = nearbyStubble(THREE, scene, cover.image, SX, SY, heightAt, levee.image); };
+  const cover = loader.load(window.GROUND_MASK, stubbleReady);
+  const levee = loader.load(window.GROUND_LEVEE, stubbleReady);
+  levee.anisotropy = tex.anisotropy;
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.anisotropy = tex.anisotropy;
-  applyGroundDetail(mat, cover, grain, SX, SY);
+  applyGroundDetail(mat, cover, grain, SX, SY, levee);
   terrain = new THREE.Mesh(geo, mat);
   scene.add(terrain);
   // 外周の地面（地図の外を霧に溶かす）
@@ -373,17 +376,26 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   // 数人ずつ先に出る場所と後に続く場所を作り、同じ場所でも全員は同時に出さない。
   float pocket=0.5+0.5*sin(slot.x*0.46+slot.y*0.21+aCohort*4.7);
   float reaction=smoothstep(0.12,0.87,0.59*seed+0.31*pocket+0.10*clamp(0.5-slot.y*0.1,0.0,1.0));
-  float delay=reaction*(4.15+0.55*sin(crowdTime*0.45+phase));
+  float spread=state.x;
+  float delay=spread*reaction*(4.15+0.55*sin(crowdTime*0.45+phase));
   float alpha=cohortAlpha;
   vec2 center=mix(path.xy,path.zw,alpha);
   float rankYaw=pose.x+wrapA(state.z-pose.x)*alpha;
   if (state.w>0.0) { center=path.xy; rankYaw=pose.x; }
   vec4 past=delayedPose(id,delay);
+  // 早送りでも列の中に長い空白を作らない。共通の足取りから兵一人が遅れる距離だけを抑える。
+  if (spread<0.99) {
+    vec4 formation=delayedPose(id,0.0);
+    vec2 gap=past.xy-formation.xy;
+    float limit=12.0*spread/(1.0-spread);
+    past.xy=formation.xy+gap*min(1.0,limit/max(0.001,length(gap)));
+    past.z=formation.z+wrapA(past.z-formation.z)*spread;
+  }
   vec2 behind=past.xy-center;
   // 横を回り込む兵と一歩ずつ押し引きする兵。数秒かけて収束し、静止時にはずれを残さない。
   float push=sin(crowdTime*(0.30+0.18*seed)+phase+3.1*pocket);
   vec2 detour=vec2((side-0.5)*8.0+2.2*sin(crowdTime*0.36+phase),
-                   (pocket-0.5)*7.0+push*4.2)*past.w;
+                   (pocket-0.5)*7.0+push*4.2)*past.w*spread;
   vec2 offset=behind+rotY(detour,past.z);
   if (state.w > 0.0) {
     // 潰走を始めた足元から、再生倍率に依存しない走幅で逃がす。旗も持ち主と同じ軌跡を取る。
@@ -409,7 +421,7 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
     act=past.w;
   }
   if (state.w<=0.0) {
-    yaw+=wrapA(past.z-rankYaw)+(side-0.5)*0.75*past.w;
+    yaw+=wrapA(past.z-rankYaw)+(side-0.5)*0.75*past.w*spread;
     act=min(1.0,max(act,past.w)*(0.58+0.42*sin(crowdTime*1.65+phase)));
   }
 }
@@ -992,6 +1004,10 @@ const departing = u => u.id === 'shimazu' && (SIM.flags.escapeAt === SIM.t ||
 let uploadedSim=null, uploadedTick=-1, uploadedSeek=-1;
 let crowdGameT=0, crowdSampleTime=0;
 let quietSamples;
+function followsRoadColumn(u) {
+  return u.order.type==='path' || SIM.flags.chasing?.[u.id] ||
+    (SIM.flags.route && (u.id==='shimazu' || u.id==='toyohisa'));
+}
 function fillCrowdHistory(data,start,x,z,yaw) {
   for (let j=0;j<CROWD_SAMPLES;j++) {
     const i=start+j*64*4;
@@ -1021,7 +1037,8 @@ function updateCrowdHistory(a,rate,reset) {
   SHARED.crowdPhase.value=elapsed/CROWD_INTERVAL-count;
   if (!reset && count===0) return;
   const data=tex.image.data, stride=64*4;
-  const approach=1-Math.exp(-CROWD_INTERVAL/2.2);
+  const fieldApproach=1-Math.exp(-CROWD_INTERVAL/1.8);
+  const roadApproach=1-Math.exp(-CROWD_INTERVAL/1.2);
   for (const g of SIM.cohorts) {
     const start=((g.id>>6)*CROWD_SAMPLES*64+(g.id%64))*4;
     const rout=g.company.unit.routView && g.routOrigin;
@@ -1034,12 +1051,14 @@ function updateCrowdHistory(a,rate,reset) {
     }
     const prev=start+head.value*stride;
     const active=rout?0:g.phase==='contact'?1:THREE.MathUtils.smoothstep(Math.hypot(g.x-g.px,g.z-g.pz),0.02,0.75);
+    const onRoad=followsRoadColumn(g.company.unit);
+    const approach=onRoad?roadApproach:fieldApproach;
     let fx=data[prev], fz=data[prev+1], facing=data[prev+2], strength=data[prev+3];
     for (let j=1;j<=count;j++) {
       const i=start+((head.value+j)%CROWD_SAMPLES)*stride;
       const dx=x-fx, dz=z-fz, distance=Math.hypot(dx,dz), turn=shortTurn(yaw-facing);
       // 接近戦の押し引きは歩く速度で追う。長い行軍で開いた距離だけ徐々に歩幅を広げる。
-      const pace=1.25+Math.max(0,distance-22)*0.55;
+      const pace=onRoad ? 2.0+Math.max(0,distance-8)*1.1 : 1.65+Math.max(0,distance-20)*0.62;
       const fraction=distance<0.02?1:Math.min(approach,pace*CROWD_INTERVAL/distance);
       if (!rout) {
         fx+=dx*fraction; fz+=dz*fraction;
@@ -1058,6 +1077,7 @@ function updateCrowdHistory(a,rate,reset) {
   tex.needsUpdate=true;
 }
 function shortTurn(angle) { return angle-2*Math.PI*Math.round(angle/(2*Math.PI)); }
+let lastSpreadTime=0;
 function updateCohortMap(a, rate) {
   SHARED.cohortAlpha.value=a;
   const reset=uploadedSim!==SIM || uploadedSeek!==seekVersion;
@@ -1071,6 +1091,8 @@ function updateCohortMap(a, rate) {
     SHARED.cohortMap.value=tex;
   }
   const data=tex.image.data;
+  const blend=1-Math.exp(-Math.max(0,SHARED.crowdTime.value-lastSpreadTime)/0.8);
+  lastSpreadTime=SHARED.crowdTime.value;
   let deployed=false;
   for(const g of SIM.cohorts) {
     const i=g.id*12, u=g.company.unit;
@@ -1083,7 +1105,12 @@ function updateCohortMap(a, rate) {
     data[i]=g.px;data[i+1]=g.pz;data[i+2]=g.x;data[i+3]=g.z;
     data[i+4]=g.prevRankYaw;data[i+5]=g.prevYaw??g.yaw;data[i+6]=g.yaw;
     data[i+7]=u.status==='gone' && !u.routView && !departing(u)?0:g.n/g.cap;
-    data[i+8]=Number(g.phase==='contact');data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
+    // 接敵・後退した組だけ列をほどく。街道では接敵した先頭にも後続の列を残す。
+    const engaged=g.phase==='contact' || g.phase==='fall';
+    const spread=u.routView?1:followsRoadColumn(u)?(engaged?0.46:0.085):(engaged?1:0.22);
+    const previous=data[i+8];
+    data[i+8]=reset || previous<0 || Math.abs(spread-previous)<0.01 ? spread : previous+(spread-previous)*blend;
+    data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
     if (quietSamples[g.id]===CROWD_SAMPLES && !u.routView && g.phase!=='contact' &&
         g.x===g.px && g.z===g.pz && g.rankYaw===g.prevRankYaw) data[i+8]=-1;
     data[i+11]=0;
