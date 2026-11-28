@@ -61,7 +61,7 @@ export const EVENTS = {
     body: '藤堂高虎・京極高知が大谷隊に攻めかかる。南西の松尾山では、小早川の1万5千がまだ動かない。' },
   gamo_merge: { title: '蒲生郷舎、石田本隊へ退く', tag: '戦況', who: ['gamo', 'ishida'], focus: ['gamo', 'ishida'], slow: true,
     body: '麓で戦い続けた蒲生隊は、もう持ち場を支えきれない。郷舎は残った兵をまとめ、笹尾山の石田本隊へ退いていく。' },
-  ishida_fence: { title: '笹尾山の二重の柵', tag: '通説', who: ['ishida', 'kuroda'], focus: ['ishida', 'sakon', 'kuroda'], slow: true,
+  ishida_fence: { title: '笹尾山の二重の柵', tag: '通説', who: ['ishida', 'kuroda'], focus: ['ishida', 'sakon', 'kuroda'], slow: true, shot: 'fence',
     body: '笹尾山の斜面には竹の柵が二重に結われ、その内側から鉄砲が火を噴く。石田隊約6千に対し、攻め手は2万近い。頼みは柵と高所だ。' },
   sakon_voice: { title: '鬼左近の「かかれ」', tag: '逸話', who: ['sakon', 'kuroda'], focus: ['sakon'],
     body: '島左近が柵の外へ打って出ては、黒田隊を押し返す。戦場に響きわたる大音声に、黒田の兵は戦のあと何年もうなされることになる。' },

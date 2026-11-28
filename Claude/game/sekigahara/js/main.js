@@ -1323,10 +1323,35 @@ function lookOverUnit(unit, toward, setback, eyeHeight, lookAhead) {
   const tx = unit.x + dir.x * lookAhead, tz = unit.z + dir.y * lookAhead;
   flyCam(new THREE.Vector3(x, heightAt(x, z) + eyeHeight, z), new THREE.Vector3(tx, heightAt(tx, tz) + 45, tz));
 }
+// 黒田勢越しに笹尾山を見る。三成と黒田の間に、左近・蒲生の守る前線が入る。
+function frameSasaoFence() {
+  const hill = SIM.byId.ishida, front = SIM.byId.kuroda;
+  const center = new THREE.Vector3(hill.x + (front.x - hill.x) * .62, 0, hill.z + (front.z - hill.z) * .62);
+  center.y = (heightAt(hill.x, hill.z) + heightAt(front.x, front.z)) / 2 + 25;
+  const eye = new THREE.Vector3(.95, .53, .32).normalize();
+  const right = new THREE.Vector3(eye.z, 0, -eye.x).normalize();
+  const up = new THREE.Vector3().crossVectors(eye, right);
+
+  const card = cardEl.getBoundingClientRect();
+  const left = $('log').getBoundingClientRect().right;
+  const rightEdge = $('panel').getBoundingClientRect().left || innerWidth;
+  const top = innerWidth > 900 ? card.bottom : 0;
+  const bottom = innerWidth > 900 ? $('timeline').getBoundingClientRect().top : card.top;
+  const width = Math.max(180, rightEdge - left), height = Math.max(180, bottom - top);
+  const span = Math.hypot(front.x - hill.x, front.z - hill.z);
+  const d = Math.max(span * 1.39 * innerHeight / height, span * 1.32 * innerHeight / width);
+  const halfHeight = d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  // 顔と台詞が上に入る余白を取り、黒田の後列は画面の手前まで引き寄せる。
+  center.addScaledVector(up, (2 * (top + height * .55) / innerHeight - 1) * halfHeight);
+  center.addScaledVector(right, (1 - (left + rightEdge) / innerWidth) * halfHeight * camera.aspect);
+  flyCam(center.clone().addScaledVector(eye, d), center, 1.4);
+}
 function focusEvent(info, e) {
   if (movementKeys.size || draggingMap || followingRetreat()) return;
   if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
+  } else if (info.shot === 'fence') {
+    frameSasaoFence();
   } else if (info.shot === 'order') {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
