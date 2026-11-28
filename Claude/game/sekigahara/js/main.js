@@ -1194,8 +1194,16 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
+    if (finished.event.id === 'bento' && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
+      // 広家の独白が消えてから南宮山を離れ、交戦中の平地を見渡して場面を結ぶ。
+      cardEl.hidden = true;
+      const front = ['otani', 'ukita', 'fukushima', 'konishi', 'shimazu', 'ishida', 'kuroda']
+        .filter(id => !isBroken(SIM.byId[id]));
+      focusUnits(front, 1500, 0.43, 2.2, true);
+      activeScene.closingFlight = fly;
+    }
   }
-  if (activeScene && !talks.length && (cardEl.hidden ||
+  if (activeScene && !talks.length && !(fly && fly === activeScene.closingFlight) && (cardEl.hidden ||
       ((play.playing || SIM.over) && time >= activeScene.readyAt))) activeScene.finish();
   controls.enabled = !camLocked(time);
   const talk = talks[0];
