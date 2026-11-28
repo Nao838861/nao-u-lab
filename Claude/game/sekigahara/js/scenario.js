@@ -126,10 +126,10 @@ export const EVENTS = {
   four_betray: { title: '脇坂・朽木・小川・赤座も寝返る', tag: '通説', who: ['wakisaka', 'kutsuki', 'otani'], focus: ['wakisaka', 'ogawa', 'otani'], slow: true,
     body: '大谷隊の脇を固めていた脇坂・朽木・小川・赤座の4隊までが寝返り、大谷隊に襲いかかる。挟まれた大谷隊は、もう支えきれない。' },
   four_loyal: { title: '4隊は踏みとどまる', tag: 'もしも', who: ['wakisaka', 'otani'], focus: ['wakisaka', 'otani'], body: '脇坂ら4隊は寝返らず、大谷隊とともに小早川勢を迎え撃つ。' },
-  hiratsuka_die: { title: '平塚為広・戸田勝成、討死', tag: '通説', who: ['tamehiro', 'toda', 'otani'], focus: ['hiratsuka'],
-    body: '小早川勢に押し包まれながら、平塚為広は敵の首を討ち取り、辞世の歌を添えて吉継へ届けさせる。吉継の返歌が届くころ、為広と戸田勝成は相次いで討たれていた。' },
-  yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], slow: true,
-    body: '隊の崩壊を見て、吉継は自害を決める。家臣の湯浅五助が主の首を受け取り、敵に渡さぬよう土に埋める。首の在処は、ついに明かされなかった。' },
+  hiratsuka_die: { title: '平塚為広・戸田勝成、討死', tag: '通説', who: ['tamehiro', 'toda'], focus: ['hiratsuka'],
+    body: '大谷隊の脇を支えていた平塚為広と戸田勝成も、最後まで踏みとどまる。二人はこの戦場で討ち死にした。' },
+  yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], slow: true, freezeOnEvent: true,
+    body: '崩れゆく陣で、吉継のもとに平塚為広の歌が届く。吉継は友に別れの歌を返し、自害したと伝わる。家臣の湯浅五助は、敵に渡らぬよう主の首を隠した。' },
   konishi_flee: { title: '小西隊、崩れる', tag: '通説', who: ['konishi'], focus: ['konishi'],
     body: '大谷隊が崩れて側面が開き、小西隊も崩れる。行長は伊吹山中へ逃れていく。' },
   ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], slow: true, freezeOnEvent: true,
@@ -527,7 +527,11 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   when('flank', (S) => isBroken(U(S, 'otani')), (S) => {
     for (const u of [...U(S, 'ukita').parts, U(S, 'konishi')]) u.morale -= 0.15;
   });
-  for (const [uid, ev] of Object.entries(ROUT_EVENTS)) when('re_' + uid, (S) => S.fired.has('rout:' + uid) || (S.byId[uid].status === 'gone'), (S) => S.emit(ev));
+  for (const [uid, ev] of Object.entries(ROUT_EVENTS)) when('re_' + uid, (S) => S.fired.has('rout:' + uid) || (S.byId[uid].status === 'gone'), (S) => {
+    // 残兵は退いても、吉継と五助の別れはこの地点に残す。
+    const { x, z } = S.byId[uid];
+    S.emit(ev, ev === 'yoshitsugu' ? { place: { x, z } } : undefined);
+  });
   const brain = (S) => {
     for (const r of rules) if ((r.repeat || !S.fired.has('rule:' + r.id)) && r.when(S)) { if (!r.repeat) S.fired.add('rule:' + r.id); r.fn(S); }
   };

@@ -994,7 +994,9 @@ const camLocked = () => talks.length > 0 && play.autoCam;
 function updateTalk() {
   const time = performance.now();
   while (talks.length && time > talks[0].end) {
-    for (const it of talks.shift().items) it.el.remove();
+    const finished = talks.shift();
+    for (const it of finished.items) it.el.remove();
+    if (finished.event.place && cardEl.hidden) advanceAfterCard();
   }
   controls.enabled = !camLocked();
   const talk = talks[0];
@@ -1006,6 +1008,14 @@ function updateTalk() {
   const left = lg?.right ?? 0, right = pn?.left ?? innerWidth;
   const top = cd && innerWidth > 900 ? cd.bottom + 6 : 6;
   const bottom = cd && innerWidth <= 900 ? cd.top - 6 : (tl?.top ?? innerHeight) - 16;
+  const place = talk.event.place;
+  let fixedAnchor = null;
+  if (place) {
+    tmp.set(place.x, heightAt(place.x, place.z) + 22, place.z).project(camera);
+    if (tmp.z < 1 && Math.abs(tmp.x) < 1.3 && Math.abs(tmp.y) < 1.3) {
+      fixedAnchor = { sx: (1 + tmp.x) * innerWidth / 2, sy: (1 - tmp.y) * innerHeight / 2 };
+    }
+  }
   const its = talk.items;
   for (let i = its.length - 1; i >= 0; i--) {
     const it = its[i], next = its[i + 1];
@@ -1014,7 +1024,7 @@ function updateTalk() {
     if (!it.shown) {
       it.shown = true;
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
-      if (play.autoCam && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
+      if (!place && play.autoCam && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
         if (!cameraScene.shot) focusUnits(talkShot(it, its), 520, 0.6, 1.4);
         else if (cameraScene.shot === 'order' && it.unit === 'kobayakawa') focusUnits([it.unit], 540, 0.62, 1.1);
       }
@@ -1022,7 +1032,7 @@ function updateTalk() {
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
     // 話し手が画面の外（カメラの後ろ）にいる時は、画面の下から声だけ届く
-    const L = labels.find((l) => l.V.id === it.unit && l.front);
+    const L = place ? fixedAnchor : labels.find((l) => l.V.id === it.unit && l.front);
     it.el.classList.toggle('off', !L);
     const w = it.el.offsetWidth, h = it.el.offsetHeight;
     const x0 = right - left >= w ? left + w / 2 : w / 2;
@@ -1056,13 +1066,12 @@ function showCard(info, e, totals = null) {
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   cameraScene = { event: e, shot: info.shot };
-  if (play.autoCam) focusEvent(info, e.id);
+  if (play.autoCam) focusEvent(info, e);
   const talkTime = queueTalk(info, e);
   cardEl.querySelector('.card-actions button').onclick = () => {
     closeCard();
     if (totals) showSummary(totals);
-    const next = pendingCards.shift();
-    if (next) showCard(next.info, next.e, next.totals);
+    advanceAfterCard();
   };
   // 先のカードを読み進めている間も、総崩れの瞬間を通り過ぎないようにする。
   if (info.freezeOnEvent || pendingCards.some(item => item.info.freezeOnEvent)) {
@@ -1093,6 +1102,14 @@ function closeCard() {
   waitingForNext = false;
   cardEl.hidden = true;
   syncPlayButton();
+}
+function advanceAfterCard() {
+  // 最期の歌はカードを先に閉じても五助の返事まで同じ場面で聞ける。
+  waitingForNext = talks.some(talk => talk.event.place);
+  syncPlayButton();
+  if (waitingForNext) return;
+  const next = pendingCards.shift();
+  if (next) showCard(next.info, next.e, next.totals);
 }
 function showSummary(T) {
   const w = SIM.result?.winner;
@@ -1303,7 +1320,10 @@ function focusUnits(ids, minDist = 600, frameY = 0.5, dur = 2.2, front = false) 
   if (!us.length) return;
   let cx = 0, cz = 0; for (const u of us) { cx += u.x; cz += u.z; } cx /= us.length; cz /= us.length;
   let ext = 0; for (const u of us) ext = Math.max(ext, Math.hypot(u.x - cx, u.z - cz) + u.r);
-  const d = THREE.MathUtils.clamp(ext * 2.2 + 250, minDist, 3200), pitch = 0.62, brg = 1.92; // 東南東から
+  focusGround(cx, cz, THREE.MathUtils.clamp(ext * 2.2 + 250, minDist, 3200), frameY, dur);
+}
+function focusGround(cx, cz, d, frameY, dur) {
+  const pitch = 0.62, brg = 1.92; // 東南東から
   const t = new THREE.Vector3(cx, heightAt(cx, cz), cz);
   const p = t.clone().add(new THREE.Vector3(Math.sin(brg) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(brg) * Math.cos(pitch) * d));
   if (frameY !== 0.5) {
@@ -1328,13 +1348,15 @@ function lookOverUnit(unit, toward, setback, eyeHeight, lookAhead) {
   const tx = unit.x + dir.x * lookAhead, tz = unit.z + dir.y * lookAhead;
   flyCam(new THREE.Vector3(x, heightAt(x, z) + eyeHeight, z), new THREE.Vector3(tx, heightAt(tx, tz) + 45, tz));
 }
-function focusEvent(info, id) {
+function focusEvent(info, e) {
   if (movementKeys.size || draggingMap) return;
-  if (info.shot === 'order') {
+  if (e.place) {
+    focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
+  } else if (info.shot === 'order') {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
   } else if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
-  else if (info.shot === 'clash' || id === 'ukita_flee') frameEngagement(info.focus);
+  else if (info.shot === 'clash' || e.id === 'ukita_flee') frameEngagement(info.focus);
   else if (info.focus) focusUnits(info.focus);
 }
 
