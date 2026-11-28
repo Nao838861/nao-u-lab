@@ -22,12 +22,16 @@ export function run(opts = {}, trace = false) {
   const { ishida, shimazu, kobayakawa, otani, sakon, gamo } = S.byId;
   const foot = { maxHeight: 0, sakonFoughtKuroda: false, gamoFought: false, sakonFellBack: false };
   const ukita = S.byId.ukita;
-  const formation = { attackingFront: false, partialRout: false, totalsMatch: true };
+  const formation = { attackingFront: false, partialRout: false, totalsMatch: true, maxWidth: 0,
+    commandRoutTime: null, atCollapse: null };
   const defense = { inContactAtCard: false, retreats: 0 };
   const fromMatsuo = () => Math.hypot(kobayakawa.x - kobayakawa.def0x(), kobayakawa.z - kobayakawa.def0z());
   let retreatStart = null;
   let maxCampOffset = 0, atBreakout = null;
   S.listeners.push((e) => {
+    if (e.id === 'ukita_flee') formation.atCollapse = {
+      t: e.t, present: ukita.parts.filter(p => p.status !== 'gone').length,
+    };
     if (e.id === 'otani_push') defense.cardTime = e.t;
     if (e.id === 'breakout') atBreakout = {
       ishidaDispersed: ishida.status === 'gone' && ishida.n > 0,
@@ -51,6 +55,12 @@ export function run(opts = {}, trace = false) {
       retreatStart = null;
     }
     const present = ukita.parts.filter(p => p.status !== 'gone');
+    if (!isBroken(ukita)) {
+      for (const [i, p] of present.entries()) for (const q of present.slice(i + 1)) {
+        formation.maxWidth = Math.max(formation.maxWidth, Math.hypot(p.x - q.x, p.z - q.z));
+      }
+    }
+    if (isBroken(ukita.flag) && formation.commandRoutTime === null) formation.commandRoutTime = S.t;
     if (ukita.parts.some(p => p.fighting) && ukita.flag.killed === 0 && !ukita.flag.fighting) formation.attackingFront = true;
     if (ukita.parts.some(isBroken) && ukita.parts.some(p => !isBroken(p)) && !isBroken(ukita)) formation.partialRout = true;
     if (Math.abs(ukita.n - present.reduce((sum, p) => sum + p.n, 0)) > 0.001) formation.totalsMatch = false;
@@ -81,6 +91,9 @@ console.log(`結果: ${S.result?.winner} @${S.result ? hhmm(S.result.t) : '-'}  
 if (!Object.keys(opt).length) {
   const t = (id) => { const e = S.log.find((x) => x.id === id); return e ? e.t / 3600 : null; };
   const checks = [
+    [`宇喜多勢は局地的な後退も含めて一つの戦線に留まる（備の最大間隔 ${Math.round(formation.maxWidth)} m）`, formation.maxWidth < 550],
+    ['総崩れの解説は六隊が戦場にいる本隊退却開始から1ステップ以内', formation.atCollapse?.present === 6 &&
+      formation.commandRoutTime !== null && Math.abs(formation.atCollapse.t - formation.commandRoutTime) <= 2],
     ['撃退カードの時点で大谷本隊と小早川勢が交戦し、小早川は松尾山側へ下がっている', defense.inContactAtCard],
     ['大谷本隊が健在なうちに小早川勢の後退が二度起きる', defense.retreats === 2],
     ['宇喜多勢の六隊は各2,000〜3,000人で計17,000人、西軍総兵数にも一度だけ算入', S.byId.ukita.parts.length === 6 && S.byId.ukita.parts.every(p => p.n0 >= 2000 && p.n0 <= 3000) && S.byId.ukita.parts.reduce((n, p) => n + p.n0, 0) === 17000 && T.W.n0 === UNITS.filter(u => u.side === 'W' && !u.hidden).reduce((n, u) => n + u.n, 0)],

@@ -3,6 +3,11 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #c8ccc6; font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; color: var(--ink); }
 #view canvas { display: block; }
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.formation-banner { position: absolute; left: 0; top: 0; width: 14px; height: 22px;
+  pointer-events: none; border-left: 2px solid #eee0c7; transform-origin: 50% 100%;
+  filter: drop-shadow(0 1px 1px #251d19); }
+.formation-banner::before { content: ""; display: block; width: 12px; height: 15px;
+  border: 1px solid #efe3ca; background: linear-gradient(to bottom, var(--c) 30%, #efe3ca 30% 43%, var(--c) 43%); }
 .lbl { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; white-space: nowrap;
   padding: 2px 7px 2px 9px; background: var(--paper); border: 0; border-left: 5px solid var(--c); font-size: 13px; line-height: 1.25;
   box-shadow: 0 1px 3px rgba(0,0,0,.35); transform-origin: 50% 100%; }

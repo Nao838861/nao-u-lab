@@ -458,7 +458,7 @@ function buildArmies() {
       const row = Math.floor(si / 2), inRow = Math.min(2, k - row * 2), col = si % 2;
       const ou = inRow === 1 ? 0 : (col === 0 ? -1 : 1) * (F / 2 + 18);
       let v = -row * (sonaeDepth + 45);
-      const isMain = si === k - 1 && (!unit.group || unit.command);
+      const isMain = si === k - 1;
       for (const bl of BLOCKS) {
         if (bl.honjin && !isMain) continue;
         const frac = bl.honjin ? bl.frac : bl.frac + (isMain ? 0 : BLOCKS[4].frac / 5);
@@ -521,8 +521,15 @@ function buildArmies() {
     const vary = (base, amt) => (c) => { const t = 1 + (rnd() - 0.5) * amt; c.copy(base).multiplyScalar(t); };
     let n = 0;
     const rankLists = {};
-    for (const t of ['yari', 'teppo', 'yumi', 'nimotsu', 'kiba']) {
-      const rk = new Float32Array(lists[t].map((p) => rankOf(p[1])));
+    const soldierTypes = ['yari', 'teppo', 'yumi', 'nimotsu', 'kiba'];
+    if (unit.group) {
+      // 前列ほど損害を受けやすい順序を保ち、脱落する兵の数を各備の実損に合わせる。
+      const byLoss = soldierTypes.flatMap(type => lists[type]).map(slot => ({ slot, priority: rankOf(slot[1]) }));
+      byLoss.sort((a, b) => a.priority - b.priority);
+      byLoss.forEach(({ slot }, i) => { slot[3] = (i + 0.5) / byLoss.length; });
+    }
+    for (const t of soldierTypes) {
+      const rk = new Float32Array(lists[t].map((p) => p[3] ?? rankOf(p[1])));
       rankLists[t] = rk;
       add(t, lists[t], rk, vary(armorCol, 0.35), S, false);
       lists[t].forEach((p, i) => { const [lx, lz] = L(p[0], p[1]); soldiers.push([lx, lz, rk[i], p[2]]); });
@@ -912,7 +919,7 @@ function onEvent(e) {
   if (cardEl.hidden) showCard(info, e, totals);
   else {
     pendingCards.push({ info, e, totals });
-    if (inCardExtension) pauseForCard();
+    if (inCardExtension || info.freezeOnEvent) pauseForCard();
   }
 }
 // 出来事カードはマンガのコマのように見せる：ナレーション枠と、顔つきの吹き出し。顔を押すと図鑑が開く
@@ -959,6 +966,11 @@ function showCard(info, e, totals = null) {
     const next = pendingCards.shift();
     if (next) showCard(next.info, next.e, next.totals);
   };
+  // 先のカードを読み進めている間も、総崩れの瞬間を通り過ぎないようにする。
+  if (info.freezeOnEvent || pendingCards.some(item => item.info.freezeOnEvent)) {
+    pauseForCard();
+    return;
+  }
   const readTime = Math.max(9000, cardText(info, e).length * 110);
   const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi' && !e.id.startsWith('epi_');
   cardTimer = setTimeout(() => {
@@ -1029,8 +1041,16 @@ let labels = [];
 function buildLabels() {
   hideOfficer();
   labelLayer.innerHTML = '';
-  labels = VIS.filter(V => V.label).map((V) => {
+  labels = VIS.map((V) => {
     const u = V.def;
+    if (!V.label) {
+      const el = document.createElement('span');
+      el.className = 'formation-banner';
+      el.style.setProperty('--c', u.color);
+      el.setAttribute('aria-hidden', 'true');
+      labelLayer.appendChild(el);
+      return { V, el };
+    }
     const el = document.createElement('button');
     el.type = 'button';
     el.setAttribute('aria-label', u.name + 'の解説');
@@ -1045,28 +1065,31 @@ function buildLabels() {
     return { V, el, sd: el.querySelector('.sd'), n: el.querySelector('.n'), bar: el.querySelector('u'), last: '' };
   });
 }
+function updateUnitLabel(L, u, st) {
+  const key = u.side + st + (u.side !== u.origSide ? 't' : '') + (u.order.type === 'aloof' ? 'a' : '') + (u.order.type === 'idle' ? 'i' : '') + (u.fighting ? 'f' : '');
+  if (key !== L.last) {
+    L.last = key;
+    L.el.className = `lbl ${u.side} ${st} ${u.side !== u.origSide ? 'turn' : ''} ${u.fighting && !st ? 'fight' : ''} ${u.order.type === 'idle' ? 'idle' : ''}`;
+    L.sd.textContent = u.side === 'W' ? '西' : '東';
+    L.sd.title = u.side !== u.origSide ? '寝返り' : SIDE[u.side];
+  }
+  L.n.textContent = st === 'gone' ? (u.id === 'shimazu' ? '離脱' : u.id === 'toyohisa' ? '討死' : u.hidden ? '全滅' : '潰走') : Math.round(u.n).toLocaleString();
+  L.bar.style.width = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%';
+}
 const tmp = new THREE.Vector3();
 function updateLabels(a) {
   const w = innerWidth, h = innerHeight, camPos = camera.position;
   for (const L of labels) {
-    const u = SIM.byId[L.V.id];
-    const st = u.status === 'gone' ? 'gone' : u.status === 'rout' ? 'rout' : '';
-    const key = u.side + st + (u.side !== u.origSide ? 't' : '') + (u.order.type === 'aloof' ? 'a' : '') + (u.order.type === 'idle' ? 'i' : '') + (u.fighting ? 'f' : '');
-    if (key !== L.last) {
-      L.last = key;
-      L.el.className = `lbl ${u.side} ${st} ${u.side !== u.origSide ? 'turn' : ''} ${u.fighting && !st ? 'fight' : ''} ${u.order.type === 'idle' ? 'idle' : ''}`;
-      L.sd.textContent = u.side === 'W' ? '西' : '東';
-      L.sd.title = u.side !== u.origSide ? '寝返り' : SIDE[u.side];
-    }
-    L.n.textContent = st === 'gone' ? (u.id === 'shimazu' ? '離脱' : u.id === 'toyohisa' ? '討死' : u.hidden ? '全滅' : '潰走') : Math.round(u.n).toLocaleString();
-    L.bar.style.width = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%';
     const V = L.V;
+    const army = SIM.byId[V.id], u = SIM.byId[V.unitId];
+    const st = (V.label ? army : u).status;
+    if (V.label) updateUnitLabel(L, army, st === 'gone' || st === 'rout' ? st : '');
     const scale = 1 + (V.mats.uni.uSpread.value - 1) * 0.6;
-    const [ax, az] = marchPosition((u.flag || u).march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
-    tmp.set(ax, heightAt(ax, az) + 40, az);
+    const [ax, az] = marchPosition(u.march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
+    tmp.set(ax, heightAt(ax, az) + (V.label ? 40 : 12), az);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
-    const minor = u.n0 < 3000 && d > 3500;
+    const minor = army.n0 < 3000 && d > 3500;
     const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) || (st === 'gone' && V.vis < 0.05);
     if (hide || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) {
       L.el.style.display = 'none';
@@ -1168,7 +1191,7 @@ const PRESETS = {
 function focusUnits(ids, minDist = 600, frameY = 0.5) {
   const us = ids.map((id) => SIM.byId[id]).filter(Boolean).flatMap(u => {
     if (!u.parts) return [u];
-    const onField = u.parts.filter(p => isBroken(u) ? p.status !== 'gone' : !isBroken(p));
+    const onField = u.parts.filter(p => p.status !== 'gone');
     return onField.length ? onField : [u];
   });
   if (!us.length) return;
@@ -1187,7 +1210,7 @@ function focusUnits(ids, minDist = 600, frameY = 0.5) {
 function focusEvent(info, id) {
   if (movementKeys.size || draggingMap) return;
   if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
-  else if (id === 'otani_push') {
+  else if (id === 'otani_push' || id === 'ukita_flee') {
     // 吹き出しの下（狭い画面では上）に、押し合う両隊を収める。
     const r = cardEl.getBoundingClientRect();
     const top = innerWidth > 900 ? r.bottom : 0;

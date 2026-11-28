@@ -11,7 +11,7 @@ export const PARAMS = {
   shimazu: { q: 2.2, fort: 1.8, morale: 0.95, msens: 0.5, noRout: true },
   toyohisa: { q: 2.0, fort: 1.8, morale: 0.95, msens: 0.5, noRout: true },
   konishi: { q: 0.8, fort: 1.9, homeR: 400, morale: 0.82, msens: 1.1, retreat: [136.4400, 35.3850] },
-  ukita: { q: 1.0, fort: 1.3, msens: 1.3, retreat: [136.4320, 35.3690] },
+  ukita: { q: 1.0, fort: 1.3, holdRadius: 55, msens: 1.3, retreat: [136.4320, 35.3690] },
   otani: { q: 1.7, fort: 1.4, morale: 0.95, retreat: [136.4320, 35.3580] },
   otani2: { q: 1.3, fort: 1.3, retreat: [136.4320, 35.3620] },
   hiratsuka: { q: 1.6, fort: 1.3, morale: 0.95, retreat: [136.4320, 35.3580] },
@@ -130,8 +130,8 @@ export const EVENTS = {
     body: '隊の崩壊を見て、吉継は自害を決める。家臣の湯浅五助が主の首を受け取り、敵に渡さぬよう土に埋める。首の在処は、ついに明かされなかった。' },
   konishi_flee: { title: '小西隊、崩れる', tag: '通説', who: ['konishi'], focus: ['konishi'],
     body: '大谷隊が崩れて側面が開き、小西隊も崩れる。行長は伊吹山中へ逃れていく。' },
-  ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], slow: true,
-    body: '西軍最大の宇喜多隊が崩れる。裏切った小早川勢を目にした秀家の顔色が変わる。' },
+  ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], slow: true, freezeOnEvent: true,
+    body: '南天満山の麓で踏みとどまっていた宇喜多勢の戦列が崩れた。秀家の本隊が退き始め、まだ持ち場にいた備も後に続く。' },
   mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
     body: '石田隊が崩れた。三成は笹尾山を離れ、伊吹山の方へ落ちていく。' },
   shimazu_shoot: { title: '味方であっても撃つ', tag: '逸話', who: ['shimazu'], focus: ['shimazu'], slow: true,
@@ -224,7 +224,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   when('sakon_voice', (S) => S.t >= H(9, 15) && !isBroken(U(S, 'sakon')) && U(S, 'sakon').fighting, (S) => S.emit('sakon_voice'));
   at(H(10, 25), 'ishida_hold', (S) => { if (!isBroken(U(S, 'ishida'))) S.emit(O.kobaya === 'early' ? 'ishida_hold_early' : 'ishida_hold'); });
   when('ieyasu_reserve', (S) => S.t >= H(12, 50) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
-  when('ishida_isolated', (S) => isBroken(U(S, 'ukita')) && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida')), (S) => {
+  when('ishida_isolated', (S) => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida')), (S) => {
     // 両隣の戦線がなくなれば、正面を固めた陣の防御補正を解く。
     U(S, 'ishida').fort = 1;
     S.emit('ishida_isolated');

@@ -43,7 +43,8 @@ export function stepMarch(m, u, dt) {
     }
   }
   m.prevSpread = m.spread;
-  m.spread += ((u.status === 'rout' || u.status === 'gone' ? 2.6 : 1) - m.spread) * -Math.expm1(-dt / 65);
+  const spread = u.order?.type === 'fallBack' ? 1.3 : u.status === 'rout' || u.status === 'gone' ? 2.6 : 1;
+  m.spread += (spread - m.spread) * -Math.expm1(-dt / 65);
 }
 
 // GPU と同じ補間で本陣の名札と倒れた位置を求める。

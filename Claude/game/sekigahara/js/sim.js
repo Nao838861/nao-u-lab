@@ -42,6 +42,7 @@ export function createSim(units, xz, params, bounds) {
       S.units.push(part); S.byId[part.id] = part;
       return part;
     });
+    u.flag = u.parts.find(part => part.command);
   }
   S.emit = (id, data = {}) => {
     if (S.byId[data.unit]?.group) return false; // 分隊の離脱は軍勢全体の解説カードにしない。
@@ -68,17 +69,23 @@ function nearestPart(group, from) {
 }
 
 function updateGroup(S, g) {
-  const command = g.parts.find(p => p.command);
+  const command = g.flag;
   const present = g.parts.filter(alive);
-  g.flag = command; g.x = command.x; g.z = command.z;
+  g.x = command.x; g.z = command.z;
   g.n = present.reduce((sum, p) => sum + p.n, 0);
   g.killed = g.parts.reduce((sum, p) => sum + p.killed, 0);
   g.morale = present.reduce((sum, p) => sum + p.n * p.morale, 0) / (g.n || 1);
   g.fighting = +present.some(p => p.fighting);
-  if (!present.some(p => !isBroken(p))) {
-    g.status = present.length ? 'rout' : 'gone';
+  // 本隊の崩壊、または過半の備の後退で、残りの備も戦場からの退却を始める。
+  if (!isBroken(g) && (isBroken(command) || g.parts.filter(isBroken).length * 2 > g.parts.length)) {
+    g.status = 'rout';
+    for (const part of present) {
+      if (!isBroken(part)) rout(S, part, 'collapse');
+      else if (part.order.type === 'fallBack') part.order = part.order.exit;
+    }
     S.emit('rout:' + g.id, { unit: g.id });
   }
+  if (present.length === 0) g.status = 'gone';
 }
 
 export function setOrder(S, id, order) {
@@ -100,6 +107,13 @@ export function rout(S, u, why) {
   let to = u.retreat;
   if (!to) to = u.side === 'E' ? S.xz(136.545, 35.370) : S.xz(136.432, 35.378);
   u.order = { type: 'flee', x: to[0], z: to[1] };
+  if (u.group && !isBroken(u.group) && !u.command) {
+    // 一つの備が押し負けた段階では元の戦列の後ろに下がる。全軍の退却とは分ける。
+    const hq = u.group.flag;
+    const dx = to[0] - hq.hx, dz = to[1] - hq.hz, d = Math.hypot(dx, dz) || 1;
+    u.order = { type: 'fallBack', exit: u.order, x: hq.hx + (u.hx - hq.hx) * 0.45 + dx / d * u.r * 1.8,
+      z: hq.hz + (u.hz - hq.hz) * 0.7 + dz / d * u.r * 1.8 };
+  }
   u.speed = 1.5;
   S.emit('rout:' + u.id, { unit: u.id, why, by: [...new Set(u.contacts.filter((c) => c.side !== u.side).map((c) => c.name))] });
   // 周囲の味方の動揺
@@ -213,6 +227,8 @@ export function stepSim(S, brain) {
       }
     } else if (o.type === 'move') {
       if (moveToward(u, o.x, o.z, u.speed, dt)) setOrder(S, u.id, { type: 'hold' });
+    } else if (o.type === 'fallBack') {
+      moveToward(u, o.x, o.z, u.speed, dt);
     } else if (o.type === 'path') {
       const wp = o.pts[o.i];
       if (!wp) { o.done = true; }

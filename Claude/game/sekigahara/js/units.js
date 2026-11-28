@@ -25,14 +25,14 @@ export const UNITS = [
   { id: 'konishi', name: '小西行長', side: 'W', n: 4000, lon: 136.457925, lat: 35.365816, pos: 'stele', face: 95, color: '#c9a227', place: '北天満山',
     note: 'キリシタン大名。朝鮮出兵では加藤清正と先陣を争った。戦後、三成・安国寺恵瓊とともに京の六条河原で処刑された。' },
   { id: 'ukita', name: '宇喜多秀家', side: 'W', n: 17000, lon: 136.454857, lat: 35.362810, pos: 'stele', face: 90, color: '#7a2d8c', place: '南天満山',
-    // 陣跡を本隊の基準とし、東へ開けた地に備を置く。内訳と位置は再現上の仮定（メートル）。
+    // 陣跡を基準に本隊は林を出た南東の麓、その前に備を置く。内訳と位置は再現上の仮定（メートル）。
     armyLabel: '宇喜多隊', formations: [
-      { key: 'front', n: 2800, east: 350, south: 95 },
-      { key: 'wing', n: 2800, east: 315, south: -95 },
-      { key: 'middle', n: 2800, east: 175, south: 120 },
-      { key: 'support', n: 2800, east: 155, south: -120 },
-      { key: 'rear', n: 2800, east: 25, south: 170 },
-      { key: 'hq', n: 3000, east: 0, south: 0, command: true },
+      { key: 'front', n: 2800, east: 435, south: 165 },
+      { key: 'wing', n: 2800, east: 400, south: -25 },
+      { key: 'middle', n: 2800, east: 260, south: 190 },
+      { key: 'support', n: 2800, east: 240, south: -50 },
+      { key: 'rear', n: 2800, east: 110, south: 240 },
+      { key: 'hq', n: 3000, east: 85, south: 70, command: true },
     ],
     note: '五大老の一人。先鋒の明石全登（掃部）が福島隊と激しく戦ったと伝わる。この再現では秀家の本隊3,000人と五つの備各2,800人が別々に動く。内訳と配置は再現上の仮定。' },
   { id: 'otani', name: '大谷吉継', side: 'W', n: 600, lon: 136.450496, lat: 35.359936, pos: 'stele', face: 110, color: '#3a6fb0', place: '山中村',
