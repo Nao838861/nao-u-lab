@@ -872,6 +872,8 @@ function spawnCorpses() {
   }
 }
 function seek(t) {
+  cameraScene = null;
+  fly = null;
   pendingCards.length = 0;
   closeCard();
   clearTalks();
@@ -963,7 +965,7 @@ function queueTalk(info, e) {
   // 次のカードを先に開いても、前の会話がフェードを終えてから次の話者を出す。
   const now = performance.now();
   const start = Math.max(now, talks.at(-1)?.end ?? 0);
-  talks.push({ items, start, end: start + items.at(-1).t1 + 3000 });
+  talks.push({ event: e, items, start, end: start + items.at(-1).t1 + 3000 });
   return start - now + t + 1500;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
@@ -1008,7 +1010,10 @@ function updateTalk() {
     if (!it.shown) {
       it.shown = true;
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
-      if (play.autoCam && SIM.byId[it.unit]) focusUnits(talkShot(it, its), 520, 0.6, 1.4);
+      if (play.autoCam && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
+        if (!cameraScene.shot) focusUnits(talkShot(it, its), 520, 0.6, 1.4);
+        else if (cameraScene.shot === 'order' && it.unit === 'kobayakawa') focusUnits([it.unit], 540, 0.62, 1.1);
+      }
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
@@ -1040,6 +1045,7 @@ function showCard(info, e, totals = null) {
   runCardAnim(cardEl);
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
+  cameraScene = { event: e, shot: info.shot };
   if (play.autoCam) focusEvent(info, e.id);
   const talkTime = queueTalk(info, e);
   cardEl.querySelector('.card-actions button').onclick = () => {
@@ -1205,6 +1211,8 @@ function select(V) {
 
 // ───────────────── 視点 ─────────────────
 let fly = null;
+// カードを閉じても場面は続く。次の出来事かシークで視点を引き渡す。
+let cameraScene = null;
 const movementKeys = new Set();
 let draggingMap = false;
 const editingControl = (el) => el?.isContentEditable || el?.matches?.('select, input, textarea');
@@ -1295,18 +1303,43 @@ function focusUnits(ids, minDist = 600, frameY = 0.5, dur = 2.2, front = false) 
   }
   flyCam(p, t, dur);
 }
+function frameEngagement(units) {
+  // カードを閉じて下山を見ている場合は、戦場全体の高さを使う。
+  const r = cardEl.getBoundingClientRect();
+  const top = innerWidth > 900 ? r.bottom : 0;
+  const bottom = innerWidth > 900 || cardEl.hidden ? $('timeline').getBoundingClientRect().top : r.top;
+  const distance = 460 * innerHeight / Math.max(120, bottom - top);
+  focusUnits(units, distance, THREE.MathUtils.clamp((top + bottom) / (2 * innerHeight) + 0.03, 0.16, 0.83));
+}
+// 隊の後方にカメラを置き、その隊越しに行き先を見る。視点も注視点もその場所の地形に合わせる。
+function lookOverUnit(unit, toward, setback, eyeHeight, lookAhead) {
+  const dir = new THREE.Vector2(toward.x - unit.x, toward.z - unit.z).normalize();
+  const x = unit.x - dir.x * setback, z = unit.z - dir.y * setback;
+  const tx = unit.x + dir.x * lookAhead, tz = unit.z + dir.y * lookAhead;
+  flyCam(new THREE.Vector3(x, heightAt(x, z) + eyeHeight, z), new THREE.Vector3(tx, heightAt(tx, tz) + 45, tz));
+}
 function focusEvent(info, id) {
   if (movementKeys.size || draggingMap) return;
-  if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
-  else if (id === 'otani_push' || id === 'ukita_flee') {
-    // 吹き出しの下（狭い画面では上）に、押し合う両隊を収める。
-    const r = cardEl.getBoundingClientRect();
-    const top = innerWidth > 900 ? r.bottom : 0;
-    const bottom = innerWidth > 900 ? $('timeline').getBoundingClientRect().top : r.top;
-    const distance = 460 * innerHeight / Math.max(120, bottom - top);
-    focusUnits(info.focus, distance, THREE.MathUtils.clamp((top + bottom) / (2 * innerHeight) + 0.03, 0.16, 0.83));
-  }
+  if (info.shot === 'order') {
+    // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
+    lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
+  } else if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
+  else if (info.shot === 'clash' || id === 'ukita_flee') frameEngagement(info.focus);
   else if (info.focus) focusUnits(info.focus);
+}
+
+function updateDescentShot() {
+  const shot = cameraScene?.shot;
+  if ((shot !== 'descent' && shot !== 'slope') || !play.autoCam || draggingMap || movementKeys.size) return;
+  const k = SIM.byId.kobayakawa, o = SIM.byId.otani;
+  if (SIM.fired.has('rule:otani_meet')) {
+    cameraScene.shot = 'clash';
+    frameEngagement([o.id, k.id]);
+  } else if (shot === 'descent' && Math.hypot(k.x - k.def0x(), k.z - k.def0z()) > 380) {
+    // 山頂から見送った先手が遠くなるところで、向きは保ったまま隊列の背後へ寄る。
+    cameraScene.shot = 'slope';
+    lookOverUnit(k, o, 340, 135, 190);
+  }
 }
 
 // ───────────────── 時刻による霧と光 ─────────────────
@@ -1336,7 +1369,7 @@ function bindUI() {
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); for (const V of VIS) V.ptr = 0; spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
-  $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; };
+  $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; if (!play.autoCam) fly = null; };
   $('slowEv').onchange = (e) => { play.slowEv = e.target.checked; };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => PRESETS[b.dataset.view]()));
   $('playBtn').onclick = togglePlay;
@@ -1437,6 +1470,7 @@ function loop() {
   smoke.m.uniforms.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   updateEnvironment(play.gameT);
   moveCamera(dt);
+  updateDescentShot();
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);
     const e = fly.k < 0.5 ? 2 * fly.k * fly.k : 1 - Math.pow(-2 * fly.k + 2, 2) / 2;
