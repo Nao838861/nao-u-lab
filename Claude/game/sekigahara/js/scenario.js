@@ -71,8 +71,8 @@ export const EVENTS = {
     body: '石田隊はまだ持ちこたえている。だが朝のうちに小早川が寝返り、南西の大谷隊はすでに崩れた。三成に残る望みは、南宮山の毛利勢と島津だけだ。' },
   ieyasu_reserve: { title: '家康本陣は戦わない', tag: '通説', who: ['ieyasu', 'fukushima', 'kuroda'], focus: ['ieyasu'],
     body: '家康直属の3万は、ほとんど動かない。血を流しているのは福島・黒田ら豊臣恩顧の大名たちだ。徳川の兵は温存し、彼らに手柄を立てさせて、天下取りの味方に縛りつける。' },
-  ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
-    body: '小西・宇喜多の両隊が崩れ、笹尾山の南に並んでいた味方の陣が空いた。三成の馬印はまだ笹尾山にある。東軍と向き合う石田隊を支える味方は、もう少ない。' },
+  ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], shot: 'sasao', slow: true,
+    body: '小西・宇喜多の両隊が退いた。その陣の前で戦っていた東軍が向きを変え、笹尾山の麓に残る三成の馬印へ進んでいく。' },
   sakon_last: { title: '島左近の最期', tag: '逸話', who: ['sakon'], focus: ['ishida'],
     body: '島左近の姿が、戦場から消えた。最後に打って出て討ち死にしたのか、落ち延びたのか、見届けた者はいない。遺体は見つからず、のちに各地に「左近の墓」が生まれる。' },
   breakout_ieyasu: { title: '家康本陣の目の前を', tag: '通説', who: ['shimazu', 'ieyasu'], focus: ['shimazu', 'ieyasu'], slow: true,
@@ -230,10 +230,18 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   when('sakon_voice', (S) => S.t >= H(9, 15) && !isBroken(U(S, 'sakon')) && U(S, 'sakon').fighting, (S) => S.emit('sakon_voice'));
   at(H(10, 25), 'ishida_hold', (S) => { if (!isBroken(U(S, 'ishida'))) S.emit(O.kobaya === 'early' ? 'ishida_hold_early' : 'ishida_hold'); });
   when('ieyasu_reserve', (S) => S.t >= H(12, 50) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
-  when('ishida_isolated', (S) => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida')), (S) => {
+  const southOpen = S => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida'));
+  when('ishida_flank', southOpen, S => {
     // 両隣の戦線がなくなれば、正面を固めた陣の防御補正を解く。
     U(S, 'ishida').fort = 1;
-    S.emit('ishida_isolated');
+  });
+  when('ishida_isolated', S => {
+    const start = S.flags.sasaoAdvance;
+    if (!southOpen(S) || !start) return false;
+    const u = U(S, start.id);
+    return !isBroken(u) && u.order.target === 'ishida' && Math.hypot(u.x - start.x, u.z - start.z) >= 100;
+  }, S => {
+    S.emit('ishida_isolated', { column: S.flags.sasaoAdvance.id });
   });
   when('sakon_last', (S) => S.fired.has('mitsunari_flee') && S.t >= (S.flags.sakonLastAt ||= S.t + 150), (S) => S.emit('sakon_last'));
   when('breakout_ieyasu', (S) => U(S, 'shimazu').order.type === 'path' && Math.hypot(U(S, 'shimazu').x - U(S, 'ieyasu').x, U(S, 'shimazu').z - U(S, 'ieyasu').z) < 520, (S) => S.emit('breakout_ieyasu'));
@@ -389,6 +397,11 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   });
   when('ukita_pressure', S => {
     const army = S.byId.ukita;
+    // 小西の敗走を描く筋では、隊旗が元の戦列を抜けてから隣の備に視点を移す。
+    if (S.fired.has('konishi_pressure')) {
+      const start = S.flags.konishiRoutStart, u = S.byId.konishi;
+      if (!start || Math.hypot(u.x - start.x, u.z - start.z) < u.r) return false;
+    }
     return !isBroken(army) && army.parts.some(isBroken) && army.parts.some(p => !isBroken(p) && p.fighting);
   }, S => S.emit('ukita_pressure'));
   when('breakout_ready', (S) => O.shimazu === 'history' && broken(S, 'ishida', 'ukita', 'konishi') && !isBroken(U(S, 'shimazu')), (S) => {
@@ -564,7 +577,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   // 動かなかった南宮山勢は、西軍主力が崩れ、笹尾山も持ちこたえられなくなる段階で引く。
   // 下山して戦った分岐は、東軍の勝敗が決まってから撤収する。
   when('nangu_withdraw', S => O.kikkawa === 'history'
-    ? S.result?.winner === 'E' || (S.fired.has('ishida_isolated') && broken(S, 'otani', 'ukita', 'konishi') && U(S, 'ishida').morale < 0.35)
+    ? S.result?.winner === 'E' || (S.fired.has('rule:ishida_flank') && broken(S, 'otani', 'ukita', 'konishi') && U(S, 'ishida').morale < 0.35)
     : S.result?.winner === 'E' && S.t >= S.result.t + 1500, (S) => {
     for (const id of ['mori', 'kikkawa', 'ankokuji', 'natsuka', 'chosokabe']) {
       const u = U(S, id); if (isBroken(u)) continue;
@@ -603,11 +616,18 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   when('gamo_fall', (S) => isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')), (S) => { U(S, 'gamo').noRout = false; rout(S, U(S, 'gamo'), 'collapse'); });
   // 大谷隊の壊滅で西軍の南翼が開く
   when('flank', (S) => isBroken(U(S, 'otani')), (S) => {
-    for (const u of [...U(S, 'ukita').parts, U(S, 'konishi')]) u.morale -= 0.15;
+    U(S, 'konishi').morale -= 0.15;
+  });
+  when('ukita_flank', S => {
+    const start = S.flags.konishiRoutStart, u = U(S, 'konishi');
+    return S.fired.has('rule:flank') && start && (u.status === 'gone' || Math.hypot(u.x - start.x, u.z - start.z) >= 350);
+  }, S => {
+    for (const part of U(S, 'ukita').parts) if (!isBroken(part)) part.morale -= 0.15;
   });
   for (const [uid, ev] of Object.entries(ROUT_EVENTS)) when('re_' + uid, (S) => S.fired.has('rout:' + uid) || (S.byId[uid].status === 'gone'), (S) => {
     // 残兵は退いても、吉継と五助の別れはこの地点に残す。
     const { x, z } = S.byId[uid];
+    if (uid === 'konishi') S.flags.konishiRoutStart = { x, z };
     S.emit(ev, ev === 'yoshitsugu' ? { place: { x, z } } : undefined);
   });
   const brain = (S) => {
@@ -628,6 +648,13 @@ export const ROUT_EVENTS = { otani: 'yoshitsugu', hiratsuka: 'hiratsuka_die', ko
 
 // 退却後の標的選び（寝返り部隊は近い西軍を、東軍は島津・南宮山を避ける）
 export function retarget(S, u) {
+  // 宇喜多の備と戦っていた隊は、南の両隊が退いたところで笹尾山へ転進する。
+  const former = S.byId[u.order.target], { ukita, konishi, ishida } = S.byId;
+  if (u.side === 'E' && (former === ukita || former?.group === ukita) &&
+      isBroken(ukita) && isBroken(konishi) && !isBroken(ishida)) {
+    S.flags.sasaoAdvance ??= { id: u.id, x: u.x, z: u.z };
+    return ishida;
+  }
   let best = null, bd = 2200;
   for (const e of S.units) {
     if (e.side === u.side || isBroken(e)) continue;

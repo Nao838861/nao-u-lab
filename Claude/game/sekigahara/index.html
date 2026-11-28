@@ -1840,8 +1840,8 @@ const EVENTS = {
     body: '石田隊はまだ持ちこたえている。だが朝のうちに小早川が寝返り、南西の大谷隊はすでに崩れた。三成に残る望みは、南宮山の毛利勢と島津だけだ。' },
   ieyasu_reserve: { title: '家康本陣は戦わない', tag: '通説', who: ['ieyasu', 'fukushima', 'kuroda'], focus: ['ieyasu'],
     body: '家康直属の3万は、ほとんど動かない。血を流しているのは福島・黒田ら豊臣恩顧の大名たちだ。徳川の兵は温存し、彼らに手柄を立てさせて、天下取りの味方に縛りつける。' },
-  ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
-    body: '小西・宇喜多の両隊が崩れ、笹尾山の南に並んでいた味方の陣が空いた。三成の馬印はまだ笹尾山にある。東軍と向き合う石田隊を支える味方は、もう少ない。' },
+  ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], shot: 'sasao', slow: true,
+    body: '小西・宇喜多の両隊が退いた。その陣の前で戦っていた東軍が向きを変え、笹尾山の麓に残る三成の馬印へ進んでいく。' },
   sakon_last: { title: '島左近の最期', tag: '逸話', who: ['sakon'], focus: ['ishida'],
     body: '島左近の姿が、戦場から消えた。最後に打って出て討ち死にしたのか、落ち延びたのか、見届けた者はいない。遺体は見つからず、のちに各地に「左近の墓」が生まれる。' },
   breakout_ieyasu: { title: '家康本陣の目の前を', tag: '通説', who: ['shimazu', 'ieyasu'], focus: ['shimazu', 'ieyasu'], slow: true,
@@ -1999,10 +1999,18 @@ function makeBrain(opts = DEFAULT_OPTS) {
   when('sakon_voice', (S) => S.t >= H(9, 15) && !isBroken(U(S, 'sakon')) && U(S, 'sakon').fighting, (S) => S.emit('sakon_voice'));
   at(H(10, 25), 'ishida_hold', (S) => { if (!isBroken(U(S, 'ishida'))) S.emit(O.kobaya === 'early' ? 'ishida_hold_early' : 'ishida_hold'); });
   when('ieyasu_reserve', (S) => S.t >= H(12, 50) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
-  when('ishida_isolated', (S) => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida')), (S) => {
+  const southOpen = S => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida'));
+  when('ishida_flank', southOpen, S => {
     // 両隣の戦線がなくなれば、正面を固めた陣の防御補正を解く。
     U(S, 'ishida').fort = 1;
-    S.emit('ishida_isolated');
+  });
+  when('ishida_isolated', S => {
+    const start = S.flags.sasaoAdvance;
+    if (!southOpen(S) || !start) return false;
+    const u = U(S, start.id);
+    return !isBroken(u) && u.order.target === 'ishida' && Math.hypot(u.x - start.x, u.z - start.z) >= 100;
+  }, S => {
+    S.emit('ishida_isolated', { column: S.flags.sasaoAdvance.id });
   });
   when('sakon_last', (S) => S.fired.has('mitsunari_flee') && S.t >= (S.flags.sakonLastAt ||= S.t + 150), (S) => S.emit('sakon_last'));
   when('breakout_ieyasu', (S) => U(S, 'shimazu').order.type === 'path' && Math.hypot(U(S, 'shimazu').x - U(S, 'ieyasu').x, U(S, 'shimazu').z - U(S, 'ieyasu').z) < 520, (S) => S.emit('breakout_ieyasu'));
@@ -2158,6 +2166,11 @@ function makeBrain(opts = DEFAULT_OPTS) {
   });
   when('ukita_pressure', S => {
     const army = S.byId.ukita;
+    // 小西の敗走を描く筋では、隊旗が元の戦列を抜けてから隣の備に視点を移す。
+    if (S.fired.has('konishi_pressure')) {
+      const start = S.flags.konishiRoutStart, u = S.byId.konishi;
+      if (!start || Math.hypot(u.x - start.x, u.z - start.z) < u.r) return false;
+    }
     return !isBroken(army) && army.parts.some(isBroken) && army.parts.some(p => !isBroken(p) && p.fighting);
   }, S => S.emit('ukita_pressure'));
   when('breakout_ready', (S) => O.shimazu === 'history' && broken(S, 'ishida', 'ukita', 'konishi') && !isBroken(U(S, 'shimazu')), (S) => {
@@ -2333,7 +2346,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   // 動かなかった南宮山勢は、西軍主力が崩れ、笹尾山も持ちこたえられなくなる段階で引く。
   // 下山して戦った分岐は、東軍の勝敗が決まってから撤収する。
   when('nangu_withdraw', S => O.kikkawa === 'history'
-    ? S.result?.winner === 'E' || (S.fired.has('ishida_isolated') && broken(S, 'otani', 'ukita', 'konishi') && U(S, 'ishida').morale < 0.35)
+    ? S.result?.winner === 'E' || (S.fired.has('rule:ishida_flank') && broken(S, 'otani', 'ukita', 'konishi') && U(S, 'ishida').morale < 0.35)
     : S.result?.winner === 'E' && S.t >= S.result.t + 1500, (S) => {
     for (const id of ['mori', 'kikkawa', 'ankokuji', 'natsuka', 'chosokabe']) {
       const u = U(S, id); if (isBroken(u)) continue;
@@ -2372,11 +2385,18 @@ function makeBrain(opts = DEFAULT_OPTS) {
   when('gamo_fall', (S) => isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')), (S) => { U(S, 'gamo').noRout = false; rout(S, U(S, 'gamo'), 'collapse'); });
   // 大谷隊の壊滅で西軍の南翼が開く
   when('flank', (S) => isBroken(U(S, 'otani')), (S) => {
-    for (const u of [...U(S, 'ukita').parts, U(S, 'konishi')]) u.morale -= 0.15;
+    U(S, 'konishi').morale -= 0.15;
+  });
+  when('ukita_flank', S => {
+    const start = S.flags.konishiRoutStart, u = U(S, 'konishi');
+    return S.fired.has('rule:flank') && start && (u.status === 'gone' || Math.hypot(u.x - start.x, u.z - start.z) >= 350);
+  }, S => {
+    for (const part of U(S, 'ukita').parts) if (!isBroken(part)) part.morale -= 0.15;
   });
   for (const [uid, ev] of Object.entries(ROUT_EVENTS)) when('re_' + uid, (S) => S.fired.has('rout:' + uid) || (S.byId[uid].status === 'gone'), (S) => {
     // 残兵は退いても、吉継と五助の別れはこの地点に残す。
     const { x, z } = S.byId[uid];
+    if (uid === 'konishi') S.flags.konishiRoutStart = { x, z };
     S.emit(ev, ev === 'yoshitsugu' ? { place: { x, z } } : undefined);
   });
   const brain = (S) => {
@@ -2397,6 +2417,13 @@ const ROUT_EVENTS = { otani: 'yoshitsugu', hiratsuka: 'hiratsuka_die', konishi: 
 
 // 退却後の標的選び（寝返り部隊は近い西軍を、東軍は島津・南宮山を避ける）
 function retarget(S, u) {
+  // 宇喜多の備と戦っていた隊は、南の両隊が退いたところで笹尾山へ転進する。
+  const former = S.byId[u.order.target], { ukita, konishi, ishida } = S.byId;
+  if (u.side === 'E' && (former === ukita || former?.group === ukita) &&
+      isBroken(ukita) && isBroken(konishi) && !isBroken(ishida)) {
+    S.flags.sasaoAdvance ??= { id: u.id, x: u.x, z: u.z };
+    return ishida;
+  }
   let best = null, bd = 2200;
   for (const e of S.units) {
     if (e.side === u.side || isBroken(e)) continue;
@@ -4634,7 +4661,7 @@ const STANDARD_SPEED = 60;
 const play = { opts: { ...DEFAULT_OPTS }, speed: STANDARD_SPEED, playing: false, gameT: T_START, seeking: false, autoCam: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 const replayCache=ReplayPoints.cache();
-const replayFiles=[{"t": 32400, "path": "data/replay/32400-1583c756a7ef.js"}, {"t": 37800, "path": "data/replay/37800-9999b9400d6a.js"}, {"t": 43200, "path": "data/replay/43200-81ac2145783a.js"}, {"t": 48600, "path": "data/replay/48600-3215ac2c9195.js"}, {"t": 54000, "path": "data/replay/54000-12fb3aad474a.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
+const replayFiles=[{"t": 32400, "path": "data/replay/32400-cf99d9480fcd.js"}, {"t": 37800, "path": "data/replay/37800-91eb59a0a861.js"}, {"t": 43200, "path": "data/replay/43200-80025a8a478c.js"}, {"t": 48600, "path": "data/replay/48600-877ab65b1cc2.js"}, {"t": 54000, "path": "data/replay/54000-21576e9c7924.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
 function initialMarch(u) {
   const groups = u.originalCohorts;
   const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
@@ -5133,6 +5160,16 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
+    if (finished.event.id === 'ukita_flee' && cameraScene?.event === finished.event &&
+        play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
+      const column = SIM.byId[SIM.flags.sasaoAdvance?.id];
+      if (column?.order.target === 'ishida') {
+        cardEl.hidden = true;
+        cameraScene.shot = 'sasao';
+        frameSasao(column);
+        activeScene.closingFlight = fly;
+      }
+    }
     if (finished.event.id === 'bento' && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
       // 広家の独白が消えてから南宮山を離れ、交戦中の平地を見渡して場面を結ぶ。
       cardEl.hidden = true;
@@ -5168,7 +5205,7 @@ function updateTalk(alpha) {
       it.shown = true;
       if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
           play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
-        frameBattleLine(place, SIM.byId.konishi);
+        frameSouthernFront(place, SIM.byId.konishi);
       }
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
@@ -5408,6 +5445,7 @@ function updateUnitLabel(L, u, st) {
 const tmp = new THREE.Vector3();
 function updateLabels(a) {
   const w = innerWidth, h = innerHeight, camPos = camera.position;
+  const column = play.autoCam && !manualCamera && cameraScene?.shot === 'sasao' && cameraScene.column;
   for (const L of labels) {
     const V = L.V;
     const army = SIM.byId[V.id], u = SIM.byId[V.unitId];
@@ -5425,6 +5463,7 @@ function updateLabels(a) {
     tmp.project(camera);
     const minor = army.n0 < 3000 && d > 3500;
     const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) ||
+      (column && V.id !== 'ishida' && V.id !== column) ||
       (u.routView ? rout.z >= 7 : st === 'gone' && V.vis < 0.05);
     if (hide || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) {
       L.el.style.display = 'none';
@@ -5606,9 +5645,29 @@ function focusGround(cx, cz, d, frameY, dur) {
   }
   flyCam(p, t, dur);
 }
-// 同じ南側の上空から北を望む。隊旗、交戦相手、退いていく先を一枚に収める。
+// 吉継の最期から笹尾山まで北を画面の上に保ち、視線は平行移動と寄り引きでつなぐ。
+const southernEye = new THREE.Vector3(0, 1.45, 1).normalize();
+function frameSouthernFront(from, to) {
+  const frame = fieldFrame(southernEye);
+  frame.add(from.x, from.z, 22);
+  if (to) frame.addUnit(to);
+  const { position, target } = frame.fit(380, 0.60, 35, 65);
+  flyCam(position, target, 1.5);
+}
+// 笹尾山の馬印を奥に残し、転進した隊が進んだ分だけ画角を詰める。
+function frameSasao(column) {
+  const frame = fieldFrame(southernEye);
+  frame.addUnit(SIM.byId.ishida);
+  if (column) {
+    frame.addUnit(column);
+    cameraScene.column = column.id;
+    cameraScene.columnAt = { x: column.x, z: column.z };
+  }
+  const { position, target } = frame.fit(620, 0.55, 40, 80);
+  flyCam(position, target, 1.8);
+}
 function frameRout(army, atCamp = false, pursuerId) {
-  const frame = fieldFrame(new THREE.Vector3(0, 1.45, 1).normalize());
+  const frame = fieldFrame(southernEye);
   const parts = (army.parts ?? [army]).filter(p => p.status !== 'gone');
   const main = army.flag ?? army;
   for (const unit of parts) {
@@ -5713,6 +5772,10 @@ function focusEvent(info, e) {
     focusMountain(info.focus);
   } else if (e.id === 'shimazu_alone') {
     focusUnits(['ishida', 'shimazu', 'ieyasu'], 1500, 0.52, 1.8, false, retreatEye);
+  } else if (e.id === 'yoshitsugu' && e.place) {
+    frameSouthernFront(e.place);
+  } else if (info.shot === 'sasao') {
+    frameSasao(SIM.byId[e.column]);
   } else if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
   } else if (info.shot === 'fence') {
@@ -6061,6 +6124,10 @@ function loop() {
   updateEnvironment(play.gameT);
   moveCamera(dt);
   updateDescentShot();
+  if (cameraScene?.shot === 'sasao' && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size && !fly) {
+    const column = SIM.byId[cameraScene.column], at = cameraScene.columnAt;
+    if (at && column.order.target === 'ishida' && Math.hypot(column.x - at.x, column.z - at.z) > 100) frameSasao(column);
+  }
   updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);

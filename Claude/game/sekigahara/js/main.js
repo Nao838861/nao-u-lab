@@ -1352,6 +1352,16 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
+    if (finished.event.id === 'ukita_flee' && cameraScene?.event === finished.event &&
+        play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
+      const column = SIM.byId[SIM.flags.sasaoAdvance?.id];
+      if (column?.order.target === 'ishida') {
+        cardEl.hidden = true;
+        cameraScene.shot = 'sasao';
+        frameSasao(column);
+        activeScene.closingFlight = fly;
+      }
+    }
     if (finished.event.id === 'bento' && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
       // 広家の独白が消えてから南宮山を離れ、交戦中の平地を見渡して場面を結ぶ。
       cardEl.hidden = true;
@@ -1387,7 +1397,7 @@ function updateTalk(alpha) {
       it.shown = true;
       if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
           play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
-        frameBattleLine(place, SIM.byId.konishi);
+        frameSouthernFront(place, SIM.byId.konishi);
       }
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
@@ -1627,6 +1637,7 @@ function updateUnitLabel(L, u, st) {
 const tmp = new THREE.Vector3();
 function updateLabels(a) {
   const w = innerWidth, h = innerHeight, camPos = camera.position;
+  const column = play.autoCam && !manualCamera && cameraScene?.shot === 'sasao' && cameraScene.column;
   for (const L of labels) {
     const V = L.V;
     const army = SIM.byId[V.id], u = SIM.byId[V.unitId];
@@ -1644,6 +1655,7 @@ function updateLabels(a) {
     tmp.project(camera);
     const minor = army.n0 < 3000 && d > 3500;
     const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) ||
+      (column && V.id !== 'ishida' && V.id !== column) ||
       (u.routView ? rout.z >= 7 : st === 'gone' && V.vis < 0.05);
     if (hide || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) {
       L.el.style.display = 'none';
@@ -1825,9 +1837,29 @@ function focusGround(cx, cz, d, frameY, dur) {
   }
   flyCam(p, t, dur);
 }
-// 同じ南側の上空から北を望む。隊旗、交戦相手、退いていく先を一枚に収める。
+// 吉継の最期から笹尾山まで北を画面の上に保ち、視線は平行移動と寄り引きでつなぐ。
+const southernEye = new THREE.Vector3(0, 1.45, 1).normalize();
+function frameSouthernFront(from, to) {
+  const frame = fieldFrame(southernEye);
+  frame.add(from.x, from.z, 22);
+  if (to) frame.addUnit(to);
+  const { position, target } = frame.fit(380, 0.60, 35, 65);
+  flyCam(position, target, 1.5);
+}
+// 笹尾山の馬印を奥に残し、転進した隊が進んだ分だけ画角を詰める。
+function frameSasao(column) {
+  const frame = fieldFrame(southernEye);
+  frame.addUnit(SIM.byId.ishida);
+  if (column) {
+    frame.addUnit(column);
+    cameraScene.column = column.id;
+    cameraScene.columnAt = { x: column.x, z: column.z };
+  }
+  const { position, target } = frame.fit(620, 0.55, 40, 80);
+  flyCam(position, target, 1.8);
+}
 function frameRout(army, atCamp = false, pursuerId) {
-  const frame = fieldFrame(new THREE.Vector3(0, 1.45, 1).normalize());
+  const frame = fieldFrame(southernEye);
   const parts = (army.parts ?? [army]).filter(p => p.status !== 'gone');
   const main = army.flag ?? army;
   for (const unit of parts) {
@@ -1932,6 +1964,10 @@ function focusEvent(info, e) {
     focusMountain(info.focus);
   } else if (e.id === 'shimazu_alone') {
     focusUnits(['ishida', 'shimazu', 'ieyasu'], 1500, 0.52, 1.8, false, retreatEye);
+  } else if (e.id === 'yoshitsugu' && e.place) {
+    frameSouthernFront(e.place);
+  } else if (info.shot === 'sasao') {
+    frameSasao(SIM.byId[e.column]);
   } else if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
   } else if (info.shot === 'fence') {
@@ -2280,6 +2316,10 @@ function loop() {
   updateEnvironment(play.gameT);
   moveCamera(dt);
   updateDescentShot();
+  if (cameraScene?.shot === 'sasao' && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size && !fly) {
+    const column = SIM.byId[cameraScene.column], at = cameraScene.columnAt;
+    if (at && column.order.target === 'ishida' && Math.hypot(column.x - at.x, column.z - at.z) > 100) frameSasao(column);
+  }
   updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);

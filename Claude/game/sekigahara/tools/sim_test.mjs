@@ -49,6 +49,10 @@ export function run(opts = {}, trace = false) {
     if (e.id === 'ukita_flee') formation.atCollapse = {
       t: e.t, present: ukita.parts.filter(p => p.status !== 'gone').length,
     };
+    if (e.id === 'ishida_isolated' && e.column) {
+      const u = S.byId[e.column];
+      formation.advance = { id: u.id, t: e.t, to: u.order.target, distance: Math.hypot(u.x - ishida.x, u.z - ishida.z) };
+    }
     if (e.id === 'otani_push') defense.cardTime = e.t;
     if (e.id === 'breakout') atBreakout = {
       ishidaDispersed: ishida.status === 'gone' && ishida.n > 0,
@@ -61,6 +65,11 @@ export function run(opts = {}, trace = false) {
   let lastTrace = 0;
   while (!S.over && S.t < 17 * 3600 + 60) {
     stepSim(S, brain);
+    const advance = formation.advance;
+    if (advance && S.t === advance.t + 120) {
+      const u = S.byId[advance.id];
+      advance.closed = advance.distance - Math.hypot(u.x - ishida.x, u.z - ishida.z);
+    }
     // カードを履歴から開き直したときにも描画される、ステップ完了時点を検査する。
     if (S.t === defense.cardTime) defense.inContactAtCard = otani.contacts.includes(kobayakawa) &&
       kobayakawa.contacts.includes(otani) && otani.killed > 0 && kobayakawa.killed > 0 &&
@@ -129,7 +138,11 @@ if (!Object.keys(opt).length) {
     ['小早川寝返り 12:00±30分', Math.abs(t('kobaya_betray') - 12.1) <= 0.5],
     ['大谷吉継の自害 12:40〜13:50', t('yoshitsugu') >= 12.66 && t('yoshitsugu') <= 13.84],
     ['東軍勝利 13:00〜14:45', t('east_win') >= 13 && t('east_win') <= 14.75],
-    ['宇喜多潰走は小西潰走より後', t('ukita_flee') >= t('konishi_flee')],
+    ['小西が先に退き、宇喜多の備の後退を挟んで3分以上後に総崩れになる',
+      t('konishi_flee') < t('ukita_pressure') && t('ukita_pressure') < t('ukita_flee') &&
+      t('ukita_flee') - t('konishi_flee') >= 3 / 60],
+    ['宇喜多の総崩れの後、映す東軍が笹尾山への距離を実際に詰める',
+      t('ishida_isolated') > t('ukita_flee') && formation.advance?.to === 'ishida' && formation.advance.closed > 50],
     ['石田隊は正午まで持ちこたえる', t('mitsunari_flee') >= 12.5],
     ['初回の捨て奸は説明・分遣・発話の順で、説明中は分遣兵がいない', guards.explainedBeforeDrop &&
       t('sutegamari') < t('sute:sute1') && t('sute:sute1') < t('sute_first')],
