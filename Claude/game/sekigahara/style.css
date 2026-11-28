@@ -345,3 +345,15 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 .cine-end span { font-size: 22px; letter-spacing: .5em; color: #f0dfb8; margin-top: 14px; }
 .cine-end.on { animation: cine-title 2s ease-out; }
 @media (max-width: 900px) { .cine-fates img { width: 52px; height: 66px; } .cine-fates .fate { width: 60px; } .cine-fates .stamp { font-size: 9px; } .cine-end { font-size: 40px; } }
+.cine-mitsu { inset: 0; display: flex; align-items: center; justify-content: center; gap: 36px; padding: 0 6%; background: rgba(12,8,4,.84); }
+.cine-mitsu .mp { position: relative; display: flex; flex-direction: column; align-items: center; flex: none; }
+.cine-mitsu .mp img { width: 190px; height: 238px; object-fit: cover; object-position: 50% 22%; border: 3px solid #4f7bd8; box-shadow: 0 6px 24px rgba(0,0,0,.7); }
+.cine-mitsu .mp b { margin-top: 8px; color: #fff; font: 700 22px "Yu Mincho", serif; letter-spacing: .2em; }
+.cine-mitsu .mp .stamp { position: absolute; top: 46%; padding: 4px 10px; border: 3px solid #ff6a5a; color: #ff6a5a; background: rgba(20,6,4,.55); font: 700 20px "Yu Mincho", serif; font-style: normal; transform: rotate(-8deg); }
+.cine-mitsu .mp .stamp.on { animation: cine-stamp .5s cubic-bezier(.2,1.8,.5,1); }
+.cine-mitsu .ml { display: flex; flex-direction: column; gap: 12px; color: #f3e7c9; max-width: 560px; }
+.cine-mitsu .ml p { margin: 0; font: 600 17px/1.6 "Yu Mincho", serif; }
+.cine-mitsu .ml p.on { animation: cine-inUp .6s ease-out; }
+.cine-mitsu .ml em { display: block; font-style: normal; font-size: 13px; letter-spacing: .2em; color: #d6b77a; }
+.cine-mitsu .ml p.q { font-size: 22px; color: #fff; text-shadow: 0 0 12px rgba(179,38,28,.6); }
+@media (max-width: 900px) { .cine-mitsu { gap: 12px; } .cine-mitsu .mp img { width: 80px; height: 100px; } .cine-mitsu .ml p { font-size: 11px; } .cine-mitsu .ml p.q { font-size: 13px; } }

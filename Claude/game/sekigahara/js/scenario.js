@@ -77,14 +77,6 @@ export const EVENTS = {
     body: '島左近の姿が、戦場から消えた。最後に打って出て討ち死にしたのか、落ち延びたのか、見届けた者はいない。遺体は見つからず、のちに各地に「左近の墓」が生まれる。' },
   breakout_ieyasu: { title: '家康本陣の目の前を', tag: '通説', who: ['shimazu', 'ieyasu'], focus: ['shimazu', 'ieyasu'], slow: true,
     body: '島津勢が、家康本陣の目の前をかすめて駆け抜ける。3万の本陣は動かない。勝ちの決まった今、死に物狂いの島津とぶつかる理由はない。' },
-  epi_capture: { title: 'その後①：三成、捕らわる', tag: '史実', who: ['ishida'], focus: ['ishida'], slow: true,
-    body: '伊吹山中へ逃れて6日。近江・古橋村の山中で、三成が捕らえられる。腹をこわし、すっかり弱りきっていた。' },
-  epi_gate: { title: 'その後②：大津城の門前で', tag: '逸話', who: ['ishida', 'fukushima', 'kuroda'], focus: ['ishida'], slow: true,
-    body: '大津城の門前に、縄をかけられた三成が晒される。通りかかった東軍の大名たちが、次々と足を止める。黒田長政は黙って馬を下り、自分の羽織を三成に着せかけた。' },
-  epi_kaki: { title: 'その後③：干し柿', tag: '逸話', who: ['ishida'], focus: ['ishida'], slow: true,
-    body: '処刑場へ向かう途中、三成は湯を求める。差し出されたのは干し柿だった。「痰の毒だ」と断る三成を、警固の者が「これから死ぬ者が毒を気にするのか」と笑う。' },
-  epi_execution: { title: 'その後④：六条河原', tag: '史実', who: ['ishida', 'konishi', 'ankokuji'], focus: ['ishida'], slow: true,
-    body: '10月1日、三成は小西行長・安国寺恵瓊とともに京の六条河原で斬られた。41歳。居城の佐和山城は、すでに小早川らに落とされていた。' },
   sakon: { title: '島左近、撃たれる', tag: '通説', who: ['sakon', 'kuroda'], focus: ['sakon', 'kuroda'], slow: true,
     body: '笹尾山の麓で、黒田の鉄砲衆が島隊に弾を浴びせる。左近が撃たれた。家臣たちが左近を抱え、柵の内へ運び込む。島隊の旗も前線を離れ、柵の内へ下がっていく。' },
   taiho: { title: '石田隊の大筒', tag: '通説', who: ['ishida'], focus: ['ishida', 'kuroda'], shot: 'fence',
@@ -540,12 +532,8 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     S.emit('kubi'); S.flags.kubiT = S.t;
   });
   // その後（三成の最期まで）
-  ['epi_capture', 'epi_gate', 'epi_kaki', 'epi_execution'].forEach((id) => {
-    when(id, (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180, (S) => {
-      S.emit(id);
-      if (id === 'epi_execution') { S.emit('finale'); S.flags.overAt = S.t + 120; }
-    });
-  });
+  // その後（三成の最期と武将たちの行く末）はエンディングの動く地図で見せる
+  when('finale', (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180, (S) => { S.emit('finale'); S.flags.overAt = S.t + 120; });
   when('over', (S) => S.flags.overAt && S.t >= S.flags.overAt, (S) => { S.over = true; });
   when('end_w', (S) => S.result && S.result.winner === 'W' && S.t >= S.result.t + 2400, (S) => { S.over = true; });
   when('draw', (S) => !S.result && S.t >= H(17, 0) - 4, (S) => { S.result = { winner: 'D', t: S.t }; S.emit('draw'); S.over = true; });

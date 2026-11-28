@@ -142,12 +142,5 @@ export const LINES = {
   nangu_withdraw: [['mori', '……退け。一戦も交えずに、か……']],
   east_win: [['ieyasu', '勝ったか……']],
   west_win: [['ishida', '勝った……！　豊臣の天下は守られたぞ！']],
-  epi_capture: [['ishida', '（無念……）']],
-  epi_gate: [
-    ['fukushima', 'そのざまは何だ！'],
-    ['ishida', 'そなたを生け捕りにできなかったのが、残念だ'],
-  ],
-  epi_kaki: [['ishida', '大志ある者は、最期まで命を惜しむものだ']],
-  epi_execution: [['ishida', '筑摩江や　芦間に灯す　かがり火と　ともに消えゆく　我が身なりけり']],
   kubi: [['ieyasu', '勝って兜の緒を締めよ']],
 };

@@ -1144,7 +1144,7 @@ function showCard(info, e, totals = null) {
     return;
   }
   const readTime = Math.max(9000, info.body.length * 110, talkTime);
-  const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi' && !e.id.startsWith('epi_');
+  const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi';
   cardTimer = setTimeout(() => {
     if (duringBattle && pendingCards.length === 0) {
       inCardExtension = true;

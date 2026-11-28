@@ -1458,14 +1458,6 @@ const EVENTS = {
     body: '島左近の姿が、戦場から消えた。最後に打って出て討ち死にしたのか、落ち延びたのか、見届けた者はいない。遺体は見つからず、のちに各地に「左近の墓」が生まれる。' },
   breakout_ieyasu: { title: '家康本陣の目の前を', tag: '通説', who: ['shimazu', 'ieyasu'], focus: ['shimazu', 'ieyasu'], slow: true,
     body: '島津勢が、家康本陣の目の前をかすめて駆け抜ける。3万の本陣は動かない。勝ちの決まった今、死に物狂いの島津とぶつかる理由はない。' },
-  epi_capture: { title: 'その後①：三成、捕らわる', tag: '史実', who: ['ishida'], focus: ['ishida'], slow: true,
-    body: '伊吹山中へ逃れて6日。近江・古橋村の山中で、三成が捕らえられる。腹をこわし、すっかり弱りきっていた。' },
-  epi_gate: { title: 'その後②：大津城の門前で', tag: '逸話', who: ['ishida', 'fukushima', 'kuroda'], focus: ['ishida'], slow: true,
-    body: '大津城の門前に、縄をかけられた三成が晒される。通りかかった東軍の大名たちが、次々と足を止める。黒田長政は黙って馬を下り、自分の羽織を三成に着せかけた。' },
-  epi_kaki: { title: 'その後③：干し柿', tag: '逸話', who: ['ishida'], focus: ['ishida'], slow: true,
-    body: '処刑場へ向かう途中、三成は湯を求める。差し出されたのは干し柿だった。「痰の毒だ」と断る三成を、警固の者が「これから死ぬ者が毒を気にするのか」と笑う。' },
-  epi_execution: { title: 'その後④：六条河原', tag: '史実', who: ['ishida', 'konishi', 'ankokuji'], focus: ['ishida'], slow: true,
-    body: '10月1日、三成は小西行長・安国寺恵瓊とともに京の六条河原で斬られた。41歳。居城の佐和山城は、すでに小早川らに落とされていた。' },
   sakon: { title: '島左近、撃たれる', tag: '通説', who: ['sakon', 'kuroda'], focus: ['sakon', 'kuroda'], slow: true,
     body: '笹尾山の麓で、黒田の鉄砲衆が島隊に弾を浴びせる。左近が撃たれた。家臣たちが左近を抱え、柵の内へ運び込む。島隊の旗も前線を離れ、柵の内へ下がっていく。' },
   taiho: { title: '石田隊の大筒', tag: '通説', who: ['ishida'], focus: ['ishida', 'kuroda'], shot: 'fence',
@@ -1921,12 +1913,8 @@ function makeBrain(opts = DEFAULT_OPTS) {
     S.emit('kubi'); S.flags.kubiT = S.t;
   });
   // その後（三成の最期まで）
-  ['epi_capture', 'epi_gate', 'epi_kaki', 'epi_execution'].forEach((id) => {
-    when(id, (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180, (S) => {
-      S.emit(id);
-      if (id === 'epi_execution') { S.emit('finale'); S.flags.overAt = S.t + 120; }
-    });
-  });
+  // その後（三成の最期と武将たちの行く末）はエンディングの動く地図で見せる
+  when('finale', (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180, (S) => { S.emit('finale'); S.flags.overAt = S.t + 120; });
   when('over', (S) => S.flags.overAt && S.t >= S.flags.overAt, (S) => { S.over = true; });
   when('end_w', (S) => S.result && S.result.winner === 'W' && S.t >= S.result.t + 2400, (S) => { S.over = true; });
   when('draw', (S) => !S.result && S.t >= H(17, 0) - 4, (S) => { S.result = { winner: 'D', t: S.t }; S.emit('draw'); S.over = true; });
@@ -2124,13 +2112,6 @@ const LINES = {
   nangu_withdraw: [['mori', '……退け。一戦も交えずに、か……']],
   east_win: [['ieyasu', '勝ったか……']],
   west_win: [['ishida', '勝った……！　豊臣の天下は守られたぞ！']],
-  epi_capture: [['ishida', '（無念……）']],
-  epi_gate: [
-    ['fukushima', 'そのざまは何だ！'],
-    ['ishida', 'そなたを生け捕りにできなかったのが、残念だ'],
-  ],
-  epi_kaki: [['ishida', '大志ある者は、最期まで命を惜しむものだ']],
-  epi_execution: [['ishida', '筑摩江や　芦間に灯す　かがり火と　ともに消えゆく　我が身なりけり']],
   kubi: [['ieyasu', '勝って兜の緒を締めよ']],
 };
 
@@ -2503,42 +2484,51 @@ const CINE = {
   // エンディング：夕暮れの関ヶ原から、武将たちの行く末、そして江戸の世へ
   finale() {
     const { P } = cineBase();
-    const vbs = [cineVB(P, 0, 136.484, 35.362, 0.17), cineVB(P, 5.6, 136.484, 35.362, 0.15), cineVB(P, 15.2, 136.484, 35.362, 0.15),
-      cineVB(P, 18.2, 137.88, 35.5, 4.7), cineVB(P, 40, 137.86, 35.5, 4.62)];
+    const vbs = [cineVB(P, 0, 136.484, 35.362, 0.17), cineVB(P, 5.6, 136.484, 35.362, 0.15), cineVB(P, 23.6, 136.484, 35.362, 0.15),
+      cineVB(P, 26.6, 137.88, 35.5, 4.7), cineVB(P, 50, 137.86, 35.5, 4.62)];
     let g = cineImg(P, 'hidetada') + cineImg(P, 'otsu') + cineImg(P, 'region') + cineImg(P, 'local');
     // 西軍の印が一つずつ色を失う。寝返った隊は東軍の色に変わる
     const units = UNITS.filter((u) => !u.hidden);
     let k = 0;
     for (const u of units) {
       const r = Math.max(3.5, Math.sqrt(u.n) / 9).toFixed(1), ll = [u.lon, u.lat];
-      if (u.side === 'E') { g += cinePin(P, ll, `<circle r="${r}" fill="#c4511c" fill-opacity=".9" stroke="#fff" stroke-width="1.4"/>`, '0.2 15'); continue; }
+      if (u.side === 'E') { g += cinePin(P, ll, `<circle r="${r}" fill="#c4511c" fill-opacity=".9" stroke="#fff" stroke-width="1.4"/>`, '0.2 23.6'); continue; }
       const t = (1.6 + k++ * 0.12).toFixed(2);
       g += cinePin(P, ll, `<circle r="${r}" fill="#2f55b4" fill-opacity=".9" stroke="#fff" stroke-width="1.4"/>`, `0.2 ${t}`);
       g += cinePin(P, ll, u.betray ? `<circle r="${r}" fill="#c4511c" fill-opacity=".9" stroke="#fff" stroke-width="1.4" class="pop"/>`
-        : `<circle r="${r}" fill="#8b8478" fill-opacity=".55" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>`, `${t} 15`);
+        : `<circle r="${r}" fill="#8b8478" fill-opacity=".55" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>`, `${t} 23.6`);
     }
     const edoRoute = [SEKI, AKASAKA, [136.76, 35.41], [136.91, 35.12], [137.32, 34.84], [137.85, 34.71], [138.38, 34.98], [138.86, 35.13], [139.30, 35.33], EDO];
-    g += `<path d="${cinePath(P, edoRoute)}" fill="none" stroke="#d2a21e" data-sw="6" stroke-linecap="round" stroke-linejoin="round" data-draw="18.4 21"/>`;
-    g += cinePin(P, EDO, '<circle r="16" class="target"/>' + cineDot('#d2a21e', 7) + cineTxt(12, 22, '江戸', { anchor: 'start', size: 18, color: '#6b4c08' }), '20.6');
-    g += cinePin(P, OSAKA, '<circle r="14" class="burst"/>' + cineDot('#5a5246', 6) + cineTxt(14, -8, '大坂城', { anchor: 'start', size: 16 }), '22.8');
-    g += cinePin(P, SEKI, cineDot('#a3261c', 6) + cineTxt(0, -14, '関ヶ原', { size: 16, color: '#7d1d15' }), '17.6');
-    // 武将の行く末（肖像に判を押すように）
-    const fates = [['ishida', '石田三成', '六条河原で斬首', 'f0'], ['konishi', '小西行長', '斬首', 'f0'], ['ukita', '宇喜多秀家', '八丈島へ流罪\n84歳まで生きる', 'f2'],
+    g += `<path d="${cinePath(P, edoRoute)}" fill="none" stroke="#d2a21e" data-sw="6" stroke-linecap="round" stroke-linejoin="round" data-draw="26.8 29.4"/>`;
+    g += cinePin(P, EDO, '<circle r="16" class="target"/>' + cineDot('#d2a21e', 7) + cineTxt(12, 22, '江戸', { anchor: 'start', size: 18, color: '#6b4c08' }), '29');
+    g += cinePin(P, OSAKA, '<circle r="14" class="burst"/>' + cineDot('#5a5246', 6) + cineTxt(14, -8, '大坂城', { anchor: 'start', size: 16 }), '31.2');
+    g += cinePin(P, SEKI, cineDot('#a3261c', 6) + cineTxt(0, -14, '関ヶ原', { size: 16, color: '#7d1d15' }), '26');
+    // 武将の行く末（肖像に判を押すように）。三成はその前の場面で見せる
+    const fates = [['konishi', '小西行長', '三成とともに斬首', 'f0'], ['ukita', '宇喜多秀家', '八丈島へ流罪\n84歳まで生きる', 'f2'],
       ['shimazu', '島津義弘', '領地を守り抜く', 'f5'], ['mori', '毛利秀元', '毛利家 120万石→37万石', 'f4'], ['kobayakawa', '小早川秀秋', '2年後、21歳で急死', 'f1']];
     const cards = fates.map(([id, name, fate, cls], i) => {
-      const t = (6 + i * 1.05).toFixed(2);
+      const t = (14.4 + i * 1.3).toFixed(2);
       return `<div class="fate" data-t="${t}"><img src="${faceSrc(id)}" alt=""><b>${name}</b><i class="stamp ${cls}">${fate.replace('\n', '<br>')}</i></div>`;
     }).join('');
-    const ov = `<div class="cine-dusk" data-t="0 15.6"></div>
+    const ov = `<div class="cine-dusk" data-t="0 24"></div>
       <div class="cine-date" data-t="0.2 5.6">慶長5年9月15日　夕刻</div>
       <div class="cine-cap" data-t="1.4 5.4">西軍、総崩れ。勝敗は、わずか半日で決した</div>
       <div class="cine-tally" data-t="2.4 5.6"><span class="W">西軍の死傷 約8千</span><span class="E">東軍の死傷 約4千</span></div>
-      <div class="cine-fates" data-t="5.8 15.2"><h3>それぞれの行く末</h3><div>${cards}</div></div>
-      <div class="cine-date" data-t="18.6 22.6">1603年　家康、征夷大将軍に。江戸に幕府を開く</div>
-      <div class="cine-date" data-t="22.6 25.4">1615年　大坂の陣。豊臣家、滅ぶ</div>
-      <div class="cine-head" data-t="25.4 28.6"><small>天下は、ひとつになった</small>そして、260年の泰平へ</div>
-      <div class="cine-end" data-t="28.8"><small>慶長5年9月15日</small>関ヶ原<span>天下分け目の一日</span></div>`;
-    return cineFigure('finale', vbs, g, ov, '関ヶ原の戦いは半日で東軍の勝利に終わった。三成らは斬首、宇喜多秀家は八丈島へ流され、家康は1603年に江戸幕府を開いた。', 30);
+      <div class="cine-mitsu" data-t="5.8 14.2">
+        <div class="mp"><img src="${faceSrc('ishida')}" alt=""><b>石田三成</b><i class="stamp f0" data-t="12.4">六条河原で斬首</i></div>
+        <div class="ml">
+          <p data-t="6.2"><em>9月21日</em>伊吹山中で捕らわる</p>
+          <p data-t="7.6"><em>大津城の門前</em>正則は罵り、長政は羽織を着せかけた</p>
+          <p data-t="9.0" class="q"><em>干し柿を「痰の毒」と断って</em>「大志ある者は、最期まで命を惜しむものだ」</p>
+          <p data-t="11.0" class="q"><em>10月1日　辞世</em>筑摩江や　芦間に灯す　かがり火と　ともに消えゆく　我が身なりけり</p>
+        </div>
+      </div>
+      <div class="cine-fates" data-t="14.2 23.6"><h3>それぞれの行く末</h3><div>${cards}</div></div>
+      <div class="cine-date" data-t="27 31">1603年　家康、征夷大将軍に。江戸に幕府を開く</div>
+      <div class="cine-date" data-t="31 33.8">1615年　大坂の陣。豊臣家、滅ぶ</div>
+      <div class="cine-head" data-t="33.8 37"><small>天下は、ひとつになった</small>そして、260年の泰平へ</div>
+      <div class="cine-end" data-t="37.2"><small>慶長5年9月15日</small>関ヶ原<span>天下分け目の一日</span></div>`;
+    return cineFigure('finale', vbs, g, ov, '関ヶ原の戦いは半日で東軍の勝利に終わった。三成は捕らえられ六条河原で斬首、宇喜多秀家は八丈島へ流され、家康は1603年に江戸幕府を開いた。', 38.4);
   },
 };
 
@@ -4470,7 +4460,7 @@ function showCard(info, e, totals = null) {
     return;
   }
   const readTime = Math.max(9000, info.body.length * 110, talkTime);
-  const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi' && !e.id.startsWith('epi_');
+  const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi';
   cardTimer = setTimeout(() => {
     if (duringBattle && pendingCards.length === 0) {
       inCardExtension = true;
