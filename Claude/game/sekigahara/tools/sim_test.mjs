@@ -36,7 +36,7 @@ export function run(opts = {}, trace = false) {
       const g = S.cohorts[e.speakerGroup];
       guards.calls.push(guard.used && guard.cohorts.includes(g) && g.n > 0 &&
         g.x === e.place.x && g.z === e.place.z && Math.hypot(g.x - guard.hx, g.z - guard.hz) <= guard.r &&
-        shimazu.cohorts.every(m => !m.n || Math.hypot(g.x - m.x, g.z - m.z) > shimazu.r) && e.speakerUnit === ({sute_first:'sute1', sute_again:'sute9', chojuin:'sute11'})[e.id]);
+        shimazu.cohorts.every(m => !m.n || Math.hypot(g.x - m.x, g.z - m.z) > shimazu.r) && e.speakerUnit === ({sute_first:'sute1', sute_again:'sute5', chojuin:'sute8'})[e.id]);
     }
     if (e.id === 'sakon') foot.woundedAt = e.t;
     if (e.id === 'ukita_flee') formation.atCollapse = {

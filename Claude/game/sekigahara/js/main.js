@@ -572,6 +572,7 @@ function umaGeo(u) {
 
 // 硝煙
 const SMOKE_N = 8000;
+const signalSite = ll2xz(136.4587, 35.3720);
 const smoke = (() => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SMOKE_N * 3), 3));
@@ -861,7 +862,7 @@ function simStep() {
   }
   // 狼煙：途切れない柱になるよう、毎ステップ時刻をずらして数粒ずつ出す
   if (SIM.flags.noroshi && SIM.t - SIM.flags.noroshi < 1200) {
-    const [x, z] = ll2xz(136.4587, 35.3720);
+    const [x, z] = signalSite;
     for (let i = 0; i < 4; i++) puff(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, SIM.t - i * 0.5, 2);
   }
 }
@@ -1159,7 +1160,10 @@ function updateTalk(alpha) {
   for (let i = its.length - 1; i >= 0; i--) {
     const it = its[i], next = its[i + 1];
     const end = next ? next.t1 : talk.fadeAt - talk.start;
-    if (now < it.t0 || (cameraScene?.shot === 'ridge' && it.unit === 'ieyasu')) { it.el.hidden = true; continue; }
+    const signal = cameraScene?.shot === 'signal' && cameraScene.event === talk.event;
+    if (now < it.t0 || (signal && next && now >= next.t0) || (cameraScene?.shot === 'ridge' && it.unit === 'ieyasu')) {
+      it.el.hidden = true; continue;
+    }
     if (!it.shown) {
       it.shown = true;
       if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
@@ -1168,7 +1172,10 @@ function updateTalk(alpha) {
       }
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
-        if (!cameraScene.shot && !EVENTS[talk.event.id]?.cam && talk.event.id !== 'shimazu_alone') {
+        if (signal && !manualCamera && !draggingMap && !movementKeys.size) {
+          if (it.unit === 'kobayakawa') focusUnits(['kobayakawa', 'wakisaka'], 1500, 0.59, 1.8);
+          if (it.unit === 'mori') focusNangu();
+        } else if (!cameraScene.shot && !EVENTS[talk.event.id]?.cam && talk.event.id !== 'shimazu_alone') {
           // 複数の陣が関わる会話は、話者が替わっても相手の陣を画面に残す。
           const cast = EVENTS[talk.event.id]?.focus ?? [];
           focusUnits([...new Set([...cast, ...talkShot(it, its)])], 520, 0.55, 1.4, true);
@@ -1610,9 +1617,23 @@ function frameBattleLine(from, to, weight = 0.5) {
   center.addScaledVector(right, (1 - (left + rightEdge) / innerWidth) * halfHeight * camera.aspect);
   flyCam(center.clone().addScaledVector(eye, d), center, 1.4);
 }
+// 秀元の返事と、続いて使者を迎える場面で南宮山を同じ向きから映す。
+function focusNangu() {
+  focusUnits(EVENTS.bento.focus, 950, 0.58, 1.8);
+}
 function focusEvent(info, e) {
   if (movementKeys.size || draggingMap || followingRetreat()) return;
-  if (e.id === 'shimazu_alone') {
+  if (info.shot === 'signal') {
+    const hq = SIM.byId.ishida;
+    const flag = VIS.find(v => v.id === hq.id && v.label);
+    const frame = fieldFrame(battleEye);
+    frame.add(...marchPosition(hq.march, ...flag.anchorL, 1), 32);
+    frame.add(...signalSite, 35);
+    const { target, position } = frame.fit(260, 0.63, 14);
+    flyCam(position, target, 0.65);
+  } else if (info.shot === 'nangu') {
+    focusNangu();
+  } else if (e.id === 'shimazu_alone') {
     focusUnits(['ishida', 'shimazu', 'ieyasu'], 1500, 0.52, 1.8, false, retreatEye);
   } else if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
@@ -1665,33 +1686,9 @@ function updateDescentShot(alpha) {
 // 義弘の列と追手の先頭を同じ画面に追い続ける。
 const retreatEye = battleEye;
 let trackingRetreat = false;
-let routeGuide, guideRoute;
 function updateRetreatGuide() {
   const route = SIM.flags.route, tag = $('retreat-road');
-  // 逃げ道の点線は、逃げ切るまで出しておく（追撃の間も、どこへ向かっているかを見失わない）
   const visible = followingRetreat() && !manualCamera && !SIM.fired.has('shimazu_escape');
-  if (visible && guideRoute !== route) {
-    const main = SIM.byId.shimazu, points = [];
-    let x = main.def0x(), z = main.def0z();
-    points.push(new THREE.Vector3(x, heightAt(x, z) + 3, z));
-    for (const [tx, tz] of route) {
-      const count = Math.ceil(Math.hypot(tx - x, tz - z) / 12);
-      for (let j = 1; j <= count; j++) {
-        const px = x + (tx - x) * j / count, pz = z + (tz - z) * j / count;
-        points.push(new THREE.Vector3(px, heightAt(px, pz) + 3, pz));
-      }
-      x = tx; z = tz;
-    }
-    const geometry = new THREE.BufferGeometry().setFromPoints(points);
-    if (routeGuide) { routeGuide.geometry.dispose(); routeGuide.geometry = geometry; }
-    else {
-      routeGuide = new THREE.Line(geometry, new THREE.LineDashedMaterial({ color: 0xf2d692, dashSize: 20, gapSize: 11 }));
-      scene.add(routeGuide);
-    }
-    routeGuide.computeLineDistances();
-    guideRoute = route;
-  }
-  if (routeGuide) routeGuide.visible = visible;
   // 「伊勢街道へ」の札は曲がり角を示すので、追撃が始まって角を過ぎたら消す
   const showTag = visible && !SIM.fired.has('pursuit');
   tag.hidden = !showTag;
@@ -1822,7 +1819,7 @@ function updateRetreatCamera(dt, a) {
     if (escaped) frame.add(...route[route.length - 2]);
   }
   for (const unit of units) frame.addUnit(unit, a);
-  const { target, position } = frame.fit(close ? 420 : wide ? 1600 : 900,
+  const { target, position } = frame.fit(close ? 300 : wide ? 1100 : 560,
     0.54, close ? 45 : 110, 60);
   // 道の向きは保ち、広い画から殿の寄りへ滑らかにつなぐ。
   const blend = trackingRetreat ? -Math.expm1(-dt * 4.5) : 1;
@@ -1948,7 +1945,7 @@ function loop() {
     const startingDownhill = play.slowEv && play.autoCam && !manualCamera &&
       cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 90;
     const realtime = talks[0]?.realtime || pendingCards.length > 0 || activeCard?.info.cine;
-    const slow = startingDownhill || now < play.slowUntil || (play.slowEv && talks.length > 0);
+    const slow = startingDownhill || now < play.slowUntil || (play.slowEv && talks.length > 0 && cameraScene?.shot !== 'signal');
     const sp = now < play.holdUntil ? 0 : (close || realtime) ? Math.min(play.speed, 1) : slow ? Math.min(play.speed, 12) : play.speed;
     const speedOption=$('speed').selectedOptions[0];
     if (realtime && play.speed>1) speedOption.label='場面再生中・等速';

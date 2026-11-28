@@ -81,16 +81,16 @@ export const EVENTS = {
     body: '笹尾山の麓で、黒田の鉄砲衆が島隊に弾を浴びせる。左近が撃たれた。家臣たちが左近を抱え、柵の内へ運び込む。島隊の旗も前線を離れ、柵の内へ下がっていく。' },
   taiho: { title: '石田隊の大筒', tag: '通説', who: ['ishida'], focus: ['ishida', 'kuroda'], shot: 'fence',
     body: '石田隊が大筒（大砲）を撃ち放つ。笹尾山の前は硝煙に包まれた。' },
-  noroshi: { title: '狼煙、上がる', tag: '通説', who: ['ishida', 'kobayakawa', 'mori'], focus: ['ishida', 'kobayakawa', 'mori'], cam: 'overview', slow: true,
+  noroshi: { title: '狼煙、上がる', tag: '通説', who: ['ishida', 'kobayakawa', 'mori'], focus: ['ishida', 'kobayakawa', 'mori'], shot: 'signal', slow: true,
     body: '三成は笹尾山から狼煙を上げ、松尾山の小早川と南宮山の毛利勢に合図を送った。いま動けば挟み撃ちで勝てる。だが、どちらも動かない。' },
   // 「もしも」で条件を変えた回の狼煙。その回の展開と矛盾しない文面にする
-  noroshi_early: { title: '狼煙、上がる', tag: '異説', who: ['ishida', 'mori'], focus: ['ishida', 'mori'], cam: 'overview', slow: true,
+  noroshi_early: { title: '狼煙、上がる', tag: '異説', who: ['ishida', 'mori'], focus: ['ishida', 'mori'], shot: 'signal', slow: true,
     body: '三成は狼煙を上げ、南宮山の毛利勢に合図を送った。松尾山の小早川は、すでに敵に回っている。頼みの毛利勢も、動かない。' },
-  noroshi_open: { title: '狼煙、上がる', tag: 'もしも', who: ['ishida', 'mori', 'kobayakawa'], focus: ['ishida', 'kobayakawa', 'mori'], cam: 'overview', slow: true,
+  noroshi_open: { title: '狼煙、上がる', tag: 'もしも', who: ['ishida', 'mori', 'kobayakawa'], focus: ['ishida', 'kobayakawa', 'mori'], shot: 'signal', slow: true,
     body: '三成は狼煙を上げ、松尾山と南宮山に合図を送った。松尾山は動かない。だが南宮山では、毛利勢が山を下る支度を始めた。' },
-  noroshi_early_open: { title: '狼煙、上がる', tag: 'もしも', who: ['ishida', 'mori'], focus: ['ishida', 'mori'], cam: 'overview', slow: true,
+  noroshi_early_open: { title: '狼煙、上がる', tag: 'もしも', who: ['ishida', 'mori'], focus: ['ishida', 'mori'], shot: 'signal', slow: true,
     body: '三成は狼煙を上げ、南宮山の毛利勢に合図を送った。小早川はすでに敵に回ったが、南宮山では毛利勢が山を下る支度を始めた。' },
-  bento: { title: '宰相殿の空弁当', tag: '逸話', who: ['mori', 'kikkawa'], focus: ['mori', 'kikkawa'], slow: true,
+  bento: { title: '宰相殿の空弁当', tag: '逸話', who: ['mori', 'kikkawa'], focus: ['mori', 'kikkawa'], shot: 'nangu', slow: true,
     body: '南宮山の毛利秀元は、山を下りられない。前に陣取る吉川広家が、道をふさいで動かないのだ。吉川はひそかに東軍と通じている。そこへ、三成からの催促の使者が駆けつける。世にいう「宰相殿の空弁当」である。' },
   mori_descend: { title: '毛利勢、下山', tag: 'もしも', who: ['mori', 'chosokabe', 'ikeda'], focus: ['mori', 'kikkawa', 'ikeda', 'asano'], slow: true,
     body: '吉川広家が道を開けた。南宮山の毛利秀元・長宗我部盛親ら2万8千が山を下り、家康の背後を押さえる池田輝政・浅野幸長らに襲いかかる。' },
@@ -337,6 +337,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   // そのあいだに本隊が距離を稼ぎ、追手がまた詰める——を繰り返す。最後は豊久が殿に残り、長寿院が身代わりになる。
   const CHASERS = ['ii', 'tadayoshi', 'honda'];
   const V_SHIMAZU = 1.5, V_CHASE = 2.8;   // m/s
+  const SUTE_FROM = 6;                      // 道筋のこの点（伊勢街道を南へ下る所）から捨て奸を使う
   const SUTE_MARGIN = 130;                  // 追手が本隊に接する130m手前で捨て奸を残す
   const guardSpeakers = []; // 同時に別の組が残っても、本人が離れるまで声を保留する。
   const rearOf = (S) => U(S, 'shimazu');   // 列の最後尾は義弘の本隊（豊久は列の前を進み、最後に殿として引き返す）
@@ -367,7 +368,8 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     S.emit('breakout', { shimazuN: Math.round(U(S, 'shimazu').n) });
   });
   // 追撃開始。追手はまず島津と同じ道筋に入る（島津へ一直線に向かうと家康本隊にぶつかって進めない）
-  when('pursuit', (S) => S.flags.breakoutT && S.t >= S.flags.breakoutT + 90, (S) => {
+  // 追手が動き出すのは、島津が家康本陣の前を抜けてから
+  when('pursuit', (S) => S.flags.breakoutT && S.fired.has('breakout_ieyasu') && S.t >= S.flags.breakoutT + 90, (S) => {
     S.flags.chasing = Object.fromEntries(CHASERS.map((id) => [id, true]));
     for (const id of CHASERS) U(S, id).speed = V_CHASE;
     S.emit('pursuit');
@@ -389,7 +391,8 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     }
   } });
   // 捨て奸: 追手が迫った瞬間に、追手と列の最後尾のあいだへ一組残す
-  rules.push({ id: 'sute_drop', repeat: true, when: (S) => S.flags.chasing && !S.flags.rearStand && U(S, 'shimazu').order.type === 'path' && S.t >= (S.flags.suteCool || 0), fn: (S) => {
+  // 捨て奸は、伊勢街道を南へ下り始めてから（それまでは列を固めて駆け抜ける）
+  rules.push({ id: 'sute_drop', repeat: true, when: (S) => S.flags.chasing && !S.flags.rearStand && U(S, 'shimazu').order.type === 'path' && U(S, 'shimazu').order.i >= SUTE_FROM && S.t >= (S.flags.suteCool || 0), fn: (S) => {
     const s = U(S, 'shimazu'), rear = rearOf(S);
     let best = null, bd = 1e9;
     for (const id of CHASERS) {
@@ -407,7 +410,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       S.emit('sutegamari');
       return; // ここで説明を読み、次の刻みから兵が列を離れる。
     }
-    const k = Math.max(20, Math.min(50, Math.round(s.n * 0.08)));   // 本隊から20〜50人
+    const k = Math.max(30, Math.min(70, Math.round(s.n * 0.11)));   // 本隊から30〜70人（追撃の道のりが短いので、一組を厚くする）
     const ux = (best.x - rear.x) / bd, uz = (best.z - rear.z) / bd;
     const face = (Math.atan2(ux, -uz) * 180 / Math.PI + 360) % 360;   // 追手の方を向く
     Object.assign(d, { used: true, n: k, n0: k, killed: 0, status: 'hold', morale: 1, morale0: 1, q: 2.5, fort: 1, frail: 8, noRout: true, msens: 0.3,
@@ -417,7 +420,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
     S.flags.suteCool = S.t + 60; S.flags.suteCount = (S.flags.suteCount || 0) + 1;
     S.emit('sute:' + d.id, { unit: d.id, n: k });
-    if (S.flags.suteCount === 1 || S.flags.suteCount === 9) {
+    if (S.flags.suteCount === 1 || S.flags.suteCount === 5) {
       guardSpeakers.push({ guard: d, cue: S.flags.suteCount === 1 ? 'sute_first' : 'sute_again' });
     }
   } });
@@ -445,12 +448,13 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   } });
   // 追手の大将が撃たれるのは、捨て奸か殿と接している時
   const vsRearguard = (u) => u.contacts.some((c) => (c.hidden || c.blocker || c.id === 'toyohisa') && c.side !== u.side);
-  when('ii_wound', (S) => S.flags.chasing && (S.flags.suteCount || 0) >= 6 && vsRearguard(U(S, 'ii')), (S) => {
+  // 井伊直政が撃たれたのは烏頭坂のあたりと伝わる。本多の落馬は場所の記録がないので、その手前の伊勢街道で
+  when('ii_wound', (S) => S.flags.chasing && U(S, 'shimazu').order.i >= 12 && (S.flags.suteCount || 0) >= 2 && vsRearguard(U(S, 'ii')), (S) => {
     const ii = U(S, 'ii');
     ii.morale -= 0.3; S.flags.chasing.ii = false; setOrder(S, 'ii', { type: 'hold' }); // 大将を撃たれた井伊隊は追撃をやめる
     S.emit('ii_wound');
   });
-  when('honda_fall', (S) => S.flags.chasing && (S.flags.suteCount || 0) >= 4 && vsRearguard(U(S, 'honda')), (S) => {
+  when('honda_fall', (S) => S.flags.chasing && U(S, 'shimazu').order.i >= 9 && (S.flags.suteCount || 0) >= 1 && vsRearguard(U(S, 'honda')), (S) => {
     const h = U(S, 'honda'); h.morale -= 0.1; h.stunUntil = S.t + 120; setOrder(S, 'honda', { type: 'hold' }); // 馬を替えて、また追う
     S.emit('honda_fall');
   });
@@ -474,7 +478,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const t = U(S, 'toyohisa'); Cohorts.removePeople(t,t.n,S.onCohortLoss); t.status = 'gone'; S.emit('toyohisa_die');
   });
   // 長寿院盛淳: 追撃のさなか、義弘の陣羽織をまとって名乗りを上げ、大きめの一隊で追手を引きつける
-  when('chojuin', (S) => (S.flags.suteCount || 0) >= 10 && !S.flags.rearStand && U(S, 'shimazu').order.type === 'path', (S) => {
+  when('chojuin', (S) => (S.flags.suteCount || 0) >= 7 && !S.flags.rearStand && U(S, 'shimazu').order.type === 'path', (S) => {
     const s = U(S, 'shimazu'), d = S.units.find((u) => u.hidden && u.status === 'gone' && !u.used);
     let best = null, bd = 1e9;
     for (const id of CHASERS) { const u = U(S, id); if (!S.flags.chasing[id]) continue; const dd = Math.hypot(u.x - s.x, u.z - s.z); if (dd < bd) { bd = dd; best = u; } }
@@ -486,7 +490,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       Cohorts.deploy(s,d,k);
       d.hx = d.x; d.hz = d.z; d.order = { type: 'hold' };
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
-      S.flags.suteCool = S.t + 120;
+      S.flags.suteCool = S.t + 60;
       d.name = '長寿院盛淳';
       guardSpeakers.push({ guard: d, cue: 'chojuin' });
     }

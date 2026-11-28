@@ -52,9 +52,13 @@ export const LINES = {
     ['kobayakawa', '（……ど、どうする……どちらに付けば……）'],
     ['mori', '（下りたいが……前の吉川が動かぬ……！）'],
   ],
-  noroshi_early: [['ishida', '狼煙を上げよ！　毛利殿、今こそ山を下りてくだされ！']],
+  noroshi_early: [
+    ['ishida', '狼煙を上げよ！　毛利殿、今こそ山を下りてくだされ！'],
+    ['mori', '（下りたいが……前の吉川が動かぬ……！）'],
+  ],
   noroshi_open: [
     ['ishida', '狼煙を上げよ！　今こそ挟み撃ちの時！'],
+    ['kobayakawa', '（……ど、どうする……どちらに付けば……）'],
     ['mori', '合図だ！　山を下りる支度をせよ！'],
   ],
   noroshi_early_open: [
