@@ -4677,14 +4677,20 @@ function placeGuardCall(it, anchor, x, y, w, h, limits) {
   const bubbleLeft = x - w/2 + bubble.offsetLeft, bubbleTop = y - h + bubble.offsetTop;
   const fromX = clamp(px, bubbleLeft + 4, bubbleLeft + bubble.offsetWidth - 4);
   const fromY = clamp(py, bubbleTop, bubbleTop + bubble.offsetHeight);
-  // 隣の捨て奸の札が話者の足元・名札に重なる間だけ、その札を譲らせる。
+  // 話者に重なる別の組の札を譲らせる。追手や本隊の札は兵が見える位置にずらす。
   if (guard.width) {
     const left = Math.min(px - 8, guard.left), right = Math.max(px + 8, guard.right);
     const top = Math.min(py - 8, guard.top), bottom = Math.max(py + 8, guard.bottom);
     for (const label of labels) {
-      if (!label.V.def.hidden || label.V.unitId === it.unit || label.el.style.display === 'none') continue;
+      if (!label.V.label || label.V.unitId === it.unit || label.el.style.display === 'none') continue;
       const r = label.el.getBoundingClientRect();
-      if (r.left < right && r.right > left && r.top < bottom && r.bottom > top) label.el.style.display = 'none';
+      if (r.right <= left || r.left >= right || r.top >= bottom || r.bottom <= top) continue;
+      if (label.V.def.hidden) { label.el.style.display = 'none'; continue; }
+      const besideBubble = r.left < x + w/2 && r.right > x - w/2;
+      const below = Math.max(bottom + 12, besideBubble ? y + 8 : 0);
+      const above = Math.min(top - 12, besideBubble ? y-h-8 : top) - r.height;
+      const target = below + r.height <= limits.bottom ? below : above;
+      label.el.style.transform = `translateY(${target-r.top}px) ` + label.el.style.transform;
     }
   }
   const dx = px-fromX, dy = py-fromY;
@@ -4709,7 +4715,7 @@ function updateTalk(alpha) {
   const box = (id) => { const el = document.getElementById(id); if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); return r.width > 0 ? r : null; };
   const lg = box('log'), pn = box('panel'), cd = box('card'), tl = box('timeline');
   const left = lg?.right ?? 0, right = pn?.left ?? innerWidth;
-  const top = cd && innerWidth > 900 ? cd.bottom + 6 : 6;
+  const top = cd && innerWidth > 900 ? cd.bottom + 6 : detailTop + 6;
   const bottom = cd && innerWidth <= 900 ? cd.top - 6 : (tl?.top ?? innerHeight) - 16;
   const place = talk.event.place;
   const fixedAnchor = place && { x: place.x, y: heightAt(place.x, place.z) + 22, z: place.z };
@@ -5088,7 +5094,7 @@ function fieldFrame(eye) {
   function fit(minDistance, frameY = 0.52, margin = 35, labelPadding = 0) {
     const c = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(projected);
     const left = logEl.getBoundingClientRect().right, rightEdge = $('panel').getBoundingClientRect().left || innerWidth;
-    const card = cardEl.getBoundingClientRect(), above = innerWidth > 900 ? card.bottom : 0;
+    const card = cardEl.getBoundingClientRect(), above = innerWidth > 900 ? card.bottom : detailTop;
     const below = innerWidth <= 900 && !cardEl.hidden ? card.top : $('timeline').getBoundingClientRect().top;
     const width = Math.max(80, rightEdge - left - 2 * labelPadding) / innerHeight;
     const height = Math.max(80, below - above) / innerHeight;
@@ -5238,8 +5244,9 @@ detailView.innerHTML = '<canvas width="400" height="220" aria-hidden="true"></ca
 document.body.appendChild(detailView);
 const detailCanvas = detailView.querySelector('canvas'), detailCtx = detailCanvas.getContext('2d');
 const detailCamera = new THREE.PerspectiveCamera(32, detailCanvas.width / detailCanvas.height, 2, 60000);
-let detailEvent = null, detailTick = -1, detailRefresh = 0;
+let detailEvent = null, detailTick = -1, detailRefresh = 0, detailTop = 0;
 function updateRetreatDetail(talk, unit, a) {
+  detailTop = 0;
   const now = performance.now();
   if (!unit || now < talk.start + talk.items[0].t0 || now >= talk.fadeAt) {
     detailView.hidden = true;
@@ -5248,13 +5255,18 @@ function updateRetreatDetail(talk, unit, a) {
   }
   // 左の履歴の下を使い、全景の中央と字幕に窓を重ねない。
   const log = logEl.getBoundingClientRect();
-  if (log.width === 0 || log.bottom + 165 > $('timeline').getBoundingClientRect().top) {
+  const widthCSS = log.width || Math.min(200, $('panel').getBoundingClientRect().left - 16);
+  const top = (log.width ? log.bottom : $('title').getBoundingClientRect().bottom) + 8;
+  const bottom = top + widthCSS * detailCanvas.height / detailCanvas.width;
+  const limit = !log.width && !cardEl.hidden ? cardEl.getBoundingClientRect().top : $('timeline').getBoundingClientRect().top;
+  if (widthCSS < 90 || bottom + (log.width ? 8 : 145) > limit) {
     detailView.hidden = true;
     return;
   }
-  detailView.style.left = log.left + 'px';
-  detailView.style.top = (log.bottom + 8) + 'px';
-  detailView.style.width = log.width + 'px';
+  if (!log.width) detailTop = bottom + 8;
+  detailView.style.left = (log.width ? log.left : 8) + 'px';
+  detailView.style.top = top + 'px';
+  detailView.style.width = widthCSS + 'px';
   detailView.hidden = false;
   if (detailEvent === talk.event && (detailTick === SIM.t || now < detailRefresh)) return;
   detailEvent = talk.event;
@@ -5273,7 +5285,7 @@ function updateRetreatDetail(talk, unit, a) {
   const z = group ? THREE.MathUtils.lerp(group.pz, group.z, a) : unit.z;
   detailView.lastElementChild.textContent = unit.name;
   const target = tmp.set(x, heightAt(x,z) + 2, z);
-  detailCamera.position.copy(target).addScaledVector(retreatEye, 105);
+  detailCamera.position.copy(target).addScaledVector(retreatEye, 76);
   detailCamera.lookAt(target);
   // 同じ描画資源を再利用し、停止中は一枚を保持する。
   const ratio = renderer.getPixelRatio(), width = detailCanvas.width, height = detailCanvas.height;
@@ -5286,7 +5298,7 @@ function updateRetreatDetail(talk, unit, a) {
   renderer.setScissorTest(false);
 }
 function updateRetreatCamera(dt, a) {
-  if (!followingRetreat() || manualCamera) { trackingRetreat = false; detailView.hidden = true; return; }
+  if (!followingRetreat() || manualCamera) { trackingRetreat = false; detailView.hidden = true; detailTop = 0; return; }
   const main = SIM.byId.shimazu;
   const route = SIM.flags.route, toyohisa = SIM.byId.toyohisa;
   const front = !SIM.flags.rearStand && !isBroken(toyohisa) ? toyohisa : main;

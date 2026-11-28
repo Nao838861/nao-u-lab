@@ -28,6 +28,8 @@ try {
   assert.equal(state.t, time);
   assert.equal(state.title, '島津義弘、逃げ切る');
   assert.ok(state.waiting && state.lord > 0);
+  await page.waitForFunction(() => !document.querySelector('#retreat-detail').hidden &&
+    document.querySelector('#retreat-detail figcaption').textContent === '島津義弘');
   if (process.argv[2]) await page.screenshot({ path: process.argv[2] });
   await waitTitle('島津豊久、討死');
   assert.ok(!await page.$eval('#talk', el => el.textContent.includes('帰るぞ……薩摩へ')));
@@ -37,6 +39,7 @@ try {
   await waitTitle('勝って兜の緒を締めよ');
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('勝って兜の緒を締めよ'));
   assert.ok(!await page.$eval('#talk', el => el.textContent.includes('帰るぞ……薩摩へ')));
+  assert.ok(await page.$eval('#retreat-detail', el => el.hidden));
   // 履歴から見直し、押さずに読み終えた場合も同じ札のまま待てる。
   await page.evaluate(() => [...document.querySelectorAll('#log li')].find(el => el.textContent.includes('島津義弘、逃げ切る')).click());
   await waitTitle('島津義弘、逃げ切る');
