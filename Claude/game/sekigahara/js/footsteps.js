@@ -116,7 +116,7 @@ export const Footsteps = (() => {
     let count=0;
     const detail=[];
     for (const g of groups) {
-      if (!g.formation) continue;
+      if (!g.company.unit.individualSteps) continue;
       g.firstFoot=count; count+=g.cap;
       detail.push({g, seats:Array.from({length:g.cap},(_,i)=>seat(g,i)), settled:false});
     }
@@ -184,5 +184,5 @@ export const Footsteps = (() => {
       entry.settled=settled;
     }
   }
-  return { create, advance, interval, frames, maxSpeed, field, stepField };
+  return { create, advance, interval, frames, maxSpeed, seat, field, stepField };
 })();

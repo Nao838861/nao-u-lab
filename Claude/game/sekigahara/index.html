@@ -430,7 +430,7 @@ const Footsteps = (() => {
     let count=0;
     const detail=[];
     for (const g of groups) {
-      if (!g.formation) continue;
+      if (!g.company.unit.individualSteps) continue;
       g.firstFoot=count; count+=g.cap;
       detail.push({g, seats:Array.from({length:g.cap},(_,i)=>seat(g,i)), settled:false});
     }
@@ -498,7 +498,7 @@ const Footsteps = (() => {
       entry.settled=settled;
     }
   }
-  return { create, advance, interval, frames, maxSpeed, field, stepField };
+  return { create, advance, interval, frames, maxSpeed, seat, field, stepField };
 })();
 
 // 2秒刻みの小合戦。描画・実時間・カメラから独立した組単位のモデル。
@@ -688,15 +688,14 @@ const Cohorts = (() => {
     c.orderAt = S.t + 6;
   }
   // 一つの備の中で同じ兵科を連続した列にする。組の端にも通常の兵間を使う。
-  function formRanks(u) {
-    const width=Math.min(240,Math.max(28,Math.sqrt(u.n0)*2.5));
+  function formRanks(groups, width) {
     const bands=[
       ['teppo',1,1.4,2.2], ['yumi',0.8,1.4,2.2], ['yari',0.9,1.15,1.7],
       ['kiba',0.75,2.6,3.6], ['honjin',0.45,1.5,2], ['nimotsu',0.55,1.9,2.5],
     ];
     let depth=0;
     for (const [role,fraction,dx,dz] of bands) {
-      const members=u.cohorts.filter(g=>g.band===role);
+      const members=groups.filter(g=>g.band===role);
       if (!members.length) continue;
       const size=members.reduce((sum,g)=>sum+g.cap,0);
       const files=Math.max(1,Math.min(size,Math.round(width*fraction/dx)));
@@ -724,10 +723,32 @@ const Cohorts = (() => {
       depth+=ranks*dz;
       depth+=4;
     }
+    return depth-4;
+  }
+  function deployRanks(u) {
+    // 大軍は以前の布陣と同じく約6500人までを一つの備とし、二つずつ横に並べる。
+    const count=Math.ceil(u.n0/6500);
+    const width=Math.min(240,Math.max(28,Math.sqrt(u.n0/count)*2.5));
+    const blocks=[];
+    for (let i=0;i<count;i++) {
+      const first=Math.floor(i*u.companies.length/count), end=Math.floor((i+1)*u.companies.length/count);
+      const groups=u.companies.slice(first,end).flatMap(c=>c.groups);
+      blocks.push({groups, depth:formRanks(groups,width)});
+    }
+    let back=0;
+    for (let i=0;i<count;i+=2) {
+      const row=blocks.slice(i,i+2);
+      row.forEach(({groups},col)=>{
+        for (const g of groups) {
+          g.lx+=(col-(row.length-1)/2)*(width+28);
+          g.lz-=back;
+        }
+      });
+      back+=Math.max(...row.map(b=>b.depth))+45;
+    }
     for (const g of u.cohorts) {
-      const oldColumnX=g.columnX, oldColumnZ=g.columnZ;
-      g.lz+=(depth-4)/2;
-      g.fileOffset=oldColumnX-g.lx; g.rankOffset=oldColumnZ-g.lz;
+      g.lz+=(back-45)/2;
+      g.fileOffset=g.columnX-g.lx; g.rankOffset=g.columnZ-g.lz;
       g.x=g.px=g.aimX=u.x+g.lx*Math.cos(u.fieldYaw)+g.lz*Math.sin(u.fieldYaw);
       g.z=g.pz=g.aimZ=u.z-g.lx*Math.sin(u.fieldYaw)+g.lz*Math.cos(u.fieldYaw);
     }
@@ -820,7 +841,8 @@ const Cohorts = (() => {
           u.cohorts.push(g);
         }
       }
-      if (u.def.id==='ukita' || u.def.id==='fukushima') formRanks(u);
+      u.individualSteps=u.def.id==='ukita' || u.def.id==='fukushima';
+      if (!u.hidden) deployRanks(u);
       u.originalCohorts = u.cohorts.slice();
       if (u.hidden) u.n = 0;
     }
@@ -1063,7 +1085,7 @@ const Cohorts = (() => {
         ez = tz - g.z,
         dist = Math.sqrt(ex * ex + ez * ez);
       const marchPace = u.moving ? (u.order.speed || u.speed) + 0.8 : 0;
-      const pace=g.formation?1.16:Math.max(marchPace, g.role === 'kiba' ? 2.5 : 1.85);
+      const pace=u.individualSteps?1.16:Math.max(marchPace, g.role === 'kiba' ? 2.5 : 1.85);
       const stride=pace*dt*(1-0.12*g.fatigue);
       const k = dist > stride ? stride / dist : 1;
       g.x += ex * k;
@@ -4155,8 +4177,9 @@ function buildArmies() {
     const base = unit.originalCohorts;
     const depth = Math.max(...base.map(g => Math.abs(g.lz)));
     const guards=base.filter(g=>g.formation && g.band==='honjin');
-    const hqDepth=guards.length?guards.reduce((v,g)=>v+g.lz,0)/guards.length:-depth;
-    const honjinAt = [0, unit.fixedHQ ? 0 : hqDepth, 10, 9];
+    // 複数の備の中間は通路になる。馬印は中央に近い旗本の組のそばに置く。
+    const guard=guards.reduce((best,g)=>!best || Math.hypot(g.lx,g.lz)<Math.hypot(best.lx,best.lz)?g:best,null);
+    const honjinAt = [unit.fixedHQ ? 0 : guard?.lx ?? 0, unit.fixedHQ ? 0 : guard?.lz ?? -depth, 10, 9];
     for (const group of base) {
       const count = Math.ceil(group.cap / r), files = Math.ceil(Math.sqrt(count * 1.5));
       for (let i=0;i<count;i++) {
@@ -4164,10 +4187,11 @@ function buildArmies() {
         const x=(i%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35*sp;
         const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8*sp;
         const person=Math.min(i*r+Math.floor(r/2),group.cap-1);
-        const foot=group.formation?group.firstFoot+person:-1;
-        lists[group.role].push([x,z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
+        const foot=group.firstFoot===undefined?-1:group.firstFoot+person;
+        const seat=group.formation && foot<0 ? Footsteps.seat(group,person) : {x,z};
+        lists[group.role].push([seat.x,seat.z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
       }
-      if (!group.formation || (group.band==='honjin' && group===group.company.groups.find(g=>g.band==='honjin'))) {
+      if (!group.formation || group===group.company.groups.find(g=>g.band==='honjin')) {
         lists.nob.push([0,0,0,group.id,0.001,group.firstFoot??-1]);
       }
     }
@@ -4486,7 +4510,7 @@ const HALF = { hx: SX / 2, hz: SY / 2 };
 const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 const replayCache=ReplayPoints.cache();
-const replayFiles=[{"t": 32400, "path": "data/replay/32400-5da5f1300d9b.js"}, {"t": 37800, "path": "data/replay/37800-e62a7ce83b5b.js"}, {"t": 43200, "path": "data/replay/43200-cfbe978c015e.js"}, {"t": 48600, "path": "data/replay/48600-66b9884466a9.js"}, {"t": 54000, "path": "data/replay/54000-ea7f7dcf32b2.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
+const replayFiles=[{"t": 32400, "path": "data/replay/32400-6074d2e189e2.js"}, {"t": 37800, "path": "data/replay/37800-5baee5da831c.js"}, {"t": 43200, "path": "data/replay/43200-0501e6f8ed78.js"}, {"t": 48600, "path": "data/replay/48600-5e25b556b9a0.js"}, {"t": 54000, "path": "data/replay/54000-d87a8f6713db.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
 function initialMarch(u) {
   const groups = u.originalCohorts;
   const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
@@ -4548,7 +4572,7 @@ function simStep() {
     }
     if (!showKonishiRanks && !u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
       const heading = Math.atan2(u.order.x - u.x, u.order.z - u.z);
-      u.routView = { start: SHARED.uAnim.value, heading, vx: (u.cohorts[0]?.formation?1.3:4.8) * Math.sin(heading), vz: (u.cohorts[0]?.formation?1.3:4.8) * Math.cos(heading) };
+      u.routView = { start: SHARED.uAnim.value, heading, vx: (u.individualSteps?1.3:4.8) * Math.sin(heading), vz: (u.individualSteps?1.3:4.8) * Math.cos(heading) };
       for (const g of u.cohorts) {
         g.routOrigin = { x: g.px, z: g.pz, yaw: g.prevYaw ?? g.yaw, rankYaw: g.prevRankYaw };
       }

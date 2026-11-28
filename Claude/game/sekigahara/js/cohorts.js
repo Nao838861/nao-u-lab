@@ -17,15 +17,14 @@ export const Cohorts = (() => {
     c.orderAt = S.t + 6;
   }
   // 一つの備の中で同じ兵科を連続した列にする。組の端にも通常の兵間を使う。
-  function formRanks(u) {
-    const width=Math.min(240,Math.max(28,Math.sqrt(u.n0)*2.5));
+  function formRanks(groups, width) {
     const bands=[
       ['teppo',1,1.4,2.2], ['yumi',0.8,1.4,2.2], ['yari',0.9,1.15,1.7],
       ['kiba',0.75,2.6,3.6], ['honjin',0.45,1.5,2], ['nimotsu',0.55,1.9,2.5],
     ];
     let depth=0;
     for (const [role,fraction,dx,dz] of bands) {
-      const members=u.cohorts.filter(g=>g.band===role);
+      const members=groups.filter(g=>g.band===role);
       if (!members.length) continue;
       const size=members.reduce((sum,g)=>sum+g.cap,0);
       const files=Math.max(1,Math.min(size,Math.round(width*fraction/dx)));
@@ -53,10 +52,32 @@ export const Cohorts = (() => {
       depth+=ranks*dz;
       depth+=4;
     }
+    return depth-4;
+  }
+  function deployRanks(u) {
+    // 大軍は以前の布陣と同じく約6500人までを一つの備とし、二つずつ横に並べる。
+    const count=Math.ceil(u.n0/6500);
+    const width=Math.min(240,Math.max(28,Math.sqrt(u.n0/count)*2.5));
+    const blocks=[];
+    for (let i=0;i<count;i++) {
+      const first=Math.floor(i*u.companies.length/count), end=Math.floor((i+1)*u.companies.length/count);
+      const groups=u.companies.slice(first,end).flatMap(c=>c.groups);
+      blocks.push({groups, depth:formRanks(groups,width)});
+    }
+    let back=0;
+    for (let i=0;i<count;i+=2) {
+      const row=blocks.slice(i,i+2);
+      row.forEach(({groups},col)=>{
+        for (const g of groups) {
+          g.lx+=(col-(row.length-1)/2)*(width+28);
+          g.lz-=back;
+        }
+      });
+      back+=Math.max(...row.map(b=>b.depth))+45;
+    }
     for (const g of u.cohorts) {
-      const oldColumnX=g.columnX, oldColumnZ=g.columnZ;
-      g.lz+=(depth-4)/2;
-      g.fileOffset=oldColumnX-g.lx; g.rankOffset=oldColumnZ-g.lz;
+      g.lz+=(back-45)/2;
+      g.fileOffset=g.columnX-g.lx; g.rankOffset=g.columnZ-g.lz;
       g.x=g.px=g.aimX=u.x+g.lx*Math.cos(u.fieldYaw)+g.lz*Math.sin(u.fieldYaw);
       g.z=g.pz=g.aimZ=u.z-g.lx*Math.sin(u.fieldYaw)+g.lz*Math.cos(u.fieldYaw);
     }
@@ -149,7 +170,8 @@ export const Cohorts = (() => {
           u.cohorts.push(g);
         }
       }
-      if (u.def.id==='ukita' || u.def.id==='fukushima') formRanks(u);
+      u.individualSteps=u.def.id==='ukita' || u.def.id==='fukushima';
+      if (!u.hidden) deployRanks(u);
       u.originalCohorts = u.cohorts.slice();
       if (u.hidden) u.n = 0;
     }
@@ -392,7 +414,7 @@ export const Cohorts = (() => {
         ez = tz - g.z,
         dist = Math.sqrt(ex * ex + ez * ez);
       const marchPace = u.moving ? (u.order.speed || u.speed) + 0.8 : 0;
-      const pace=g.formation?1.16:Math.max(marchPace, g.role === 'kiba' ? 2.5 : 1.85);
+      const pace=u.individualSteps?1.16:Math.max(marchPace, g.role === 'kiba' ? 2.5 : 1.85);
       const stride=pace*dt*(1-0.12*g.fatigue);
       const k = dist > stride ? stride / dist : 1;
       g.x += ex * k;

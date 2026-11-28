@@ -10,7 +10,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewport({ width: 1360, height: 1120 });
   const url = new URL('../index.html', import.meta.url);
-  url.search = '?t=15:30&ratio=4&speed=480&play=1';
+  url.search = '?t=15:23&ratio=4&speed=480&play=1';
   await page.goto(url.href);
   const waitTitle = title => page.waitForFunction(title =>
     !document.querySelector('#card').hidden && document.querySelector('#card h2')?.textContent === title,

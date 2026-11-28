@@ -9,7 +9,7 @@ try {
   page.on('pageerror', err => errors.push(err.message));
   await page.setViewport({ width: 1280, height: 900 });
   const url = new URL('../index.html', import.meta.url);
-  url.search = '?t=13:10&speed=480&ratio=4&play=1';
+  url.search = '?t=13:02&speed=480&ratio=4&play=1';
   await page.goto(url.href, { timeout: 150000 });
   await page.waitForFunction(() => window.__ready, { timeout: 150000 });
   const result = await page.evaluate(async advance => {

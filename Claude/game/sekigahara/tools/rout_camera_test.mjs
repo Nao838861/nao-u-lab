@@ -31,7 +31,7 @@ try {
     }, { timeout: 100000 }, { ...scene, line });
   }
   const url = new URL('../index.html', import.meta.url);
-  url.search = '?t=13:10&speed=480&ratio=2&play=1';
+  url.search = '?t=13:02&speed=480&ratio=2&play=1';
   await page.goto(url.href, { timeout: 150000 });
   for (const scene of scenes) {
     await check(scene);

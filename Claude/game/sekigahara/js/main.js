@@ -457,8 +457,9 @@ function buildArmies() {
     const base = unit.originalCohorts;
     const depth = Math.max(...base.map(g => Math.abs(g.lz)));
     const guards=base.filter(g=>g.formation && g.band==='honjin');
-    const hqDepth=guards.length?guards.reduce((v,g)=>v+g.lz,0)/guards.length:-depth;
-    const honjinAt = [0, unit.fixedHQ ? 0 : hqDepth, 10, 9];
+    // 複数の備の中間は通路になる。馬印は中央に近い旗本の組のそばに置く。
+    const guard=guards.reduce((best,g)=>!best || Math.hypot(g.lx,g.lz)<Math.hypot(best.lx,best.lz)?g:best,null);
+    const honjinAt = [unit.fixedHQ ? 0 : guard?.lx ?? 0, unit.fixedHQ ? 0 : guard?.lz ?? -depth, 10, 9];
     for (const group of base) {
       const count = Math.ceil(group.cap / r), files = Math.ceil(Math.sqrt(count * 1.5));
       for (let i=0;i<count;i++) {
@@ -466,10 +467,11 @@ function buildArmies() {
         const x=(i%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35*sp;
         const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8*sp;
         const person=Math.min(i*r+Math.floor(r/2),group.cap-1);
-        const foot=group.formation?group.firstFoot+person:-1;
-        lists[group.role].push([x,z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
+        const foot=group.firstFoot===undefined?-1:group.firstFoot+person;
+        const seat=group.formation && foot<0 ? Footsteps.seat(group,person) : {x,z};
+        lists[group.role].push([seat.x,seat.z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
       }
-      if (!group.formation || (group.band==='honjin' && group===group.company.groups.find(g=>g.band==='honjin'))) {
+      if (!group.formation || group===group.company.groups.find(g=>g.band==='honjin')) {
         lists.nob.push([0,0,0,group.id,0.001,group.firstFoot??-1]);
       }
     }
@@ -850,7 +852,7 @@ function simStep() {
     }
     if (!showKonishiRanks && !u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
       const heading = Math.atan2(u.order.x - u.x, u.order.z - u.z);
-      u.routView = { start: SHARED.uAnim.value, heading, vx: (u.cohorts[0]?.formation?1.3:4.8) * Math.sin(heading), vz: (u.cohorts[0]?.formation?1.3:4.8) * Math.cos(heading) };
+      u.routView = { start: SHARED.uAnim.value, heading, vx: (u.individualSteps?1.3:4.8) * Math.sin(heading), vz: (u.individualSteps?1.3:4.8) * Math.cos(heading) };
       for (const g of u.cohorts) {
         g.routOrigin = { x: g.px, z: g.pz, yaw: g.prevYaw ?? g.yaw, rankYaw: g.prevRankYaw };
       }

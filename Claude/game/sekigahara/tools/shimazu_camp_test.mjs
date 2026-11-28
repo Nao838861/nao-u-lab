@@ -10,7 +10,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   await page.setViewport({ width: 1360, height: 900 });
   const url = new URL('../index.html', import.meta.url);
-  url.search = '?t=13:13&ratio=4&speed=120&play=1';
+  url.search = '?t=13:06&ratio=4&speed=120&play=1';
   await page.goto(url.href, { timeout: 180000 });
   const title = '味方であっても撃つ';
   async function checkShot() {

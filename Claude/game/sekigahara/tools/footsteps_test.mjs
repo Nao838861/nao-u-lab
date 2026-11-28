@@ -55,3 +55,21 @@ for(let k=start;k<start+4*g.cap;k+=4) {
 }
 assert.deepEqual(field.paths.slice(start+4*g.cap),idle.slice(start+4*g.cap),'離れている兵は旋回に追随しない');
 console.log('宇喜多六隊と福島・23,000人の固定席、旋回端の歩幅、非接触列の静止');
+
+const battle=prepare(createSim(UNITS,()=>[0,0],PARAMS,{hx:4000,hz:4000}));
+const armyFeet=Footsteps.field(battle.cohorts);
+assert.equal(armyFeet.detail.reduce((sum,{g})=>sum+g.cap,0),23000);
+for (const unit of battle.units.filter(u=>!u.hidden)) {
+  for (const g of unit.cohorts) assert.equal(g.formation.length,g.cap,unit.id);
+}
+// 家康の先頭の備では、別の鉄砲組にまたがって同じ横列が兵間1.4mで続く。
+const ieyasu=battle.byId.ieyasu;
+const vanguard=ieyasu.companies.slice(0,15).flatMap(c=>c.groups);
+const line=vanguard.filter(g=>g.band==='teppo').flatMap(g=>
+  g.formation.map(([x,z])=>({x:g.lx+x,z:g.lz+z,group:g.id})));
+const frontZ=Math.max(...line.map(p=>p.z));
+const front=line.filter(p=>Math.abs(p.z-frontZ)<1e-6).sort((a,b)=>a.x-b.x);
+assert.ok(front.length>100 && new Set(front.map(p=>p.group)).size>8);
+for (let i=1;i<front.length;i++) assert.ok(Math.abs(front[i].x-front[i-1].x-1.4)<1e-6);
+assert.ok(ieyasu.cohorts.every(g=>g.firstFoot===undefined));
+console.log('家康三万人の備は組をまたぐ横列を持ち、全軍の布陣で個別歩行の対象人数を維持');
