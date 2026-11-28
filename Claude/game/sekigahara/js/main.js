@@ -841,10 +841,14 @@ function simStep() {
       u.march = initialMarch(u);
       u.march.deployed = true;
     }
-    // 島津陣を横切る小西隊は、陣から離れるまで生きた各組の移動をそのまま描く。
-    const crossingCamp = u.id === 'konishi' && play.opts.shimazu === 'history' && u.status === 'rout' &&
-      Math.hypot(u.x - SIM.byId.shimazu.x, u.z - SIM.byId.shimazu.z) < 550;
-    if (!crossingCamp && !u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
+    // 小西の退き始めと、敗兵が島津陣を横切る間は、各組が陣を離れる実際の足取りを描く。
+    let showKonishiRanks = false;
+    if (u.id === 'konishi' && u.status === 'rout') {
+      u.withdrawalAt ??= SIM.t;
+      showKonishiRanks = SIM.t - u.withdrawalAt < 180 || (play.opts.shimazu === 'history' &&
+        Math.hypot(u.x - SIM.byId.shimazu.x, u.z - SIM.byId.shimazu.z) < 550);
+    }
+    if (!showKonishiRanks && !u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
       const heading = Math.atan2(u.order.x - u.x, u.order.z - u.z);
       u.routView = { start: SHARED.uAnim.value, heading, vx: (u.cohorts[0]?.formation?1.3:4.8) * Math.sin(heading), vz: (u.cohorts[0]?.formation?1.3:4.8) * Math.cos(heading) };
       for (const g of u.cohorts) {
@@ -989,9 +993,6 @@ let activeScene = null;
 let sceneHoldsClock = false;
 const pendingCards = [];
 function evInfo(e) {
-  if (e.id === 'konishi_flee' && SIM.fired.has('yoshitsugu')) {
-    return { ...EVENTS.konishi_flee, shot: 'otani-konishi' };
-  }
   if (EVENTS[e.id]) return EVENTS[e.id];
   if (e.id.startsWith('gone:')) {
     // 潰走を経ずに消えた（全滅した）部隊
@@ -1245,7 +1246,7 @@ function updateTalk(alpha) {
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
-    const unitLabel = labels.find(l => l.V.id === it.unit);
+    const unitLabel = labels.find(l => l.V.label && l.V.id === it.unit);
     let anchor = fixedAnchor ?? unitLabel?.anchor;
     if (it.pointer) {
       const group = SIM.cohorts[talk.event.speakerGroup];
@@ -1680,8 +1681,28 @@ function focusGround(cx, cz, d, frameY, dur) {
   }
   flyCam(p, t, dur);
 }
-function frameEngagement(units) {
-  focusUnits(units, 600, 0.54, 1.8, true);
+function frameRout(army) {
+  const main = army.flag ?? army;
+  const ranks = Cohorts.center(main) ?? main;
+  // 宇喜多は秀家と隣り合う備、小西は逃げる兵と追手の先頭を同じ近景に置く。
+  const neighbors = army.parts ?? main.contacts.filter(u => u.side !== main.side);
+  const distance = g => Math.hypot(g.x - ranks.x, g.z - ranks.z);
+  let nearest = null;
+  for (const unit of neighbors) {
+    if (unit === main || unit.status === 'gone') continue;
+    for (const g of unit.cohorts) {
+      if (g.n && (!nearest || distance(g) < distance(nearest))) nearest = g;
+    }
+  }
+  const exit = main.retreat;
+  const dir = new THREE.Vector2(exit[0] - ranks.x, exit[1] - ranks.z).normalize();
+  const eye = new THREE.Vector3(0.65 * dir.x - 0.76 * dir.y, 0.48, 0.65 * dir.y + 0.76 * dir.x).normalize();
+  const frame = fieldFrame(eye);
+  frame.add(ranks.x, ranks.z, 3);
+  frame.add(ranks.x + dir.x * 28, ranks.z + dir.y * 28, 3);
+  if (nearest && distance(nearest) < 120) frame.add(nearest.x, nearest.z, 3);
+  const { target, position } = frame.fit(army.parts ? 225 : 175, 0.58, 18);
+  flyCam(position, target, 1.6);
 }
 function frameOtaniFront() {
   const { otani, kobayakawa } = SIM.byId;
@@ -1763,8 +1784,8 @@ function focusEvent(info, e) {
     }
     const { target, position } = frame.fit(570, 0.55, 25, 45);
     flyCam(position, target, 1.5);
-  } else if (info.shot === 'otani-konishi') {
-    frameBattleLine(SIM.log.find(event => event.id === 'yoshitsugu').place, SIM.byId.konishi);
+  } else if (info.shot === 'rout') {
+    frameRout(SIM.byId[info.focus[0]]);
   } else if (info.shot === 'order') {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
@@ -1784,7 +1805,6 @@ function focusEvent(info, e) {
     flyCam(position, target, 2.8);
   } else if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
   else if (e.id === 'otani_push') frameOtaniFront();
-  else if (info.shot === 'clash' || e.id === 'ukita_flee') frameEngagement(info.focus);
   else if (info.focus) focusUnits(info.focus);
 }
 
