@@ -1,4 +1,4 @@
-// node tools/mitsunari_visit_test.mjs [義弘の返答.png]
+// node tools/mitsunari_visit_test.mjs [義弘の返答.png] [--fast-skip]
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer';
 
@@ -22,20 +22,23 @@ try {
       }));
       throw new Error(JSON.stringify({ text, state, errors }), { cause: error });
     });
-  async function checkVisit() {
-    const state = await page.evaluate(() => {
-      const sim = window.__sim();
-      return [document.querySelector('#card h2').textContent, sim.t, sim.fired.has('tsume')];
-    });
-    assert.deepEqual(state, ['三成みずから島津陣へ', 11 * 3600 + 37 * 60, false]);
+  async function visitTime() {
+    assert.equal(await page.$eval('#card h2', el => el.textContent), '三成みずから島津陣へ');
+    assert.ok(!await page.$eval('#card [role="status"]', el => el.textContent.includes('一時停止')));
+    return page.evaluate(() => window.__sim().t);
   }
   await waitLine('島津の兵を、少しでも');
-  await checkVisit();
+  const request = await visitTime();
+  if (process.argv.includes('--fast-skip')) {
+    await page.click('#slowEv');
+    await page.click('#card .card-actions button');
+    assert.ok(await page.$eval('#card', el => el.hidden));
+  }
   await waitLine('わしはこの陣を動かぬ');
-  await checkVisit();
-  if (process.argv[2]) await page.screenshot({ path: process.argv[2] });
-  await page.click('#card .card-actions button');
-  await checkVisit();
+  const reply = await visitTime();
+  assert.ok(reply > request, '三成の要請から義弘の返答まで戦場の時計が進む');
+  const screenshot = process.argv.slice(2).find(arg => !arg.startsWith('--'));
+  if (screenshot) await page.screenshot({ path: screenshot });
   // 間に入った戦況（藤堂隊の潰走など）も通常の操作で読み進める。
   let title = '三成みずから島津陣へ';
   while (title !== '爪を噛む家康') {
@@ -48,7 +51,7 @@ try {
   }
   await waitLine('せがれめに謀られたか');
   assert.deepEqual(errors, []);
-  console.log('三成の要請から義弘の返答まで11:37を保持し、早送り予約後も台詞を終えてから家康へ移る。');
+  console.log('要請から返答まで戦場で', reply - request, '秒が経過し、会話を終えてから家康へ移った。');
 } finally {
   await browser.close();
 }
