@@ -16,6 +16,51 @@ export const Cohorts = (() => {
     c.casualty = g;
     c.orderAt = S.t + 6;
   }
+  // 一つの備の中で同じ兵科を連続した列にする。組の端にも通常の兵間を使う。
+  function formRanks(u) {
+    const width=Math.min(240,Math.max(28,Math.sqrt(u.n0)*2.5));
+    const bands=[
+      ['teppo',1,1.4,2.2], ['yumi',0.8,1.4,2.2], ['yari',0.9,1.15,1.7],
+      ['kiba',0.75,2.6,3.6], ['honjin',0.45,1.5,2], ['nimotsu',0.55,1.9,2.5],
+    ];
+    let depth=0;
+    for (const [role,fraction,dx,dz] of bands) {
+      const members=u.cohorts.filter(g=>g.band===role);
+      if (!members.length) continue;
+      const size=members.reduce((sum,g)=>sum+g.cap,0);
+      const files=Math.max(1,Math.min(size,Math.round(width*fraction/dx)));
+      const ranks=Math.ceil(size/files);
+      const slots=[];
+      // 4列ずつ蛇行して席を渡す。組の継ぎ目や折り返しに空列を作らない。
+      for (let first=0;first<ranks;first+=4) {
+        const reverse=(first/4)%2===1;
+        for (let col=0;col<files;col++) {
+          const file=reverse?files-1-col:col;
+          for (let rank=first;rank<Math.min(first+4,ranks);rank++) {
+            const widthHere=Math.min(files,size-rank*files);
+            const left=Math.floor((files-widthHere)/2);
+            if (file>=left && file<left+widthHere) slots.push([(file-(files-1)/2)*dx,-depth-rank*dz]);
+          }
+        }
+      }
+      let next=0;
+      for (const g of members) {
+        const seats=slots.slice(next,next+g.cap); next+=g.cap;
+        g.lx=seats.reduce((v,p)=>v+p[0],0)/g.cap;
+        g.lz=seats.reduce((v,p)=>v+p[1],0)/g.cap;
+        g.formation=seats.map(([x,z])=>[x-g.lx,z-g.lz]);
+      }
+      depth+=ranks*dz;
+      depth+=4;
+    }
+    for (const g of u.cohorts) {
+      const oldColumnX=g.columnX, oldColumnZ=g.columnZ;
+      g.lz+=(depth-4)/2;
+      g.fileOffset=oldColumnX-g.lx; g.rankOffset=oldColumnZ-g.lz;
+      g.x=g.px=g.aimX=u.x+g.lx*Math.cos(u.fieldYaw)+g.lz*Math.sin(u.fieldYaw);
+      g.z=g.pz=g.aimZ=u.z-g.lx*Math.sin(u.fieldYaw)+g.lz*Math.cos(u.fieldYaw);
+    }
+  }
   function init(S) {
     S.cohorts = [];
     S.companies = [];
@@ -71,6 +116,8 @@ export const Cohorts = (() => {
             id: S.cohorts.length,
             company: c,
             role,
+            band: role==='yari' && j/ng>=0.7 ? 'honjin' : role,
+            columnX:lx+fileOffset, columnZ:lz+rankOffset,
             lx,
             lz,
             fileOffset,
@@ -102,6 +149,7 @@ export const Cohorts = (() => {
           u.cohorts.push(g);
         }
       }
+      if (u.def.id==='ukita' || u.def.id==='fukushima') formRanks(u);
       u.originalCohorts = u.cohorts.slice();
       if (u.hidden) u.n = 0;
     }
@@ -267,11 +315,11 @@ export const Cohorts = (() => {
       const reachH = h.role === 'teppo' || h.role === 'yumi' ? 42 : 17;
       if (readyG && dist2 <= reachG * reachG && budgetA > 0) {
         h.damage += (budgetA * force(g)) / n;
-        g.hit = true;
+        g.hit = true; g.contactWith=h.id;
       }
       if (readyH && dist2 <= reachH * reachH && budgetB > 0) {
         g.damage += (budgetB * force(h)) / n;
-        h.hit = true;
+        h.hit = true; h.contactWith=g.id;
       }
     }
   }
@@ -344,7 +392,8 @@ export const Cohorts = (() => {
         ez = tz - g.z,
         dist = Math.sqrt(ex * ex + ez * ez);
       const marchPace = u.moving ? (u.order.speed || u.speed) + 0.8 : 0;
-      const stride = Math.max(marchPace, g.role === 'kiba' ? 2.5 : 1.85) * dt * (1 - 0.12 * g.fatigue);
+      const pace=g.formation?1.16:Math.max(marchPace, g.role === 'kiba' ? 2.5 : 1.85);
+      const stride=pace*dt*(1-0.12*g.fatigue);
       const k = dist > stride ? stride / dist : 1;
       g.x += ex * k;
       g.z += ez * k;
@@ -373,7 +422,7 @@ export const Cohorts = (() => {
       const shortest = angle > Math.PI ? angle - 2 * Math.PI : angle < -Math.PI ? angle + 2 * Math.PI : angle;
       g.yaw += Math.max(-0.65, Math.min(0.65, shortest));
       // 歩いた距離に応じて組内の列も向きを変える。停止中に隊列ごと回転させない。
-      const wheel = face - g.rankYaw,
+      const wheel = (g.formation?u.fieldYaw:face) - g.rankYaw,
         wheelLimit = Math.min(dist, stride) * 0.055;
       g.rankYaw += Math.max(
         -wheelLimit,

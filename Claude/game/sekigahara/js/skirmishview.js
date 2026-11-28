@@ -1,3 +1,4 @@
+import { Footsteps } from './footsteps.js';
 import { Skirmish } from './skirmish.js';
 
 export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, bodyMaterial, ll2xz, heightAt, renderField }) {
@@ -21,7 +22,7 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
       <p id="sk-comparison"></p><button id="sk-compare">反対の采配で比較</button></section>
     <nav class="sk-time"><button id="sk-play">開戦</button><output id="sk-clock">0:00</output>
       <input id="sk-seek" aria-label="経過時間" type="range" min="0" max="${Skirmish.end}" step="2" value="0">
-      <select aria-label="再生速度" id="sk-speed"><option value="2">2倍</option><option value="6" selected>6倍</option><option value="12">12倍</option><option value="24">24倍</option></select>
+      <select aria-label="再生速度" id="sk-speed"><option value="1" selected>等速</option><option value="2">2倍</option><option value="6">6倍</option><option value="12">12倍</option><option value="24">24倍</option></select>
       <button id="sk-reset">最初から</button></nav>`;
   document.body.appendChild(ui);
   const el = id => ui.querySelector('#sk-'+id);
@@ -32,8 +33,9 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
   const stamp = t => Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   const [ox, oz] = ll2xz(136.4666,35.36445);
   const ground = (x,z) => heightAt(ox+x,oz+z);
-  let s = Skirmish.create(), selected = 0, running = false, acc = 0, speed = 6;
-  let decisionAt = null, sendAt = null, asked = false, previous = null, visualTime = 0, snapPose = true;
+  let s = Skirmish.create(), selected = 0, running = false, acc = 0, speed = 1;
+  let decisionAt = null, sendAt = null, asked = false, previous = null, snapPose = true;
+  let people = Footsteps.create(s.groups);
   const result = ui.querySelector('.sk-result');
   for (const c of s.companies) {
     const optgroup = document.createElement('optgroup'); optgroup.label = side[c.side];
@@ -41,25 +43,27 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
     el('group').appendChild(optgroup);
   }
   const batches = [];
-  const pace = { value: 0 };
+
   function batch(g, capacity, flag) {
     const geom = g.clone();
     const strides = new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
     strides.setUsage(THREE.DynamicDrawUsage); geom.setAttribute('skPace',strides);
+    const phases = new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
+    phases.setUsage(THREE.DynamicDrawUsage); geom.setAttribute('skGait',phases);
     const mat = flag ? new THREE.MeshLambertMaterial({side:THREE.DoubleSide}) : bodyMaterial();
     const old = mat.onBeforeCompile;
     mat.onBeforeCompile = shader => {
-      old.call(mat,shader); shader.uniforms.skTime = pace;
+      old.call(mat,shader);
       shader.vertexShader = shader.vertexShader.replace('#include <common>',
-        '#include <common>\nuniform float skTime; attribute float skPace; '+(flag ? '' : 'attribute float stride;'));
+        '#include <common>\nattribute float skGait; attribute float skPace; '+(flag ? '' : 'attribute float stride;'));
       if (!flag) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
-        'vec3 transformed = position; float gait = skTime*7.0+float(gl_InstanceID)*2.37; transformed.z += stride*sin(gait)*0.31*skPace; transformed.y += max(0.0,stride*cos(gait))*0.10*skPace;');
+        'vec3 transformed = position; float gait = skGait; transformed.z += stride*sin(gait)*0.31*skPace; transformed.y += max(0.0,stride*cos(gait))*0.10*skPace;');
     };
     mat.customProgramCacheKey = () => flag ? 'skirmish-flag' : 'skirmish-body';
     const mesh = new THREE.InstancedMesh(geom,mat,capacity);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
     mesh.position.set(ox,0,oz); scene.add(mesh);
-    const b = { mesh, strides, count:0 }; batches.push(b); return b;
+    const b = { mesh, strides, phases, count:0 }; batches.push(b); return b;
   }
   const bodies = {};
   for (const type of Object.keys(weapon)) {
@@ -77,42 +81,41 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
     const wave = n => { const v = Math.sin(n*17.171+19.34)*13277.53; return v-Math.floor(v)-0.5; };
     return [wave(i+1),wave(i+871),wave(i+1919)];
   });
-  // 損耗した場所を前方から疎らに空ける。生き残った人形の足場を詰め直さない。
-  const seats = s.groups.map(g => Array.from({length:40},(_,i)=>i).sort((a,b)=>
-    (Math.floor(b/8)-Math.floor(a/8))*0.18+jitter[g.id*40+b][0]-jitter[g.id*40+a][0]));
-  function put(b, color, stride) {
+  function put(b, color, stride, gait=0) {
     b.mesh.setMatrixAt(b.count,dummy.matrix); b.mesh.setColorAt(b.count,color);
-    b.strides.setX(b.count++,stride);
+    b.phases.setX(b.count,gait); b.strides.setX(b.count++,stride);
   }
   function soldiers(a) {
     for (const b of batches) b.count = 0;
     for (const g of s.groups) {
       if (!g.n || g.phase==='away') continue;
-      const cx=g.px+(g.x-g.px)*a, cz=g.pz+(g.z-g.pz)*a;
-      const yaw=g.prevYaw+(g.yaw-g.prevYaw)*a, stride=Math.min(1,Math.hypot(g.x-g.px,g.z-g.pz)/1.6);
-      const disorder=1-g.cohesion, fw=g.side==='W'?-1:1;
+      const frame=Math.min(Footsteps.frames-1,Math.floor(a*Footsteps.frames));
+      const blend=a*Footsteps.frames-frame, k=2*frame;
+      const yaw=g.prevYaw+(g.yaw-g.prevYaw)*a;
       for (let j=0;j<g.n;j++) {
-        const i=seats[g.id][j];
-        const [jx,jz,turn]=jitter[g.id*40+i];
-        // 同じ兵を同じ持ち場に残す。接触側の前列ほど押し戻しが見える。
-        const file=i%8, rank=Math.floor(i/8), edge=(3.5-file)/3.5;
-        const contactEdge = g.contacts.length ? Math.max(-1,Math.min(1,(cx-s.groups[g.contacts[0].id].x)/5)) : 0;
-        const delay=0.12*rank+0.14*(turn+0.5);
-        const vx=(g.px-g.olderX)*(1-a)+(g.x-g.px)*a, vz=(g.pz-g.olderZ)*(1-a)+(g.z-g.pz)*a;
-        const x=cx-vx*delay+(file-3.5)*g.width/8+jx*(0.35+1.4*disorder);
-        const z=cz-vz*delay+fw*((2-rank)*g.depth/5+jz*(0.35+2.0*disorder)-disorder*(1+edge*contactEdge)*(4-rank)*0.24);
-        dummy.position.set(x,ground(x,z),z); dummy.rotation.set(0,yaw+turn*(0.18+0.85*disorder),0);
+        const p=people[g.id][j], i=p.slot, [jx,,turn]=jitter[p.id], trail=p.trail;
+        const dx=trail[k+2]-trail[k], dz=trail[k+3]-trail[k+1];
+        const x=trail[k]+dx*blend, z=trail[k+1]+dz*blend;
+        const pace=Math.hypot(dx,dz)/Footsteps.interval;
+        const stride=Math.min(1,pace/1.2);
+        const facing=p.turn[frame]+(p.turn[frame+1]-p.turn[frame])*blend;
+        const gait=p.gait[frame]+(p.gait[frame+1]-p.gait[frame])*blend;
+        dummy.position.set(x,ground(x,z),z); dummy.rotation.set(0,facing+turn*0.15,0);
         dummy.scale.setScalar(1.12); dummy.updateMatrix();
-        col.copy(armor[g.side]).multiplyScalar(1+jx*0.22); put(bodies[g.type],col,stride);
+        col.copy(armor[g.side]).multiplyScalar(1+jx*0.22); put(bodies[g.type],col,stride,gait);
         if (i%3===0) put(g.type==='kiba'?horseFlags:footFlags,phaseColor[g.side],stride);
       }
-      dummy.position.set(cx,ground(cx,cz),cz); dummy.rotation.set(0,yaw,0); dummy.scale.setScalar(1.3); dummy.updateMatrix();
-      put(poles,white,0); put(standards,phaseColor[g.side],0);
+      // 幟を持つ兵と同じ足場。組ごとに旗を中央へ立てる規則的な模様を避ける。
+      if (g.slot===8 || g.slot===7) {
+        const bearer=people[g.id][0].trail, x=bearer[k]+blend*(bearer[k+2]-bearer[k]), z=bearer[k+1]+blend*(bearer[k+3]-bearer[k+1]);
+        dummy.position.set(x,ground(x,z),z); dummy.rotation.set(0,yaw,0); dummy.scale.setScalar(1.3); dummy.updateMatrix();
+        put(poles,white,0); put(standards,phaseColor[g.side],0);
+      }
     }
     for (const b of batches) {
       b.mesh.count=b.count; b.mesh.instanceMatrix.needsUpdate=true;
       if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate=true;
-      b.strides.needsUpdate=true;
+      b.strides.needsUpdate=true; b.phases.needsUpdate=true;
     }
   }
   function ring(radius,color) {
@@ -187,14 +190,15 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
   function advance(prompt) {
     if (s.t===sendAt && !s.orders.length) Skirmish.reserve(s);
     Skirmish.step(s);
+    Footsteps.advance(people,s.groups,ground);
     snapPose=false;
     if (prompt && !asked && decisionAt===null && s.groups[0].phase==='fall' && !s.orders.length) {
-      asked=true;running=false;snapPose=true;
+      asked=true;
     }
-    if (s.finished) {running=false;snapPose=true;}
+
   }
   function reset() {
-    s=Skirmish.create();running=false;acc=0;asked=false;decisionAt=null;sendAt=null;previous=null;visualTime=0;snapPose=true;updateUI();
+    s=Skirmish.create();people=Footsteps.create(s.groups);running=false;acc=0;asked=false;decisionAt=null;sendAt=null;previous=null;snapPose=true;updateUI();
   }
   function toggle() {
     if (s.finished) reset();
@@ -206,7 +210,7 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
   el('send').onclick=()=>{if(Skirmish.reserve(s)){sendAt=s.t;decisionAt=s.t;asked=true;running=true;updateUI();}};
   el('hold').onclick=()=>{sendAt=null;decisionAt=s.t;asked=true;running=true;updateUI();};
   el('seek').oninput=e=>{
-    const target=+e.target.value;s=Skirmish.create();running=false;acc=0;
+    const target=+e.target.value;s=Skirmish.create();people=Footsteps.create(s.groups);running=false;acc=0;
     while(s.t<target) advance(false);
     if(s.t===sendAt && !s.finished && !s.orders.length) Skirmish.reserve(s);
     snapPose=true;asked=decisionAt!==null || s.events.some(e=>e.group===0&&e.what==='fall');updateUI();
@@ -224,11 +228,18 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
   function frame(now) {
     const realDt=Math.min(0.15,(now-last)/1000);last=now;
     if (running) {
-      visualTime+=realDt;acc+=realDt*speed;
-      while(running && acc>=Skirmish.dt){acc-=Skirmish.dt;advance(true);updateUI();}
+      if (snapPose && !s.finished) { acc=0; advance(true); }
+      acc+=realDt*speed;
+      while (running && acc>=Skirmish.dt) {
+        acc-=Skirmish.dt;
+        if (s.finished || (asked && decisionAt===null && !s.orders.length)) {
+          acc=0; snapPose=true; running=false;
+        } else advance(true);
+        updateUI();
+      }
     }
     const a=snapPose?1:Math.min(1,acc/Skirmish.dt);
-    pace.value=visualTime;
+
     if (s!==lastState || s.t!==lastTick || a!==lastAlpha) {
       soldiers(a);lastState=s;lastTick=s.t;lastAlpha=a;
     }

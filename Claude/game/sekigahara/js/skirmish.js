@@ -10,7 +10,7 @@ export const Skirmish = (() => {
   function create() {
     const companies = ['W', 'E'].map((side, sideIndex) => {
       const groups = slots.map(([name, type, sx, sz], i) => {
-        const homeX = sideIndex && i === 1 ? -16 : sx;
+        const homeX = sx;
         const homeZ = sideIndex ? -sz - (i < 2 ? 3 : 18) : sz;
         return { id: sideIndex * 10 + i, slot: i, side, name, type, homeX, homeZ,
           x: homeX, z: homeZ, px: homeX, pz: homeZ, olderX: homeX, olderZ: homeZ, goalX: homeX, goalZ: homeZ,

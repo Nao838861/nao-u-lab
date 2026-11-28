@@ -6,6 +6,7 @@ import { Cohorts } from './cohorts.js';
 import { UNITS, SIDE } from './units.js';
 import { createSim, stepSim, prepare, hhmm, koku, sideTotals, isBroken, T_START, T_END, SIM_DT } from './sim.js';
 import { createMarch, stepMarch, marchPosition } from './march.js';
+import { Footsteps } from './footsteps.js';
 import { startSkirmish } from './skirmishview.js';
 import { cardMaps, runCardAnim } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
@@ -256,14 +257,14 @@ const MAT = { body: bodyMaterial(), flag: flagMaterial() };
 const demTex = new THREE.DataTexture(DEM, DW, DH, THREE.RedFormat, THREE.FloatType);
 demTex.needsUpdate = true;
 const SHARED = {
-  cohortMap: { value: null }, cohortAlpha: { value: 1 },
+  footMap: { value: null }, cohortMap: { value: null }, cohortAlpha: { value: 1 },
   uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, uTime: { value: 0 }, uAnim: { value: 0 },
 };
 const UNIT_PARS = `
 uniform vec4 uMarch[6]; uniform vec2 uExtent; uniform vec3 uLook;
 uniform float uVis; uniform vec3 uRout; varying float vExit;
 uniform float uTime; uniform float uAnim; uniform sampler2D uDem; uniform vec4 uDemInfo;
-attribute float aRank; attribute float aCohort; uniform sampler2D cohortMap; uniform float cohortAlpha;
+attribute float aRank; attribute float aCohort; attribute float aFoot; uniform sampler2D footMap; uniform sampler2D cohortMap; uniform float cohortAlpha;
 float demH(vec2 p) {
   vec2 g = clamp((p / uDemInfo.zw + 0.5) * (uDemInfo.xy - 1.0), vec2(0.0), uDemInfo.xy - 1.001);
   ivec2 i = ivec2(floor(g)); vec2 f = fract(g);
@@ -295,15 +296,26 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   vec4 state=texelFetch(cohortMap,ivec2(col+2,row),0);
   float seed=hash1(aRank*73.13+slot.x), alpha=cohortAlpha;
   vec2 local=slot+vec2(seed-0.5,hash1(seed*57.7)-0.5)*(1.0-state.y)*1.8;
+  vec4 personal=vec4(0.0);
+  if (aFoot>=0.0) {
+    int person=int(aFoot);
+    personal=texelFetch(footMap,ivec2(person%256,person/256),0);
+  }
   if (state.w > 0.0) {
     // 潰走を始めた足元から、再生倍率に依存しない走幅で逃がす。旗も持ち主と同じ軌跡を取る。
     float age=max(0.0,uAnim-(state.w-1.0));
     float heading=pose.z+(seed-0.5)*0.38;
-    foot=path.xy+rotY(local,pose.x)+vec2(sin(heading),cos(heading))*age*mix(4.2,5.4,seed);
+    foot=(aFoot>=0.0?personal.zw:path.xy+rotY(local,pose.x))+vec2(sin(heading),cos(heading))*age*(aFoot>=0.0?1.30:mix(4.2,5.4,seed));
     yaw=pose.y+wrapA(heading-pose.y)*smoothstep(0.0,0.4,age);
     act=1.4;
     float leave=3.0+3.5*hash1(aCohort*3.7+aRank*79.0);
     vExit=1.0-smoothstep(leave,leave+1.4,age);
+  } else if (aFoot>=0.0) {
+    foot=mix(personal.xy,personal.zw,alpha);
+    vec2 walk=personal.zw-personal.xy;
+    yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
+    act=clamp(length(walk)/2.4,0.0,1.0);
+    if (length(walk)>0.3 && state.x<0.5) yaw=atan(walk.x,walk.y);
   } else {
     foot=mix(path.xy,path.zw,alpha)+rotY(local,pose.x+wrapA(state.z-pose.x)*alpha);
     yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
@@ -443,16 +455,22 @@ function buildArmies() {
     const lists = { yari: [], teppo: [], yumi: [], nimotsu: [], kiba: [], nob: [] };
     const base = unit.originalCohorts;
     const depth = Math.max(...base.map(g => Math.abs(g.lz)));
-    const honjinAt = [0, unit.fixedHQ ? 0 : -depth, 10, 9];
+    const guards=base.filter(g=>g.formation && g.band==='honjin');
+    const hqDepth=guards.length?guards.reduce((v,g)=>v+g.lz,0)/guards.length:-depth;
+    const honjinAt = [0, unit.fixedHQ ? 0 : hqDepth, 10, 9];
     for (const group of base) {
       const count = Math.ceil(group.cap / r), files = Math.ceil(Math.sqrt(count * 1.5));
       for (let i=0;i<count;i++) {
         const row=Math.floor(i/files), inRow=Math.min(files,count-row*files);
         const x=(i%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35*sp;
         const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8*sp;
-        lists[group.role].push([x,z,(rnd()-0.5)*0.32,group.id,(i*r+0.5)/group.cap]);
+        const person=Math.min(i*r+Math.floor(r/2),group.cap-1);
+        const foot=group.formation?group.firstFoot+person:-1;
+        lists[group.role].push([x,z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
       }
-      lists.nob.push([0,0,0,group.id,0.001]);
+      if (!group.formation || (group.band==='honjin' && group===group.company.groups.find(g=>g.band==='honjin'))) {
+        lists.nob.push([0,0,0,group.id,0.001,group.firstFoot??-1]);
+      }
     }
     const toWorld = (lx,lz) => {
       const x=cx-rx*lx+fx*lz,z=cz-rz*lx+fz*lz;
@@ -464,6 +482,7 @@ function buildArmies() {
     const add = (geoKey, list, ranks, colFn, sc, isFlag) => {
       if (!list.length) return;
       const g = GEO[geoKey].clone();
+      g.setAttribute('aFoot', new THREE.InstancedBufferAttribute(Float32Array.from(list,p=>p[5]),1));
       g.setAttribute('aRank', new THREE.InstancedBufferAttribute(ranks, 1));
       g.setAttribute('aCohort', new THREE.InstancedBufferAttribute(Float32Array.from(list,p=>p[3]), 1));
       const mesh = new THREE.InstancedMesh(g, isFlag ? mats.flag : mats.body, list.length);
@@ -514,6 +533,7 @@ function buildArmies() {
       }
       anchorL = [hu, hv];
       const ug = umaGeo(u);
+      ug.setAttribute('aFoot', new THREE.InstancedBufferAttribute(new Float32Array([-1]),1));
       ug.setAttribute('aRank', new THREE.InstancedBufferAttribute(new Float32Array([2]), 1));
       ug.setAttribute('aCohort', new THREE.InstancedBufferAttribute(new Float32Array([-1]), 1));
       const um = new THREE.InstancedMesh(ug, mats.body, 1);
@@ -773,6 +793,11 @@ function initialMarch(u) {
 }
 function newSim() {
   SIM = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
+  SIM.footwork=Footsteps.field(SIM.cohorts);
+  SHARED.footMap.value?.dispose();
+  const paths=SIM.footwork.paths;
+  SHARED.footMap.value=new THREE.DataTexture(paths,256,paths.length/(4*256),THREE.RGBAFormat,THREE.FloatType);
+  SHARED.footMap.value.needsUpdate=true;
   SIM.retarget = retarget;
   SIM.fallen=[];
   const armor=new Map(SIM.units.map(u=>[u,C(u.def.armor || '#3a302a')]));
@@ -785,6 +810,11 @@ function newSim() {
     for(let i=0;i<n;i++){
       const seed=(g.id*79+g.lost-i)*1.618;
       const f={x:x+Math.sin(seed*13)*4,z:z+Math.cos(seed*9)*3,yaw:seed,color:armor.get(g.company.unit)};
+      if (g.firstFoot!==undefined) {
+        const at=4*(g.firstFoot+g.n+i);
+        f.x=SIM.footwork.paths[at+2]+(rout?rout.vx*age:0);
+        f.z=SIM.footwork.paths[at+3]+(rout?rout.vz*age:0);
+      }
       drawFallen(f,SIM.fallen.length);SIM.fallen.push(f);
     }
   };
@@ -797,6 +827,8 @@ function simStep() {
   // シークで飛ばした時間も現在の倍率で換算し、既に去った兵を再表示しない。
   if (play.seeking) SHARED.uAnim.value += SIM_DT / Math.max(1, play.speed);
   stepSim(SIM, BRAIN);
+  Footsteps.stepField(SIM.footwork,SIM_DT,heightAt);
+  SHARED.footMap.value.needsUpdate=true;
   for (const u of SIM.units) {
     if (u.hidden && !u.used) continue;
     if (u.hidden && !u.march.deployed) {
@@ -805,7 +837,7 @@ function simStep() {
     }
     if (!u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
       const heading = Math.atan2(u.order.x - u.x, u.order.z - u.z);
-      u.routView = { start: SHARED.uAnim.value, heading, vx: 4.8 * Math.sin(heading), vz: 4.8 * Math.cos(heading) };
+      u.routView = { start: SHARED.uAnim.value, heading, vx: (u.cohorts[0]?.formation?1.3:4.8) * Math.sin(heading), vz: (u.cohorts[0]?.formation?1.3:4.8) * Math.cos(heading) };
       for (const g of u.cohorts) {
         g.routOrigin = { x: g.px, z: g.pz, yaw: g.prevYaw ?? g.yaw, rankYaw: g.prevRankYaw };
       }
@@ -1789,7 +1821,7 @@ function bindUI() {
   $('playBtn').onclick = togglePlay;
   $('startBtn').onclick = () => { $('start').hidden = true; setPlaying(true); };
   $('zukanBtn').onclick = $('zukanStart').onclick = () => zukan.open();
-  $('speed').onchange = (e) => { play.speed = +e.target.value; };
+  $('speed').onchange = (e) => { for (const opt of e.target.options) opt.removeAttribute('label'); play.speed = +e.target.value; };
   $('seek').oninput = (e) => { $('clock').textContent = hhmm(+e.target.value); };
   $('seek').onchange = (e) => { seek(+e.target.value); };
   $('seek').min = T_START; $('seek').max = T_END;
@@ -1868,7 +1900,12 @@ function loop() {
   if (running) SHARED.uAnim.value += dt;
   if (running) {
     const now = performance.now();
-    const sp = now < play.holdUntil ? 0 : now < play.slowUntil ? Math.min(play.speed, 12) : play.speed;
+    // 接写時には解説・損耗を含む時計全体を等速にする。
+    const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
+    const sp = now < play.holdUntil ? 0 : close ? 1 : now < play.slowUntil ? Math.min(play.speed, 12) : play.speed;
+    const speedOption=$('speed').selectedOptions[0];
+    if (close && play.speed>1) speedOption.label='接写中・等速';
+    else if (speedOption.hasAttribute('label')) speedOption.removeAttribute('label');
     $('timeline').classList.toggle('hold', now < play.holdUntil);
     play.gameT += dt * sp;
     let guard = 0;
