@@ -1,0 +1,59 @@
+// node tools/matsuo_camera_test.mjs [画像を保存する既存のフォルダ]
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import puppeteer from 'puppeteer';
+
+const browser = await puppeteer.launch({ headless: true,
+  args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
+try {
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewport({ width: 1360, height: 900 });
+  const url = new URL('../index.html', import.meta.url);
+  url.search = '?t=11:59&ratio=4&speed=480&play=1';
+  await page.goto(url.href, { timeout: 120000 });
+  const snapshot = async name => {
+    if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], 'sekigahara-' + name + '.png') });
+  };
+  const waitLine = text => page.waitForFunction(text =>
+    [...document.querySelectorAll('#talk .talk:not([hidden]):not(.gone)')].some(el => el.textContent.includes(text)),
+    { timeout: 60000 }, text);
+  // 名札の奥行き順はカメラから馬印までの距離で決まる。
+  const shot = () => page.evaluate(() => {
+    function label(id) {
+      const el = document.querySelector('.lbl[data-unit="' + id + '"]'), r = el.getBoundingClientRect();
+      return { distance: 100000 - Number(el.style.zIndex), visible: !!r.width && r.right > 0 && r.left < innerWidth,
+        x: r.x+r.width/2, y: r.bottom };
+    }
+    const sim = window.__sim(), k = sim.byId.kobayakawa;
+    return { k: label('kobayakawa'), i: label('ieyasu'), t: sim.t,
+      travel: Math.hypot(k.x-k.def0x(), k.z-k.def0z()) };
+  });
+  await waitLine('松尾山へ撃ちかけよ');
+  await page.waitForFunction(() => Number(document.querySelector('.lbl[data-unit="ieyasu"]').style.zIndex) > 99300);
+  const order = await shot();
+  assert.ok(order.i.distance < order.k.distance, JSON.stringify(order));
+  await snapshot('ieyasu-order');
+  await waitLine('内府殿がお怒りだ');
+  const reverse = await shot();
+  assert.equal(reverse.t, 12 * 3600);
+  assert.ok(reverse.k.distance < 500 && reverse.i.distance > 1000 && reverse.i.visible, JSON.stringify(reverse));
+  assert.ok(reverse.i.x > 266 && reverse.i.x < 1118 && reverse.i.y > 0 && reverse.i.y < 820, JSON.stringify(reverse));
+  await snapshot('matsuo-reply');
+  await page.click('#card .card-actions button');
+  await waitLine('狙うは大谷の陣');
+  const first = await shot();
+  assert.ok(first.travel < 35 && first.k.distance < 500, JSON.stringify(first));
+  await page.click('#card .card-actions button');
+  await page.waitForFunction(() => {
+    const k = window.__sim().byId.kobayakawa;
+    return Math.hypot(k.x-k.def0x(), k.z-k.def0z()) > 420;
+  }, { timeout: 90000 });
+  const downhill = await shot();
+  assert.ok(downhill.k.distance < 500 && downhill.k.visible, JSON.stringify(downhill));
+  await snapshot('matsuo-descent');
+  console.log(JSON.stringify({ order, reverse, first, downhill }));
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

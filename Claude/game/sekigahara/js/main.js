@@ -1158,7 +1158,7 @@ function updateTalk(alpha) {
   for (let i = its.length - 1; i >= 0; i--) {
     const it = its[i], next = its[i + 1];
     const end = next ? next.t1 : talk.fadeAt - talk.start;
-    if (now < it.t0) { it.el.hidden = true; continue; }
+    if (now < it.t0 || (cameraScene?.shot === 'ridge' && it.unit === 'ieyasu')) { it.el.hidden = true; continue; }
     if (!it.shown) {
       it.shown = true;
       if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
@@ -1172,7 +1172,6 @@ function updateTalk(alpha) {
           const cast = EVENTS[talk.event.id]?.focus ?? [];
           focusUnits([...new Set([...cast, ...talkShot(it, its)])], 520, 0.55, 1.4, true);
         }
-        else if (cameraScene.shot === 'order' && it.unit === 'kobayakawa') focusUnits([it.unit], 540, 0.62, 1.1);
       }
     }
     it.el.hidden = false;
@@ -1208,6 +1207,14 @@ function updateTalk(alpha) {
     if (it.pointer) {
       const bounds = { left: x0-w/2, right: x1+w/2, top, bottom: Math.max(top+h,bottom) };
       ({ x, y } = placeGuardCall(it, anchor, x, y, w, h, bounds));
+    }
+    if (cameraScene?.shot === 'ridge' && it.unit === 'kobayakawa') {
+      // 問鉄砲への返答は、視線の先にいる家康の名札を空けて置く。
+      const hq = labels.find(l => l.V.id === 'ieyasu').el.getBoundingClientRect();
+      if (hq.width && x+w/2 > hq.left && x-w/2 < hq.right && y > hq.top && y-h < hq.bottom) {
+        if (hq.top-8-h >= top) y = hq.top-8;
+        else if (hq.bottom+8+h <= bottom) y = hq.bottom+8+h;
+      }
     }
     placed.push({ x, y, w, h });
     it.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
@@ -1615,23 +1622,42 @@ function focusEvent(info, e) {
   } else if (info.shot === 'order') {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
+  } else if (info.shot === 'descent') {
+    // 出発の刻みにカメラを据え、読み込みや高速再生で先手を見失わないようにする。
+    play.gameT = SIM.t;
+    play.holdUntil = performance.now() + 1000;
   } else if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
   else if (info.shot === 'clash' || e.id === 'ukita_flee') frameEngagement(info.focus);
   else if (info.focus) focusUnits(info.focus);
 }
 
-function updateDescentShot() {
-  const shot = cameraScene?.shot;
-  if ((shot !== 'descent' && shot !== 'slope') || !play.autoCam || manualCamera || draggingMap || movementKeys.size) return;
-  const k = SIM.byId.kobayakawa, o = SIM.byId.otani;
-  if (SIM.fired.has('rule:otani_meet')) {
-    cameraScene.shot = 'clash';
-    frameEngagement([o.id, k.id]);
-  } else if (shot === 'descent' && Math.hypot(k.x - k.def0x(), k.z - k.def0z()) > 380) {
-    // 山頂から見送った先手が遠くなるところで、向きは保ったまま隊列の背後へ寄る。
-    cameraScene.shot = 'slope';
-    lookOverUnit(k, o, 340, 135, 190);
+function updateDescentShot(alpha) {
+  if (!play.autoCam || manualCamera || draggingMap || movementKeys.size) return;
+  if (cameraScene?.shot === 'order') {
+    const talk = talks[0];
+    const reply = talk?.items.find(it => it.unit === 'kobayakawa');
+    if (!reply || talk.event !== cameraScene.event || performance.now() < talk.start + reply.t0) return;
+    cameraScene.shot = 'ridge';
   }
+  const shot = cameraScene?.shot;
+  if (shot !== 'ridge' && shot !== 'descent') return;
+  const { kobayakawa: k, ieyasu, otani } = SIM.byId;
+  if (shot === 'descent' && SIM.fired.has('rule:otani_meet')) {
+    cameraScene.shot = 'clash';
+    frameEngagement([otani.id, k.id]);
+    return;
+  }
+  // 秀秋の返答で山側へ切り返す。兵が下りるにつれて、その背後から視線を大谷の方へ送る。
+  const ranks = Cohorts.center(k, alpha) ?? k;
+  const travel = Math.hypot(k.x - k.def0x(), k.z - k.def0z());
+  const turn = shot === 'ridge' ? 0 : THREE.MathUtils.smoothstep(travel, 0, 300);
+  const direction = new THREE.Vector2(ieyasu.x-ranks.x, ieyasu.z-ranks.z).normalize()
+    .lerp(new THREE.Vector2(otani.x-ranks.x, otani.z-ranks.z).normalize(), turn).normalize();
+  const x = ranks.x - direction.x * 215, z = ranks.z - direction.y * 215;
+  const ground = heightAt(ranks.x, ranks.z);
+  camera.position.set(x, Math.max(heightAt(x,z) + 32, ground + 48), z);
+  controls.target.set(ranks.x + direction.x * 240, ground - 2, ranks.z + direction.y * 240);
+  fly = null;
 }
 
 // 退き口も合戦中と同じ向き（東南東から）で追う。視点の向きが急に変わると、どちらへ逃げているのか分からなくなるため。
@@ -1919,7 +1945,9 @@ function loop() {
     const now = performance.now();
     // 接写時には解説・損耗を含む時計全体を等速にする。
     const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
-    const sp = now < play.holdUntil ? 0 : close ? 1 : now < play.slowUntil ? Math.min(play.speed, 12) : play.speed;
+    const startingDownhill = play.slowEv && play.autoCam && !manualCamera &&
+      cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 90;
+    const sp = now < play.holdUntil ? 0 : close ? 1 : (startingDownhill || now < play.slowUntil) ? Math.min(play.speed, 12) : play.speed;
     const speedOption=$('speed').selectedOptions[0];
     if (close && play.speed>1) speedOption.label='接写中・等速';
     else if (speedOption.hasAttribute('label')) speedOption.removeAttribute('label');
@@ -1954,7 +1982,7 @@ function loop() {
   smoke.m.uniforms.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   updateEnvironment(play.gameT);
   moveCamera(dt);
-  updateDescentShot();
+  updateDescentShot(a);
   updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);
