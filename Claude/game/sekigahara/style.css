@@ -269,3 +269,50 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 #talk .talk[hidden] { display: none; }
 #talk .talk.off .tb { border-style: double; border-width: 4px; }
 @keyframes talk-pop { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+
+/* 導入の動く地図 */
+#card.cine { width: min(1040px, calc(100vw - 330px)); }
+#card .cine-wrap { display: grid; gap: 8px; }
+#card .cine-copy { margin: 0; font-size: 15px; line-height: 1.75; }
+.cine-fig { position: relative; margin: 0; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; background: #1b140c; box-shadow: inset 0 0 60px rgba(0,0,0,.35); }
+.cine-fig svg { display: block; width: 100%; height: 100%; }
+.cine-fig [data-t] { opacity: 0; }
+.cine-fig .burst { fill: none; stroke: #b3261c; stroke-width: 3; }
+.cine-fig .on .burst { animation: cine-burst 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.cine-fig .target { fill: rgba(163,38,28,.18); stroke: #a3261c; stroke-width: 2.5; }
+.cine-fig .on .target { animation: cine-burst 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.cine-fig .on .pop { animation: cine-pop .45s cubic-bezier(.2,1.8,.5,1); transform-box: fill-box; transform-origin: center; }
+@keyframes cine-burst { from { scale: .5; opacity: 1; } to { scale: 2.6; opacity: 0; } }
+@keyframes cine-pop { from { scale: 0; } to { scale: 1; } }
+.cine-fig > div { position: absolute; pointer-events: none; }
+.cine-date { left: 14px; top: 12px; padding: 4px 12px; background: rgba(20,14,8,.78); color: #f3e7c9; font-size: 15px; letter-spacing: .08em; border-left: 3px solid #b3261c; }
+.cine-head { left: 0; right: 0; bottom: 9%; text-align: center; color: #fff; font: 700 34px/1.25 "Yu Mincho", "Hiragino Mincho ProN", serif; letter-spacing: .14em; text-shadow: 0 2px 12px rgba(0,0,0,.9), 0 0 3px #000; }
+.cine-head small { display: block; font-size: 15px; letter-spacing: .3em; color: #f0dfb8; margin-bottom: 4px; }
+.cine-head.big { bottom: 8%; font-size: 42px; }
+.cine-head.on { animation: cine-title 1.2s ease-out; }
+@keyframes cine-title { from { letter-spacing: .5em; filter: blur(6px); } to { letter-spacing: .14em; filter: blur(0); } }
+.cine-cap { left: 50%; bottom: 7%; transform: translateX(-50%); padding: 6px 16px; background: rgba(20,14,8,.72); color: #f6ecd2; font-size: 16px; white-space: nowrap; border-radius: 3px; }
+.cine-vs { inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 4%; }
+.cine-vs > div:not(.vsmark) { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 14px 8px; background: rgba(15,10,6,.72); border-radius: 4px; color: #fff; }
+.cine-vs img { width: 120px; height: 150px; object-fit: cover; object-position: 50% 22%; border: 3px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.cine-vs .vsW img { border-color: #4f7bd8; } .cine-vs .vsE img { border-color: #e2733c; }
+.cine-vs b { font-size: 14px; letter-spacing: .3em; margin-top: 4px; }
+.cine-vs .vsW b { color: #9fbaf2; } .cine-vs .vsE b { color: #f5a77c; }
+.cine-vs span { font: 700 22px "Yu Mincho", serif; letter-spacing: .1em; }
+.cine-vs em { font-style: normal; font-size: 18px; color: #f3e7c9; } .cine-vs em::after { content: '人'; font-size: 12px; margin-left: 2px; }
+.cine-vs .vsmark { font: 700 54px "Yu Mincho", serif; color: #fff; text-shadow: 0 0 18px #b3261c, 0 2px 8px #000; }
+.cine-vs.on .vsW { animation: cine-inL .7s cubic-bezier(.2,1.4,.5,1); } .cine-vs.on .vsE { animation: cine-inR .7s cubic-bezier(.2,1.4,.5,1); }
+.cine-vs.on .vsmark { animation: cine-pop .6s .4s both cubic-bezier(.2,1.8,.5,1); }
+@keyframes cine-inL { from { transform: translateX(-120%); } to { transform: none; } }
+@keyframes cine-inR { from { transform: translateX(120%); } to { transform: none; } }
+.cine-tally { right: 14px; top: 12px; display: flex; gap: 10px; font-weight: 700; font-size: 15px; }
+.cine-tally span { padding: 4px 10px; border-radius: 3px; color: #fff; }
+.cine-tally .W { background: rgba(47,85,180,.92); } .cine-tally .E { background: rgba(196,81,28,.92); }
+.cine-tally em { font-style: normal; font-size: 19px; } .cine-tally em::after { content: '人'; font-size: 12px; margin-left: 2px; }
+.cine-night { inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(12,20,45,.45), rgba(5,8,22,.78)); }
+.cine-rain { inset: -20% 0 0; background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(190,205,235,.35) 22px 23px, transparent 23px 47px); animation: cine-rain .5s linear infinite; }
+@keyframes cine-rain { to { transform: translate(-12px, 46px); } }
+.cine-fog { inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(245,245,240,.35), rgba(235,235,230,.75)); }
+.cine-replay { position: absolute; right: 10px; bottom: 10px; padding: 3px 10px; font-size: 12px; background: rgba(20,14,8,.6); color: #f3e7c9; border: 1px solid rgba(243,231,201,.5); border-radius: 3px; cursor: pointer; opacity: .7; }
+.cine-replay:hover { opacity: 1; }
+@media (max-width: 900px) { #card.cine { width: calc(100vw - 32px); } .cine-head { font-size: 22px; } .cine-head.big { font-size: 26px; } .cine-vs img { width: 64px; height: 80px; } .cine-cap { font-size: 12px; white-space: normal; width: 86%; } }

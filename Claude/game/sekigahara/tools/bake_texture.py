@@ -9,6 +9,7 @@ import base64, io, json, math, os
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy.spatial import cKDTree
+from scipy.ndimage import distance_transform_edt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.path.join(HERE, '..', 'data')
@@ -142,8 +143,8 @@ pf = pf * (1 - rest) + rgb((128, 120, 78)) * rest
 pf *= (0.89 + 0.13 * n1 + 0.10 * n2)[..., None]
 pf = pf * (1 - levee[..., None]) + leveec * levee[..., None]
 # 草地
-gr = grass * (1 - n2[..., None]) + grass2 * n2[..., None]
-gr = gr * (0.85 + 0.25 * n3[..., None])
+gr = grass * (1 - n1[..., None]) + grass2 * n1[..., None]
+gr *= (0.89 + 0.15 * n2 + 0.08 * n3)[..., None]
 # 森
 mixA = np.clip((n2 - 0.35) * 3, 0, 1)[..., None]
 fo = cedar * (1 - mixA) + broad * mixA
@@ -151,11 +152,36 @@ aut = np.clip((n3 - 0.78) * 6, 0, 1)[..., None] * np.clip((n1 - 0.3) * 3, 0, 1)[
 fo = fo * (1 - aut) + (autumn * (n2[..., None] > 0.5) + autumn2 * (n2[..., None] <= 0.5)) * aut
 fo = fo * (0.7 + 0.5 * n3[..., None])
 
+# 『関ヶ原戦陣之図』に見える田・畑・ふけ田・原を土地利用の手掛かりとする。
+# 個々の区画は推定。距離の計算は DEM 解像度で済ませ、色と材質を同じ重みで焼く。
+river_dist = np.maximum(0, up(distance_transform_edt(~river, sampling=(m['meters_y']/H, cell))))
+village_dist = np.full((H, W), np.inf, np.float32)
+for village in geo['villages']:
+    vx = (village['lon'] - m['west']) / (m['east'] - m['west']) * (W - 1)
+    vy = (m['north'] - village['lat']) / (m['north'] - m['south']) * (H - 1)
+    d = np.hypot((xx-vx) * cell, (yy-vy) * m['meters_y'] / H)
+    np.minimum(village_dist, d, out=village_dist)
+village_dist = up(village_dist)
+patch = noise(104, 41) * .74 + n1 * .26
+near_village = np.clip(1 - village_dist / 1250, 0, 1)
+# 集落近くは耕地がまとまり、離れると平地にも開けた原が挟まる。
+cultivation = np.clip((patch + .25 * near_village - .41) / .19, 0, 1)
+# 慶長二年の検地帳に基づく町の保存管理計画が挙げる、開戦地付近の寺谷川沿いの田。
+# 陣跡周辺の低地で耕地を残す重み。水際・斜面の制約は他の谷と共通にする。
+opening_x = (136.4585 - m['west']) / (m['east'] - m['west']) * (W - 1)
+opening_y = (m['north'] - 35.3655) / (m['north'] - m['south']) * (H - 1)
+valley = np.exp(-((xx - opening_x) * cell / 440)**2 - ((yy - opening_y) * m['meters_y'] / H / 320)**2)
+cultivation = np.maximum(cultivation, up(valley) * np.clip(1 - river_dist / 420, 0, 1))
+shore = np.clip((river_dist - (5 + 14*n1)) / (11 + 14*n2), 0, 1)
+yards = np.clip((village_dist - 22) / 32, 0, 1)
 flatness = np.clip((0.10 - slope) / 0.05, 0, 1)
 lowland = np.clip((175 - h) / 25, 0, 1) * np.clip((n1 - 0.08) * 6, 0, 1)
-w_field = flatness * lowland
+w_field = flatness * lowland * cultivation * shore * yards
 w_forest = np.clip((slope - 0.16) / 0.12 + (n1 - 0.5) * 1.2, 0, 1) * (1 - w_field)
 w_grass = 1 - w_field - w_forest
+# 川沿いでは湿った草と砂礫の岸が入り交じる。樹林や水面は各々の色を保つ。
+bank_gravel = (1 - shore) * np.clip((n1 - .28) * 2, 0, 1)
+gr = gr * (1 - bank_gravel[..., None]) + rgb((156, 144, 116)) * bank_gravel[..., None]
 img = pf * w_field[..., None] + fo * w_forest[..., None] + gr * np.clip(w_grass, 0, 1)[..., None]
 
 # 川
@@ -192,7 +218,7 @@ road_edge[riv] = 10
 road_cover = np.clip(0.5 - road_edge / meters, 0, 1)[..., None]
 road_color = rgb((151, 127, 91)) * (0.92 + 0.14 * n2 + 0.05 * n3)[..., None]
 img = img * (1 - road_cover) + road_color * road_cover
-field_cover = w_field * (1 - levee) * (0.55 + 0.45 * np.clip(crop * 4, 0, 1))
+field_cover = w_field * (1 - levee) * (0.30 + 0.70 * np.clip(crop * 3.7, 0, 1))
 field_cover[riv] = 0
 # R=水面(0) / 陸(0.15)〜田(1)、G=田の向き、B=道の縁からの距離(-4〜10m)
 mask = np.stack((np.where(riv, 0, 0.15 + 0.85 * field_cover), angle, (road_edge + 4) / 14), axis=2)

@@ -37,8 +37,10 @@ export const DEFAULT_OPTS = Object.fromEntries(OPTIONS.map((o) => [o.id, 'histor
 
 // ── イベント（解説カード）。tag: 史実＝諸史料が一致 / 通説＝広く流布するが史料的検討の余地 / 逸話＝後世の軍記・伝承 / 異説 / うんちく / もしも
 export const EVENTS = {
-  intro: { map: 'intro', title: '関ヶ原、夜明け', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'overview',
-    body: '慶長5年9月15日（1600年10月21日）、夜明け前。琵琶湖の東、今の名古屋の北西。東西の街道が山あいを抜ける関ヶ原の盆地に、両軍あわせて十数万の兵がひしめいている。西軍は夜のうちに大垣城を出てここへ移り、東軍も赤坂から西へ進んできた。' },
+  intro: { map: 'opening', cine: true, title: '天下分け目', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'overview',
+    body: '豊臣秀吉の死から2年。天下は、徳川家康の東軍と、石田三成らの西軍に割れた。西は大坂から、東は江戸から。両軍は美濃へ集まり、決戦の時を迎える。' },
+  intro_night: { map: 'night', cine: true, title: '関ヶ原、夜明け', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'overview',
+    body: '9月14日の夜、雨。西軍は大垣城を出て南宮山の南を回り、関ヶ原へ入る。東軍も赤坂から西へ進む。夜明けの盆地に、両軍あわせて十数万の兵がひしめいている。' },
   fuwa: { map: 'fuwa', title: 'なぜ関ヶ原なのか', tag: 'うんちく', cam: 'top',
     body: '北の伊吹山地と南の鈴鹿山脈の間に、近江と美濃を結ぶ低い道筋がある。関ヶ原ではこの東西の道から、北国や伊勢へ向かう街道が分かれる。古代には不破関が置かれ、壬申の乱の戦場にもなった。家康が陣を置いた桃配山は、大海人皇子が兵に桃を配ったという伝説の地だ。' },
   hidetada: { map: 'hidetada', title: '来ない3万8千', tag: '史実', who: ['ieyasu'], cam: 'east', focus: ['ieyasu'],
@@ -192,6 +194,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   const near = (S, a, b, d) => Math.hypot(U(S, a).x - U(S, b).x, U(S, a).z - U(S, b).z) < d;
 
   at(H(7, 30), 'intro', (S) => S.emit('intro'));
+  at(H(7, 30), 'intro_night', (S) => S.emit('intro_night'));
   at(H(7, 36), 'fuwa', (S) => S.emit('fuwa'));
   at(H(7, 43), 'hidetada', (S) => S.emit('hidetada'));
   at(H(7, 50), 'otsu', (S) => S.emit('otsu'));

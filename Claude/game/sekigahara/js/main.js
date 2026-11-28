@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS, SIDE } from './units.js';
 import { createSim, stepSim, prepare, hhmm, koku, sideTotals, isBroken, T_START, T_END, SIM_DT } from './sim.js';
 import { createMarch, stepMarch, marchPosition } from './march.js';
-import { cardMaps } from './maps.js';
+import { startSkirmish } from './skirmishview.js';
+import { cardMaps, runCardAnim } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
 import { initZukan } from './zukan.js';
 import { ZK_PEOPLE } from './episodes.js';
@@ -678,6 +679,8 @@ function buildTrees(img, grain) {
       const ix = Math.floor((jx / SX + 0.5) * cv.width), iz = Math.floor((jz / SY + 0.5) * cv.height);
       const o = (iz * cv.width + ix) * 4;
       const R = px[o], G = px[o + 1], B = px[o + 2];
+      // 水面も暗い緑に見える。青みの強い水面に幹を並べて流路を隠さない。
+      if (B >= G * .93 && B > R * 1.14) continue;
       const forest = G > R * 1.02 && G < 110 && (R + G + B) < 215;
       const lone = !forest && rnd() < 0.0012;
       if (!forest && !lone) continue;
@@ -1023,9 +1026,11 @@ function showCard(info, e, totals = null) {
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
   cardEl.innerHTML = `<div class="meta"><time>${hhmm(e.t)}　${koku(e.t)}</time>${branch}</div>
-    <h2>${info.title}</h2>${info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
+    <h2>${info.title}</h2>${info.cine ? `<div class="cine-wrap">${cardMaps(info.map)}<p class="cine-copy">${info.body}</p></div>` : info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
     <div class="card-actions"><span role="status"></span><button type="button">次に進む</button></div>`;
   cardEl.classList.toggle('wide', !!info.map);
+  cardEl.classList.toggle('cine', !!info.cine);
+  runCardAnim(cardEl);
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   if (play.autoCam) focusEvent(info, e.id);
@@ -1454,6 +1459,21 @@ addEventListener('resize', () => {
 });
 
 // ───────────────── 起動 ─────────────────
+if (new URLSearchParams(location.search).has('skirmish')) {
+  updateEnvironment(10 * 3600);
+  startSkirmish({ THREE, scene, renderer, camera, controls, GEO, bodyMaterial, ll2xz, heightAt,
+    renderField(dt) {
+      moveCamera(dt); controls.update();
+      camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 4);
+      scene.userData.sky.position.copy(camera.position);
+      if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);
+      renderer.render(scene, camera);
+    } });
+} else {
+  startHistoricalBattle();
+}
+
+function startHistoricalBattle() {
 bindUI();
 buildVillages();
 newSim();
@@ -1482,3 +1502,4 @@ buildMarkers();
 window.__ready = true;
 window.__sim = () => SIM;
 loop();
+}

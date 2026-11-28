@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>関ヶ原 1600</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skirmish.css">
 </head>
 <body>
 <div id="view"></div>
@@ -15,6 +16,7 @@
 </header>
 
 <aside id="panel">
+  <a class="sk-entry" href="?skirmish=1">小合戦を指揮する <small>400人対400人</small></a>
   <button id="zukanBtn" class="zk-open">武将図鑑 <small>顔・能力・逸話</small></button>
   <section>
     <h3>視点</h3>
@@ -63,7 +65,7 @@
 <article id="card" hidden></article>
 <article id="summary" hidden></article>
 <ol id="log"></ol>
-<div id="start"><button id="startBtn">▶ 合戦を見る</button><br><button id="zukanStart" class="zk-open">先に武将図鑑を見る</button><p>午前7時30分から。出来事ごとに解説が出ます（スペースキーで一時停止）</p></div>
+<div id="start"><button id="startBtn">▶ 合戦を見る</button><br><a class="sk-entry" href="?skirmish=1">小合戦を指揮する <small>400人対400人</small></a><button id="zukanStart" class="zk-open">先に武将図鑑を見る</button><p>午前7時30分から。出来事ごとに解説が出ます（スペースキーで一時停止）</p></div>
 <nav id="timeline">
   <button id="playBtn">▶</button>
   <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
@@ -567,6 +569,410 @@ function marchPosition(m, lx, lz, a) {
   return [x, z];
 }
 
+// 2秒刻みの小合戦。描画・実時間・カメラから独立した組単位のモデル。
+const Skirmish = (() => {
+  const dt = 2, end = 240, mark = { x: -22, z: 8 };
+  const slots = [
+    ['左先手', 'yari', -22, 8], ['左中', 'yari', -7, 8], ['右中', 'yari', 8, 8], ['右先手', 'yari', 23, 8],
+    ['鉄砲', 'teppo', -9, 22], ['弓', 'yumi', 10, 22], ['騎馬', 'kiba', 32, 28],
+    ['控え槍', 'yari', -32, 35], ['旗本', 'yari', 1, 40], ['小荷駄', 'nimotsu', 16, 46],
+  ];
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  function create() {
+    const companies = ['W', 'E'].map((side, sideIndex) => {
+      const groups = slots.map(([name, type, sx, sz], i) => {
+        const homeX = sideIndex && i === 1 ? -16 : sx;
+        const homeZ = sideIndex ? -sz - (i < 2 ? 3 : 18) : sz;
+        return { id: sideIndex * 10 + i, slot: i, side, name, type, homeX, homeZ,
+          x: homeX, z: homeZ, px: homeX, pz: homeZ, olderX: homeX, olderZ: homeZ, goalX: homeX, goalZ: homeZ,
+          // 後退先を戦列と分けて、戻る組と交代する組に別の通路を与える。
+          rallyX: sx + (sx < 0 ? -8 : 8), rallyZ: sideIndex ? -40 : 34,
+          width: type === 'kiba' ? 12 : 10.8, depth: type === 'kiba' ? 9 : 7.2,
+          yaw: sideIndex ? 0 : Math.PI, prevYaw: sideIndex ? 0 : Math.PI,
+          n: 40, lost: 0, carry: 0, cohesion: 1, fatigue: 0, morale: 1,
+          phase: 'hold', phaseAt: 0, bad: 0, quiet: 0, readyAt: 0, contacts: [], opponent: null,
+          deployed: false, returns: 0 };
+      });
+      return { side, groups, command: 'hold' };
+    });
+    return { t: 0, companies, groups: companies.flatMap(c => c.groups), orders: [],
+      events: [], control: null, held: { W: 0, E: 0 }, finished: false };
+  }
+  function record(s, g, what) {
+    s.events.push({ t: s.t, group: g.id, what });
+  }
+  function phase(s, g, next) {
+    if (g.phase === next) return;
+    g.phase = next; g.phaseAt = s.t; g.bad = 0; g.quiet = 0;
+    if (['fall', 'rally', 'return', 'rout', 'away'].includes(next)) record(s, g, next);
+  }
+  function reserve(s) {
+    if (s.finished || s.orders.length) return false;
+    s.orders.push({ t: s.t, arrives: s.t + 6 });
+    record(s, s.companies[0].groups[7], 'order');
+    return true;
+  }
+  const active = g => g.n > 0 && g.phase !== 'away';
+  const yielding = g => ['fall', 'rally', 'rout', 'away'].includes(g.phase);
+  function setGoals(s, g) {
+    const dir = g.side === 'W' ? -1 : 1;
+    if (g.phase === 'rout') { g.goalX = g.rallyX; g.goalZ = -dir * 65; return; }
+    if (g.phase === 'fall' || g.phase === 'rally') { g.goalX = g.rallyX; g.goalZ = g.rallyZ; return; }
+    g.goalX = g.homeX; g.goalZ = g.homeZ;
+    if (g.side === 'W') {
+      if (g.deployed) { g.goalX = mark.x - 6; g.goalZ = mark.z; }
+      if (g.slot === 0 && g.returns && s.companies[0].groups[7].deployed) g.goalX += 5;
+    } else if (g.slot < 6) {
+      g.goalX = g.slot === 1 ? -17 : g.homeX;
+      g.goalZ = g.slot < 4 ? 19 : -4;
+    }
+  }
+
+  // 32mセルから、実際の幅・奥行き間の間隔で候補を選ぶ。各対は一度だけ。
+  function nearby(groups, visit) {
+    const cells = new Map();
+    for (const g of groups) {
+      if (!active(g)) continue;
+      const ix = Math.floor(g.x / 32), iz = Math.floor(g.z / 32);
+      for (let z = iz - 1; z <= iz + 1; z++) for (let x = ix - 1; x <= ix + 1; x++) {
+        const bucket = cells.get(x + ',' + z);
+        if (bucket) for (const b of bucket) visit(b, g);
+      }
+      const key = ix + ',' + iz;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(g);
+    }
+  }
+  function step(s) {
+    if (s.finished) return;
+    s.t += dt;
+    const groups = s.groups, deltas = groups.map(() => ({ damage: 0, stress: 0, dx: 0, dz: 0 }));
+    const west = s.companies[0], reserves = west.groups[7];
+    if (s.orders[0]?.arrives === s.t) {
+      west.command = 'reinforce'; reserves.deployed = true; record(s, reserves, 'received');
+    }
+    for (const g of groups) {
+      g.olderX = g.px; g.olderZ = g.pz;
+      g.px = g.x; g.pz = g.z; g.prevYaw = g.yaw; g.contacts = []; g.opponent = null;
+    }
+    const distance = (a, b) => Math.hypot(a.x-b.x, a.z-b.z);
+    nearby(groups, (a, b) => {
+      const dx = b.x-a.x, dz = b.z-a.z;
+      const ox = (a.width+b.width)/2 - Math.abs(dx), oz = (a.depth+b.depth)/2 - Math.abs(dz);
+      if (a.side !== b.side) {
+        if (ox > 0 && oz >= -1.6) {
+          a.contacts.push({ id: b.id, width: ox }); b.contacts.push({ id: a.id, width: ox });
+        }
+        for (const [g, target] of [[a,b],[b,a]]) {
+          if (g.type !== 'teppo' && g.type !== 'yumi') continue;
+          const gap = distance(g,target);
+          if (gap < (g.type === 'teppo' ? 29 : 26) &&
+              (g.opponent === null || gap < distance(g,groups[g.opponent]))) g.opponent = target.id;
+        }
+      }
+      // 接触面の押し戻し。完全に重なった場合もID順で向きを決める。
+      if (ox > 0 && oz > 0) {
+        const alongX = ox < oz, axis = alongX ? 'dx' : 'dz';
+        const push = Math.sign((alongX ? dx : dz) || 1) * Math.min(1.5, (alongX ? ox : oz) * 0.48);
+        deltas[a.id][axis] -= push; deltas[b.id][axis] += push;
+      }
+    });
+    for (const g of groups) {
+      if (!active(g) || yielding(g) || g.type === 'nimotsu') continue;
+      const strength = (g.n / 40) * (0.35 + 0.65*g.cohesion) * (1 - 0.45*g.fatigue);
+      const frontage = g.contacts.reduce((w, c) => w+c.width, 0);
+      for (const c of g.contacts) {
+        const share = c.width / Math.max(g.width * 0.6, frontage);
+        const d = deltas[c.id];
+        d.damage += 0.20 * strength * share * dt;
+        d.stress += 0.026 * strength * share * dt;
+      }
+      if (g.opponent !== null && s.t >= g.readyAt) {
+        const d = deltas[g.opponent];
+        d.damage += strength * (g.type === 'teppo' ? 0.95 : 0.54);
+        d.stress += strength * 0.045; g.readyAt = s.t + (g.type === 'teppo' ? 12 : 8);
+      }
+    }
+    for (const g of groups) {
+      if (!active(g)) continue;
+      const d = deltas[g.id], engaged = g.contacts.length > 0, underPressure = engaged || d.stress > 0;
+      g.carry += d.damage;
+      const loss = Math.min(g.n, Math.floor(g.carry)); g.carry -= loss; g.n -= loss; g.lost += loss;
+      g.morale = clamp(g.morale - loss*0.024, 0, 1);
+      g.cohesion = clamp(g.cohesion - d.stress + (!underPressure && g.phase !== 'fall' ? dt * 0.014 : 0), 0, 1);
+      g.fatigue = clamp(g.fatigue + (engaged ? 0.005 : g.phase === 'rally' ? -0.014 : -0.002) * dt, 0, 1);
+      if (!g.n) { phase(s,g,'away'); continue; }
+      if (g.morale < 0.36) phase(s,g,'rout');
+      if (!yielding(g)) {
+        g.bad = g.cohesion < 0.38 ? g.bad + dt : 0;
+        if (g.bad >= 6) phase(s,g,'fall');
+      }
+      setGoals(s,g);
+      const dx = g.goalX-g.x, dz = g.goalZ-g.z, dist = Math.hypot(dx,dz);
+      const pace = (g.type === 'kiba' ? 1.35 : 0.92) * (1-0.30*g.fatigue);
+      const travel = Math.min(dist, pace * dt) * (engaged && !yielding(g) ? 0.12 : 1);
+      let vx = d.dx + (dist ? dx / dist * travel : 0), vz = d.dz + (dist ? dz / dist * travel : 0);
+      const limit = Math.min(1, 1.65*dt / (Math.hypot(vx,vz) || 1));
+      vx *= limit; vz *= limit; g.x += vx; g.z += vz;
+      const facing = Math.hypot(vx,vz) > 0.30 && (!engaged || yielding(g)) ? Math.atan2(vx,vz) : g.side === 'W' ? Math.PI : 0;
+      g.yaw += clamp(Math.atan2(Math.sin(facing-g.yaw),Math.cos(facing-g.yaw)), -0.70, 0.70);
+      const arrived = Math.hypot(g.goalX-g.x, g.goalZ-g.z) < 2.5;
+      if (g.phase === 'rout') { if (arrived) phase(s,g,'away'); continue; }
+      if (g.phase === 'fall' && arrived) phase(s,g,'rally');
+      if (g.phase === 'rally') {
+        g.quiet = arrived && !underPressure ? g.quiet + dt : 0;
+        if (g.quiet >= 20 && g.cohesion > 0.67 && g.fatigue < 0.60) {
+          g.returns++; phase(s,g,'return');
+        }
+      } else if (!yielding(g) && (g.phase !== 'return' || engaged || arrived)) {
+        phase(s,g,engaged ? 'contact' : arrived ? 'hold' : 'march');
+      }
+    }
+    const atMark = groups.filter(g => active(g) && !yielding(g) && distance(g,mark) <= 9);
+    const w = atMark.some(g => g.side==='W'), e = atMark.some(g => g.side==='E');
+    s.control = w && e ? 'both' : w ? 'W' : e ? 'E' : null;
+    if (s.control === 'W' || s.control === 'E') s.held[s.control] += dt;
+    s.finished = s.t >= end;
+  }
+  return { create, step, reserve, dt, end, mark };
+})();
+
+
+function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, bodyMaterial, ll2xz, heightAt, renderField }) {
+  document.body.classList.add('skirmish-mode');
+  const ui = document.createElement('main');
+  ui.id = 'skirmish';
+  ui.innerHTML = `
+    <header class="sk-head"><div><small>関ヶ原 1600　／　小合戦</small><h1>左翼の持ち場</h1>
+      <div class="sk-strength"><b>西軍 <span id="sk-w">400</span></b><b>東軍 <span id="sk-e">400</span></b></div></div>
+      <a href="./index.html">本編に戻る ↗</a></header>
+    <section class="sk-orders"><small>西軍の采配</small><h2>控え槍をどうするか</h2>
+      <p id="sk-brief">印の持ち場を、相手より長く確保せよ。</p>
+      <div class="sk-options"><button id="sk-send">控えを出す</button><button id="sk-hold">温存する</button></div>
+      <div class="sk-score"><span>持ち場の単独保持</span><b id="sk-score"></b></div>
+      <details><summary>戦況記録</summary><ol id="sk-events"></ol></details></section>
+    <section class="sk-inspect"><label for="sk-group">組の様子</label><select id="sk-group"></select>
+      <div id="sk-state"></div><div id="sk-health"></div></section>
+    <div class="sk-pin" id="sk-pin" aria-hidden="true"></div>
+    <div class="sk-pin sk-site" id="sk-site" aria-hidden="true">持ち場</div>
+    <section class="sk-result" hidden><small>小合戦 終了</small><h2 id="sk-winner"></h2><p id="sk-outcome"></p>
+      <p id="sk-comparison"></p><button id="sk-compare">反対の采配で比較</button></section>
+    <nav class="sk-time"><button id="sk-play">開戦</button><output id="sk-clock">0:00</output>
+      <input id="sk-seek" aria-label="経過時間" type="range" min="0" max="${Skirmish.end}" step="2" value="0">
+      <select aria-label="再生速度" id="sk-speed"><option value="2">2倍</option><option value="6" selected>6倍</option><option value="12">12倍</option><option value="24">24倍</option></select>
+      <button id="sk-reset">最初から</button></nav>`;
+  document.body.appendChild(ui);
+  const el = id => ui.querySelector('#sk-'+id);
+  const side = { W: '西軍', E: '東軍' }, flags = { W: '#a83122', E: '#264c76' };
+  const stateName = { hold:'持ち場', march:'前進', contact:'交戦', fall:'後退', rally:'再集合', return:'再前進', rout:'潰走', away:'離脱' };
+  const eventName = { ...stateName, order:'出動を発令', received:'命令が到着' };
+  const weapon = { yari:'槍', yumi:'弓', teppo:'鉄砲', kiba:'騎馬', nimotsu:'小荷駄' };
+  const stamp = t => Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  const [ox, oz] = ll2xz(136.4666,35.36445);
+  const ground = (x,z) => heightAt(ox+x,oz+z);
+  let s = Skirmish.create(), selected = 0, running = false, acc = 0, speed = 6;
+  let decisionAt = null, sendAt = null, asked = false, previous = null, visualTime = 0, snapPose = true;
+  const result = ui.querySelector('.sk-result');
+  for (const c of s.companies) {
+    const optgroup = document.createElement('optgroup'); optgroup.label = side[c.side];
+    for (const g of c.groups) optgroup.appendChild(new Option(side[g.side]+'・'+g.name,g.id));
+    el('group').appendChild(optgroup);
+  }
+  const batches = [];
+  const pace = { value: 0 };
+  function batch(g, capacity, flag) {
+    const geom = g.clone();
+    const strides = new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
+    strides.setUsage(THREE.DynamicDrawUsage); geom.setAttribute('skPace',strides);
+    const mat = flag ? new THREE.MeshLambertMaterial({side:THREE.DoubleSide}) : bodyMaterial();
+    const old = mat.onBeforeCompile;
+    mat.onBeforeCompile = shader => {
+      old.call(mat,shader); shader.uniforms.skTime = pace;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>',
+        '#include <common>\nuniform float skTime; attribute float skPace; '+(flag ? '' : 'attribute float stride;'));
+      if (!flag) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+        'vec3 transformed = position; float gait = skTime*7.0+float(gl_InstanceID)*2.37; transformed.z += stride*sin(gait)*0.31*skPace; transformed.y += max(0.0,stride*cos(gait))*0.10*skPace;');
+    };
+    mat.customProgramCacheKey = () => flag ? 'skirmish-flag' : 'skirmish-body';
+    const mesh = new THREE.InstancedMesh(geom,mat,capacity);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
+    mesh.position.set(ox,0,oz); scene.add(mesh);
+    const b = { mesh, strides, count:0 }; batches.push(b); return b;
+  }
+  const bodies = {};
+  for (const type of Object.keys(weapon)) {
+    const n = s.groups.filter(g=>g.type===type).length*40;
+    bodies[type] = batch(GEO[type],n,false);
+  }
+  const footFlags = batch(GEO.footFlag,800,true);
+  const horseFlags = batch(GEO.horseFlag,80,true);
+  const standards = batch(GEO.nobFlag,20,true);
+  const poles = batch(GEO.nobPole,20,false);
+  const dummy = new THREE.Object3D(), col = new THREE.Color(), white = new THREE.Color(0xd5c39a);
+  const phaseColor = {W:new THREE.Color(flags.W), E:new THREE.Color(flags.E)};
+  const armor = {W:new THREE.Color('#995740'), E:new THREE.Color('#546781')};
+  const jitter = Array.from({length:800},(_,i) => {
+    const wave = n => { const v = Math.sin(n*17.171+19.34)*13277.53; return v-Math.floor(v)-0.5; };
+    return [wave(i+1),wave(i+871),wave(i+1919)];
+  });
+  // 損耗した場所を前方から疎らに空ける。生き残った人形の足場を詰め直さない。
+  const seats = s.groups.map(g => Array.from({length:40},(_,i)=>i).sort((a,b)=>
+    (Math.floor(b/8)-Math.floor(a/8))*0.18+jitter[g.id*40+b][0]-jitter[g.id*40+a][0]));
+  function put(b, color, stride) {
+    b.mesh.setMatrixAt(b.count,dummy.matrix); b.mesh.setColorAt(b.count,color);
+    b.strides.setX(b.count++,stride);
+  }
+  function soldiers(a) {
+    for (const b of batches) b.count = 0;
+    for (const g of s.groups) {
+      if (!g.n || g.phase==='away') continue;
+      const cx=g.px+(g.x-g.px)*a, cz=g.pz+(g.z-g.pz)*a;
+      const yaw=g.prevYaw+(g.yaw-g.prevYaw)*a, stride=Math.min(1,Math.hypot(g.x-g.px,g.z-g.pz)/1.6);
+      const disorder=1-g.cohesion, fw=g.side==='W'?-1:1;
+      for (let j=0;j<g.n;j++) {
+        const i=seats[g.id][j];
+        const [jx,jz,turn]=jitter[g.id*40+i];
+        // 同じ兵を同じ持ち場に残す。接触側の前列ほど押し戻しが見える。
+        const file=i%8, rank=Math.floor(i/8), edge=(3.5-file)/3.5;
+        const contactEdge = g.contacts.length ? Math.max(-1,Math.min(1,(cx-s.groups[g.contacts[0].id].x)/5)) : 0;
+        const delay=0.12*rank+0.14*(turn+0.5);
+        const vx=(g.px-g.olderX)*(1-a)+(g.x-g.px)*a, vz=(g.pz-g.olderZ)*(1-a)+(g.z-g.pz)*a;
+        const x=cx-vx*delay+(file-3.5)*g.width/8+jx*(0.35+1.4*disorder);
+        const z=cz-vz*delay+fw*((2-rank)*g.depth/5+jz*(0.35+2.0*disorder)-disorder*(1+edge*contactEdge)*(4-rank)*0.24);
+        dummy.position.set(x,ground(x,z),z); dummy.rotation.set(0,yaw+turn*(0.18+0.85*disorder),0);
+        dummy.scale.setScalar(1.12); dummy.updateMatrix();
+        col.copy(armor[g.side]).multiplyScalar(1+jx*0.22); put(bodies[g.type],col,stride);
+        if (i%3===0) put(g.type==='kiba'?horseFlags:footFlags,phaseColor[g.side],stride);
+      }
+      dummy.position.set(cx,ground(cx,cz),cz); dummy.rotation.set(0,yaw,0); dummy.scale.setScalar(1.3); dummy.updateMatrix();
+      put(poles,white,0); put(standards,phaseColor[g.side],0);
+    }
+    for (const b of batches) {
+      b.mesh.count=b.count; b.mesh.instanceMatrix.needsUpdate=true;
+      if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate=true;
+      b.strides.needsUpdate=true;
+    }
+  }
+  function ring(radius,color) {
+    const points = new Float32Array(48*3);
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position',new THREE.BufferAttribute(points,3));
+    const line = new THREE.LineLoop(geometry,new THREE.LineBasicMaterial({color,depthTest:false}));
+    line.renderOrder=3; line.frustumCulled=false; scene.add(line);
+    return (x,z) => {
+      for (let i=0;i<48;i++) {
+        const angle=i*Math.PI/24, px=x+radius*Math.cos(angle), pz=z+radius*Math.sin(angle);
+        geometry.attributes.position.setXYZ(i,ox+px,ground(px,pz)+0.14,oz+pz);
+      }
+      geometry.attributes.position.needsUpdate=true;
+    };
+  }
+  const mark = Skirmish.mark;
+  ring(9,0xe5c47d)(mark.x,mark.z);
+  const selectedRing = ring(6.5,0xffedd5);
+  const point = new THREE.Vector3();
+  function project(x,z,h) {
+    point.set(ox+x,ground(x,z)+h,oz+z).project(camera);
+    return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2,point.z];
+  }
+  function pin(node,x,z,h) {
+    const [sx,sy,depth]=project(x,z,h); node.hidden=depth>1 || depth< -1;
+    node.style.left=sx+'px'; node.style.top=sy+'px';
+  }
+  const y = ground(0,0);
+  function frameCamera() {
+    const dist = Math.max(1,0.87/camera.aspect);
+    camera.position.set(ox+4,y+124*dist,oz+101*dist);
+    controls.target.set(ox,y,oz+3); controls.update();
+  }
+  frameCamera();
+  let down=null;
+  renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+  renderer.domElement.addEventListener('pointerup',e=>{
+    if (!down || Math.hypot(e.clientX-down[0],e.clientY-down[1])>5) return;
+    let nearest=null,best=28;
+    for (const g of s.groups) {
+      if (g.phase==='away') continue;
+      const [x,y,d]=project(g.x,g.z,2); const distance=Math.hypot(x-e.clientX,y-e.clientY);
+      if (d<1 && distance<best) {best=distance;nearest=g;}
+    }
+    if (nearest) {selected=nearest.id;el('group').value=String(selected);updateUI();}
+  });
+  el('group').onchange=e=>{selected=+e.target.value;updateUI();};
+  function totals(c) {return c.groups.reduce((n,g)=>n+(g.phase==='away'?0:g.n),0);}
+  function updateUI() {
+    const g=s.groups[selected], t=s.t;
+    el('clock').textContent=stamp(t); el('seek').value=t;
+    el('w').textContent=totals(s.companies[0]); el('e').textContent=totals(s.companies[1]);
+    el('play').textContent=s.finished?'再演':running?'一時停止':t?'再開':'開戦';
+    el('pin').textContent=g.name+'・'+stateName[g.phase]; el('state').textContent=weapon[g.type]+'　'+g.n+'人　／　'+stateName[g.phase];
+    el('health').textContent='まとまり '+Math.round(g.cohesion*100)+'　疲労 '+Math.round(g.fatigue*100)+'　士気 '+Math.round(g.morale*100);
+    el('score').textContent='西 '+s.held.W+'秒　東 '+s.held.E+'秒';
+    el('send').disabled=!!s.orders.length || s.finished; el('hold').disabled=el('send').disabled || (asked && decisionAt!==null);
+    el('brief').textContent=s.orders.length?(s.companies[0].command==='hold'?'命令を伝達中。':'控え槍に、左の持ち場への出動を命じた。'):
+      asked && decisionAt===null?'左先手が後退。控えを出しますか？':decisionAt!==null?'控え槍は待機中。必要なら出動を命じられる。':'印の持ち場を、相手より長く確保せよ。';
+    el('events').replaceChildren(...s.events.slice(-18).reverse().map(e=>{
+      const li=document.createElement('li'), u=s.groups[e.group]; li.textContent=stamp(e.t)+'　'+side[u.side]+' '+u.name+'・'+eventName[e.what];return li;
+    }));
+    result.hidden=!s.finished;
+    if (s.finished) {
+      el('winner').textContent=s.held.W===s.held.E?'持ち場は互角':s.held.W>s.held.E?'西軍が持ち場を守った':'東軍が持ち場を奪った';
+      el('outcome').textContent='単独保持　西軍 '+s.held.W+'秒 ／ 東軍 '+s.held.E+'秒。控え槍の損耗 '+s.companies[0].groups[7].lost+'人。';
+      el('comparison').textContent=previous?'前回（'+previous.order+'）　西 '+previous.W+'秒 ／ 東 '+previous.E+'秒':'';
+    }
+  }
+  function advance(prompt) {
+    if (s.t===sendAt && !s.orders.length) Skirmish.reserve(s);
+    Skirmish.step(s);
+    snapPose=false;
+    if (prompt && !asked && decisionAt===null && s.groups[0].phase==='fall' && !s.orders.length) {
+      asked=true;running=false;snapPose=true;
+    }
+    if (s.finished) {running=false;snapPose=true;}
+  }
+  function reset() {
+    s=Skirmish.create();running=false;acc=0;asked=false;decisionAt=null;sendAt=null;previous=null;visualTime=0;snapPose=true;updateUI();
+  }
+  function toggle() {
+    if (s.finished) reset();
+    if (!running && asked && decisionAt===null) decisionAt=s.t;
+    running=!running;updateUI();
+  }
+  el('play').onclick=toggle; el('reset').onclick=()=>{reset();frameCamera();};
+  el('speed').onchange=e=>{speed=+e.target.value;};
+  el('send').onclick=()=>{if(Skirmish.reserve(s)){sendAt=s.t;decisionAt=s.t;asked=true;running=true;updateUI();}};
+  el('hold').onclick=()=>{sendAt=null;decisionAt=s.t;asked=true;running=true;updateUI();};
+  el('seek').oninput=e=>{
+    const target=+e.target.value;s=Skirmish.create();running=false;acc=0;
+    while(s.t<target) advance(false);
+    if(s.t===sendAt && !s.finished && !s.orders.length) Skirmish.reserve(s);
+    snapPose=true;asked=decisionAt!==null || s.events.some(e=>e.group===0&&e.what==='fall');updateUI();
+  };
+  el('compare').onclick=()=>{
+    const last={...s.held,order:sendAt===null?'温存':'控え出動'};
+    const at=sendAt??decisionAt??s.events.find(e=>e.group===0&&e.what==='fall')?.t??0;
+    const alternative=sendAt===null?at:null;reset();previous=last;decisionAt=at;sendAt=alternative;asked=true;running=true;updateUI();
+  };
+  addEventListener('keydown',e=>{
+    if(e.code==='Space' && !/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();toggle();}
+  });
+  updateUI();
+  let last=performance.now();
+  function frame(now) {
+    const realDt=Math.min(0.15,(now-last)/1000);last=now;
+    if (running) {
+      visualTime+=realDt;acc+=realDt*speed;
+      while(running && acc>=Skirmish.dt){acc-=Skirmish.dt;advance(true);updateUI();}
+    }
+    const a=snapPose?1:Math.min(1,acc/Skirmish.dt);
+    pace.value=visualTime;soldiers(a);
+    const g=s.groups[selected],gx=g.px+(g.x-g.px)*a,gz=g.pz+(g.z-g.pz)*a;
+    selectedRing(gx,gz);renderField(realDt);
+    pin(el('pin'),gx,gz,9);pin(el('site'),mark.x-9,mark.z+5,0.4);
+    requestAnimationFrame(frame);
+  }
+  window.__sim=()=>s;window.__ready=true;requestAnimationFrame(frame);
+}
+
 // 史実シナリオ：武将の判断ルール＋イベント（解説カード）＋もしも（if）
 
 const H = (h, m = 0) => h * 3600 + m * 60;
@@ -605,8 +1011,10 @@ const DEFAULT_OPTS = Object.fromEntries(OPTIONS.map((o) => [o.id, 'history']));
 
 // ── イベント（解説カード）。tag: 史実＝諸史料が一致 / 通説＝広く流布するが史料的検討の余地 / 逸話＝後世の軍記・伝承 / 異説 / うんちく / もしも
 const EVENTS = {
-  intro: { map: 'intro', title: '関ヶ原、夜明け', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'overview',
-    body: '慶長5年9月15日（1600年10月21日）、夜明け前。琵琶湖の東、今の名古屋の北西。東西の街道が山あいを抜ける関ヶ原の盆地に、両軍あわせて十数万の兵がひしめいている。西軍は夜のうちに大垣城を出てここへ移り、東軍も赤坂から西へ進んできた。' },
+  intro: { map: 'opening', cine: true, title: '天下分け目', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'overview',
+    body: '豊臣秀吉の死から2年。天下は、徳川家康の東軍と、石田三成らの西軍に割れた。西は大坂から、東は江戸から。両軍は美濃へ集まり、決戦の時を迎える。' },
+  intro_night: { map: 'night', cine: true, title: '関ヶ原、夜明け', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'overview',
+    body: '9月14日の夜、雨。西軍は大垣城を出て南宮山の南を回り、関ヶ原へ入る。東軍も赤坂から西へ進む。夜明けの盆地に、両軍あわせて十数万の兵がひしめいている。' },
   fuwa: { map: 'fuwa', title: 'なぜ関ヶ原なのか', tag: 'うんちく', cam: 'top',
     body: '北の伊吹山地と南の鈴鹿山脈の間に、近江と美濃を結ぶ低い道筋がある。関ヶ原ではこの東西の道から、北国や伊勢へ向かう街道が分かれる。古代には不破関が置かれ、壬申の乱の戦場にもなった。家康が陣を置いた桃配山は、大海人皇子が兵に桃を配ったという伝説の地だ。' },
   hidetada: { map: 'hidetada', title: '来ない3万8千', tag: '史実', who: ['ieyasu'], cam: 'east', focus: ['ieyasu'],
@@ -760,6 +1168,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   const near = (S, a, b, d) => Math.hypot(U(S, a).x - U(S, b).x, U(S, a).z - U(S, b).z) < d;
 
   at(H(7, 30), 'intro', (S) => S.emit('intro'));
+  at(H(7, 30), 'intro_night', (S) => S.emit('intro_night'));
   at(H(7, 36), 'fuwa', (S) => S.emit('fuwa'));
   at(H(7, 43), 'hidetada', (S) => S.emit('hidetada'));
   at(H(7, 50), 'otsu', (S) => S.emit('otsu'));
@@ -1342,28 +1751,9 @@ function relief(P, area) {
   const [left, top] = P([w, n]), [right, bottom] = P([e, s]);
   return `<image href="${url}" x="${left}" y="${top}" width="${right-left}" height="${bottom-top}" preserveAspectRatio="none"/>`;
 }
-function regionalMap() {
-  const w = 322, h = 204;
-  const P = proj({ w: 135.80, e: 137.10, s: 34.90, n: 35.60 }, w, h);
-  // 番場・醒井・柏原・今須を経て、垂井・赤坂へ抜ける道筋の概略。
-  const road = [[136.29,35.305],[136.318,35.319],[136.35,35.325],[136.369,35.343],
-    [136.40,35.345],[136.425,35.348],[136.436,35.355],[136.45,35.357],SEKI,
-    [136.49,35.366],[136.531,35.373],[136.549,35.381],[136.584,35.387]];
-  return `<svg class="cardmap" role="img" aria-label="北の伊吹山地と南の鈴鹿山脈の間を、近江から濃尾平野へ向かう街道が通る。関ヶ原はその山あいにある。" viewBox="0 0 ${w} ${h}">
-    ${relief(P, 'region')}
-    ${route(P, road, '#fff9df', { w: 5 })}${route(P, road, '#8d3b24', { w: 2.5 })}
-    ${label(P, [136.09,35.33], '琵琶湖', { color: '#284957', bold: true, size: 14 })}
-    ${label(P, [136.44,35.52], '伊吹山地', { color: '#344d3c', size: 13 })}
-    ${label(P, [136.38,35.16], '鈴鹿山脈', { color: '#344d3c', size: 13 })}
-    ${label(P, [136.80,35.32], '濃尾平野', { color: '#695635', size: 14 })}
-    ${dot(P, SEKI, '関ヶ原', { fill: '#962f25', color: '#81281f', bold: true, r: 4.5, size: 17, dx: 4, dy: -11 })}
-    ${dot(P, [136.91,35.18], '名古屋', { anchor: 'end', dx: -7, dy: 7, size: 14 })}
-    <g transform="translate(10,187)"><rect x="-4" y="-12" width="135" height="19" rx="3" fill="#fff9eb" opacity=".94"/><path d="M2 0h18" stroke="#8d3b24" stroke-width="3"/><text x="26" y="4" font-size="12" fill="#482d22">東西の街道（概略）</text></g>
-  </svg>`;
-}
 function cardMaps(key) {
-  const region = key === 'intro'
-    ? `<figure class="region"><figcaption>近江と濃尾平野をつなぐ関ヶ原</figcaption>${regionalMap()}</figure>` : '';
+  if (CINE[key]) return CINE[key]();
+  const region = '';
   const notes = {
     hidetada: '実線は東海道と上田までの進路、破線は上田合戦後に秀忠が木曽路へ向かった道筋。経路は概略。',
     otsu: '茶線は京と美濃を結ぶ街道の概略。青い二重丸は立花宗茂ら西軍が包囲した城。',
@@ -1467,24 +1857,170 @@ const MAPS = {
     return frame(w, h, body, '',
       '大津城は琵琶湖の南端にあり、関ヶ原は湖の北東。京極高次が大津城に籠城し、立花宗茂ら西軍は関ヶ原に間に合わなかった。');
   },
-  // 前夜の移動（大垣から関ヶ原へ）
-  intro() {
-    const w = 420, h = 250;
-    const P = proj(mapBounds.intro, w, h);
-    let body = relief(P, 'local');
-    // 西軍: 大垣から南宮山の南を回って関ヶ原へ（雨の夜）
-    body += route(P, [[136.608, 35.357], [136.566, 35.334], [136.544, 35.325], [136.536, 35.327], [136.527, 35.333], [136.503, 35.335], [136.486, 35.342], [136.476, 35.352], [136.468, 35.358]], '#2f55b4', { w: 4, dash: '7 5', arrow: true });
-    // 東軍: 赤坂から中山道を西へ
-    body += route(P, [[136.572, 35.392], [136.53, 35.374], [136.505, 35.372], [136.49, 35.369]], '#c4511c', { w: 4, arrow: true });
-    body += dot(P, [136.6118, 35.3635], '大垣城', { fill: '#2f55b4', dx: 8, dy: 5, bold: true, size: 14 });
-    body += dot(P, [136.574, 35.391], '赤坂・岡山', { fill: '#c4511c', dy: -10, dx: 0, anchor: 'middle', bold: true, size: 14 });
-    body += dot(P, SEKI, '関ヶ原', { fill: '#962f25', bold: true, size: 16, r: 5, dx: 0, dy: -10, anchor: 'middle' });
-    body += mtn(P, [136.5066, 35.3498], '南宮山');
-    body += label(P, [136.54, 35.3175], '西軍　大垣城から山の南を迂回', { color: '#24478a', bold: true, size: 13 });
-    body += label(P, [136.531, 35.393], '東軍　赤坂から西へ', { color: '#994019', bold: true, size: 13, anchor: 'end' });
-    return frame(w, h, body, '両軍の進路は通説に基づく概略');
+};
+
+// ───────────────── 導入の動く地図（大河ドラマのオープニングのように） ─────────────────
+// 三枚の地形画像（広域・近江と美濃・関ヶ原周辺）を同じ投影で重ね、viewBox を動かして寄っていく。
+// 町や軍勢の札は「画面上の大きさ」で描き、寄っても大きくならないよう毎フレーム縮める。
+// 時間は data 属性で書く：data-t="出る 消える"、data-draw="描き始め 描き終わり"、data-move="道の id 出発 到着"、data-count="始め 終わり 0 最終値"
+const CINE_ASPECT = 16 / 9;
+function cineBase() {
+  const b = window.CARD_RELIEF.hidetada, W = 2000;
+  const H = W * (b.n - b.s) / ((b.e - b.w) * Math.cos((b.n + b.s) * Math.PI / 360));
+  return { P: proj(b, W, H), W, H };
+}
+// 経度の幅 wd を、基準投影の幅に直す
+const cineVB = (P, t, lon, lat, wd) => {
+  const [x, y] = P([lon, lat]);
+  return [t, +x.toFixed(1), +y.toFixed(1), +(P([lon + wd / 2, lat])[0] - P([lon - wd / 2, lat])[0]).toFixed(1)];
+};
+const cineImg = (P, key) => {
+  const { w, e, s, n, url } = window.CARD_RELIEF[key];
+  const [l, t] = P([w, n]), [r, b] = P([e, s]);
+  return `<image href="${url}" x="${l}" y="${t}" width="${r - l}" height="${b - t}" preserveAspectRatio="none"/>`;
+};
+const cinePath = (P, pts) => pts.map((q, i) => (i ? 'L' : 'M') + P(q).map((v) => v.toFixed(1)).join(' ')).join('');
+// 画面上の大きさで描く札。(0,0) が地点
+function cinePin(P, ll, body, t = '0') {
+  const [x, y] = P(ll);
+  return `<g class="pin" data-at="${x.toFixed(1)} ${y.toFixed(1)}" data-t="${t}">${body}</g>`;
+}
+const cineTxt = (x, y, text, o = {}) => `<text x="${x}" y="${y}" font-size="${o.size || 14}" text-anchor="${o.anchor || 'middle'}" fill="${o.color || '#1d1a16'}" font-weight="700" paint-order="stroke" stroke="rgba(250,245,232,.92)" stroke-width="4" stroke-linejoin="round">${esc(text)}</text>`;
+const cineDot = (color, r = 5) => `<circle r="${r}" fill="${color}" stroke="#fff" stroke-width="1.6"/>`;
+// 軍勢の行進：太い帯（軍の色）を描き進め、先頭に札をつける
+function cineArmy(P, id, pts, color, t0, t1, tag, w = 7) {
+  const d = cinePath(P, pts);
+  return `<path id="${id}" d="${d}" fill="none" stroke="rgba(255,250,235,.9)" data-sw="${w + 4}" stroke-linecap="round" stroke-linejoin="round" data-draw="${t0} ${t1}"/>
+    <path d="${d}" fill="none" stroke="${color}" data-sw="${w}" stroke-linecap="round" stroke-linejoin="round" data-draw="${t0} ${t1}"/>
+    <g class="pin army" data-move="${id} ${t0} ${t1}" data-t="${t0} ${t1 + 1.4}"><circle r="9" fill="${color}" stroke="#fff" stroke-width="2.5"/>
+      <g transform="translate(0,-17)"><rect x="-30" y="-17" width="60" height="24" rx="4" fill="${color}" stroke="#fff" stroke-width="1.5"/>
+      <text y="1" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">${esc(tag)}</text></g></g>`;
+}
+function cineFigure(key, vbs, svgBody, overlays, label) {
+  const [, x, y, w] = vbs[0], h = w / CINE_ASPECT;
+  return `<figure class="cine-fig" data-cine="${key}"><svg class="cine" role="img" aria-label="${esc(label)}" viewBox="${x - w / 2} ${y - h / 2} ${w} ${h}" preserveAspectRatio="xMidYMid slice" data-vb='${JSON.stringify(vbs)}' xmlns="http://www.w3.org/2000/svg">
+    ${svgBody}</svg>${overlays}<button type="button" class="cine-replay" title="もう一度再生">↻ もう一度</button></figure>`;
+}
+const sideTotal = (side) => UNITS.filter((u) => u.side === side && !u.hidden).reduce((a, u) => a + u.n, 0);
+const faceSrc = (id) => { const u = UNITS.find((d) => d.id === id); return 'img/faces/' + (u.portrait ?? id + '.jpg'); };
+
+const OSAKA = [135.526, 34.687], FUSHIMI = [135.77, 34.93], KUSATSU = [135.96, 35.017], SAWAYAMA = [136.271, 35.279];
+const OGAKI = [136.612, 35.364], AKASAKA = [136.574, 35.391], KIYOSU = [136.84, 35.21], GIFU = [136.78, 35.433], EDO = [139.75, 35.68];
+const CINE = {
+  // 1ページ目：大坂と江戸から、美濃の一点へ
+  opening() {
+    const { P } = cineBase();
+    const vbs = [cineVB(P, 0, 137.9, 35.55, 4.74), cineVB(P, 7.2, 137.9, 35.55, 4.74), cineVB(P, 9.6, 136.45, 35.27, 1.25),
+      cineVB(P, 11.6, 136.45, 35.27, 1.25), cineVB(P, 13.6, 136.53, 35.37, 0.26), cineVB(P, 30, 136.53, 35.37, 0.23)];
+    const east = [EDO, [139.62, 35.47], [139.30, 35.33], [139.02, 35.20], [138.86, 35.13], [138.63, 35.12], [138.38, 34.98],
+      [138.18, 34.87], [137.85, 34.71], [137.57, 34.69], [137.32, 34.84], [137.08, 35.00], [136.91, 35.12], KIYOSU, GIFU, AKASAKA];
+    const west = [OSAKA, FUSHIMI, KUSATSU, [136.073, 35.12], [136.199, 35.21], SAWAYAMA, [136.369, 35.343], [136.466, 35.364], [136.53, 35.37], OGAKI];
+    const W = sideTotal('W'), E = sideTotal('E');
+    let g = cineImg(P, 'hidetada') + cineImg(P, 'otsu') + cineImg(P, 'region') + cineImg(P, 'local');
+    g += cineArmy(P, 'opE', east, '#c4511c', 1.4, 6.6, '東軍');
+    g += cineArmy(P, 'opW', west, '#2f55b4', 1.4, 6.2, '西軍');
+    g += cinePin(P, EDO, cineDot('#c4511c', 6) + cineTxt(10, 5, '江戸', { anchor: 'start', size: 17 }), '0.4');
+    g += cinePin(P, OSAKA, cineDot('#2f55b4', 6) + cineTxt(10, 20, '大坂', { anchor: 'start', size: 17 }), '0.4');
+    g += cinePin(P, FUSHIMI, '<circle r="12" class="burst"/>' + cineTxt(14, -6, '伏見城 落城', { anchor: 'start', size: 13, color: '#24478a' }), '2.2 9');
+    g += cinePin(P, GIFU, '<circle r="12" class="burst"/>' + cineTxt(12, -8, '岐阜城 落城', { anchor: 'start', size: 13, color: '#994019' }), '4.6 9');
+    g += cinePin(P, OGAKI, cineDot('#2f55b4', 5) + cineTxt(10, 16, '大垣城', { anchor: 'start', size: 15, color: '#24478a' }), '8.4');
+    g += cinePin(P, AKASAKA, cineDot('#c4511c', 5) + cineTxt(0, -12, '赤坂', { size: 15, color: '#994019' }), '8.4');
+    g += cinePin(P, SEKI, '<circle r="16" class="target"/><circle r="6" fill="#a3261c" stroke="#fff" stroke-width="2"/>' + cineTxt(0, -24, '関ヶ原', { size: 26, color: '#7d1d15' }), '12.6');
+    const ov = `<div class="cine-date" data-t="0.2 2.1">慶長5年（1600）夏</div>
+      <div class="cine-date" data-t="2.1 4.5">8月1日　西軍、伏見城を落とす</div>
+      <div class="cine-date" data-t="4.5 6.6">8月23日　東軍、岐阜城を落とす</div>
+      <div class="cine-date" data-t="6.6 12">9月14日　家康、赤坂に着陣</div>
+      <div class="cine-head" data-t="0.3 6.8"><small>豊臣秀吉の死から2年</small>天下は、二つに割れた</div>
+      <div class="cine-vs" data-t="8.6 12.4">
+        <div class="vsW"><img src="${faceSrc('ishida')}" alt=""><b>西軍</b><span>石田三成</span><em data-count="8.8 10.6 0 ${W}">0</em></div>
+        <div class="vsmark">対</div>
+        <div class="vsE"><img src="${faceSrc('ieyasu')}" alt=""><b>東軍</b><span>徳川家康</span><em data-count="8.8 10.6 0 ${E}">0</em></div>
+      </div>
+      <div class="cine-head big" data-t="13.4"><small>慶長5年9月15日</small>決戦の地、関ヶ原</div>`;
+    return cineFigure('opening', vbs, g, ov, '大坂から西軍、江戸から東軍が美濃へ進み、関ヶ原で向かい合う。');
+  },
+  // 2ページ目：雨の夜、両軍が関ヶ原へ入り、夜が明ける
+  night() {
+    const { P } = cineBase();
+    const vbs = [cineVB(P, 0, 136.535, 35.355, 0.27), cineVB(P, 9, 136.515, 35.36, 0.25), cineVB(P, 14, 136.48, 35.362, 0.15), cineVB(P, 30, 136.478, 35.362, 0.14)];
+    const west = [OGAKI, [136.566, 35.334], [136.544, 35.325], [136.536, 35.327], [136.527, 35.333], [136.503, 35.335], [136.486, 35.342], [136.476, 35.352], [136.462, 35.36]];
+    const east = [AKASAKA, [136.53, 35.374], [136.505, 35.372], [136.49, 35.368]];
+    let g = cineImg(P, 'local');
+    g += cineArmy(P, 'ngW', west, '#2f55b4', 1.0, 6.4, '西軍', 6);
+    g += cineArmy(P, 'ngE', east, '#c4511c', 4.4, 7.6, '東軍', 6);
+    g += cinePin(P, OGAKI, cineDot('#2f55b4', 6) + cineTxt(10, 5, '大垣城', { anchor: 'start', size: 15, color: '#24478a' }), '0 9');
+    g += cinePin(P, AKASAKA, cineDot('#c4511c', 6) + cineTxt(0, -12, '赤坂', { size: 15, color: '#994019' }), '0 9');
+    g += cinePin(P, [136.5066, 35.3498], '<path d="M-8 6L0 -8L8 6z" fill="#6b5a3a" stroke="#fff"/>' + cineTxt(11, 5, '南宮山', { anchor: 'start', size: 13 }), '0');
+    // 布陣：隊ごとに兵数に応じた大きさの印が順に現れる
+    const units = UNITS.filter((u) => !u.hidden).sort((a, b) => (a.side === b.side ? 0 : a.side === 'W' ? -1 : 1));
+    units.forEach((u, i) => {
+      const r = Math.max(3.5, Math.sqrt(u.n) / 9);
+      const col = u.side === 'W' ? '#2f55b4' : '#c4511c';
+      g += cinePin(P, [u.lon, u.lat], `<circle r="${r.toFixed(1)}" fill="${col}" fill-opacity=".85" stroke="#fff" stroke-width="1.4" class="pop"/>`, (7.6 + i * 0.08).toFixed(2));
+    });
+    for (const [id, dx, dy, anchor] of [['ishida', -12, -6, 'end'], ['ukita', -14, 5, 'end'], ['kobayakawa', 0, 26, 'middle'], ['mori', 0, 28, 'middle'], ['ieyasu', 0, -18, 'middle'], ['fukushima', 14, 14, 'start']]) {
+      const u = UNITS.find((d) => d.id === id);
+      g += cinePin(P, [u.lon, u.lat], cineTxt(dx, dy, `${u.name} ${u.n.toLocaleString()}`, { anchor, size: 12, color: u.side === 'W' ? '#203f7c' : '#8a3a17' }), '10.6');
+    }
+    const W = sideTotal('W'), E = sideTotal('E');
+    const ov = `<div class="cine-night" data-t="0 11.4"></div><div class="cine-rain" data-t="0 11"></div><div class="cine-fog" data-t="12"></div>
+      <div class="cine-date" data-t="0.2 7.4">9月14日　夜　雨</div>
+      <div class="cine-date" data-t="7.4 11.6">9月15日　未明</div>
+      <div class="cine-date" data-t="11.6">9月15日　夜明け</div>
+      <div class="cine-cap" data-t="1 4.4">西軍は雨の中、大垣城を出た。南宮山の南を回り、関ヶ原へ</div>
+      <div class="cine-cap" data-t="4.6 7.6">東軍も赤坂を発ち、西へ向かう</div>
+      <div class="cine-tally" data-t="7.8"><span class="W">西軍 <em data-count="7.8 10.6 0 ${W}">0</em></span><span class="E">東軍 <em data-count="7.8 10.6 0 ${E}">0</em></span></div>
+      <div class="cine-head big" data-t="12.6"><small>両軍あわせて十数万</small>夜が明ける。だが、一面の霧——</div>`;
+    return cineFigure('night', vbs, g, ov, '雨の夜、西軍は大垣城から南宮山の南を回って関ヶ原へ、東軍は赤坂から西へ進む。夜明けには両軍が布陣を終えている。');
   },
 };
+
+// カードに入れた動く地図を動かす。カードが消えたら止まる
+function runCardAnim(root) {
+  const fig = root.querySelector('[data-cine]');
+  if (!fig) return;
+  const svg = fig.querySelector('svg'), vbs = JSON.parse(svg.dataset.vb);
+  const num = (el, k) => el.dataset[k].split(' ').map(Number);
+  const fades = [...fig.querySelectorAll('[data-t]')].map((el) => ({ el, a: num(el, 't') }));
+  const draws = [...fig.querySelectorAll('[data-draw]')].map((el) => ({ el, a: num(el, 'draw'), len: el.getTotalLength() }));
+  const pins = [...fig.querySelectorAll('[data-at]')].map((el) => ({ el, a: num(el, 'at') }));
+  const movers = [...fig.querySelectorAll('[data-move]')].map((el) => {
+    const [id, t0, t1] = el.dataset.move.split(' '), p = fig.querySelector('#' + id);
+    return { el, p, len: p.getTotalLength(), t0: +t0, t1: +t1 };
+  });
+  const strokes = [...fig.querySelectorAll('[data-sw]')].map((el) => ({ el, w: +el.dataset.sw }));
+  const counts = [...fig.querySelectorAll('[data-count]')].map((el) => ({ el, a: num(el, 'count') }));
+  const clamp01 = (v) => Math.min(1, Math.max(0, v)), ease = (k) => k * k * (3 - 2 * k);
+  for (const d of draws) d.el.style.strokeDasharray = `${d.len} ${d.len}`;
+  let start = performance.now();
+  fig.querySelector('.cine-replay').onclick = () => { start = performance.now(); };
+  function frame(now) {
+    if (!fig.isConnected) return;
+    const t = (now - start) / 1000;
+    let i = 0;
+    while (i < vbs.length - 2 && t >= vbs[i + 1][0]) i++;
+    const A = vbs[i], B = vbs[i + 1] ?? A, k = ease(clamp01((t - A[0]) / Math.max(0.001, B[0] - A[0])));
+    const x = A[1] + (B[1] - A[1]) * k, y = A[2] + (B[2] - A[2]) * k;
+    const w = Math.exp(Math.log(A[3]) + (Math.log(B[3]) - Math.log(A[3])) * k), h = w / CINE_ASPECT;
+    svg.setAttribute('viewBox', `${x - w / 2} ${y - h / 2} ${w} ${h}`);
+    const s = w / Math.max(1, svg.clientWidth); // 画面上 1px にあたる地図上の長さ
+    for (const d of strokes) d.el.setAttribute('stroke-width', d.w * s);
+    for (const d of draws) d.el.style.strokeDashoffset = d.len * (1 - ease(clamp01((t - d.a[0]) / (d.a[1] - d.a[0]))));
+    for (const d of pins) d.el.setAttribute('transform', `translate(${d.a[0]} ${d.a[1]}) scale(${s})`);
+    for (const m of movers) {
+      const q = m.p.getPointAtLength(m.len * ease(clamp01((t - m.t0) / (m.t1 - m.t0))));
+      m.el.setAttribute('transform', `translate(${q.x} ${q.y}) scale(${s})`);
+    }
+    for (const f of fades) {
+      const [a, b] = f.a, on = t >= a && !(b && t >= b + 0.6);
+      f.el.style.opacity = on ? Math.min(clamp01((t - a) / 0.6), b ? clamp01((b + 0.6 - t) / 0.6) : 1) : 0;
+      f.el.classList.toggle('on', on);
+    }
+    for (const c of counts) c.el.textContent = Math.round(c.a[3] * ease(clamp01((t - c.a[0]) / (c.a[1] - c.a[0])))).toLocaleString();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
 
 // 地表画像は数kmの色と区画を、写真素材は手の届く距離の藁・土・落葉を受け持つ。
 function applyGroundDetail(material, coverage, grain, sizeX, sizeZ) {
@@ -1509,30 +2045,39 @@ function applyGroundDetail(material, coverage, grain, sizeX, sizeZ) {
         vec2 p = vec2(vMapUv.x * ${sizeX.toFixed(2)}, (1.0 - vMapUv.y) * ${sizeZ.toFixed(2)});
         float a = cover.g * 2.2 - 1.0;
         vec2 plot = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
-        // 別縮尺・別方向の連続サンプルを混ぜ、材質タイルの境目と反復を隠す。
+        // 写真の座標は地面に固定する。畦をまたいで区画の向きが変わってもミップがぼけない。
         vec2 bend = vec2(sin(p.y * .19 + sin(p.x * .09)), cos(p.x * .23 + p.y * .07));
-        vec3 fine = texture2D(terrainGrain, (plot + bend * .28) / 2.8).rgb;
-        vec3 broad = texture2D(terrainGrain, mat2(.8,.6,-.6,.8) * (p + bend) / 6.3).rgb;
-        vec3 relief = (fine - .50) * 1.28 + (broad - .50) * .64;
-        float field = smoothstep(.16, .95, cover.r);
+        vec3 broad = texture2D(terrainGrain, mat2(.8,.6,-.6,.8) * p / 17.0).rgb;
+        vec3 fine = texture2D(terrainGrain, (p + bend * .23) / 2.1).rgb;
+        vec3 relief = (fine - .50) * 1.46 + (broad - .50) * .78;
+        float field = smoothstep(.30, .79, cover.r + (fine.g - .5) * .18);
         float water = 1.0 - smoothstep(.04,.14,cover.r);
         float dirt = 1.0 - smoothstep(-.65,.65,cover.b * 14.0 - 4.0 + (fine.g - .5) * .95);
         float forest = smoothstep(.93,1.18,diffuseColor.g / max(.01,diffuseColor.r))
                      * (1.0 - smoothstep(.10,.19,diffuseColor.r));
-        float surface = mix(relief.g, relief.b, forest);
+        float surface = mix(mix(relief.g, relief.b, .35), relief.b, forest);
         surface = mix(surface, relief.r, field);
         // 不揃いな刈株を近景でのみ見せる。遠くの画素に細い茎を残さない。
-        vec2 bed = plot + bend * .11;
+        vec2 bed = plot + bend * .11 + (broad.rg - .5) * .22;
+        // 刈り跡は列の途切れと土の筋を残し、画素より細くなった列は遠景へ溶かす。
+        float footprint = max(fwidth(bed.x), fwidth(bed.y));
+        float row = cos(bed.y * 10.47) * (1.0 - smoothstep(.10, .34, footprint));
+        surface += row * (.045 + .13 * broad.r) * field;
         vec2 cell = floor(bed / vec2(.37,.48));
         vec2 stalk = fract(bed / vec2(.37,.48)) - .5;
         stalk -= (vec2(terrainHash(cell),terrainHash(cell + 67.0)) - .5) * .65;
         float stub = (1.0 - smoothstep(.035,.19,length(stalk))) * smoothstep(.18,.62,terrainHash(cell + 23.0));
-        stub *= 1.0 - smoothstep(.04,.18,max(fwidth(bed.x), fwidth(bed.y)));
+        stub *= 1.0 - smoothstep(.04,.18,footprint);
         vec3 ground = diffuseColor.rgb * max(.25, 1.0 + surface);
         ground += vec3(.112,.066,.018) * stub * field;
+        ground *= 1.0 + (broad.b - .50) * vec3(.28,.08,-.16) * (1.0 - forest);
+        // 草の縁と湿った表土にも色幅を持たせる。
+        float grass = (1.0 - forest) * (1.0 - field);
+        ground += grass * (fine.r - .5) * vec3(.036,.030,.008);
         vec3 track = vec3(.27,.185,.108) * max(.32, 1.0 + relief.g * .93);
         ground = mix(ground, track, dirt);
-        float nearWeight = (1.0 - smoothstep(240.0,650.0,terrainDepth)) * (1.0-water);
+        ground = mix(ground, diffuseColor.rgb * (1.0 + (broad.g - .5) * .18), water);
+        float nearWeight = 1.0 - smoothstep(240.0,650.0,terrainDepth);
         diffuseColor.rgb = mix(diffuseColor.rgb, ground, nearWeight);
       }
     `);
@@ -2892,6 +3437,8 @@ function buildTrees(img, grain) {
       const ix = Math.floor((jx / SX + 0.5) * cv.width), iz = Math.floor((jz / SY + 0.5) * cv.height);
       const o = (iz * cv.width + ix) * 4;
       const R = px[o], G = px[o + 1], B = px[o + 2];
+      // 水面も暗い緑に見える。青みの強い水面に幹を並べて流路を隠さない。
+      if (B >= G * .93 && B > R * 1.14) continue;
       const forest = G > R * 1.02 && G < 110 && (R + G + B) < 215;
       const lone = !forest && rnd() < 0.0012;
       if (!forest && !lone) continue;
@@ -3237,9 +3784,11 @@ function showCard(info, e, totals = null) {
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
   cardEl.innerHTML = `<div class="meta"><time>${hhmm(e.t)}　${koku(e.t)}</time>${branch}</div>
-    <h2>${info.title}</h2>${info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
+    <h2>${info.title}</h2>${info.cine ? `<div class="cine-wrap">${cardMaps(info.map)}<p class="cine-copy">${info.body}</p></div>` : info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
     <div class="card-actions"><span role="status"></span><button type="button">次に進む</button></div>`;
   cardEl.classList.toggle('wide', !!info.map);
+  cardEl.classList.toggle('cine', !!info.cine);
+  runCardAnim(cardEl);
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   if (play.autoCam) focusEvent(info, e.id);
@@ -3668,6 +4217,21 @@ addEventListener('resize', () => {
 });
 
 // ───────────────── 起動 ─────────────────
+if (new URLSearchParams(location.search).has('skirmish')) {
+  updateEnvironment(10 * 3600);
+  startSkirmish({ THREE, scene, renderer, camera, controls, GEO, bodyMaterial, ll2xz, heightAt,
+    renderField(dt) {
+      moveCamera(dt); controls.update();
+      camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 4);
+      scene.userData.sky.position.copy(camera.position);
+      if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);
+      renderer.render(scene, camera);
+    } });
+} else {
+  startHistoricalBattle();
+}
+
+function startHistoricalBattle() {
 bindUI();
 buildVillages();
 newSim();
@@ -3696,6 +4260,7 @@ buildMarkers();
 window.__ready = true;
 window.__sim = () => SIM;
 loop();
+}
 
 </script>
 </body>

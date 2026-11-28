@@ -21,30 +21,39 @@ export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ) {
         vec2 p = vec2(vMapUv.x * ${sizeX.toFixed(2)}, (1.0 - vMapUv.y) * ${sizeZ.toFixed(2)});
         float a = cover.g * 2.2 - 1.0;
         vec2 plot = mat2(cos(a), -sin(a), sin(a), cos(a)) * p;
-        // 別縮尺・別方向の連続サンプルを混ぜ、材質タイルの境目と反復を隠す。
+        // 写真の座標は地面に固定する。畦をまたいで区画の向きが変わってもミップがぼけない。
         vec2 bend = vec2(sin(p.y * .19 + sin(p.x * .09)), cos(p.x * .23 + p.y * .07));
-        vec3 fine = texture2D(terrainGrain, (plot + bend * .28) / 2.8).rgb;
-        vec3 broad = texture2D(terrainGrain, mat2(.8,.6,-.6,.8) * (p + bend) / 6.3).rgb;
-        vec3 relief = (fine - .50) * 1.28 + (broad - .50) * .64;
-        float field = smoothstep(.16, .95, cover.r);
+        vec3 broad = texture2D(terrainGrain, mat2(.8,.6,-.6,.8) * p / 17.0).rgb;
+        vec3 fine = texture2D(terrainGrain, (p + bend * .23) / 2.1).rgb;
+        vec3 relief = (fine - .50) * 1.46 + (broad - .50) * .78;
+        float field = smoothstep(.30, .79, cover.r + (fine.g - .5) * .18);
         float water = 1.0 - smoothstep(.04,.14,cover.r);
         float dirt = 1.0 - smoothstep(-.65,.65,cover.b * 14.0 - 4.0 + (fine.g - .5) * .95);
         float forest = smoothstep(.93,1.18,diffuseColor.g / max(.01,diffuseColor.r))
                      * (1.0 - smoothstep(.10,.19,diffuseColor.r));
-        float surface = mix(relief.g, relief.b, forest);
+        float surface = mix(mix(relief.g, relief.b, .35), relief.b, forest);
         surface = mix(surface, relief.r, field);
         // 不揃いな刈株を近景でのみ見せる。遠くの画素に細い茎を残さない。
-        vec2 bed = plot + bend * .11;
+        vec2 bed = plot + bend * .11 + (broad.rg - .5) * .22;
+        // 刈り跡は列の途切れと土の筋を残し、画素より細くなった列は遠景へ溶かす。
+        float footprint = max(fwidth(bed.x), fwidth(bed.y));
+        float row = cos(bed.y * 10.47) * (1.0 - smoothstep(.10, .34, footprint));
+        surface += row * (.045 + .13 * broad.r) * field;
         vec2 cell = floor(bed / vec2(.37,.48));
         vec2 stalk = fract(bed / vec2(.37,.48)) - .5;
         stalk -= (vec2(terrainHash(cell),terrainHash(cell + 67.0)) - .5) * .65;
         float stub = (1.0 - smoothstep(.035,.19,length(stalk))) * smoothstep(.18,.62,terrainHash(cell + 23.0));
-        stub *= 1.0 - smoothstep(.04,.18,max(fwidth(bed.x), fwidth(bed.y)));
+        stub *= 1.0 - smoothstep(.04,.18,footprint);
         vec3 ground = diffuseColor.rgb * max(.25, 1.0 + surface);
         ground += vec3(.112,.066,.018) * stub * field;
+        ground *= 1.0 + (broad.b - .50) * vec3(.28,.08,-.16) * (1.0 - forest);
+        // 草の縁と湿った表土にも色幅を持たせる。
+        float grass = (1.0 - forest) * (1.0 - field);
+        ground += grass * (fine.r - .5) * vec3(.036,.030,.008);
         vec3 track = vec3(.27,.185,.108) * max(.32, 1.0 + relief.g * .93);
         ground = mix(ground, track, dirt);
-        float nearWeight = (1.0 - smoothstep(240.0,650.0,terrainDepth)) * (1.0-water);
+        ground = mix(ground, diffuseColor.rgb * (1.0 + (broad.g - .5) * .18), water);
+        float nearWeight = 1.0 - smoothstep(240.0,650.0,terrainDepth);
         diffuseColor.rgb = mix(diffuseColor.rgb, ground, nearWeight);
       }
     `);

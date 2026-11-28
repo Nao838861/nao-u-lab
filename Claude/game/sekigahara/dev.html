@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>関ヶ原 1600</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skirmish.css">
 </head>
 <body>
 <div id="view"></div>
@@ -15,6 +16,7 @@
 </header>
 
 <aside id="panel">
+  <a class="sk-entry" href="?skirmish=1">小合戦を指揮する <small>400人対400人</small></a>
   <button id="zukanBtn" class="zk-open">武将図鑑 <small>顔・能力・逸話</small></button>
   <section>
     <h3>視点</h3>
@@ -63,7 +65,7 @@
 <article id="card" hidden></article>
 <article id="summary" hidden></article>
 <ol id="log"></ol>
-<div id="start"><button id="startBtn">▶ 合戦を見る</button><br><button id="zukanStart" class="zk-open">先に武将図鑑を見る</button><p>午前7時30分から。出来事ごとに解説が出ます（スペースキーで一時停止）</p></div>
+<div id="start"><button id="startBtn">▶ 合戦を見る</button><br><a class="sk-entry" href="?skirmish=1">小合戦を指揮する <small>400人対400人</small></a><button id="zukanStart" class="zk-open">先に武将図鑑を見る</button><p>午前7時30分から。出来事ごとに解説が出ます（スペースキーで一時停止）</p></div>
 <nav id="timeline">
   <button id="playBtn">▶</button>
   <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
