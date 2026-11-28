@@ -121,7 +121,7 @@ export const EVENTS = {
   four_loyal: { title: '4隊は踏みとどまる', tag: 'もしも', who: ['wakisaka', 'otani'], focus: ['wakisaka', 'otani'], body: '脇坂ら4隊は寝返らず、大谷隊とともに小早川勢を迎え撃つ。' },
   hiratsuka_die: { title: '平塚為広・戸田勝成、討死', tag: '通説', who: ['tamehiro', 'toda'], focus: ['hiratsuka'],
     body: '大谷隊の脇を支えていた平塚為広と戸田勝成も、最後まで踏みとどまる。二人はこの戦場で討ち死にした。' },
-  yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], slow: true, freezeOnEvent: true, talkTimeScale: 1,
+  yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], playThroughTalk: true, talkTimeScale: 1, lineTrimMs: 3000,
     body: '崩れゆく陣で、吉継のもとに平塚為広の歌が届く。吉継は友に別れの歌を返し、自害したと伝わる。家臣の湯浅五助は、敵に渡らぬよう主の首を隠した。' },
   konishi_flee: { title: '小西隊、崩れる', tag: '通説', who: ['konishi'], focus: ['konishi'],
     body: '大谷隊が崩れて側面が開き、小西隊も崩れる。行長は伊吹山中へ逃れていく。' },

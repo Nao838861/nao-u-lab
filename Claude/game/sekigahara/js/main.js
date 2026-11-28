@@ -983,7 +983,7 @@ function onEvent(e) {
   else {
     // 前のカードを読み終える前に次の出来事が起きたら、時間を止めて待つ（カードと戦況をずらさない）
     pendingCards.push({ info, e, totals });
-    pauseForCard();
+    if (!talks[0]?.playThrough) pauseForCard();
   }
 }
 // 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す
@@ -1025,14 +1025,14 @@ function queueTalk(info, e) {
     }
     el.hidden = true;
     talkEl.appendChild(el);
-    const dur = Math.max(3840, say.length * 192) * scale;
+    const dur = Math.max(800, Math.max(3840, say.length * 192) * scale - (info.lineTrimMs ?? 0));
     const it = { el, unit, pointer, bubble: el.querySelector('.tb'), t0: t, t1: t + dur };
     t += dur + 350 * scale;
     return it;
   });
   const start = performance.now();
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
-  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200 });
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, playThrough: info.playThroughTalk });
   return fadeAt - start;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
@@ -1259,8 +1259,15 @@ function showCard(info, e, totals = null) {
     // 先に押しても現在の札・視点を保ち、最後の台詞が消えたフレームで一度だけ送る。
     finishAfterTalk = finish;
     nextBtn.disabled = true;
-    pauseForCard();
+    if (info.playThroughTalk) cardEl.querySelector('[role="status"]').textContent = '台詞が終わると次へ';
+    else pauseForCard();
   };
+  if (info.playThroughTalk && talkTime) {
+    // 戦況は進めたまま、同じ刻みに起きた潰走の札を最後の台詞のあとで開く。
+    play.gameT = SIM.t;
+    finishAfterTalk = finish;
+    return;
+  }
   // 先のカードを読み進めている間も、総崩れの瞬間を通り過ぎないようにする。
   if (info.freezeOnEvent || pendingCards.some(item => item.info.freezeOnEvent)) {
     pauseForCard();
@@ -1947,9 +1954,11 @@ function loop() {
     const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
     const startingDownhill = play.slowEv && play.autoCam && !manualCamera &&
       cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 90;
-    const sp = now < play.holdUntil ? 0 : close ? 1 : (startingDownhill || now < play.slowUntil) ? Math.min(play.speed, 12) : play.speed;
+    const playThrough = talks[0]?.playThrough;
+    const sp = now < play.holdUntil ? 0 : (close || playThrough) ? 1 : (startingDownhill || now < play.slowUntil) ? Math.min(play.speed, 12) : play.speed;
     const speedOption=$('speed').selectedOptions[0];
-    if (close && play.speed>1) speedOption.label='接写中・等速';
+    if (playThrough && play.speed>1) speedOption.label='台詞中・等速';
+    else if (close && play.speed>1) speedOption.label='接写中・等速';
     else if (speedOption.hasAttribute('label')) speedOption.removeAttribute('label');
     $('timeline').classList.toggle('hold', now < play.holdUntil);
     play.gameT += dt * sp;
