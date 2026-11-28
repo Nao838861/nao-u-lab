@@ -427,6 +427,67 @@ function sideTotals(S) {
   return r;
 }
 
+// 隊列の足取り。左右の列の前・中・後を地上で歩かせ、その間に各兵の持ち場を取る。
+// 時間はゲーム内秒、位置は地表のメートル。視点・再生倍率・表示人数には依存しない。
+const angleDelta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const bodyAngle = (face) => Math.PI - face * Math.PI / 180;
+
+function createMarch(u, width, depth) {
+  const yaw = bodyAngle(u.face), c = Math.cos(yaw), s = Math.sin(yaw);
+  const points = [];
+  for (const lz of [-depth, 0, depth]) for (const lx of [-width, width]) {
+    const x = u.x + c * lx + s * lz, z = u.z - s * lx + c * lz;
+    points.push({ lx, lz, x, z, px: x, pz: z, vx: 0, vz: 0, pvx: 0, pvz: 0 });
+  }
+  return { width, depth, points, axis: yaw, x: u.x, z: u.z,
+    look: [yaw, yaw, yaw], prevLook: [yaw, yaw, yaw], spread: 1, prevSpread: 1 };
+}
+
+function stepMarch(m, u, dt) {
+  const dx = u.x - m.x, dz = u.z - m.z;
+  m.x = u.x; m.z = u.z;
+  if (u.moving && (dx || dz)) {
+    // 反転時はその場で振り向ける。前後の兵に陣の反対側まで横切らせない。
+    const turn = Math.atan2(dx, dz) - m.axis;
+    const nearest = Math.atan2(Math.sin(2 * turn), Math.cos(2 * turn)) / 2;
+    const maxTurn = 0.75 * Math.hypot(dx, dz) / Math.hypot(m.depth, m.width);
+    m.axis += Math.max(-maxTurn, Math.min(maxTurn, nearest));
+  }
+  const c = Math.cos(m.axis), s = Math.sin(m.axis);
+  const want = bodyAngle(u.face);
+  // 奥行きがあるほど後方への伝達に時間がかかる。停止後も後列は間を詰める。
+  const signalTime = Math.min(30, m.depth / 6);
+  const stride = (u.status === 'rout' ? 2.4 : 1.9) * dt;
+  for (let row = 0; row < 3; row++) {
+    const response = -Math.expm1(-dt / (2 + (2 - row) * signalTime / 2));
+    m.prevLook[row] = m.look[row];
+    m.look[row] += angleDelta(want - m.look[row]) * response;
+    for (let i = row * 2; i < row * 2 + 2; i++) {
+      const p = m.points[i];
+      const ex = u.x + c * p.lx + s * p.lz - p.x, ez = u.z - s * p.lx + c * p.lz - p.z;
+      const k = Math.min(response, stride / (Math.hypot(ex, ez) || 1));
+      p.px = p.x; p.pz = p.z; p.pvx = p.vx; p.pvz = p.vz;
+      p.x += ex * k; p.z += ez * k;
+      p.vx = ex * k / dt; p.vz = ez * k / dt;
+    }
+  }
+  m.prevSpread = m.spread;
+  m.spread += ((u.status === 'rout' || u.status === 'gone' ? 2.6 : 1) - m.spread) * -Math.expm1(-dt / 65);
+}
+
+// GPU と同じ補間で本陣の名札と倒れた位置を求める。
+function marchPosition(m, lx, lz, a) {
+  const col = (lx / m.width + 1) / 2, row = lz / m.depth + 1;
+  const band = row < 1 ? 0 : 1, t = row - band;
+  let x = 0, z = 0;
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+    const p = m.points[2 * (band + j) + i], w = (j ? t : 1 - t) * (i ? col : 1 - col);
+    x += w * (p.px + (p.x - p.px) * a);
+    z += w * (p.pz + (p.z - p.pz) * a);
+  }
+  return [x, z];
+}
+
 // 史実シナリオ：武将の判断ルール＋イベント（解説カード）＋もしも（if）
 
 const H = (h, m = 0) => h * 3600 + m * 60;
@@ -2108,9 +2169,7 @@ const MAT = { body: bodyMaterial(), flag: flagMaterial() };
 
 
 // ───────────────── 動く部隊のシェーダ ─────────────────
-// 兵一人ひとりの「部隊内の位置」を instanceMatrix に持ち、部隊の中心・向き・散開・損耗は uniform で渡す。
-// 隊形は板のように回さない。向きが大きく変わった時だけ「組み直し」(uYawA→uYawB) をし、兵は時間差で新しい持ち場へ直線で歩く。
-// 体の向き・足踏み・行軍の伸び縮み・戦闘中の前進と突き引きは、兵ごとの乱数と時刻から頂点シェーダで決める（兵ごとの状態は持たない）。
+// 左右の列の前・中・後の足元と歩速を受け取り、各兵と指物を同じ持ち場に置く。
 // 地面の高さは DEM テクスチャから頂点シェーダで引く。
 const demTex = new THREE.DataTexture(DEM, DW, DH, THREE.RedFormat, THREE.FloatType);
 demTex.needsUpdate = true;
@@ -2118,8 +2177,8 @@ const SHARED = {
   uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, uTime: { value: 0 }, uAnim: { value: 0 }, uNow: { value: 0 },
 };
 const UNIT_PARS = `
-uniform vec2 uCenter; uniform float uYaw; uniform float uSpread; uniform float uLost; uniform float uVis; uniform float uMove;
-uniform float uYawA; uniform float uYawB; uniform float uT0; uniform float uDur; uniform float uFace; uniform float uFight;
+uniform vec4 uMarch[6]; uniform vec2 uExtent; uniform vec3 uLook;
+uniform float uSpread; uniform float uLost; uniform float uVis; uniform float uFight;
 uniform float uTime; uniform float uAnim; uniform float uNow; uniform sampler2D uDem; uniform vec4 uDemInfo;
 attribute float aRank; attribute float aFront;
 float demH(vec2 p) {
@@ -2132,22 +2191,28 @@ float demH(vec2 p) {
 vec2 rotY(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x + s * v.y, -s * v.x + c * v.y); }
 float wrapA(float a) { return mod(a + PI, 2.0 * PI) - PI; }
 float hash1(float n) { return fract(sin(n) * 43758.5453); }
+// xy は地上の位置、zw はその場所の歩行速度。遠景の色面も同じ六点に張る。
+vec4 marchAt(vec2 slot) {
+  float col = (slot.x / uExtent.x + 1.0) * 0.5, row = slot.y / uExtent.y + 1.0;
+  int band = row < 1.0 ? 0 : 1, i = 2 * band;
+  return mix(mix(uMarch[i], uMarch[i+1], col), mix(uMarch[i+2], uMarch[i+3], col), row - float(band));
+}
+#ifdef USE_INSTANCING
 // 兵一人の足元（ワールド xz）と体の向き。yaw は rotY の角度（前 = (sin, cos)）。act は動きの大きさ（上下動用）
 void unitPose(out vec2 foot, out float yaw, out float act) {
   vec2 slot = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
   float sd = hash1(aRank * 97.13 + slot.x * 0.137 + slot.y * 0.311), sd2 = hash1(sd * 71.7 + 3.1);
   vec2 s = slot + slot * (uSpread - 1.0) * 0.6 + vec2(sin(aRank * 913.0), cos(aRank * 517.0)) * (uSpread - 1.0) * 9.0;
-  // 組み直し：古い持ち場から新しい持ち場へ、時間差をつけてまっすぐ歩く
-  vec2 pA = rotY(s, uYawA), pB = rotY(s, uYawB), dir = pB - pA;
-  float k = clamp((uNow - uT0) / max(uDur, 0.001) * 1.4 - sd * 0.4, 0.0, 1.0);
-  vec2 p = mix(pA, pB, smoothstep(0.0, 1.0, k));
-  float walk = length(dir) > 1.5 ? clamp(sin(k * PI) * 3.0, 0.0, 1.0) : 0.0;
-  // 体は（隊形ではなく）一人ずつ敵・進む方へ向く。少しずつばらつく
-  yaw = uFace + (sd2 - 0.5) * 0.4 + sin(uAnim * 0.4 + sd * 40.0) * 0.12;
-  yaw += wrapA(atan(dir.x, dir.y) - yaw) * walk;
-  vec2 fw = vec2(sin(uFace), cos(uFace)), rt = vec2(fw.y, -fw.x);
-  p += vec2(sin(uAnim * 0.31 + sd * 50.0), cos(uAnim * 0.27 + sd2 * 50.0)) * 0.35; // 足踏み
-  p -= fw * uMove * (0.5 + 0.5 * sin(uAnim * 0.9 + sd * 30.0)) * 1.4;              // 行軍の伸び縮み
+  vec4 track = marchAt(s);
+  vec2 p = track.xy;
+  float row = clamp(slot.y / uExtent.y + 1.0, 0.0, 2.0);
+  int band = row < 1.0 ? 0 : 1;
+  float facing = uLook[band] + wrapA(uLook[band+1] - uLook[band]) * (row - float(band));
+  float speed = length(track.zw), walk = smoothstep(0.06, 0.55, speed);
+  yaw = facing;
+  if (speed > 0.001) yaw += wrapA(atan(track.z, track.w) - yaw) * walk;
+  yaw += (sd2 - 0.5) * 0.32;
+  vec2 fw = vec2(sin(facing), cos(facing)), rt = vec2(fw.y, -fw.x);
   // 戦闘：前列は前へ出て入り混じり、それぞれの間合いで突いては引く。後列は詰める
   float fz = uFight * (1.0 - smoothstep(0.18, 0.5, aFront));
   float per = 1.6 + sd2 * 2.2, ph = fract(uAnim / per + sd);
@@ -2155,9 +2220,10 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   p += fw * fz * (4.0 + 10.0 * sd + lunge * (2.5 + 3.0 * sd2)) + rt * fz * sin(uAnim * 0.45 + sd * 20.0) * 3.5;
   p += fw * uFight * (1.0 - aFront) * 2.5;
   yaw += sin(uAnim * 2.1 + sd * 60.0) * 0.35 * fz;
-  act = max(walk, max(uMove, fz * (0.4 + lunge)));
-  foot = uCenter + p;
+  act = max(walk, fz * (0.4 + lunge));
+  foot = p;
 }
+#endif
 `;
 const UNIT_NORMAL = `
 vec2 uFoot; float uBodyYaw, uAct;
@@ -2181,8 +2247,9 @@ gl_Position = projectionMatrix * mvPosition;
 `;
 function unitMaterials(color) {
   const uni = {
-    uCenter: { value: new THREE.Vector2() }, uYaw: { value: 0 }, uSpread: { value: 1 }, uLost: { value: 0 }, uVis: { value: 1 }, uMove: { value: 0 },
-    uYawA: { value: 0 }, uYawB: { value: 0 }, uT0: { value: -1e9 }, uDur: { value: 1 }, uFace: { value: 0 }, uFight: { value: 0 },
+    uMarch: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+    uExtent: { value: new THREE.Vector2() }, uLook: { value: new THREE.Vector3() },
+    uSpread: { value: 1 }, uLost: { value: 0 }, uVis: { value: 1 }, uFight: { value: 0 },
   };
   const hook = (s) => { Object.assign(s.uniforms, SHARED, uni); };
   const body = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -2218,7 +2285,7 @@ function unitMaterials(color) {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>' + UNIT_PARS)
       .replace('#include <project_vertex>', `
-        vec2 pw = uCenter + rotY(transformed.xz * (1.0 + (uSpread - 1.0) * 0.8), uYaw);
+        vec2 pw = marchAt(transformed.xz * (1.0 + (uSpread - 1.0) * 0.6)).xy;
         vec4 mvPosition = viewMatrix * vec4(pw.x, demH(pw) + 2.5, pw.y, 1.0);
         gl_Position = projectionMatrix * mvPosition;`);
   };
@@ -2419,7 +2486,7 @@ function buildArmies() {
     fm.frustumCulled = false; fm.renderOrder = 1;
     armyGroup.add(fm);
     if (!u.hidden) { total += 0; }
-    VIS.push({ id: u.id, def: u, mats, soldiers, ptr: 0, armorCol, spread: 1, vis: u.hidden ? 0 : 1, anchorL, fa: null, fb: 0, t0: -1e9, dur: 1, yaw: 0, fight: 0, radius: Math.max(bb[1] - bb[0], bb[3] - bb[2]) / 2 });
+    VIS.push({ id: u.id, def: u, mats, soldiers, ptr: 0, armorCol, vis: u.hidden ? 0 : 1, anchorL, fight: 0 });
   }
   // 陣幕
   const P = [], CC = [];
@@ -2448,7 +2515,7 @@ function umaGeo(u) {
 }
 
 // 硝煙
-const SMOKE_N = 6000;
+const SMOKE_N = 8000;
 const smoke = (() => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SMOKE_N * 3), 3));
@@ -2464,11 +2531,18 @@ const smoke = (() => {
     uniforms: { uNow: { value: 0 }, uPx: { value: 800 }, uTex: { value: new THREE.CanvasTexture(cv) } },
     vertexShader: `attribute float aBirth; attribute float aSeed; attribute float aBig; uniform float uNow; uniform float uPx; varying float vA;
       void main() {
-        float age = uNow - aBirth; float life = 160.0 + aBig * 300.0; float k = clamp(age / life, 0.0, 1.0);
-        vec3 p = position + vec3(sin(aSeed * 40.0) * k * 25.0 + k * 30.0, k * (20.0 + aBig * 40.0), cos(aSeed * 31.0) * k * 25.0);
+        float age = uNow - aBirth;
+        // aBig >= 2 は狼煙：細い柱のまま毎秒1.2mで高く昇り、上の方ほど風に流されて少し太る
+        float nr = step(1.9, aBig), big = aBig * (1.0 - nr);
+        float life = mix(160.0 + big * 300.0, 480.0, nr); float k = clamp(age / life, 0.0, 1.0);
+        vec3 pS = vec3(sin(aSeed * 40.0) * k * 25.0 + k * 30.0, k * (20.0 + big * 40.0), cos(aSeed * 31.0) * k * 25.0);
+        vec3 pN = vec3(k * k * 90.0 + sin(aSeed * 40.0 + age * 0.05) * (1.0 + k * 8.0), age * 1.2, k * k * 25.0 + cos(aSeed * 31.0) * (1.0 + k * 6.0));
+        vec3 p = position + mix(pS, pN, nr);
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = min(512.0, (5.0 + (24.0 + aBig * 50.0) * sqrt(k)) * uPx / -mv.z);
-        vA = (age < 0.0 || age > life) ? 0.0 : (1.0 - k) * min(1.0, age / 3.0) * (0.42 + aBig * 0.2);
+        float sz = mix(5.0 + (24.0 + big * 50.0) * sqrt(k), 5.0 + 26.0 * k, nr);
+        gl_PointSize = min(512.0, sz * uPx / -mv.z);
+        float a0 = mix((1.0 - k) * (0.42 + big * 0.2), pow(1.0 - k, 1.5) * 0.6, nr);
+        vA = (age < 0.0 || age > life) ? 0.0 : a0 * min(1.0, age / 3.0);
       }`,
     fragmentShader: `uniform sampler2D uTex; varying float vA; void main() { float a = texture2D(uTex, gl_PointCoord).a * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.86, 0.86, 0.84), a); }`,
   });
@@ -2653,17 +2727,30 @@ function roofGeo(w, h, d) {
 const HALF = { hx: SX / 2, hz: SY / 2 };
 const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
+function initialMarch(u) {
+  const groups = Math.ceil(u.def.n / SONAE_MAX), per = u.def.n / groups;
+  const frontage = THREE.MathUtils.clamp(Math.sqrt(per) * 2.5, 28, 240);
+  const depth = Math.ceil(groups / 2) * (estimateDepth(per, frontage, 1) + 45);
+  return createMarch(u, groups > 1 ? frontage + 18 : frontage / 2, depth / 2);
+}
 function newSim() {
   SIM = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
   SIM.retarget = retarget;
   BRAIN = makeBrain(play.opts);
   SIM.listeners.push(onEvent);
-  for (const u of SIM.units) { u.px = u.x; u.pz = u.z; u.pface = u.face; }
+  for (const u of SIM.units) u.march = initialMarch(u);
   play.gameT = SIM.t;
 }
 function simStep() {
-  for (const u of SIM.units) { u.px = u.x; u.pz = u.z; u.pface = u.face; }
   stepSim(SIM, BRAIN);
+  for (const u of SIM.units) {
+    if (u.hidden && !u.used) continue;
+    if (u.hidden && !u.march.deployed) {
+      u.march = initialMarch(u);
+      u.march.deployed = true;
+    }
+    stepMarch(u.march, u, SIM_DT);
+  }
   // 硝煙
   for (const u of SIM.units) {
     if (!u.fighting || u.status === 'gone') continue;
@@ -2678,8 +2765,10 @@ function simStep() {
   if (SIM.flags.cannon && SIM.t - SIM.flags.cannon < 900 && Math.random() < 0.25) {
     const u = SIM.byId.ishida; puff(u.x + 60, u.z + (Math.random() - 0.5) * 80, SIM.t, 1);
   }
-  if (SIM.flags.noroshi && SIM.t - SIM.flags.noroshi < 1200 && Math.random() < 0.5) {
-    const [x, z] = ll2xz(136.4587, 35.3720); puff(x, z, SIM.t, 1.5);
+  // 狼煙：途切れない柱になるよう、毎ステップ時刻をずらして数粒ずつ出す
+  if (SIM.flags.noroshi && SIM.t - SIM.flags.noroshi < 1200) {
+    const [x, z] = ll2xz(136.4587, 35.3720);
+    for (let i = 0; i < 4; i++) puff(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, SIM.t - i * 0.5, 2);
   }
   spawnCorpses();
 }
@@ -2687,13 +2776,12 @@ function spawnCorpses() {
   for (const V of VIS) {
     const u = SIM.byId[V.id];
     const lost = Math.min(1, u.killed / u.n0);
-    const yaw = V.fa === null ? Math.PI - u.face * Math.PI / 180 : V.fb;
-    const c = Math.cos(yaw), s = Math.sin(yaw);
     while (V.ptr < V.soldiers.length && V.soldiers[V.ptr][2] < lost) {
       const [lx, lz, rk, ry] = V.soldiers[V.ptr++];
-      const sp = V.spread - 1;
+      const sp = u.march.spread - 1;
       const ox = lx + lx * sp * 0.6 + Math.sin(rk * 913) * sp * 9, oz = lz + lz * sp * 0.6 + Math.cos(rk * 517) * sp * 9;
-      addCorpse(u.x + c * ox + s * oz, u.z - s * ox + c * oz, yaw + ry + (rk * 37 % 1 - 0.5) * 2, V.armorCol);
+      const [x, z] = marchPosition(u.march, ox, oz, 1);
+      addCorpse(x, z, u.march.axis + ry + (rk * 37 % 1 - 0.5) * 2, V.armorCol);
     }
   }
 }
@@ -2701,7 +2789,7 @@ function seek(t) {
   pendingCards.length = 0;
   closeCard();
   play.seeking = true;
-  for (const V of VIS) { V.ptr = 0; V.spread = 1; V.vis = V.def.hidden ? 0 : 1; V.fa = null; V.fight = 0; }
+  for (const V of VIS) { V.ptr = 0; V.vis = V.def.hidden ? 0 : 1; V.fight = 0; }
   resetCorpses(); clearSmoke();
   newSim();
   logEl.innerHTML = '';
@@ -2853,7 +2941,7 @@ function buildLabels() {
   });
 }
 const tmp = new THREE.Vector3();
-function updateLabels() {
+function updateLabels(a) {
   const w = innerWidth, h = innerHeight, camPos = camera.position;
   for (const L of labels) {
     const u = SIM.byId[L.V.id];
@@ -2868,8 +2956,8 @@ function updateLabels() {
     L.n.textContent = st === 'gone' ? (u.id === 'shimazu' ? '離脱' : u.id === 'toyohisa' ? '討死' : u.hidden ? '全滅' : '潰走') : Math.round(u.n).toLocaleString();
     L.bar.style.width = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%';
     const V = L.V;
-    const c = Math.cos(V.yaw), s = Math.sin(V.yaw);
-    const ax = u.x + c * V.anchorL[0] + s * V.anchorL[1], az = u.z - s * V.anchorL[0] + c * V.anchorL[1];
+    const scale = 1 + (V.mats.uni.uSpread.value - 1) * 0.6;
+    const [ax, az] = marchPosition(u.march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
     tmp.set(ax, heightAt(ax, az) + 40, az);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
@@ -2966,7 +3054,7 @@ const PRESETS = {
   east: () => presetFrom(136.4830, 35.3640, 500, 136.4620, 35.3660),
   south: () => presetFrom(136.4750, 35.3300, 2400, 136.4650, 35.3620),
   top: () => presetFrom(136.4800, 35.3600, 7600, 136.4800, 35.3602),
-  ishida: () => presetFrom(136.4579, 35.3722, 60, 136.4710, 35.3650),
+  ishida: () => presetFrom(136.4537, 35.3745, 120, 136.4710, 35.3650),
   matsuo: () => presetFrom(136.4547, 35.3466, 60, 136.4600, 35.3610),
   ieyasu: () => presetFrom(136.4905, 35.3642, 50, 136.4620, 35.3660),
   nangu: () => presetFrom(136.5066, 35.3498, 40, 136.4800, 35.3660),
@@ -3077,21 +3165,6 @@ function buildMarkers() {
 // ───────────────── ループ ─────────────────
 const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
-// 隊形の組み直し：向きが35°以上ずれたら、古い持ち場(fa)から新しい持ち場(fb)へ兵を歩かせる。
-// 歩く速さは毎秒1.6m、所要は20秒〜4分（ゲーム内時間）。それ以下のずれは兵が体の向きだけを変える
-const wrapPI = (a) => ((a % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-function reform(V, want, now) {
-  if (V.fa === null || now < V.t0) { V.fa = V.fb = V.yaw = want; V.t0 = -1e9; return; }
-  if (now - V.t0 >= V.dur) {
-    const d = wrapPI(want - V.fb);
-    if (Math.abs(d) > 0.61) {
-      V.fa = V.fb; V.fb = V.fa + d; V.t0 = now;
-      V.dur = THREE.MathUtils.clamp(2 * V.radius * Math.sin(Math.abs(d) / 2) / 1.6, 20, 240);
-    }
-  }
-  const e = Math.min(1, Math.max(0, (now - V.t0) / V.dur));
-  V.yaw = V.fa + (V.fb - V.fa) * e * e * (3 - 2 * e);
-}
 function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
@@ -3111,23 +3184,21 @@ function loop() {
   const a = THREE.MathUtils.clamp(1 - (SIM.t - play.gameT) / SIM_DT, 0, 1);
   for (const V of VIS) {
     const u = SIM.byId[V.id], U = V.mats.uni;
-    const x = u.px + (u.x - u.px) * a, z = u.pz + (u.z - u.pz) * a;
-    let df = ((u.face - u.pface + 540) % 360) - 180;
-    const face = u.pface + df * a;
-    U.uCenter.value.set(x, z);
-    const want = Math.PI - face * Math.PI / 180;
-    reform(V, want, play.gameT);
-    U.uFace.value = want; U.uYawA.value = V.fa; U.uYawB.value = V.fb; U.uT0.value = V.t0; U.uDur.value = V.dur;
-    U.uYaw.value = V.yaw;
+    const m = u.march;
+    U.uExtent.value.set(m.width, m.depth);
+    for (let i = 0; i < m.points.length; i++) {
+      const p = m.points[i];
+      U.uMarch.value[i].set(p.px + (p.x - p.px) * a, p.pz + (p.z - p.pz) * a,
+        p.pvx + (p.vx - p.pvx) * a, p.pvz + (p.vz - p.pvz) * a);
+    }
+    for (let i = 0; i < 3; i++) U.uLook.value.setComponent(i, m.prevLook[i] + (m.look[i] - m.prevLook[i]) * a);
     if (running) V.fight += ((u.fighting && u.status !== 'rout' && u.status !== 'gone' ? 1 : 0) - V.fight) * Math.min(1, dt * 1.5);
     U.uFight.value = V.fight;
-    V.spread += ((u.status === 'rout' || u.status === 'gone' ? 2.6 : 1) - V.spread) * Math.min(1, dt * 0.8);
-    U.uSpread.value = V.spread;
+    U.uSpread.value = m.prevSpread + (m.spread - m.prevSpread) * a;
     U.uLost.value = Math.min(1, u.killed / u.n0);
     V.vis += ((u.status === 'gone' ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
     U.uVis.value = V.vis;
-    U.uMove.value = running && u.moving ? 1 : 0;
-    const d = camera.position.distanceTo(tmp.set(x, heightAt(x, z), z));
+    const d = camera.position.distanceTo(tmp.set(u.x, heightAt(u.x, u.z), u.z));
     V.mats.foot.opacity = THREE.MathUtils.clamp((d - 700) / 2200, 0, 0.6) * V.vis * (u.status === 'rout' ? 0.5 : 1);
     V.mats.foot.visible = V.mats.foot.opacity > 0.01;
   }
@@ -3150,7 +3221,7 @@ function loop() {
   scene.userData.sky.position.copy(camera.position);
   if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);
   renderer.render(scene, camera);
-  updateLabels();
+  updateLabels(a);
   $('clock').textContent = `${hhmm(play.gameT)}`;
   $('koku').textContent = koku(play.gameT);
   if (!$('seek').matches(':active')) $('seek').value = play.gameT;
