@@ -5678,6 +5678,7 @@ function frameRout(army, atCamp = false, pursuerId) {
   const frame = fieldFrame(southernEye);
   const parts = (army.parts ?? [army]).filter(p => p.status !== 'gone');
   const main = army.flag ?? army;
+  if (cameraScene.shot === 'rout') cameraScene.routAt = { x: main.x, z: main.z };
   for (const unit of parts) {
     frame.addUnit(unit);
     for (const g of unit.cohorts) if (g.n) frame.add(g.x, g.z);
@@ -5696,11 +5697,24 @@ function frameRout(army, atCamp = false, pursuerId) {
     SIM.cohorts[g.contactWith]?.company.unit === enemy);
   const stragglers = atCamp || cameraScene.event.id === 'konishi_pressure';
   const lead = stragglers ? SIM.cohorts[SIM.flags.campGroups?.[0]] : null;
-  cameraScene.guide = { front: line && { x: line.x, z: line.z }, exit: lead ?? exit };
+  cameraScene.guide = { front: cameraScene.guide?.front ?? (line && { x: line.x, z: line.z }), exit: lead ?? exit };
   $('front-guide').textContent = cameraScene.shot === 'rout' ? '戦列が崩れた地点' : '交戦中の前列';
   $('exit-guide').textContent = lead ? '先に退いた小西勢' : army.id === 'konishi' ? '↖ 北西へ退く' : '← 西へ退く';
   const { position, target } = frame.fit(670, 0.55, 30, 65);
   flyCam(position, target, 1.25);
+}
+function updateSouthernShot() {
+  if (!cameraScene || !play.autoCam || manualCamera || draggingMap || movementKeys.size || fly) return;
+  if (cameraScene.shot === 'rout' && activeScene && cameraScene.routAt) {
+    const army = SIM.byId[activeScene.info.focus[0]], main = army.flag ?? army;
+    const at = cameraScene.routAt;
+    if (main.status === 'rout' && Math.hypot(main.x - at.x, main.z - at.z) > 190) {
+      frameRout(army, false, cameraScene.event.pursuer);
+    }
+  } else if (cameraScene.shot === 'sasao' && cameraScene.columnAt) {
+    const column = SIM.byId[cameraScene.column], at = cameraScene.columnAt;
+    if (column.order.target === 'ishida' && Math.hypot(column.x - at.x, column.z - at.z) > 100) frameSasao(column);
+  }
 }
 function updateFrontGuide() {
   const guide = activeScene && !manualCamera && play.autoCam && !fly && state.labels !== 'none' && cameraScene?.guide;
@@ -6132,10 +6146,7 @@ function loop() {
   updateEnvironment(play.gameT);
   moveCamera(dt);
   updateDescentShot();
-  if (cameraScene?.shot === 'sasao' && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size && !fly) {
-    const column = SIM.byId[cameraScene.column], at = cameraScene.columnAt;
-    if (at && column.order.target === 'ishida' && Math.hypot(column.x - at.x, column.z - at.z) > 100) frameSasao(column);
-  }
+  updateSouthernShot();
   updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);
