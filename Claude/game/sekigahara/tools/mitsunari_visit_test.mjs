@@ -30,7 +30,6 @@ try {
   await waitLine('島津の兵を、少しでも');
   const request = await visitTime();
   if (process.argv.includes('--fast-skip')) {
-    await page.click('#slowEv');
     await page.click('#card .card-actions button');
     assert.ok(await page.$eval('#card', el => el.hidden));
   }

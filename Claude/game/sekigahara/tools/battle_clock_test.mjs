@@ -8,9 +8,21 @@ try {
   const page = await browser.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const url = new URL('../index.html', import.meta.url);
+  url.search = '?t=7:55&ratio=4';
+  await page.goto(url.href, { timeout: 120000 });
+  await page.waitForFunction(() => window.__ready);
+  assert.equal(await page.$eval('#speed', el => el.value), '1');
+  await page.click('#playBtn');
+  const sample = await page.evaluate(async () => {
+    const first = window.__sim().t, start = performance.now();
+    await new Promise(resolve => setTimeout(resolve, 4500));
+    return { sim: window.__sim().t-first, real: (performance.now()-start)/1000 };
+  });
+  assert.ok(Math.abs(sample.sim-sample.real) <= 2, JSON.stringify(sample));
   url.search = '?t=7:59&speed=480&ratio=4';
   await page.goto(url.href, { timeout: 120000 });
-  await page.click('#slowEv');
+  assert.equal(await page.$('#slowEv'), null);
+  assert.equal(await page.$eval('#speed', el => el.value), '480');
   await page.click('#playBtn');
   const waitLine = text => page.waitForFunction(text =>
     [...document.querySelectorAll('#talk .talk:not([hidden]):not(.gone)')].some(el => el.textContent.includes(text)),

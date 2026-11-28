@@ -3,6 +3,9 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #c8ccc6; font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; color: var(--ink); }
 #view canvas { display: block; }
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.battle-guide { position: fixed; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  border-bottom: 2px solid #e2b575; background: rgba(45,35,23,.88); color: #fff5df;
+  padding: 2px 6px; font: 600 12px/1.3 system-ui, sans-serif; }
 .formation-banner { position: absolute; left: 0; top: 0; width: 14px; height: 22px;
   pointer-events: none; border-left: 2px solid #eee0c7; transform-origin: 50% 100%;
   filter: drop-shadow(0 1px 1px #251d19); }
@@ -167,7 +170,6 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 #marks i { position: absolute; top: 0; width: 9px; height: 11px; margin-left: -4px; background: #888; cursor: pointer; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 #marks i.tag-通説 { background: #8a5a1a; } #marks i.tag-史実 { background: #2f6a3a; } #marks i.tag-逸話 { background: #7a3a8a; } #marks i.tag-もしも { background: #b0331f; } #marks i.tag-異説 { background: #1a5a8a; }
 @media (max-width: 900px) { #log { display: none; } #card { width: calc(100vw - 32px); top: auto; bottom: 90px; } }
-#timeline.hold .tm::after { content: "注目"; margin-left: 6px; font-size: 11px; padding: 1px 6px; background: #8a2a1a; color: #fff; }
 .tag-戦況 { background: #9a3a1a; } #log li.tag-戦況 { border-color: #9a3a1a; }
 #marks i.tag-戦況 { background: #9a3a1a; height: 7px; }
 #card.wide { width: min(900px, calc(100vw - 300px)); z-index: 1; background: #f6f1e6; }

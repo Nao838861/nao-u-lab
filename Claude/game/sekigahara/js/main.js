@@ -802,7 +802,7 @@ function roofGeo(w, h, d) {
 
 // ───────────────── シミュレーション（再生） ─────────────────
 const HALF = { hx: SX / 2, hz: SY / 2 };
-const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
+const play = { opts: { ...DEFAULT_OPTS }, speed: 1, playing: false, gameT: T_START, seeking: false, autoCam: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 const replayCache=ReplayPoints.cache();
 const replayFiles=[]; // build.py が現行の戦況計算に対応する記録を挿入する。
@@ -847,8 +847,8 @@ function newSim() {
   play.gameT = SIM.t;
 }
 function simStep() {
-  // シークで飛ばした時間も現在の倍率で換算し、既に去った兵を再表示しない。
-  if (play.seeking) SHARED.uAnim.value += SIM_DT / Math.max(1, play.speed);
+  // 飛ばした区間の描画時計は共通の換算で進め、どの再生倍率でも同じ途中記録を使う。
+  if (play.seeking) SHARED.uAnim.value += SIM_DT / 60;
   stepSim(SIM, BRAIN);
   Footsteps.stepField(SIM.footwork,SIM_DT,heightAt);
   SHARED.footMap.value.needsUpdate=true;
@@ -858,14 +858,9 @@ function simStep() {
       u.march = initialMarch(u);
       u.march.deployed = true;
     }
-    // 小西の退き始めと、敗兵が島津陣を横切る間は、各組が陣を離れる実際の足取りを描く。
-    let showKonishiRanks = false;
-    if (u.id === 'konishi' && u.status === 'rout') {
-      u.withdrawalAt ??= SIM.t;
-      showKonishiRanks = SIM.t - u.withdrawalAt < 180 || (play.opts.shimazu === 'history' &&
-        Math.hypot(u.x - SIM.byId.shimazu.x, u.z - SIM.byId.shimazu.z) < 550);
-    }
-    if (!showKonishiRanks && !u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
+    // 小西・宇喜多は退路でも実際の組の位置を描き、画面上の秒数で兵や旗を消さない。
+    const followRanks = u.id === 'konishi' || u.group?.id === 'ukita';
+    if (!followRanks && !u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
       const heading = Math.atan2(u.order.x - u.x, u.order.z - u.z);
       u.routView = { start: SHARED.uAnim.value, heading, vx: (u.individualSteps?1.3:4.8) * Math.sin(heading), vz: (u.individualSteps?1.3:4.8) * Math.cos(heading) };
       for (const g of u.cohorts) {
@@ -875,6 +870,15 @@ function simStep() {
       for (const p of u.march.points) { p.px = p.x; p.pz = p.z; }
     }
     if (!u.routView) stepMarch(u.march, u, SIM_DT);
+  }
+  // 島津陣の鉄砲組のうち、逃げてきた兵に近い列から順に煙が上がる。
+  const volleyAge = SIM.t - SIM.flags.campVolleyAt;
+  if (volleyAge >= 0 && volleyAge < 8) {
+    const lead = SIM.cohorts[SIM.flags.campGroups[0]];
+    const distance = g => Math.hypot(g.x - lead.x, g.z - lead.z);
+    const rifles = SIM.byId.shimazu.cohorts.filter(g => g.n && g.role === 'teppo').sort((a,b) => distance(a)-distance(b));
+    const group = rifles[volleyAge / SIM_DT % rifles.length];
+    if (group) puff(group.x, group.z, SIM.t);
   }
   // 硝煙
   for (const u of SIM.units) {
@@ -988,7 +992,7 @@ async function seek(t, interactive = true) {
   replayCache.configure(play.opts);
   const point=replayCache.nearest(t,t<SIM.t?T_START:SIM.t);
   let buffer;
-  const historical=play.speed===60 && Object.keys(DEFAULT_OPTS).every(k=>play.opts[k]===DEFAULT_OPTS[k]);
+  const historical=Object.keys(DEFAULT_OPTS).every(k=>play.opts[k]===DEFAULT_OPTS[k]);
   const after=point?.t ?? (t<SIM.t?T_START:SIM.t);
   const file=historical && typeof DecompressionStream!=='undefined' &&
     replayFiles.findLast(entry=>entry.t>after && entry.t<=t);
@@ -1334,10 +1338,6 @@ function updateTalk(alpha) {
   }
 }
 function showCard(info, e, totals = null) {
-  if (play.slowEv && info.slow) {
-    // 寄って、しばらくゆっくり進める
-    play.slowUntil = performance.now() + 9000;
-  }
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
@@ -1385,7 +1385,7 @@ function showCard(info, e, totals = null) {
 function updateSceneHold() {
   // 分遣や離脱、下山の一歩目を前の台詞の裏で通り過ぎないようにする。
   sceneHoldsClock = activeScene.info.freezeOnEvent || pendingCards.some(({ info, e }) =>
-    info.freezeOnEvent || info.shot === 'descent' || e.speakerGroup != null);
+    info.freezeOnEvent || (info.shot === 'rout' && activeScene.info.shot !== 'rout') || ['descent', 'shimazu-camp'].includes(info.shot) || e.speakerGroup != null);
   if (sceneHoldsClock && !cardEl.hidden) {
     cardEl.querySelector('[role="status"]').textContent = 'この場面の間だけ一時停止';
   }
@@ -1720,28 +1720,45 @@ function focusGround(cx, cz, d, frameY, dur) {
   }
   flyCam(p, t, dur);
 }
-function frameRout(army) {
+// 同じ南側の上空から北を望む。隊旗、交戦相手、退いていく先を一枚に収める。
+function frameRout(army, atCamp = false, pursuerId) {
+  const frame = fieldFrame(new THREE.Vector3(0, 1.45, 1).normalize());
+  const parts = (army.parts ?? [army]).filter(p => p.status !== 'gone');
   const main = army.flag ?? army;
-  const ranks = Cohorts.center(main) ?? main;
-  // 宇喜多は秀家と隣り合う備、小西は逃げる兵と追手の先頭を同じ近景に置く。
-  const neighbors = army.parts ?? main.contacts.filter(u => u.side !== main.side);
-  const distance = g => Math.hypot(g.x - ranks.x, g.z - ranks.z);
-  let nearest = null;
-  for (const unit of neighbors) {
-    if (unit === main || unit.status === 'gone') continue;
-    for (const g of unit.cohorts) {
-      if (g.n && (!nearest || distance(g) < distance(nearest))) nearest = g;
-    }
+  for (const unit of parts) {
+    frame.addUnit(unit);
+    for (const g of unit.cohorts) if (g.n) frame.add(g.x, g.z);
   }
-  const exit = main.retreat;
-  const dir = new THREE.Vector2(exit[0] - ranks.x, exit[1] - ranks.z).normalize();
-  const eye = new THREE.Vector3(0.65 * dir.x - 0.76 * dir.y, 0.48, 0.65 * dir.y + 0.76 * dir.x).normalize();
-  const frame = fieldFrame(eye);
-  frame.add(ranks.x, ranks.z, 3);
-  frame.add(ranks.x + dir.x * 28, ranks.z + dir.y * 28, 3);
-  if (nearest && distance(nearest) < 120) frame.add(nearest.x, nearest.z, 3);
-  const { target, position } = frame.fit(army.parts ? 225 : 175, 0.58, 18);
-  flyCam(position, target, 1.6);
+  const opponents = parts.flatMap(p => p.contacts).filter(u => u.side !== army.side && u.status !== 'gone');
+  const distance = u => Math.min(...parts.map(p => Math.hypot(u.x-p.x, u.z-p.z)));
+  const enemy = SIM.byId[pursuerId] ?? opponents.sort((a,b) => distance(a)-distance(b))[0];
+  if (enemy) frame.addUnit(enemy);
+  if (atCamp) frame.addUnit(SIM.byId.shimazu);
+  const origin = Cohorts.center(main) ?? main;
+  const [exitX, exitZ] = main.retreat;
+  const length = Math.hypot(exitX-origin.x, exitZ-origin.z) || 1;
+  const exit = { x: origin.x + 200*(exitX-origin.x)/length, z: origin.z + 200*(exitZ-origin.z)/length };
+  frame.add(exit.x, exit.z);
+  const line = parts.flatMap(p => p.cohorts).find(g => g.n && g.phase === 'contact' &&
+    SIM.cohorts[g.contactWith]?.company.unit === enemy);
+  const stragglers = atCamp || cameraScene.event.id === 'konishi_pressure';
+  const lead = stragglers ? SIM.cohorts[SIM.flags.campGroups?.[0]] : null;
+  cameraScene.guide = { front: line && { x: line.x, z: line.z }, exit: lead ?? exit };
+  $('front-guide').textContent = cameraScene.shot === 'rout' ? '戦列が崩れた地点' : '交戦中の前列';
+  $('exit-guide').textContent = lead ? '先に退いた小西勢' : army.id === 'konishi' ? '↖ 北西へ退く' : '← 西へ退く';
+  const { position, target } = frame.fit(670, 0.55, 30, 65);
+  flyCam(position, target, 1.25);
+}
+function updateFrontGuide() {
+  const guide = activeScene && !manualCamera && play.autoCam && !fly && state.labels !== 'none' && cameraScene?.guide;
+  for (const [key, id] of [['front', 'front-guide'], ['exit', 'exit-guide']]) {
+    const point = guide && guide[key], el = $(id);
+    el.hidden = !point;
+    if (!point) continue;
+    tmp.set(point.x, heightAt(point.x, point.z) + 5, point.z).project(camera);
+    el.hidden = Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1 || Math.abs(tmp.z) > 1;
+    el.style.transform = `translate(${(tmp.x+1)*innerWidth/2}px,${(1-tmp.y)*innerHeight/2}px) translate(-50%, 4px)`;
+  }
 }
 function frameOtaniFront() {
   const { otani, kobayakawa } = SIM.byId;
@@ -1815,22 +1832,14 @@ function focusEvent(info, e) {
   } else if (info.shot === 'fence') {
     frameBattleLine(SIM.byId.ishida, SIM.byId.kuroda, .62);
   } else if (info.shot === 'shimazu-camp') {
-    const frame = fieldFrame(battleEye);
-    for (const id of ['shimazu', 'konishi', e.pursuer]) {
-      const u = SIM.byId[id];
-      frame.addUnit(u);
-      for (const g of u.cohorts) if (g.n) frame.add(g.x, g.z);
-    }
-    const { target, position } = frame.fit(570, 0.55, 25, 45);
-    flyCam(position, target, 1.5);
-  } else if (info.shot === 'rout') {
-    frameRout(SIM.byId[info.focus[0]]);
+    frameRout(SIM.byId.konishi, true, e.pursuer);
+  } else if (info.shot === 'rout' || info.shot === 'front') {
+    frameRout(SIM.byId[info.focus[0]], false, e.pursuer);
   } else if (info.shot === 'order') {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
   } else if (info.shot === 'descent') {
     play.gameT = SIM.t;
-    play.holdUntil = performance.now() + 1000;
     // 斜面を斜め後方から見渡し、隊が山を出て大谷陣へ近づく間はこの場所に据える。
     const { kobayakawa, otani } = SIM.byId;
     const ranks = Cohorts.center(kobayakawa) ?? kobayakawa;
@@ -2046,7 +2055,6 @@ function bindUI() {
   $('fog').onchange = (e) => { play.weather = e.target.value; };
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
   $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; manualCamera = false; if (!play.autoCam) fly = null; };
-  $('slowEv').onchange = (e) => { play.slowEv = e.target.checked; };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { takeCameraControl(); PRESETS[b.dataset.view](); }));
   $('playBtn').onclick = togglePlay;
   $('startBtn').onclick = () => { $('start').hidden = true; setPlaying(true); };
@@ -2123,27 +2131,25 @@ function renderMarkers(box, S2) {
 const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
 function loop() {
-  const dt = Math.min(0.1, clock.getDelta());
+  const elapsed = Math.min(1, clock.getDelta());
+  const dt = Math.min(0.1, elapsed);
   SHARED.uTime.value += dt;
   const running = play.playing && !play.seeking && !sceneHoldsClock && !SIM.over;
   let renderRate=0;
-  if (running) SHARED.uAnim.value += dt;
+  if (running) SHARED.uAnim.value += elapsed;
   if (running) {
-    const now = performance.now();
     // 接写時には解説・損耗を含む時計全体を等速にする。
     const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
-    const startingDownhill = play.slowEv && play.autoCam && !manualCamera &&
-      cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 90;
-    const realtime = talks[0]?.realtime || pendingCards.length > 0 || activeScene?.info.cine;
-    const slow = startingDownhill || now < play.slowUntil || (play.slowEv && talks.length > 0 && cameraScene?.shot !== 'signal');
-    const sp = now < play.holdUntil ? 0 : (close || realtime) ? Math.min(play.speed, 1) : slow ? Math.min(play.speed, 12) : play.speed;
+    const downhill = play.autoCam && !manualCamera && cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 8;
+    const realtime = downhill || talks[0]?.realtime || ['front', 'camp'].includes(activeScene?.info.shot) ||
+      pendingCards.some(({ info }) => info.realtimeTalk || info.shot === 'front' || info.shot === 'camp');
+    const sp = close || realtime ? Math.min(play.speed, 1) : play.speed;
     renderRate=sp;
     const speedOption=$('speed').selectedOptions[0];
     if (realtime && play.speed>1) speedOption.label='場面再生中・等速';
     else if (close && play.speed>1) speedOption.label='接写中・等速';
     else if (speedOption.hasAttribute('label')) speedOption.removeAttribute('label');
-    $('timeline').classList.toggle('hold', now < play.holdUntil);
-    play.gameT += dt * sp;
+    play.gameT += elapsed * sp;
     let guard = 0;
     while (SIM.t < play.gameT && !sceneHoldsClock && !SIM.over && guard++ < 400) simStep();
     if (sceneHoldsClock) play.gameT = SIM.t;
@@ -2195,6 +2201,7 @@ function loop() {
   updateRetreatGuide();
   renderer.render(scene, camera);
   updateLabels(a);
+  updateFrontGuide();
   updateTalk(a);
   $('clock').textContent = `${hhmm(play.gameT)}`;
   $('koku').textContent = play.seeking ? '指定時刻へ移動中' : koku(play.gameT);
@@ -2246,7 +2253,13 @@ buildMarkers();
   if (q.get('cam')) { presetFrom(...q.get('cam').split(',').map(Number)); fin(); }
   if (q.get('focus')) { focusUnits(q.get('focus').split(',')); fin(); }
   if (q.get('play')) { setPlaying(true); }
-  if (q.get('speed')) { play.speed = +q.get('speed'); }
+  const speed = Number(q.get('speed'));
+  if (Number.isFinite(speed) && speed > 0) {
+    const select = $('speed');
+    if (![...select.options].some(opt => opt.value === String(speed))) select.add(new Option(speed + '倍', String(speed)));
+    select.value = String(speed);
+    play.speed = speed;
+  }
   if (q.has('zukan')) { zukan.open(q.get('zukan') || undefined); }
 }
 window.__ready = true;

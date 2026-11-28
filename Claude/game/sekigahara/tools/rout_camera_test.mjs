@@ -24,7 +24,9 @@ try {
       if (!voice || !army.n || army.status !== 'rout' || army.routView) return false;
       const r = label.getBoundingClientRect(), v = voice.getBoundingClientRect();
       const x = r.left + r.width / 2;
-      return r.width > 0 && 100000 - Number(label.style.zIndex) < 360 &&
+      return r.width > 0 && 100000 - Number(label.style.zIndex) >= 500 &&
+        !document.querySelector('#exit-guide').hidden &&
+        (id !== 'ukita_hq' || window.__sim().byId.ukita.parts.every(p => !p.routView)) &&
         x > document.querySelector('#log').getBoundingClientRect().right &&
         x < document.querySelector('#panel').getBoundingClientRect().left &&
         x >= v.left - 35 && x <= v.right + 35;
@@ -46,7 +48,7 @@ try {
     await check(scene);
   }
   assert.deepEqual(errors, []);
-  console.log('通常再生・履歴とも小西と宇喜多の退却を近景で表示。秀家と家臣の声は本隊に残る。');
+  console.log('通常再生・履歴とも小西と宇喜多の交戦線と退路を俯瞰で表示。秀家と家臣の声は本隊に残る。');
 } finally {
   await browser.close();
 }

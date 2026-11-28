@@ -10,6 +10,8 @@
 <body>
 <div id="view"></div>
 <div id="labels"></div>
+<span id="front-guide" class="battle-guide" hidden></span>
+<span id="exit-guide" class="battle-guide" hidden></span>
 <span id="retreat-road" hidden>伊勢街道へ</span>
 
 <header id="title">
@@ -45,7 +47,6 @@
       <select id="fog"><option value="auto" selected>史実どおり（朝霧が晴れる）</option><option value="clear">晴れ</option><option value="haze">薄霞</option><option value="mist">霧</option></select>
     </label>
     <label class="chk"><input id="autoCam" type="checkbox" checked> 出来事でカメラが動く</label>
-    <label class="chk"><input id="slowEv" type="checkbox" checked> 出来事で再生を遅くする</label>
     <label>名札
       <select id="labelsSel"><option value="all">すべて</option><option value="major">主要のみ</option><option value="none">なし</option></select>
     </label>
@@ -72,7 +73,7 @@
   <button id="playBtn">▶</button>
   <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
   <div class="track"><div id="marks"></div><input id="seek" type="range" step="60"></div>
-  <select id="speed"><option value="1">等速（兵の歩み）</option><option value="15">ゆっくり</option><option value="60" selected>標準（1秒=1分）</option><option value="180">速い</option><option value="480">とても速い</option></select>
+  <select id="speed" aria-label="再生速度"><option value="1" selected>等速（1秒＝1秒）</option><option value="2">2倍</option><option value="15">15倍</option><option value="60">60倍</option><option value="180">180倍</option><option value="480">480倍</option></select>
 </nav>
 
 <footer id="credit">地形：国土地理院 標高タイル（DEM10B）を加工 ／ 布陣・兵数・推移：通説に基づく簡易モデル ／ 武将名にカーソルで能力、クリックで解説 ／ 右上の「武将図鑑」で全武将の逸話</footer>

@@ -32,9 +32,9 @@ export function run(opts = {}, trace = false) {
   S.listeners.push((e) => {
     if (e.id === 'shimazu_shoot') {
       const { konishi } = S.byId, enemy = S.byId[e.pursuer];
-      fightingAtShimazu = konishi.status === 'rout' && konishi.side === 'W' && enemy?.side === 'E' &&
-        konishi.contacts.includes(enemy) && konishi.cohorts.some(g => g.n > 0 &&
-          Math.hypot(g.x - shimazu.x, g.z - shimazu.z) < 110) &&
+      fightingAtShimazu = !isBroken(konishi) && konishi.side === 'W' && enemy?.side === 'E' &&
+        konishi.contacts.includes(enemy) && S.flags.campGroups.some(id => S.cohorts[id].n > 0 &&
+          Math.hypot(S.cohorts[id].x - shimazu.x, S.cohorts[id].z - shimazu.z) < 110) &&
         konishi.cohorts.some(g => g.n && enemy.cohorts.some(h => h.n && Math.hypot(h.x-g.x, h.z-g.z) < 35));
     }
     if (e.id === 'sutegamari') guards.explainedBeforeDrop = !S.units.some(u => u.hidden && u.used);
@@ -135,7 +135,7 @@ if (!Object.keys(opt).length) {
       t('sutegamari') < t('sute:sute1') && t('sute:sute1') < t('sute_first')],
     ['最初の組・九組目・盛淳の声は、それぞれ本隊を離れた生存兵の位置に出る', guards.calls.length === 3 && guards.calls.every(Boolean)],
     ['小西の敗兵が島津に迫り、東軍と入り乱れている間に一度だけ義弘が号令する', fightingAtShimazu &&
-      S.log.filter(e => e.id === 'shimazu_shoot').length === 1 && t('konishi_flee') < t('shimazu_shoot') && t('shimazu_shoot') < t('mitsunari_flee')],
+      S.log.filter(e => e.id === 'shimazu_shoot').length === 1 && t('konishi_pressure') < t('shimazu_shoot') && t('shimazu_shoot') < t('konishi_flee') && t('ukita_pressure') < t('ukita_flee')],
     ['三成と左近の場面を終えてから島津の退き口に入り、戦後の家康へ続く', (() => {
       const scenes = ['mitsunari_flee', 'sakon_last', 'shimazu_alone', 'breakout', 'shimazu_escape', 'shimazu_legacy', 'kubi'];
       const order = S.log.filter(e => scenes.includes(e.id)).map(e => e.id);

@@ -4,7 +4,7 @@ import { Skirmish } from './skirmish.js';
 export const Cohorts = (() => {
   const roles = ['teppo', 'yumi', 'yari', 'yari', 'yari', 'yari', 'kiba', 'yari', 'yari', 'nimotsu'];
   const split = (n, k, i) => Math.floor(n / k) + Number(i < n % k);
-  const fit = (g) => g.n && g.phase !== 'fall' && g.phase !== 'rally';
+  const fit = (g) => g.n && !g.fallbackPoint && g.phase !== 'fall' && g.phase !== 'rally';
   function relieve(S, g) {
     const c = g.company;
     if (c.relief && c.relief.n && c.casualty.n && c.casualty.phase !== 'hold') return;
@@ -408,8 +408,9 @@ export const Cohorts = (() => {
       const column = u.order.type === 'path' && !u.contacts.length;
       const lx = slot.lx + (column ? slot.fileOffset : 0),
         lz = slot.lz + (column ? slot.rankOffset : 0) - (withdrawing ? 22 : 0);
-      const tx = assigned ? g.aimX : c.x + cs * lx + sn * lz,
-        tz = assigned ? g.aimZ : c.z - sn * lx + cs * lz;
+      if (g.fallbackPoint && u.status === 'rout') delete g.fallbackPoint;
+      const tx = g.fallbackPoint?.x ?? (assigned ? g.aimX : c.x + cs * lx + sn * lz);
+      const tz = g.fallbackPoint?.z ?? (assigned ? g.aimZ : c.z - sn * lx + cs * lz);
       const ex = tx - g.x,
         ez = tz - g.z,
         dist = Math.sqrt(ex * ex + ez * ez);

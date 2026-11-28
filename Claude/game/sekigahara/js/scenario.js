@@ -123,6 +123,10 @@ export const EVENTS = {
     body: '大谷隊の脇を支えていた平塚為広と戸田勝成も、最後まで踏みとどまる。二人はこの戦場で討ち死にした。' },
   yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], realtimeTalk: true, talkTimeScale: 1, lineTrimMs: 3000,
     body: '崩れゆく陣で、吉継のもとに平塚為広の歌が届く。吉継は友に別れの歌を返し、自害したと伝わる。家臣の湯浅五助は、敵に渡らぬよう主の首を隠した。' },
+  konishi_pressure: { title: '小西隊の一角が退く', tag: '戦況', focus: ['konishi'], shot: 'front',
+    body: '小西隊の前列はまだ東軍と交戦している。その後ろでは、持ち場を離れた兵が島津陣の方へ退き始めた。' },
+  ukita_pressure: { title: '宇喜多の備が持ちこたえられなくなる', tag: '戦況', focus: ['ukita'], shot: 'front',
+    body: '南天満山の麓で宇喜多勢の一部が退き始めた。ほかの備はまだ持ち場にいる。前線と秀家の本隊の間に間隔が開いていく。' },
   konishi_flee: { title: '小西隊、崩れる', tag: '通説', who: ['konishi'], focus: ['konishi'], shot: 'rout', realtimeTalk: true,
     body: '大谷隊が崩れて側面が開き、小西隊も崩れる。行長は伊吹山中へ逃れていく。' },
   ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], shot: 'rout', slow: true, realtimeTalk: true,
@@ -130,7 +134,7 @@ export const EVENTS = {
   mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
     body: '石田隊が崩れた。三成は笹尾山を離れ、伊吹山の方へ落ちていく。' },
   shimazu_shoot: { title: '味方であっても撃つ', tag: '逸話', who: ['shimazu'], shot: 'shimazu-camp', slow: true, realtimeTalk: true,
-    body: '笹尾山の南には、まだ島津の旗が立っていた。西軍が崩れるなか、島津勢は陣を保とうと、逃げ込む味方にまで撃ちかけたという。' },
+    body: '島津勢は陣を守るため、逃げ込む味方にも鉄砲を向けたという。ここでは小西隊の一部が先に退き、笹尾山の南にある島津陣の手前で銃声を聞く場面として再現した。' },
   shimazu_alone: { title: '取り残された島津', tag: '逸話', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa'], slow: true,
     body: '笹尾山から石田の旗が消えた。陣を保ってきた島津勢は、味方が退くと敵中に取り残された。家康のもとへ討ち入ると言い出した義弘を、甥の豊久が引き止めたと伝わる。' },
   pursuit: { title: '追手、迫る', tag: '通説', who: ['ii', 'tadayoshi', 'honda'], focus: ['honda', 'tadayoshi', 'ii', 'shimazu'], slow: true,
@@ -348,13 +352,45 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     if (i < R.length - 1 && Math.hypot(R[i + 1][0] - u.x, R[i + 1][1] - u.z) < Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1])) i++;
     return i;
   };
-  // 小西の先の組が島津陣に迫り、後ろの組にはまだ東軍が食いついている間の逸話。
+  // 逸話の時刻・敗兵の所属は特定できない。南翼が押された際、小西の一部が島津陣へ退く描写とする。
   const pursuingKonishi = u => u.contacts.find(enemy => enemy.side === 'E' && !isBroken(enemy));
+  when('konishi_pressure', S => {
+    const { konishi, shimazu } = S.byId;
+    return O.shimazu === 'history' && shimazu.order.type === 'aloof' && S.fired.has('four_betray') &&
+      !isBroken(konishi) && konishi.morale < 0.397 && pursuingKonishi(konishi);
+  }, S => {
+    const { konishi, shimazu } = S.byId;
+    const distance = g => Math.hypot(g.x - shimazu.x, g.z - shimazu.z);
+    const runaways = konishi.cohorts.filter(g => g.n && g.phase !== 'contact').sort((a,b) => distance(a)-distance(b)).slice(0, 4);
+    S.flags.campGroups = runaways.map(g => g.id);
+    for (const [i, g] of runaways.entries()) {
+      const dx = (g.x - shimazu.x) / distance(g), dz = (g.z - shimazu.z) / distance(g);
+      g.fallbackPoint = { x: shimazu.x + dx * shimazu.r - dz * (i-1.5) * 8,
+        z: shimazu.z + dz * shimazu.r + dx * (i-1.5) * 8 };
+    }
+    S.emit('konishi_pressure', { pursuer: pursuingKonishi(konishi).id });
+  });
   when('shimazu_shoot', S => {
-    const { shimazu, konishi } = S.byId;
-    return O.shimazu === 'history' && shimazu.order.type === 'aloof' && konishi.status === 'rout' &&
-      pursuingKonishi(konishi) && konishi.cohorts.some(g => g.n && Math.hypot(g.x - shimazu.x, g.z - shimazu.z) <= shimazu.r + 65);
-  }, S => S.emit('shimazu_shoot', { pursuer: pursuingKonishi(S.byId.konishi).id }));
+    const camp = S.byId.shimazu;
+    return camp.order.type === 'aloof' && S.flags.campGroups?.some(id => {
+      const g = S.cohorts[id];
+      return g.n && Math.hypot(g.x - camp.x, g.z - camp.z) <= camp.r + 30;
+    });
+  }, S => {
+    const { konishi, shimazu } = S.byId;
+    S.flags.campVolleyAt = S.t;
+    for (const id of S.flags.campGroups) {
+      const g = S.cohorts[id];
+      // 陣中へ突っ切らず、陣の手前を西へ回り込む。
+      g.fallbackPoint = { x: g.x - 100, z: g.z + 35 };
+    }
+    const enemy = pursuingKonishi(konishi);
+    S.emit('shimazu_shoot', { pursuer: enemy?.id });
+  });
+  when('ukita_pressure', S => {
+    const army = S.byId.ukita;
+    return !isBroken(army) && army.parts.some(isBroken) && army.parts.some(p => !isBroken(p) && p.fighting);
+  }, S => S.emit('ukita_pressure'));
   when('breakout_ready', (S) => O.shimazu === 'history' && broken(S, 'ishida', 'ukita', 'konishi') && !isBroken(U(S, 'shimazu')), (S) => {
     S.flags.breakoutAt = S.t + 300;
   });
