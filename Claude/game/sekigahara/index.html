@@ -1122,8 +1122,18 @@ function retarget(S, u) {
 }
 
 
-// 出来事カードの台詞（マンガの吹き出し）。[話す人の id か名前, 台詞]。（ ）で始まる台詞は心の声。
-// id は units.js の部隊か、ZK_PEOPLE の一人ずつの id。顔のない人物は名前で書く。
+// 部隊を率いない話者。キーは img/faces/ の肖像ファイル名にも使う。
+const SUPPORTING_SPEAKERS = {
+  mori_envoy: { name: '毛利の使者', side: 'W' },
+  ishida_envoy: { name: '石田の使者', side: 'W' },
+  yuasa_gosuke: { name: '湯浅五助', side: 'W' },
+  ukita_retainer: { name: '宇喜多の家臣', side: 'W' },
+  shimazu_rearguard_first: { name: '島津の兵', side: 'W' },
+  shimazu_rearguard_next: { name: '島津の兵', side: 'W' },
+  chojuin_moriatsu: { name: '長寿院盛淳', side: 'W' },
+};
+
+// [部隊・武将・台詞専用の話者の id, 台詞]。（ ）で始まる台詞は心の声。
 const LINES = {
   hidetada: [['ieyasu', '（秀忠はまだか……。あの3万8千が来れば、こんな戦は……）']],
   fog: [['ishida', '霧が晴れる……。全軍、構えよ！']],
@@ -1176,13 +1186,13 @@ const LINES = {
     ['mori', '合図だ！　山を下りる支度をせよ！'],
   ],
   bento: [
-    ['毛利の使者', '宰相（秀元）様、なぜ山を下りられぬのですか！'],
+    ['mori_envoy', '宰相（秀元）様、なぜ山を下りられぬのですか！'],
     ['mori', 'い、いま兵に弁当を食わせておる！'],
     ['kikkawa', '（毛利の家を守るには、こうするしかないのだ……）'],
   ],
   mori_descend: [['mori', '吉川が道を開けた！　全軍、山を下りよ！　家康の背後を突け！']],
   shimazu_envoy: [
-    ['石田の使者', '島津殿、ただちに加勢を！'],
+    ['ishida_envoy', '島津殿、ただちに加勢を！'],
     ['toyohisa', '無礼者！　馬上から物を頼むか！　今日は、それぞれが己の戦をするまでよ'],
   ],
   mitsunari_visit: [
@@ -1224,12 +1234,12 @@ const LINES = {
   ],
   yoshitsugu: [
     ['otani', '金吾め……人面獣心なり！　三年のうちに祟りをなさん！'],
-    ['湯浅五助', '殿の御首、決して敵には渡しませぬ……！'],
+    ['yuasa_gosuke', '殿の御首、決して敵には渡しませぬ……！'],
   ],
   konishi_flee: [['konishi', '……ここまでか。伊吹の山へ逃れよ！']],
   ukita_flee: [
     ['ukita', '金吾めを斬る！　離せ、離せぇっ！'],
-    ['宇喜多の家臣', '殿、なりませぬ！　生きてこそでございます！'],
+    ['ukita_retainer', '殿、なりませぬ！　生きてこそでございます！'],
   ],
   mitsunari_flee: [['ishida', 'まだ終わらぬ……！　生きて、必ず再起してみせる！']],
   ishida_isolated: [['ishida', '（小西も宇喜多も崩れたか……。だが、まだ終わらぬ……！）']],
@@ -1248,13 +1258,13 @@ const LINES = {
     ['ii', '義弘の首、この井伊直政が取る！'],
     ['honda', '逃がすな！　追え、追えぇ！'],
   ],
-  sutegamari: [['島津の兵', 'ここは我らが引き受け申す！　殿、お先に！']],
-  sute_again: [['島津の兵', '次は我らが残る！　薩摩で会いましょうぞ！']],
+  sutegamari: [['shimazu_rearguard_first', 'ここは我らが引き受け申す！　殿、お先に！']],
+  sute_again: [['shimazu_rearguard_next', '次は我らが残る！　薩摩で会いましょうぞ！']],
   ii_wound: [['ii', 'ぐあっ……！']],
   honda_fall: [['honda', 'ぬうっ、馬が……！']],
   toyohisa_stand: [['toyohisa', '伯父上は行かれよ！　ここは豊久が引き受けた！']],
   toyohisa_die: [['toyohisa', '薩摩の意地……見せて……やった……ぞ……']],
-  chojuin: [['長寿院盛淳', '我こそは島津兵庫頭（義弘）なり！　首を取って手柄にせよ！']],
+  chojuin: [['chojuin_moriatsu', '我こそは島津兵庫頭（義弘）なり！　首を取って手柄にせよ！']],
   shimazu_escape: [['shimazu', '帰るぞ……薩摩へ']],
   nangu_withdraw: [['mori', '……退け。一戦も交えずに、か……']],
   east_win: [['ieyasu', '勝ったか……']],
@@ -3145,14 +3155,14 @@ function startTalk(info, e) {
   const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   let t = 900;
   const items = lines.map(([who, say], i) => {
-    // 顔のない人物（使者・家臣）は、やり取りの相手の部隊のそばで話す
+    // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
     let unit = named[i];
     for (let k = 1; !unit && k < lines.length; k++) unit = named[i - k] ?? named[i + k];
     unit = unit ?? fallback;
-    const d = CARD_FACES[who];
+    const d = CARD_FACES[who] ?? SUPPORTING_SPEAKERS[who];
     const el = document.createElement('div');
     el.className = `talk${say.startsWith('（') ? ' think' : ''}${d ? ' ' + d.side : ''}`;
-    el.innerHTML = (d ? `<img src="img/faces/${d.portrait ?? d.id + '.jpg'}" alt="">` : `<i>${who.slice(0, 1)}</i>`)
+    el.innerHTML = (d ? `<img src="img/faces/${d.portrait ?? who + '.jpg'}" alt="">` : `<i>${who.slice(0, 1)}</i>`)
       + `<div class="tb"><b>${d ? d.name : who}</b><span>${say}</span></div>`;
     el.hidden = true;
     talkEl.appendChild(el);

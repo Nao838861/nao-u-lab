@@ -9,7 +9,7 @@ import { cardMaps } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
 import { initZukan } from './zukan.js';
 import { ZK_PEOPLE } from './episodes.js';
-import { LINES } from './lines.js';
+import { LINES, SUPPORTING_SPEAKERS } from './lines.js';
 import { applyGroundDetail, nearbyStubble } from './terrain.js';
 import { PARAMS, makeBrain, retarget, EVENTS, DEFAULT_OPTS, OPTIONS, ROUT_EVENTS, routText } from './scenario.js';
 
@@ -941,14 +941,14 @@ function startTalk(info, e) {
   const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   let t = 900;
   const items = lines.map(([who, say], i) => {
-    // 顔のない人物（使者・家臣）は、やり取りの相手の部隊のそばで話す
+    // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
     let unit = named[i];
     for (let k = 1; !unit && k < lines.length; k++) unit = named[i - k] ?? named[i + k];
     unit = unit ?? fallback;
-    const d = CARD_FACES[who];
+    const d = CARD_FACES[who] ?? SUPPORTING_SPEAKERS[who];
     const el = document.createElement('div');
     el.className = `talk${say.startsWith('（') ? ' think' : ''}${d ? ' ' + d.side : ''}`;
-    el.innerHTML = (d ? `<img src="img/faces/${d.portrait ?? d.id + '.jpg'}" alt="">` : `<i>${who.slice(0, 1)}</i>`)
+    el.innerHTML = (d ? `<img src="img/faces/${d.portrait ?? who + '.jpg'}" alt="">` : `<i>${who.slice(0, 1)}</i>`)
       + `<div class="tb"><b>${d ? d.name : who}</b><span>${say}</span></div>`;
     el.hidden = true;
     talkEl.appendChild(el);
