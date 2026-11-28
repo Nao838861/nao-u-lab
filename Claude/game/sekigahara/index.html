@@ -113,7 +113,16 @@ const UNITS = [
   { id: 'konishi', name: '小西行長', side: 'W', n: 4000, lon: 136.457925, lat: 35.365816, pos: 'stele', face: 95, color: '#c9a227', place: '北天満山',
     note: 'キリシタン大名。朝鮮出兵では加藤清正と先陣を争った。戦後、三成・安国寺恵瓊とともに京の六条河原で処刑された。' },
   { id: 'ukita', name: '宇喜多秀家', side: 'W', n: 17000, lon: 136.454857, lat: 35.362810, pos: 'stele', face: 90, color: '#7a2d8c', place: '南天満山',
-    note: '五大老の一人で、西軍最大の野戦部隊。先鋒の明石全登（掃部）が福島正則隊と押しつ押されつの激戦を演じた。' },
+    // 陣跡を本隊の基準とし、東へ開けた地に備を置く。内訳と位置は再現上の仮定（メートル）。
+    armyLabel: '宇喜多隊', formations: [
+      { key: 'front', n: 2800, east: 350, south: 95 },
+      { key: 'wing', n: 2800, east: 315, south: -95 },
+      { key: 'middle', n: 2800, east: 175, south: 120 },
+      { key: 'support', n: 2800, east: 155, south: -120 },
+      { key: 'rear', n: 2800, east: 25, south: 170 },
+      { key: 'hq', n: 3000, east: 0, south: 0, command: true },
+    ],
+    note: '五大老の一人。先鋒の明石全登（掃部）が福島隊と激しく戦ったと伝わる。この再現では秀家の本隊3,000人と五つの備各2,800人が別々に動く。内訳と配置は再現上の仮定。' },
   { id: 'otani', name: '大谷吉継', side: 'W', n: 600, lon: 136.450496, lat: 35.359936, pos: 'stele', face: 110, color: '#3a6fb0', place: '山中村',
     note: '病を押して輿に乗り指揮したと伝わる。三成の盟友。小早川の裏切りを予期して松尾山に備えていたとされる。' },
   { id: 'otani2', name: '大谷吉治・木下頼継', side: 'W', n: 2500, lon: 136.453796, lat: 35.362536, pos: 'parent', face: 95, color: '#4a7fc0', place: '山中村（前面）', parent: 'otani',
@@ -204,7 +213,7 @@ function koku(t) {
 
 // units: units.js の定義, xz: (lon,lat)=>[x,z], params: 部隊ごとの能力, bounds: {hx, hz} 地図の半幅
 function createSim(units, xz, params, bounds) {
-  const S = { t: T_START, units: [], byId: {}, flags: {}, fired: new Set(), log: [], listeners: [], result: null, over: false, xz, bounds, contacts: [] };
+  const S = { t: T_START, units: [], groups: [], byId: {}, flags: {}, fired: new Set(), log: [], listeners: [], result: null, over: false, xz, bounds, contacts: [] };
   for (const d of units) {
     const p = params[d.id] || {};
     const [x, z] = xz(d.lon, d.lat);
@@ -217,9 +226,19 @@ function createSim(units, xz, params, bounds) {
       order: { type: d.idle ? 'idle' : 'hold' }, status: d.hidden ? 'gone' : 'hold', hidden: !!d.hidden, contacts: [],
       moving: 0, fighting: 0, fire: 0, retreat: p.retreat ? xz(...p.retreat) : null, speed: p.speed ?? 0.9, noRout: !!p.noRout, homeR: p.homeR ?? 150,
     };
-    S.units.push(u); S.byId[d.id] = u;
+    S.byId[d.id] = u;
+    if (!d.formations) { S.units.push(u); continue; }
+    S.groups.push(u);
+    u.parts = d.formations.map((f) => {
+      const part = { ...u, id: d.id + '_' + f.key, group: u, command: !!f.command,
+        n: f.n, n0: f.n, r: Math.sqrt(f.n) * 1.4, contacts: [], order: { type: 'hold' },
+        x: x + f.east, hx: x + f.east, z: z + f.south, hz: z + f.south };
+      S.units.push(part); S.byId[part.id] = part;
+      return part;
+    });
   }
   S.emit = (id, data = {}) => {
+    if (S.byId[data.unit]?.group) return false; // 分隊の離脱は軍勢全体の解説カードにしない。
     if (S.fired.has(id)) return false;
     S.fired.add(id);
     const e = { id, t: S.t, ...data };
@@ -233,6 +252,28 @@ function createSim(units, xz, params, bounds) {
 const alive = (u) => u.status !== 'gone';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const isBroken = (u) => u.status === 'rout' || u.status === 'gone';
+
+function nearestPart(group, from) {
+  let best = null;
+  for (const part of group.parts) {
+    if (!isBroken(part) && (!best || dist(part, from) < dist(best, from))) best = part;
+  }
+  return best;
+}
+
+function updateGroup(S, g) {
+  const command = g.parts.find(p => p.command);
+  const present = g.parts.filter(alive);
+  g.flag = command; g.x = command.x; g.z = command.z;
+  g.n = present.reduce((sum, p) => sum + p.n, 0);
+  g.killed = g.parts.reduce((sum, p) => sum + p.killed, 0);
+  g.morale = present.reduce((sum, p) => sum + p.n * p.morale, 0) / (g.n || 1);
+  g.fighting = +present.some(p => p.fighting);
+  if (!present.some(p => !isBroken(p))) {
+    g.status = present.length ? 'rout' : 'gone';
+    S.emit('rout:' + g.id, { unit: g.id });
+  }
+}
 
 function setOrder(S, id, order) {
   const u = S.byId[id];
@@ -254,7 +295,7 @@ function rout(S, u, why) {
   if (!to) to = u.side === 'E' ? S.xz(136.545, 35.370) : S.xz(136.432, 35.378);
   u.order = { type: 'flee', x: to[0], z: to[1] };
   u.speed = 1.5;
-  S.emit('rout:' + u.id, { unit: u.id, why, by: u.contacts.filter((c) => c.side !== u.side).map((c) => c.name) });
+  S.emit('rout:' + u.id, { unit: u.id, why, by: [...new Set(u.contacts.filter((c) => c.side !== u.side).map((c) => c.name))] });
   // 周囲の味方の動揺
   for (const f of S.units) {
     if (f === u || f.side !== u.side || isBroken(f)) continue;
@@ -301,12 +342,23 @@ function stepSim(S, brain) {
     if (dist(a, b) < reach) { a.contacts.push(b); b.contacts.push(a); S.contacts.push([a, b]); }
   }
   // 射撃・白兵（Lanchester 風、正面幅で頭打ちになるよう √n）
+  // 一つの軍勢を細分しただけで交戦正面が何倍にも増えないよう、元の正面幅を上限とする。
+  for (const group of S.groups) {
+    let fielded = 0, frontage = 0;
+    for (const p of group.parts) {
+      if (p.status === 'gone') continue;
+      fielded += p.n;
+      if (p.contacts.length) frontage += Math.sqrt(p.n);
+    }
+    group.frontageScale = Math.min(1, Math.sqrt(fielded) / (frontage || 1));
+  }
   const dmg = new Map();
   for (const a of U) {
     const targets = a.contacts.filter((b) => a.side !== b.side || a.order.type === 'aloof');
     a.fighting = targets.length ? 1 : 0;
     if (!targets.length) continue;
     let F = K_FIRE * a.q * (0.35 + 0.65 * Math.max(0, a.morale)) * Math.sqrt(a.n) * dt;
+    if (a.group) F *= a.group.frontageScale;
     if (a.status === 'rout') F *= 0.15;
     a.fire = F;
     const W = targets.reduce((s, b) => s + Math.sqrt(Math.max(0, b.n)), 0);
@@ -342,6 +394,7 @@ function stepSim(S, brain) {
     const o = u.order;
     if (o.type === 'attack') {
       let T = S.byId[o.target];
+      if (T?.parts) T = nearestPart(T, u);
       if (!T || isBroken(T) || T.side === u.side) {
         T = o.targets
           ? nearestEnemy(S, u, 2200, (e) => o.targets.includes(e.id))
@@ -418,11 +471,13 @@ function stepSim(S, brain) {
     u.face += df * Math.min(1, 0.03 * dt);
     u.moving = u.moved > 0.15 * dt ? 1 : 0;
   }
+  for (const group of S.groups) updateGroup(S, group);
 }
 
 // 初期位置（持ち場判定用）
 function prepare(S) {
   for (const u of S.units) { const x0 = u.x, z0 = u.z; u.def0x = () => x0; u.def0z = () => z0; }
+  for (const group of S.groups) updateGroup(S, group);
   return S;
 }
 
@@ -984,7 +1039,9 @@ function makeBrain(opts = DEFAULT_OPTS) {
   });
   when('gamo_fall', (S) => isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')), (S) => { U(S, 'gamo').noRout = false; rout(S, U(S, 'gamo'), 'collapse'); });
   // 大谷隊の壊滅で西軍の南翼が開く
-  when('flank', (S) => isBroken(U(S, 'otani')), (S) => { for (const id of ['ukita', 'konishi']) U(S, id).morale -= 0.15; });
+  when('flank', (S) => isBroken(U(S, 'otani')), (S) => {
+    for (const u of [...U(S, 'ukita').parts, U(S, 'konishi')]) u.morale -= 0.15;
+  });
   for (const [uid, ev] of Object.entries(ROUT_EVENTS)) when('re_' + uid, (S) => S.fired.has('rout:' + uid) || (S.byId[uid].status === 'gone'), (S) => S.emit(ev));
   const brain = (S) => {
     for (const r of rules) if ((r.repeat || !S.fired.has('rule:' + r.id)) && r.when(S)) { if (!r.repeat) S.fired.add('rule:' + r.id); r.fn(S); }
@@ -2389,13 +2446,15 @@ function buildArmies() {
   let total = 0, drawn = 0;
   const r = state.ratio, sp = Math.sqrt(r), S = state.scale;
   const dummy = new THREE.Object3D();
-  for (const u of UNITS) {
-    const rnd = rand(u.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
-    const [cx, cz] = ll2xz(u.lon, u.lat);
+  for (const unit of SIM.units) {
+    const u = unit.def;
+    const rnd = rand(unit.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+    const cx = unit.def0x(), cz = unit.def0z();
     const b = THREE.MathUtils.degToRad(u.face);
     const fx = Math.sin(b), fz = -Math.cos(b), rx = Math.cos(b), rz = Math.sin(b);
-    const k = Math.ceil(u.n / SONAE_MAX);
-    const per = u.n / k;
+    const strength = unit.group ? unit.n0 : u.n;
+    const k = Math.ceil(strength / SONAE_MAX);
+    const per = strength / k;
     const F = THREE.MathUtils.clamp(Math.sqrt(per) * 2.5, 28, 240);
     const lists = { yari: [], teppo: [], yumi: [], nimotsu: [], kiba: [], nob: [] };
     let honjinAt = null;
@@ -2406,7 +2465,7 @@ function buildArmies() {
       const row = Math.floor(si / 2), inRow = Math.min(2, k - row * 2), col = si % 2;
       const ou = inRow === 1 ? 0 : (col === 0 ? -1 : 1) * (F / 2 + 18);
       let v = -row * (sonaeDepth + 45);
-      const isMain = si === k - 1;
+      const isMain = si === k - 1 && (!unit.group || unit.command);
       for (const bl of BLOCKS) {
         if (bl.honjin && !isMain) continue;
         const frac = bl.honjin ? bl.frac : bl.frac + (isMain ? 0 : BLOCKS[4].frac / 5);
@@ -2483,7 +2542,7 @@ function buildArmies() {
     const nobRk = new Float32Array(lists.nob.map((p) => rankOf(p[1])));
     add('nobPole', lists.nob, nobRk, (c) => c.set(1, 1, 1), 1 + (S - 1) * 0.5, false);
     add('nobFlag', lists.nob, nobRk, vary(flagCol, 0.08), 1 + (S - 1) * 0.5, true);
-    if (!u.hidden) { total += u.n; drawn += n; }
+    if (!u.hidden) { total += strength; drawn += n; }
     soldiers.sort((a, b) => a[2] - b[2]);
     // 本陣（大将と馬印）: 部隊とともに動く。陣幕は陣所に残る
     let anchorL = [0, 0];
@@ -2509,7 +2568,7 @@ function buildArmies() {
     }
     // 遠景用の色面は置かない（部隊の下に色の板が見えると不自然なため）
     if (!u.hidden) { total += 0; }
-    VIS.push({ id: u.id, def: u, mats, soldiers, ptr: 0, armorCol, vis: u.hidden ? 0 : 1, anchorL, fight: 0 });
+    VIS.push({ id: u.id, unitId: unit.id, label: !unit.group || unit.command, def: u, mats, soldiers, ptr: 0, armorCol, vis: u.hidden ? 0 : 1, anchorL, fight: 0 });
   }
   // 陣幕
   const P = [], CC = [];
@@ -2751,7 +2810,8 @@ const HALF = { hx: SX / 2, hz: SY / 2 };
 const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 function initialMarch(u) {
-  const groups = Math.ceil(u.def.n / SONAE_MAX), per = u.def.n / groups;
+  const strength = u.group ? u.n0 : u.def.n;
+  const groups = Math.ceil(strength / SONAE_MAX), per = strength / groups;
   const frontage = THREE.MathUtils.clamp(Math.sqrt(per) * 2.5, 28, 240);
   const depth = Math.ceil(groups / 2) * (estimateDepth(per, frontage, 1) + 45);
   return createMarch(u, groups > 1 ? frontage + 18 : frontage / 2, depth / 2);
@@ -2797,7 +2857,7 @@ function simStep() {
 }
 function spawnCorpses() {
   for (const V of VIS) {
-    const u = SIM.byId[V.id];
+    const u = SIM.byId[V.unitId];
     const lost = Math.min(1, u.killed / u.n0);
     while (V.ptr < V.soldiers.length && V.soldiers[V.ptr][2] < lost) {
       const [lx, lz, rk, ry] = V.soldiers[V.ptr++];
@@ -2947,14 +3007,14 @@ let labels = [];
 function buildLabels() {
   hideOfficer();
   labelLayer.innerHTML = '';
-  labels = VIS.map((V) => {
+  labels = VIS.filter(V => V.label).map((V) => {
     const u = V.def;
     const el = document.createElement('button');
     el.type = 'button';
     el.setAttribute('aria-label', u.name + 'の解説');
     el.className = 'lbl';
     el.style.setProperty('--c', u.color);
-    el.innerHTML = `<i class="sd"></i><b>${u.name}</b><span class="n"></span><em><u></u></em>`;
+    el.innerHTML = `<i class="sd"></i><b>${u.armyLabel || u.name}</b><span class="n"></span><em><u></u></em>`;
     el.onpointerenter = (e) => { if (e.pointerType !== 'touch') previewOfficer(el, u); };
     el.onfocus = () => { if (el.matches(':focus-visible')) previewOfficer(el, u); };
     el.onpointerleave = el.onblur = () => { if (previewLabel === el) hideOfficer(); };
@@ -2980,7 +3040,7 @@ function updateLabels(a) {
     L.bar.style.width = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%';
     const V = L.V;
     const scale = 1 + (V.mats.uni.uSpread.value - 1) * 0.6;
-    const [ax, az] = marchPosition(u.march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
+    const [ax, az] = marchPosition((u.flag || u).march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
     tmp.set(ax, heightAt(ax, az) + 40, az);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
@@ -3084,7 +3144,11 @@ const PRESETS = {
   road: () => presetFrom(136.47537, 35.36290, 4.7, 136.47503, 35.36285),
 };
 function focusUnits(ids, minDist = 600) {
-  const us = ids.map((id) => SIM.byId[id]).filter(Boolean);
+  const us = ids.map((id) => SIM.byId[id]).filter(Boolean).flatMap(u => {
+    if (!u.parts) return [u];
+    const onField = u.parts.filter(p => isBroken(u) ? p.status !== 'gone' : !isBroken(p));
+    return onField.length ? onField : [u];
+  });
   if (!us.length) return;
   let cx = 0, cz = 0; for (const u of us) { cx += u.x; cz += u.z; } cx /= us.length; cz /= us.length;
   let ext = 0; for (const u of us) ext = Math.max(ext, Math.hypot(u.x - cx, u.z - cz) + u.r);
@@ -3157,7 +3221,7 @@ function bindUI() {
 const zukan = initZukan({
   units: UNITS,
   onOpen: () => { if (play.playing) togglePlay(); },
-  onLocate: (id) => { const V = VIS.find((v) => v.id === id); if (V) { select(V); focusUnits([id], 420); } },
+  onLocate: (id) => { const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); focusUnits([id], 420); } },
 });
 function syncPlayButton() {
   $('playBtn').disabled = waitingForNext;
@@ -3206,7 +3270,7 @@ function loop() {
   // 部隊の描画を更新（シム2秒刻みの間を補間）
   const a = THREE.MathUtils.clamp(1 - (SIM.t - play.gameT) / SIM_DT, 0, 1);
   for (const V of VIS) {
-    const u = SIM.byId[V.id], U = V.mats.uni;
+    const u = SIM.byId[V.unitId], U = V.mats.uni;
     const m = u.march;
     U.uExtent.value.set(m.width, m.depth);
     for (let i = 0; i < m.points.length; i++) {

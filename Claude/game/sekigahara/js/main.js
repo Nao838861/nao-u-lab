@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UNITS, SIDE } from './units.js';
-import { createSim, stepSim, prepare, hhmm, koku, sideTotals, T_START, T_END, SIM_DT } from './sim.js';
+import { createSim, stepSim, prepare, hhmm, koku, sideTotals, isBroken, T_START, T_END, SIM_DT } from './sim.js';
 import { createMarch, stepMarch, marchPosition } from './march.js';
 import { cardMaps } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
@@ -437,13 +437,15 @@ function buildArmies() {
   let total = 0, drawn = 0;
   const r = state.ratio, sp = Math.sqrt(r), S = state.scale;
   const dummy = new THREE.Object3D();
-  for (const u of UNITS) {
-    const rnd = rand(u.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
-    const [cx, cz] = ll2xz(u.lon, u.lat);
+  for (const unit of SIM.units) {
+    const u = unit.def;
+    const rnd = rand(unit.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+    const cx = unit.def0x(), cz = unit.def0z();
     const b = THREE.MathUtils.degToRad(u.face);
     const fx = Math.sin(b), fz = -Math.cos(b), rx = Math.cos(b), rz = Math.sin(b);
-    const k = Math.ceil(u.n / SONAE_MAX);
-    const per = u.n / k;
+    const strength = unit.group ? unit.n0 : u.n;
+    const k = Math.ceil(strength / SONAE_MAX);
+    const per = strength / k;
     const F = THREE.MathUtils.clamp(Math.sqrt(per) * 2.5, 28, 240);
     const lists = { yari: [], teppo: [], yumi: [], nimotsu: [], kiba: [], nob: [] };
     let honjinAt = null;
@@ -454,7 +456,7 @@ function buildArmies() {
       const row = Math.floor(si / 2), inRow = Math.min(2, k - row * 2), col = si % 2;
       const ou = inRow === 1 ? 0 : (col === 0 ? -1 : 1) * (F / 2 + 18);
       let v = -row * (sonaeDepth + 45);
-      const isMain = si === k - 1;
+      const isMain = si === k - 1 && (!unit.group || unit.command);
       for (const bl of BLOCKS) {
         if (bl.honjin && !isMain) continue;
         const frac = bl.honjin ? bl.frac : bl.frac + (isMain ? 0 : BLOCKS[4].frac / 5);
@@ -531,7 +533,7 @@ function buildArmies() {
     const nobRk = new Float32Array(lists.nob.map((p) => rankOf(p[1])));
     add('nobPole', lists.nob, nobRk, (c) => c.set(1, 1, 1), 1 + (S - 1) * 0.5, false);
     add('nobFlag', lists.nob, nobRk, vary(flagCol, 0.08), 1 + (S - 1) * 0.5, true);
-    if (!u.hidden) { total += u.n; drawn += n; }
+    if (!u.hidden) { total += strength; drawn += n; }
     soldiers.sort((a, b) => a[2] - b[2]);
     // 本陣（大将と馬印）: 部隊とともに動く。陣幕は陣所に残る
     let anchorL = [0, 0];
@@ -557,7 +559,7 @@ function buildArmies() {
     }
     // 遠景用の色面は置かない（部隊の下に色の板が見えると不自然なため）
     if (!u.hidden) { total += 0; }
-    VIS.push({ id: u.id, def: u, mats, soldiers, ptr: 0, armorCol, vis: u.hidden ? 0 : 1, anchorL, fight: 0 });
+    VIS.push({ id: u.id, unitId: unit.id, label: !unit.group || unit.command, def: u, mats, soldiers, ptr: 0, armorCol, vis: u.hidden ? 0 : 1, anchorL, fight: 0 });
   }
   // 陣幕
   const P = [], CC = [];
@@ -799,7 +801,8 @@ const HALF = { hx: SX / 2, hz: SY / 2 };
 const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 function initialMarch(u) {
-  const groups = Math.ceil(u.def.n / SONAE_MAX), per = u.def.n / groups;
+  const strength = u.group ? u.n0 : u.def.n;
+  const groups = Math.ceil(strength / SONAE_MAX), per = strength / groups;
   const frontage = THREE.MathUtils.clamp(Math.sqrt(per) * 2.5, 28, 240);
   const depth = Math.ceil(groups / 2) * (estimateDepth(per, frontage, 1) + 45);
   return createMarch(u, groups > 1 ? frontage + 18 : frontage / 2, depth / 2);
@@ -845,7 +848,7 @@ function simStep() {
 }
 function spawnCorpses() {
   for (const V of VIS) {
-    const u = SIM.byId[V.id];
+    const u = SIM.byId[V.unitId];
     const lost = Math.min(1, u.killed / u.n0);
     while (V.ptr < V.soldiers.length && V.soldiers[V.ptr][2] < lost) {
       const [lx, lz, rk, ry] = V.soldiers[V.ptr++];
@@ -995,14 +998,14 @@ let labels = [];
 function buildLabels() {
   hideOfficer();
   labelLayer.innerHTML = '';
-  labels = VIS.map((V) => {
+  labels = VIS.filter(V => V.label).map((V) => {
     const u = V.def;
     const el = document.createElement('button');
     el.type = 'button';
     el.setAttribute('aria-label', u.name + 'の解説');
     el.className = 'lbl';
     el.style.setProperty('--c', u.color);
-    el.innerHTML = `<i class="sd"></i><b>${u.name}</b><span class="n"></span><em><u></u></em>`;
+    el.innerHTML = `<i class="sd"></i><b>${u.armyLabel || u.name}</b><span class="n"></span><em><u></u></em>`;
     el.onpointerenter = (e) => { if (e.pointerType !== 'touch') previewOfficer(el, u); };
     el.onfocus = () => { if (el.matches(':focus-visible')) previewOfficer(el, u); };
     el.onpointerleave = el.onblur = () => { if (previewLabel === el) hideOfficer(); };
@@ -1028,7 +1031,7 @@ function updateLabels(a) {
     L.bar.style.width = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%';
     const V = L.V;
     const scale = 1 + (V.mats.uni.uSpread.value - 1) * 0.6;
-    const [ax, az] = marchPosition(u.march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
+    const [ax, az] = marchPosition((u.flag || u).march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
     tmp.set(ax, heightAt(ax, az) + 40, az);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
@@ -1132,7 +1135,11 @@ const PRESETS = {
   road: () => presetFrom(136.47537, 35.36290, 4.7, 136.47503, 35.36285),
 };
 function focusUnits(ids, minDist = 600) {
-  const us = ids.map((id) => SIM.byId[id]).filter(Boolean);
+  const us = ids.map((id) => SIM.byId[id]).filter(Boolean).flatMap(u => {
+    if (!u.parts) return [u];
+    const onField = u.parts.filter(p => isBroken(u) ? p.status !== 'gone' : !isBroken(p));
+    return onField.length ? onField : [u];
+  });
   if (!us.length) return;
   let cx = 0, cz = 0; for (const u of us) { cx += u.x; cz += u.z; } cx /= us.length; cz /= us.length;
   let ext = 0; for (const u of us) ext = Math.max(ext, Math.hypot(u.x - cx, u.z - cz) + u.r);
@@ -1205,7 +1212,7 @@ function bindUI() {
 const zukan = initZukan({
   units: UNITS,
   onOpen: () => { if (play.playing) togglePlay(); },
-  onLocate: (id) => { const V = VIS.find((v) => v.id === id); if (V) { select(V); focusUnits([id], 420); } },
+  onLocate: (id) => { const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); focusUnits([id], 420); } },
 });
 function syncPlayButton() {
   $('playBtn').disabled = waitingForNext;
@@ -1254,7 +1261,7 @@ function loop() {
   // 部隊の描画を更新（シム2秒刻みの間を補間）
   const a = THREE.MathUtils.clamp(1 - (SIM.t - play.gameT) / SIM_DT, 0, 1);
   for (const V of VIS) {
-    const u = SIM.byId[V.id], U = V.mats.uni;
+    const u = SIM.byId[V.unitId], U = V.mats.uni;
     const m = u.march;
     U.uExtent.value.set(m.width, m.depth);
     for (let i = 0; i < m.points.length; i++) {

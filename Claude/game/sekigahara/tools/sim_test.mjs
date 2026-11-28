@@ -21,6 +21,8 @@ export function run(opts = {}, trace = false) {
   const ev = [];
   const { ishida, shimazu, kobayakawa, otani, sakon, gamo } = S.byId;
   const foot = { maxHeight: 0, sakonFoughtKuroda: false, gamoFought: false, sakonFellBack: false };
+  const ukita = S.byId.ukita;
+  const formation = { attackingFront: false, partialRout: false, totalsMatch: true };
   let maxCampOffset = 0, atBreakout = null;
   S.listeners.push((e) => {
     if (e.id === 'breakout') atBreakout = {
@@ -34,6 +36,10 @@ export function run(opts = {}, trace = false) {
   let lastTrace = 0;
   while (!S.over && S.t < 17 * 3600 + 60) {
     stepSim(S, brain);
+    const present = ukita.parts.filter(p => p.status !== 'gone');
+    if (ukita.parts.some(p => p.fighting) && ukita.flag.killed === 0 && !ukita.flag.fighting) formation.attackingFront = true;
+    if (ukita.parts.some(isBroken) && ukita.parts.some(p => !isBroken(p)) && !isBroken(ukita)) formation.partialRout = true;
+    if (Math.abs(ukita.n - present.reduce((sum, p) => sum + p.n, 0)) > 0.001) formation.totalsMatch = false;
     for (const u of [sakon, gamo]) {
       if (u.status !== 'gone') foot.maxHeight = Math.max(foot.maxHeight, groundAtUnit(u));
     }
@@ -47,20 +53,23 @@ export function run(opts = {}, trace = false) {
         .map((u) => `${u.name.slice(0, 4)}${u.side}:${Math.round(u.n)}/${u.morale.toFixed(2)}${u.status === 'rout' ? 'R' : u.status === 'gone' ? 'G' : ''}`).join(' '));
     }
   }
-  return { S, ev, maxCampOffset, atBreakout, foot };
+  return { S, ev, maxCampOffset, atBreakout, foot, formation };
 }
 
 const args = process.argv.slice(2);
 const opt = {};
 const i = args.indexOf('--if');
 if (i >= 0) for (const kv of args[i + 1].split(',')) { const [k, v] = kv.split('='); opt[k] = v; }
-const { S, ev, maxCampOffset, atBreakout, foot } = run(opt, args.includes('--trace'));
+const { S, ev, maxCampOffset, atBreakout, foot, formation } = run(opt, args.includes('--trace'));
 console.log(ev.filter((e) => !e.includes('gone:')).join('\n'));
 const T = sideTotals(S);
 console.log(`結果: ${S.result?.winner} @${S.result ? hhmm(S.result.t) : '-'}  西軍損害 ${Math.round(T.W.killed)} / 東軍損害 ${Math.round(T.E.killed)}`);
 if (!Object.keys(opt).length) {
   const t = (id) => { const e = S.log.find((x) => x.id === id); return e ? e.t / 3600 : null; };
   const checks = [
+    ['宇喜多勢の六隊は各2,000〜3,000人で計17,000人、西軍総兵数にも一度だけ算入', S.byId.ukita.parts.length === 6 && S.byId.ukita.parts.every(p => p.n0 >= 2000 && p.n0 <= 3000) && S.byId.ukita.parts.reduce((n, p) => n + p.n0, 0) === 17000 && T.W.n0 === UNITS.filter(u => u.side === 'W' && !u.hidden).reduce((n, u) => n + u.n, 0)],
+    ['宇喜多勢の前方の備が本隊より先に交戦し、一部が潰走しても他隊は戦闘を続ける', formation.attackingFront && formation.partialRout],
+    ['宇喜多隊の表示用兵数は戦場に残る備の合計で、総崩れの解説は一度だけ', formation.totalsMatch && S.log.filter(e => e.id === 'ukita_flee').length === 1 && !S.log.some(e => e.unit?.startsWith('ukita_'))],
     [`蒲生・島の両隊は戦闘から離脱まで笹尾山の麓に収まる（最高 ${foot.maxHeight.toFixed(0)} m）`, foot.gamoFought && foot.maxHeight < 175],
     ['左近は蒲生の前で黒田隊と交戦し、負傷後は柵の内で隊を立て直す', S.byId.sakon.def0x() > S.byId.gamo.def0x() && foot.sakonFoughtKuroda && foot.sakonFellBack],
     ['蒲生の残兵は麓を退いてから石田本隊に合流する', S.fired.has('gamo_merge') && S.fired.has('rule:gamo_joined') && S.byId.gamo.order.done && S.byId.gamo.n === 0],

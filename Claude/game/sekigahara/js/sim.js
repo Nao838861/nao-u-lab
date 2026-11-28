@@ -19,7 +19,7 @@ export function koku(t) {
 
 // units: units.js の定義, xz: (lon,lat)=>[x,z], params: 部隊ごとの能力, bounds: {hx, hz} 地図の半幅
 export function createSim(units, xz, params, bounds) {
-  const S = { t: T_START, units: [], byId: {}, flags: {}, fired: new Set(), log: [], listeners: [], result: null, over: false, xz, bounds, contacts: [] };
+  const S = { t: T_START, units: [], groups: [], byId: {}, flags: {}, fired: new Set(), log: [], listeners: [], result: null, over: false, xz, bounds, contacts: [] };
   for (const d of units) {
     const p = params[d.id] || {};
     const [x, z] = xz(d.lon, d.lat);
@@ -32,9 +32,19 @@ export function createSim(units, xz, params, bounds) {
       order: { type: d.idle ? 'idle' : 'hold' }, status: d.hidden ? 'gone' : 'hold', hidden: !!d.hidden, contacts: [],
       moving: 0, fighting: 0, fire: 0, retreat: p.retreat ? xz(...p.retreat) : null, speed: p.speed ?? 0.9, noRout: !!p.noRout, homeR: p.homeR ?? 150,
     };
-    S.units.push(u); S.byId[d.id] = u;
+    S.byId[d.id] = u;
+    if (!d.formations) { S.units.push(u); continue; }
+    S.groups.push(u);
+    u.parts = d.formations.map((f) => {
+      const part = { ...u, id: d.id + '_' + f.key, group: u, command: !!f.command,
+        n: f.n, n0: f.n, r: Math.sqrt(f.n) * 1.4, contacts: [], order: { type: 'hold' },
+        x: x + f.east, hx: x + f.east, z: z + f.south, hz: z + f.south };
+      S.units.push(part); S.byId[part.id] = part;
+      return part;
+    });
   }
   S.emit = (id, data = {}) => {
+    if (S.byId[data.unit]?.group) return false; // 分隊の離脱は軍勢全体の解説カードにしない。
     if (S.fired.has(id)) return false;
     S.fired.add(id);
     const e = { id, t: S.t, ...data };
@@ -48,6 +58,28 @@ export function createSim(units, xz, params, bounds) {
 const alive = (u) => u.status !== 'gone';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const isBroken = (u) => u.status === 'rout' || u.status === 'gone';
+
+function nearestPart(group, from) {
+  let best = null;
+  for (const part of group.parts) {
+    if (!isBroken(part) && (!best || dist(part, from) < dist(best, from))) best = part;
+  }
+  return best;
+}
+
+function updateGroup(S, g) {
+  const command = g.parts.find(p => p.command);
+  const present = g.parts.filter(alive);
+  g.flag = command; g.x = command.x; g.z = command.z;
+  g.n = present.reduce((sum, p) => sum + p.n, 0);
+  g.killed = g.parts.reduce((sum, p) => sum + p.killed, 0);
+  g.morale = present.reduce((sum, p) => sum + p.n * p.morale, 0) / (g.n || 1);
+  g.fighting = +present.some(p => p.fighting);
+  if (!present.some(p => !isBroken(p))) {
+    g.status = present.length ? 'rout' : 'gone';
+    S.emit('rout:' + g.id, { unit: g.id });
+  }
+}
 
 export function setOrder(S, id, order) {
   const u = S.byId[id];
@@ -69,7 +101,7 @@ export function rout(S, u, why) {
   if (!to) to = u.side === 'E' ? S.xz(136.545, 35.370) : S.xz(136.432, 35.378);
   u.order = { type: 'flee', x: to[0], z: to[1] };
   u.speed = 1.5;
-  S.emit('rout:' + u.id, { unit: u.id, why, by: u.contacts.filter((c) => c.side !== u.side).map((c) => c.name) });
+  S.emit('rout:' + u.id, { unit: u.id, why, by: [...new Set(u.contacts.filter((c) => c.side !== u.side).map((c) => c.name))] });
   // 周囲の味方の動揺
   for (const f of S.units) {
     if (f === u || f.side !== u.side || isBroken(f)) continue;
@@ -116,12 +148,23 @@ export function stepSim(S, brain) {
     if (dist(a, b) < reach) { a.contacts.push(b); b.contacts.push(a); S.contacts.push([a, b]); }
   }
   // 射撃・白兵（Lanchester 風、正面幅で頭打ちになるよう √n）
+  // 一つの軍勢を細分しただけで交戦正面が何倍にも増えないよう、元の正面幅を上限とする。
+  for (const group of S.groups) {
+    let fielded = 0, frontage = 0;
+    for (const p of group.parts) {
+      if (p.status === 'gone') continue;
+      fielded += p.n;
+      if (p.contacts.length) frontage += Math.sqrt(p.n);
+    }
+    group.frontageScale = Math.min(1, Math.sqrt(fielded) / (frontage || 1));
+  }
   const dmg = new Map();
   for (const a of U) {
     const targets = a.contacts.filter((b) => a.side !== b.side || a.order.type === 'aloof');
     a.fighting = targets.length ? 1 : 0;
     if (!targets.length) continue;
     let F = K_FIRE * a.q * (0.35 + 0.65 * Math.max(0, a.morale)) * Math.sqrt(a.n) * dt;
+    if (a.group) F *= a.group.frontageScale;
     if (a.status === 'rout') F *= 0.15;
     a.fire = F;
     const W = targets.reduce((s, b) => s + Math.sqrt(Math.max(0, b.n)), 0);
@@ -157,6 +200,7 @@ export function stepSim(S, brain) {
     const o = u.order;
     if (o.type === 'attack') {
       let T = S.byId[o.target];
+      if (T?.parts) T = nearestPart(T, u);
       if (!T || isBroken(T) || T.side === u.side) {
         T = o.targets
           ? nearestEnemy(S, u, 2200, (e) => o.targets.includes(e.id))
@@ -233,11 +277,13 @@ export function stepSim(S, brain) {
     u.face += df * Math.min(1, 0.03 * dt);
     u.moving = u.moved > 0.15 * dt ? 1 : 0;
   }
+  for (const group of S.groups) updateGroup(S, group);
 }
 
 // 初期位置（持ち場判定用）
 export function prepare(S) {
   for (const u of S.units) { const x0 = u.x, z0 = u.z; u.def0x = () => x0; u.def0z = () => z0; }
+  for (const group of S.groups) updateGroup(S, group);
   return S;
 }
 
