@@ -4099,6 +4099,9 @@ let inCardExtension = false;
 let waitingForNext = false;
 const pendingCards = [];
 function evInfo(e) {
+  if (e.id === 'konishi_flee' && SIM.fired.has('yoshitsugu')) {
+    return { ...EVENTS.konishi_flee, shot: 'otani-konishi' };
+  }
   if (EVENTS[e.id]) return EVENTS[e.id];
   if (e.id.startsWith('gone:')) {
     // 潰走を経ずに消えた（全滅した）部隊
@@ -4242,6 +4245,10 @@ function updateTalk() {
     if (now < it.t0) { it.el.hidden = true; continue; }
     if (!it.shown) {
       it.shown = true;
+      if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
+          play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
+        frameBattleLine(place, SIM.byId.konishi);
+      }
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
         if (!cameraScene.shot) focusUnits(talkShot(it, its), 520, 0.6, 1.4);
@@ -4601,11 +4608,10 @@ function lookOverUnit(unit, toward, setback, eyeHeight, lookAhead) {
   const tx = unit.x + dir.x * lookAhead, tz = unit.z + dir.y * lookAhead;
   flyCam(new THREE.Vector3(x, heightAt(x, z) + eyeHeight, z), new THREE.Vector3(tx, heightAt(tx, tz) + 45, tz));
 }
-// 黒田勢越しに笹尾山を見る。三成と黒田の間に、左近・蒲生の守る前線が入る。
-function frameSasaoFence() {
-  const hill = SIM.byId.ishida, front = SIM.byId.kuroda;
-  const center = new THREE.Vector3(hill.x + (front.x - hill.x) * .62, 0, hill.z + (front.z - hill.z) * .62);
-  center.y = (heightAt(hill.x, hill.z) + heightAt(front.x, front.z)) / 2 + 25;
+// 二地点を結ぶ戦線を、カードや左右のパネルに隠れない範囲に収める。
+function frameBattleLine(from, to, weight = 0.5) {
+  const center = new THREE.Vector3(from.x + (to.x - from.x) * weight, 0, from.z + (to.z - from.z) * weight);
+  center.y = (heightAt(from.x, from.z) + heightAt(to.x, to.z)) / 2 + 25;
   const eye = new THREE.Vector3(.95, .53, .32).normalize();
   const right = new THREE.Vector3(eye.z, 0, -eye.x).normalize();
   const up = new THREE.Vector3().crossVectors(eye, right);
@@ -4614,12 +4620,12 @@ function frameSasaoFence() {
   const left = $('log').getBoundingClientRect().right;
   const rightEdge = $('panel').getBoundingClientRect().left || innerWidth;
   const top = innerWidth > 900 ? card.bottom : 0;
-  const bottom = innerWidth > 900 ? $('timeline').getBoundingClientRect().top : card.top;
+  const bottom = innerWidth > 900 || cardEl.hidden ? $('timeline').getBoundingClientRect().top : card.top;
   const width = Math.max(180, rightEdge - left), height = Math.max(180, bottom - top);
-  const span = Math.hypot(front.x - hill.x, front.z - hill.z);
+  const span = Math.max(450, Math.hypot(to.x - from.x, to.z - from.z));
   const d = Math.max(span * 1.39 * innerHeight / height, span * 1.32 * innerHeight / width);
   const halfHeight = d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  // 顔と台詞が上に入る余白を取り、黒田の後列は画面の手前まで引き寄せる。
+  // 顔と台詞が上に入る余白を取る。
   center.addScaledVector(up, (2 * (top + height * .55) / innerHeight - 1) * halfHeight);
   center.addScaledVector(right, (1 - (left + rightEdge) / innerWidth) * halfHeight * camera.aspect);
   flyCam(center.clone().addScaledVector(eye, d), center, 1.4);
@@ -4629,7 +4635,9 @@ function focusEvent(info, e) {
   if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
   } else if (info.shot === 'fence') {
-    frameSasaoFence();
+    frameBattleLine(SIM.byId.ishida, SIM.byId.kuroda, .62);
+  } else if (info.shot === 'otani-konishi') {
+    frameBattleLine(SIM.log.find(event => event.id === 'yoshitsugu').place, SIM.byId.konishi);
   } else if (info.shot === 'order') {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
