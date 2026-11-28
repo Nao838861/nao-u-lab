@@ -3528,7 +3528,7 @@ const SHARED = {
 };
 const UNIT_PARS = `
 uniform vec4 uMarch[6]; uniform vec2 uExtent; uniform vec3 uLook;
-uniform float uVis;
+uniform float uVis; uniform vec3 uRout; varying float vExit;
 uniform float uTime; uniform float uAnim; uniform sampler2D uDem; uniform vec4 uDemInfo;
 attribute float aRank; attribute float aCohort; uniform sampler2D cohortMap; uniform float cohortAlpha;
 float demH(vec2 p) {
@@ -3551,8 +3551,10 @@ vec4 marchAt(vec2 slot) {
 // 兵一人の足元（ワールド xz）と体の向き。yaw は rotY の角度（前 = (sin, cos)）。act は動きの大きさ（上下動用）
 void unitPose(out vec2 foot, out float yaw, out float act) {
   vec2 slot = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
+  vExit = 1.0;
   if (aCohort < 0.0) {
-    vec4 track=marchAt(slot); foot=track.xy; yaw=uLook.y; act=0.0; return;
+    vec4 track=marchAt(slot); foot=track.xy + uRout.xy*uRout.z; yaw=uLook.y; act=0.0;
+    vExit=1.0-smoothstep(5.5,7.0,uRout.z); return;
   }
   int id=int(aCohort), col=(id%64)*3, row=id/64;
   vec4 path=texelFetch(cohortMap,ivec2(col,row),0);
@@ -3560,10 +3562,21 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   vec4 state=texelFetch(cohortMap,ivec2(col+2,row),0);
   float seed=hash1(aRank*73.13+slot.x), alpha=cohortAlpha;
   vec2 local=slot+vec2(seed-0.5,hash1(seed*57.7)-0.5)*(1.0-state.y)*1.8;
-  foot=mix(path.xy,path.zw,alpha)+rotY(local,pose.x+wrapA(state.z-pose.x)*alpha);
-  yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
-  act=clamp(length(path.zw-path.xy)*0.55+state.x*0.45,0.0,1.0);
-  if (state.x>0.0) foot+=vec2(sin(yaw),cos(yaw))*sin(uAnim*2.2+seed*40.0)*0.65;
+  if (state.w > 0.0) {
+    // 潰走を始めた足元から、再生倍率に依存しない走幅で逃がす。旗も持ち主と同じ軌跡を取る。
+    float age=max(0.0,uAnim-(state.w-1.0));
+    float heading=pose.z+(seed-0.5)*0.38;
+    foot=path.xy+rotY(local,pose.x)+vec2(sin(heading),cos(heading))*age*mix(4.2,5.4,seed);
+    yaw=pose.y+wrapA(heading-pose.y)*smoothstep(0.0,0.4,age);
+    act=1.4;
+    float leave=3.0+3.5*hash1(aCohort*3.7+aRank*79.0);
+    vExit=1.0-smoothstep(leave,leave+1.4,age);
+  } else {
+    foot=mix(path.xy,path.zw,alpha)+rotY(local,pose.x+wrapA(state.z-pose.x)*alpha);
+    yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
+    act=clamp(length(path.zw-path.xy)*0.55+state.x*0.45,0.0,1.0);
+    if (state.x>0.0) foot+=vec2(sin(yaw),cos(yaw))*sin(uAnim*2.2+seed*40.0)*0.65;
+  }
   if (aRank>pose.w) act=-1.0;
 
 }
@@ -3583,9 +3596,9 @@ const UNIT_PROJECT = `
 vec3 lp = mat3(instanceMatrix) * transformed;
 vec2 footW = uFoot;
 vec2 pw = footW + rotY(lp.xz, uBodyYaw);
-float bob = uAct * abs(sin(uAnim * 6.6 + aRank * 60.0)) * 0.055;
+float bob = uAct * abs(sin(uAnim * (uAct > 1.0 ? 10.5 : 6.6) + aRank * 60.0)) * 0.055;
 vec3 wpos = vec3(pw.x, lp.y + demH(footW) + bob, pw.y);
-if (uAct < 0.0 || (aCohort < 0.0 && uVis < 0.02)) wpos = vec3(0.0, -500.0, 0.0);
+if (uAct < 0.0 || vExit <= 0.0 || (aCohort < 0.0 && uRout.z <= 0.0 && uVis < 0.02)) wpos = vec3(0.0, -500.0, 0.0);
 vec4 mvPosition = viewMatrix * vec4(wpos, 1.0);
 gl_Position = projectionMatrix * mvPosition;
 `;
@@ -3593,18 +3606,25 @@ function unitMaterials() {
   const uni = {
     uMarch: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
     uExtent: { value: new THREE.Vector2() }, uLook: { value: new THREE.Vector3() },
-    uVis: { value: 1 },
+    uVis: { value: 1 }, uRout: { value: new THREE.Vector3() },
   };
-  const hook = (s) => { Object.assign(s.uniforms, SHARED, uni); };
+  const hook = (s) => {
+    Object.assign(s.uniforms, SHARED, uni);
+    // 不透明な大軍の描画順を保ったまま、去っていく兵と旗だけを段階的に薄くする。
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vExit;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (vExit < 1.0 && vExit <= fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))))) discard;`);
+  };
   const body = new THREE.MeshLambertMaterial({ vertexColors: true });
   body.onBeforeCompile = (s) => {
     hook(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float armor; attribute float stride;' + UNIT_PARS)
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
-        float stepPhase = sin(uAnim * 6.6 + aRank * 60.0);
+        float gaitPhase = uAnim * (uAct > 1.0 ? 10.5 : 6.6) + aRank * 60.0;
+        float stepPhase = sin(gaitPhase);
         transformed.z += stride * stepPhase * 0.33 * uAct;
-        transformed.y += max(0.0, stride * cos(uAnim * 6.6 + aRank * 60.0)) * 0.11 * uAct;`)
+        transformed.y += max(0.0, stride * cos(gaitPhase)) * 0.11 * uAct;`)
       .replace('#include <color_vertex>', `vColor = vec3(1.0);
         #ifdef USE_COLOR
           vColor *= color;
@@ -4024,9 +4044,14 @@ function newSim() {
   SIM.fallen=[];
   const armor=new Map(SIM.units.map(u=>[u,C(u.def.armor || '#3a302a')]));
   SIM.onCohortLoss=(g,n)=>{
+    const rout = g.company.unit.routView;
+    const age = rout ? SHARED.uAnim.value - rout.start : 0;
+    if (rout && age >= 7.9) return;
+    const x = rout ? g.routOrigin.x + rout.vx * age : g.x;
+    const z = rout ? g.routOrigin.z + rout.vz * age : g.z;
     for(let i=0;i<n;i++){
       const seed=(g.id*79+g.lost-i)*1.618;
-      const f={x:g.x+Math.sin(seed*13)*4,z:g.z+Math.cos(seed*9)*3,yaw:seed,color:armor.get(g.company.unit)};
+      const f={x:x+Math.sin(seed*13)*4,z:z+Math.cos(seed*9)*3,yaw:seed,color:armor.get(g.company.unit)};
       drawFallen(f,SIM.fallen.length);SIM.fallen.push(f);
     }
   };
@@ -4036,6 +4061,8 @@ function newSim() {
   play.gameT = SIM.t;
 }
 function simStep() {
+  // シークで飛ばした時間も現在の倍率で換算し、既に去った兵を再表示しない。
+  if (play.seeking) SHARED.uAnim.value += SIM_DT / Math.max(1, play.speed);
   stepSim(SIM, BRAIN);
   for (const u of SIM.units) {
     if (u.hidden && !u.used) continue;
@@ -4043,11 +4070,20 @@ function simStep() {
       u.march = initialMarch(u);
       u.march.deployed = true;
     }
-    stepMarch(u.march, u, SIM_DT);
+    if (!u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
+      const heading = Math.atan2(u.order.x - u.x, u.order.z - u.z);
+      u.routView = { start: SHARED.uAnim.value, heading, vx: 4.8 * Math.sin(heading), vz: 4.8 * Math.cos(heading) };
+      for (const g of u.cohorts) {
+        g.routOrigin = { x: g.px, z: g.pz, yaw: g.prevYaw ?? g.yaw, rankYaw: g.prevRankYaw };
+      }
+      // 馬印と名札も兵が走り始めた地点から運ぶ。
+      for (const p of u.march.points) { p.px = p.x; p.pz = p.z; }
+    }
+    if (!u.routView) stepMarch(u.march, u, SIM_DT);
   }
   // 硝煙
   for (const u of SIM.units) {
-    if (u.status === 'gone' || !u.shooters.length) continue;
+    if (u.status === 'gone' || u.routView || !u.shooters.length) continue;
     const count = Math.min(3, u.shooters.length);
     for (let i = 0; i < count; i++) {
       if (Math.random() > 0.6) continue;
@@ -4085,8 +4121,14 @@ function updateCohortMap(a) {
     const i=g.id*12, u=g.company.unit;
     data[i]=g.px;data[i+1]=g.pz;data[i+2]=g.x;data[i+3]=g.z;
     data[i+4]=g.prevRankYaw;data[i+5]=g.prevYaw??g.yaw;data[i+6]=g.yaw;
-    data[i+7]=u.status==='gone'?0:g.n/g.cap;
+    data[i+7]=u.status==='gone' && !u.routView?0:g.n/g.cap;
     data[i+8]=Number(g.phase==='contact');data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
+    data[i+11]=0;
+    if (g.routOrigin && u.routView) {
+      data[i]=g.routOrigin.x; data[i+1]=g.routOrigin.z;
+      data[i+4]=g.routOrigin.rankYaw; data[i+5]=g.routOrigin.yaw; data[i+6]=u.routView.heading;
+      data[i+11]=1+u.routView.start;
+    }
   }
   tex.needsUpdate=true;uploadedSim=SIM;uploadedTick=SIM.t;
 }
@@ -4472,14 +4514,17 @@ function updateLabels(a) {
     if (V.label) updateUnitLabel(L, army, st === 'gone' || st === 'rout' ? st : '');
     if (u.hidden && !u.used) { L.el.style.display = 'none'; continue; }
     const men = u.hidden && Cohorts.center(u, a);
-    const [ax, az] = men ? [men.x, men.z] : marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
+    let [ax, az] = men ? [men.x, men.z] : marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
+    const rout = V.mats.uni.uRout.value;
+    ax += rout.x * rout.z; az += rout.y * rout.z;
     L.anchor ??= new THREE.Vector3();
     L.anchor.set(ax, heightAt(ax, az) + (u.hidden ? 8 : V.label ? 40 : 12), az);
     tmp.copy(L.anchor);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
     const minor = army.n0 < 3000 && d > 3500;
-    const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) || (st === 'gone' && V.vis < 0.05);
+    const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) ||
+      (u.routView ? rout.z >= 7 : st === 'gone' && V.vis < 0.05);
     if (hide || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) {
       L.el.style.display = 'none';
       if (previewLabel === L.el) hideOfficer();
@@ -4891,6 +4936,9 @@ function loop() {
     for (let i = 0; i < 3; i++) U.uLook.value.setComponent(i, m.prevLook[i] + (m.look[i] - m.prevLook[i]) * a);
     V.vis += ((u.status === 'gone' ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
     U.uVis.value = V.vis;
+    const rout = u.routView;
+    if (rout) U.uRout.value.set(rout.vx, rout.vz, Math.min(8, SHARED.uAnim.value - rout.start));
+    else U.uRout.value.set(0, 0, 0);
   }
   if (smoke.dirty) { smoke.g.attributes.position.needsUpdate = true; smoke.g.attributes.aBirth.needsUpdate = true; smoke.g.attributes.aBig.needsUpdate = true; smoke.dirty = false; }
   smoke.m.uniforms.uNow.value = play.gameT;
