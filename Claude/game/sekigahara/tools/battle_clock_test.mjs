@@ -34,14 +34,14 @@ try {
     }
     const firstSlow = samples.findIndex(s => s[2].includes('45秒'));
     const normal = samples.findIndex((s,i) => i > firstSlow && s[2].includes('1秒＝1分'));
-    const nextSlow = samples.findIndex((s,i) => i > normal && s[2].includes('45秒'));
-    return [samples.slice(firstSlow, normal), samples.slice(normal, nextSlow < 0 ? samples.length : nextSlow)].map(rows => {
+    const nextChange = samples.findIndex((s,i) => i > normal && !s[2].includes('1秒＝1分'));
+    return [samples.slice(firstSlow, normal), samples.slice(normal, nextChange < 0 ? samples.length : nextChange)].map(rows => {
       const first = rows[0], last = rows.at(-1);
       return first && { duration: (last[0]-first[0])/1000, rate: (last[1]-first[1])*1000/(last[0]-first[0]) };
     });
   });
   assert.ok(rates[0]?.duration > 2.5 && rates[0].duration <= 3.2 && Math.abs(rates[0].rate-45) < 3, JSON.stringify(rates));
-  assert.ok(rates[1]?.duration > 0.8 && Math.abs(rates[1].rate-60) < 4, JSON.stringify(rates));
+  assert.ok(rates[1]?.duration > 0.4 && Math.abs(rates[1].rate-60)*rates[1].duration < 3, JSON.stringify(rates));
   console.log('標準速度での実測（合戦秒/実秒）', sample.sim/sample.real, rates);
   url.search = '?t=7:59&speed=480&ratio=4';
   await page.goto(url.href, { timeout: 120000 });
@@ -52,10 +52,10 @@ try {
     [...document.querySelectorAll('#talk .talk:not([hidden]):not(.gone)')].some(el => el.textContent.includes(text)),
     { timeout: 60000 }, text);
   await waitLine('物見でござる');
-  await page.waitForFunction(() => window.__sim().fired.has('fukushima_clash'));
+  await page.waitForFunction(() => window.__sim().t === 8*3600 + 6*60 - 2);
   const time = await page.evaluate(() => window.__sim().t);
   await waitLine('抜け駆けか');
-  assert.ok(await page.evaluate(t => window.__sim().t > t, time));
+  assert.ok(await page.evaluate(t => window.__sim().t === t && !window.__sim().fired.has('fukushima_clash'), time));
   assert.match(await page.$eval('#card h2', el => el.textContent), /抜け駆け/);
   await waitLine('宇喜多など押し潰せ');
   assert.ok(!await page.$eval('#talk', el => el.textContent.includes('抜け駆けか')));
@@ -66,7 +66,7 @@ try {
   await page.click('#playBtn');
   await page.waitForFunction(t => window.__sim().t > t, {}, paused);
   assert.deepEqual(errors, []);
-  console.log('次の出来事が発生した後も会話と戦況は進み、手動停止・再開も有効。');
+  console.log('井伊の台詞を読み終えてから福島が参戦し、手動停止・再開も有効。');
 } finally {
   await browser.close();
 }

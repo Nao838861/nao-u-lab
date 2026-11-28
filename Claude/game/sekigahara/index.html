@@ -4981,11 +4981,12 @@ async function seek(t, interactive = true) {
     if (version!==seekVersion) return false;
     if (loadedFile) replayCache.save(file.t,new Blob([buffer]));
   }
+  let restoredTime;
   if (buffer || t < SIM.t || t === T_START) {
     resetCorpses(); clearSmoke();
     newSim();
     logEl.replaceChildren();
-    if (buffer) restoreReplayPoint(buffer);
+    if (buffer) { restoreReplayPoint(buffer); restoredTime = SIM.t; }
   }
   while (SIM.t < t && !SIM.over) {
     const deadline = performance.now() + 24;
@@ -4997,6 +4998,12 @@ async function seek(t, interactive = true) {
       await new Promise(resolve => setTimeout(resolve, 0));
       if (version !== seekVersion) return false;
     }
+  }
+  // 年表の先読みより先へ飛んだときは、到着した戦況から続きを計算する。
+  if (forecast.through < SIM.t) {
+    const seed = restoredTime === SIM.t ? buffer : await ReplayPoints.pack(SIM, {}).arrayBuffer();
+    if (version !== seekVersion) return false;
+    if (forecast.through < SIM.t) buildMarkers(seed);
   }
   for (const v of VIS) v.vis = Number(SIM.byId[v.unitId].status !== 'gone');
   play.gameT = SIM.t;
@@ -5378,7 +5385,7 @@ function showCard(info, e, totals = null) {
   };
   // 戦場では、台詞とその余韻が終わればクリックを待たず次の出来事へ進む。
   const readTime = talkTime || Math.max(9000, info.body.length * 110);
-  const scene = { info, finish, readyAt: cineFig ? Infinity : performance.now() + readTime };
+  const scene = { info, eventTime: e.t, finish, readyAt: cineFig ? Infinity : performance.now() + readTime };
   activeScene = scene;
   scene.retreatLead = retreatMessages.has(e.id) ? 3 : 0;
   // 履歴から開き直すときも、動き出す時刻にだけ減速を合わせる。
@@ -6216,11 +6223,33 @@ function setPlaying(v) { play.playing = v; syncPlayButton(); $('start').hidden =
 function togglePlay() { setPlaying(!play.playing); }
 // 先に最後まで計算して、年表に主な出来事の印をつける
 let markerJob = 0;
-function buildMarkers() {
+let forecast;
+function sceneClockLimit() {
+  if (!activeScene) return Infinity;
+  const talk = talks[0];
+  if (talk && !talk.items[0].shown && (activeScene.info.shot === 'descent' ||
+      ['nukegake','fukushima_first','kobaya_west'].includes(talk.event.id))) return SIM.t;
+  // 同時刻の札（冒頭の二枚など）は同じ戦況で順に読む。
+  if (pendingCards.length) return SIM.t;
+  const next = forecast.log.find(e => {
+    if (e.t <= activeScene.eventTime) return false;
+    const info = evInfo(e);
+    return info && !info.brief;
+  });
+  // 次の命令を実行する一刻み手前まで、通常の速さで戦場を動かす。
+  // 分岐変更直後などで先読みが途中なら、確認済みの範囲だけ使う。
+  return Math.max(SIM.t, next ? next.t - SIM_DT : forecast.through);
+}
+function buildMarkers(seed) {
   const job = ++markerJob;
   const box = $('marks'); box.replaceChildren();
   $('seek').max = T_END;
   const S2 = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
+  if (seed) {
+    S2.footwork = Footsteps.field(S2.cohorts);
+    ReplayPoints.unpack(seed, S2, hex => hex);
+  }
+  forecast = { log: S2.log, through: S2.t };
   S2.retarget = retarget;
   const br = makeBrain(play.opts);
   // 日没近くに決着する分岐は、戦後の解説が終わるまで進める。
@@ -6229,6 +6258,7 @@ function buildMarkers() {
     if (job !== markerJob) return;
     const until = performance.now() + 6;
     do { stepSim(S2, br); } while (!S2.over && S2.t < lastTime && performance.now() < until);
+    forecast.through = S2.over || S2.t >= lastTime ? Infinity : S2.t;
     if (!S2.over && S2.t < lastTime) { setTimeout(advance, 12); return; }
     renderMarkers(box, S2);
   }
@@ -6259,7 +6289,6 @@ function loop() {
   SHARED.uTime.value += dt;
   const running = play.playing && !play.seeking && !SIM.over;
   let renderRate=0;
-  if (running) SHARED.uAnim.value += elapsed;
   if (running) {
     const highlightTime = Math.min(elapsed, highlightLeft);
     highlightLeft -= highlightTime;
@@ -6268,15 +6297,27 @@ function loop() {
     const standard = play.speed === STANDARD_SPEED;
     const slow = standard && highlightTime > 0;
     const retreatSlow = standard && retreatTime > 0;
-    const advance = play.speed * (elapsed - (retreatSlow ? retreatTime * 11 / 12 : slow ? highlightTime * 0.25 : 0));
+    const descentCall = activeScene?.info.shot === 'descent' && talks[0]?.items[1] && !talks[0].items[1].shown;
+    const advance = descentCall ? Math.min(play.speed, 12) * elapsed :
+      play.speed * (elapsed - (retreatSlow ? retreatTime * 11 / 12 : slow ? highlightTime * 0.25 : 0));
     renderRate = elapsed > 0 ? advance / elapsed : play.speed;
     const option = $('speed').selectedOptions[0];
-    if (retreatSlow) option.label = '退き口（1秒＝5秒）';
+    if (descentCall && play.speed > 12) option.label = '松尾山の下山（1秒＝12秒）';
+    else if (retreatSlow) option.label = '退き口（1秒＝5秒）';
     else if (slow) option.label = '見せ場（1秒＝45秒）';
     else if (option.hasAttribute('label')) option.removeAttribute('label');
-    play.gameT += advance;
+    const previous = play.gameT;
+    let target = Math.min(previous + advance, sceneClockLimit());
     let guard = 0;
-    while (SIM.t < play.gameT && !SIM.over && guard++ < 400) simStep();
+    while (SIM.t < target && !SIM.over && guard++ < 400) {
+      const scene = activeScene;
+      simStep();
+      // 早送りで一描画が複数刻みを含んでも、新しい札の最初の画は発生時刻で描く。
+      if (activeScene !== scene || pendingCards.length) target = Math.min(target, SIM.t);
+    }
+    play.gameT = target;
+    if (renderRate > 0) SHARED.uAnim.value += (target - previous) / renderRate;
+    if (target === previous && activeScene) option.label = '解説中・次の出来事の直前';
     if (SIM.over) { play.gameT = SIM.t; setPlaying(false); }
   }
   // 部隊の描画を更新（シム2秒刻みの間を補間）
