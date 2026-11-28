@@ -4920,7 +4920,7 @@ function updateTalk(alpha) {
     const it = its[i], next = its[i + 1];
     const end = next ? next.t1 : talk.fadeAt - talk.start;
     const signal = cameraScene?.shot === 'signal' && cameraScene.event === talk.event;
-    if (now < it.t0 || (signal && next && now >= next.t0) || (cameraScene?.shot === 'ridge' && it.unit === 'ieyasu')) {
+    if (now < it.t0 || ((signal || cameraScene?.shot === 'ridge') && next && now >= next.t0)) {
       it.el.hidden = true; continue;
     }
     if (!it.shown) {
@@ -5303,7 +5303,7 @@ renderer.domElement.addEventListener('dblclick', (e) => {
   offset.setLength(THREE.MathUtils.clamp(hit.distance * 0.5, controls.minDistance, controls.maxDistance));
   flyCam(offset.add(hit.point), hit.point, 0.65);
 });
-function flyCam(p1, t1, dur = 2.2) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0, dur }; }
+function flyCam(p1, t1, dur = 2.2, arc = null) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0, dur, arc }; }
 function presetFrom(lon, lat, eyeH, lookLon, lookLat) {
   const [x, z] = ll2xz(lon, lat), [lx, lz] = ll2xz(lookLon, lookLat);
   flyCam(new THREE.Vector3(x, heightAt(x, z) + eyeH, z), new THREE.Vector3(lx, heightAt(lx, lz), lz));
@@ -5450,41 +5450,46 @@ function focusEvent(info, e) {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
   } else if (info.shot === 'descent') {
-    // 出発の刻みにカメラを据え、読み込みや高速再生で先手を見失わないようにする。
     play.gameT = SIM.t;
     play.holdUntil = performance.now() + 1000;
+    // 斜面を斜め後方から見渡し、隊が山を出て大谷陣へ近づく間はこの場所に据える。
+    const { kobayakawa, otani } = SIM.byId;
+    const ranks = Cohorts.center(kobayakawa) ?? kobayakawa;
+    const back = new THREE.Vector2(ranks.x - otani.x, ranks.z - otani.z).normalize();
+    const flank = Math.min(210, 140 * camera.aspect);
+    const x = ranks.x + 470 * back.x + flank * back.y, z = ranks.z + 470 * back.y - flank * back.x;
+    const position = new THREE.Vector3(x, Math.max(heightAt(x, z) + 65, heightAt(ranks.x, ranks.z) + 205), z);
+    const toward = u => new THREE.Vector3(u.x, heightAt(u.x, u.z) + 20, u.z).sub(position).normalize();
+    const sight = toward(ranks).lerp(toward(otani), 0.45).normalize();
+    const target = position.clone().addScaledVector(sight, 600);
+    flyCam(position, target, 2.8);
   } else if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
   else if (info.shot === 'clash' || e.id === 'ukita_flee') frameEngagement(info.focus);
   else if (info.focus) focusUnits(info.focus);
 }
 
-function updateDescentShot(alpha) {
+function updateDescentShot() {
   if (!play.autoCam || manualCamera || draggingMap || movementKeys.size) return;
   if (cameraScene?.shot === 'order') {
     const talk = talks[0];
     const reply = talk?.items.find(it => it.unit === 'kobayakawa');
-    if (!reply || talk.event !== cameraScene.event || performance.now() < talk.start + reply.t0) return;
+    const duration = 3.4;
+    if (!reply || talk.event !== cameraScene.event || performance.now() < talk.start + reply.t0 - duration * 1000) return;
     cameraScene.shot = 'ridge';
-  }
-  const shot = cameraScene?.shot;
-  if (shot !== 'ridge' && shot !== 'descent') return;
-  const { kobayakawa: k, ieyasu, otani } = SIM.byId;
-  if (shot === 'descent' && SIM.fired.has('rule:otani_meet')) {
+    const { kobayakawa, ieyasu } = SIM.byId;
+    const ranks = Cohorts.center(kobayakawa) ?? kobayakawa;
+    const dir = new THREE.Vector2(ieyasu.x - ranks.x, ieyasu.z - ranks.z).normalize();
+    const x = ranks.x - dir.x * 215, z = ranks.z - dir.y * 215, ground = heightAt(ranks.x, ranks.z);
+    const position = new THREE.Vector3(x, Math.max(heightAt(x, z) + 32, ground + 48), z);
+    const target = new THREE.Vector3(ranks.x + dir.x * 240, ground - 2, ranks.z + dir.y * 240);
+    // 向かい合う二陣の間を横から回る。中点でも注視点を追い越さず、返答で山上に着く。
+    const dx = x - camera.position.x, dz = z - camera.position.z;
+    const bend = new THREE.Vector3(dz * 0.24, Math.hypot(dx, dz) * 0.09, -dx * 0.24);
+    flyCam(position, target, duration, { bend, subject: new THREE.Vector3(ranks.x, ground + 20, ranks.z) });
+  } else if (cameraScene?.shot === 'descent' && SIM.fired.has('rule:otani_meet')) {
     cameraScene.shot = 'clash';
-    frameEngagement([otani.id, k.id]);
-    return;
+    frameEngagement(['otani', 'kobayakawa']);
   }
-  // 秀秋の返答で山側へ切り返す。兵が下りるにつれて、その背後から視線を大谷の方へ送る。
-  const ranks = Cohorts.center(k, alpha) ?? k;
-  const travel = Math.hypot(k.x - k.def0x(), k.z - k.def0z());
-  const turn = shot === 'ridge' ? 0 : THREE.MathUtils.smoothstep(travel, 0, 300);
-  const direction = new THREE.Vector2(ieyasu.x-ranks.x, ieyasu.z-ranks.z).normalize()
-    .lerp(new THREE.Vector2(otani.x-ranks.x, otani.z-ranks.z).normalize(), turn).normalize();
-  const x = ranks.x - direction.x * 215, z = ranks.z - direction.y * 215;
-  const ground = heightAt(ranks.x, ranks.z);
-  camera.position.set(x, Math.max(heightAt(x,z) + 32, ground + 48), z);
-  controls.target.set(ranks.x + direction.x * 240, ground - 2, ranks.z + direction.y * 240);
-  fly = null;
 }
 
 // 退き口も合戦中と同じ向き（東南東から）で追う。視点の向きが急に変わると、どちらへ逃げているのか分からなくなるため。
@@ -5787,13 +5792,18 @@ function loop() {
   smoke.m.uniforms.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   updateEnvironment(play.gameT);
   moveCamera(dt);
-  updateDescentShot(a);
+  updateDescentShot();
   updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);
     const e = fly.k < 0.5 ? 2 * fly.k * fly.k : 1 - Math.pow(-2 * fly.k + 2, 2) / 2;
     camera.position.lerpVectors(fly.p0, fly.p1, e);
-    controls.target.lerpVectors(fly.t0, fly.t1, e);
+    if (fly.arc) {
+      camera.position.addScaledVector(fly.arc.bend, 4 * e * (1 - e));
+      // 移動中は松尾山を見据え、稜線を回ってから平地の家康へ視線を送る。
+      controls.target.lerpVectors(fly.t0, fly.arc.subject, THREE.MathUtils.smoothstep(e, 0, 0.45))
+        .lerp(fly.t1, THREE.MathUtils.smoothstep(e, 0.64, 1));
+    } else controls.target.lerpVectors(fly.t0, fly.t1, e);
     if (fly.k >= 1) fly = null;
   }
   controls.update();

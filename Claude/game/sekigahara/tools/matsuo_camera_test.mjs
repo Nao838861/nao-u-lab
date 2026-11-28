@@ -26,7 +26,7 @@ try {
         x: r.x+r.width/2, y: r.bottom };
     }
     const sim = window.__sim(), k = sim.byId.kobayakawa;
-    return { k: label('kobayakawa'), i: label('ieyasu'), t: sim.t,
+    return { k: label('kobayakawa'), i: label('ieyasu'), o: label('otani'), t: sim.t,
       travel: Math.hypot(k.x-k.def0x(), k.z-k.def0z()) };
   });
   await waitLine('松尾山へ撃ちかけよ');
@@ -34,6 +34,20 @@ try {
   const order = await shot();
   assert.ok(order.i.distance < order.k.distance, JSON.stringify(order));
   await snapshot('ieyasu-order');
+  // 山上へ一瞬で飛ばず、遠くに見えた松尾山の馬印が何フレームもかけて手前に来る。
+  const intermediate = await page.evaluate(async () => {
+    const label = document.querySelector('.lbl[data-unit="kobayakawa"]');
+    const distances = new Set(), until = performance.now() + 15000;
+    while (performance.now() < until) {
+      await new Promise(requestAnimationFrame);
+      const d = 100000 - Number(label.style.zIndex);
+      if (!label.getBoundingClientRect().width) continue;
+      if (d < 500) break;
+      if (d < 2400) distances.add(Math.round(d / 100));
+    }
+    return distances.size;
+  });
+  assert.ok(intermediate >= 5, '複数の中間距離を経て松尾山に着く');
   await waitLine('内府殿がお怒りだ');
   const reverse = await shot();
   assert.ok(reverse.t > order.t && reverse.t < 12 * 3600 + 6 * 60, JSON.stringify(reverse));
@@ -44,7 +58,7 @@ try {
   await page.click('#card .card-actions button');
   await waitLine('狙うは大谷の陣');
   const first = await shot();
-  assert.ok(first.travel < 35 && first.k.distance < 500, JSON.stringify(first));
+  assert.ok(first.travel < 35, JSON.stringify(first));
   // カードを閉じても秀秋は話し続け、大谷が応じる間にも兵は下山する。
   const skipped = await page.evaluate(() => {
     const card = document.querySelector('#card');
@@ -55,13 +69,18 @@ try {
   });
   assert.ok(skipped, '号令の吹き出しを残して解説がすぐ消える');
   await waitLine('やはり来たか、金吾');
-  assert.ok((await shot()).t > first.t);
+  const slope = await shot();
+  assert.ok(slope.t > first.t);
   await page.waitForFunction(() => {
     const k = window.__sim().byId.kobayakawa;
     return Math.hypot(k.x-k.def0x(), k.z-k.def0z()) > 420;
   }, { timeout: 90000 });
   const downhill = await shot();
-  assert.ok(downhill.k.distance < 500 && downhill.k.visible, JSON.stringify(downhill));
+  assert.ok(downhill.k.visible && downhill.o.visible, JSON.stringify(downhill));
+  assert.ok(downhill.travel - slope.travel > 100 &&
+    Math.hypot(downhill.o.x - slope.o.x, downhill.o.y - slope.o.y) < 2 &&
+    Math.hypot(downhill.k.x - slope.k.x, downhill.k.y - slope.k.y) > 10,
+    JSON.stringify({ slope, downhill }));
   await snapshot('matsuo-descent');
   console.log(JSON.stringify({ order, reverse, first, downhill }));
   assert.deepEqual(errors, []);
