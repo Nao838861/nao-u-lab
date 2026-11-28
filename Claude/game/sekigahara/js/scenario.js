@@ -144,7 +144,7 @@ export const EVENTS = {
   sute_again: { title: 'また一組、残る', tag: '通説', slow: true,
     body: '追手が追いつくたびに、次の組が道に座りこむ。追う側は進むほどに、先頭を駆ける大将が撃たれていく。' },
   toyohisa_stand: { title: '豊久、踏みとどまる', tag: '通説', who: ['toyohisa', 'shimazu'], focus: ['toyohisa', 'shimazu'], slow: true,
-    body: '追手がまた迫る。甥の豊久は手勢とともに道に踏みとどまり、追手の前に立ちふさがった。伯父を逃がすための、最後の大きな捨て奸だった。' },
+    body: '列の後ろへ下がった豊久の手勢に、追手の先頭が迫った。ここで退けば、次は義弘の本隊に追いつかれる。豊久は街道で足を止める。伯父を逃がすための、最後の大きな捨て奸だった。' },
   shimazu_legacy: { title: '前へ逃げた島津、その後', tag: 'うんちく', who: ['shimazu', 'ieyasu'], focus: ['shimazu'], slow: true,
     body: '敵に背を見せず、前へ逃げた島津に家康は手を焼いた。島津家は領地を守り抜き、260年後、その薩摩が徳川の幕府を倒す。鹿児島では今も、鎧姿でこの日を偲んで歩く「妙円寺詣り」が続いている。' },
   breakout: { title: '島津の退き口——前へ退く', tag: '通説', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa', 'ieyasu'], slow: true,
@@ -437,6 +437,10 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       const u = U(S, id);
       if (isBroken(u)) { S.flags.chasing[id] = false; continue; }
       if (S.t < (u.stunUntil || 0)) continue;            // 落馬などで一時止まっている
+      if (S.flags.rearStand && !isBroken(S.byId.toyohisa)) {
+        if (u.order.target !== 'toyohisa') attack(S,id,'toyohisa');
+        continue;
+      }
       const d = Math.hypot(rear.x - u.x, rear.z - u.z);
       if (d < 260) { if (u.order.type !== 'attack' || u.order.target !== rear.id) attack(S, id, rear.id); u.speed = V_CHASE; continue; }
       const o = u.order;
@@ -503,32 +507,53 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     }
   } });
   // 追手の大将が撃たれるのは、捨て奸か殿と接している時
+  function impactSite(unit) {
+    const guard = unit.contacts.find(c => c.side !== unit.side && (c.hidden || c.blocker || c.id === 'toyohisa'));
+    const cavalry = unit.cohorts.filter(g => g.n && g.role === 'kiba');
+    const point = (cavalry.length ? cavalry : unit.cohorts.filter(g => g.n))
+      .reduce((best,g) => Math.hypot(g.x-guard.x,g.z-guard.z) < Math.hypot(best.x-guard.x,best.z-guard.z) ? g : best);
+    return { impact: { x:point.x, z:point.z, yaw:Math.atan2(guard.x-point.x,guard.z-point.z) } };
+  }
   const vsRearguard = (u) => u.contacts.some((c) => (c.hidden || c.blocker || c.id === 'toyohisa') && c.side !== u.side);
   // 井伊直政が撃たれたのは烏頭坂のあたりと伝わる。本多の落馬は場所の記録がないので、その手前の伊勢街道で
   when('ii_wound', (S) => S.flags.chasing && U(S, 'shimazu').order.i >= 12 && (S.flags.suteCount || 0) >= 2 && vsRearguard(U(S, 'ii')), (S) => {
     const ii = U(S, 'ii');
     ii.morale -= 0.3; S.flags.chasing.ii = false; setOrder(S, 'ii', { type: 'hold' }); // 大将を撃たれた井伊隊は追撃をやめる
-    S.emit('ii_wound');
+    S.emit('ii_wound', impactSite(ii));
   });
   when('honda_fall', (S) => S.flags.chasing && U(S, 'shimazu').order.i >= 9 && (S.flags.suteCount || 0) >= 1 && vsRearguard(U(S, 'honda')), (S) => {
     const h = U(S, 'honda'); h.morale -= 0.1; h.stunUntil = S.t + 120; setOrder(S, 'honda', { type: 'hold' }); // 馬を替えて、また追う
-    S.emit('honda_fall');
+    S.emit('honda_fall', impactSite(h));
   });
-  // 豊久、殿に残る: 道の終わり近くで追手がまた迫った時
-  when('toyohisa_stand', (S) => S.flags.chasing && U(S, 'toyohisa').order.type === 'path' && (U(S, 'shimazu').order.i >= 15 || (U(S, 'shimazu').order.i >= 11 &&
-    CHASERS.some((id) => S.flags.chasing[id] && Math.hypot(U(S, id).x - U(S, 'toyohisa').x, U(S, id).z - U(S, 'toyohisa').z) < 320))), (S) => {
-    // 列の前から本隊の後ろへ引き返し、追手の前に立ちふさがる
-    const t = U(S, 'toyohisa'), s = U(S, 'shimazu');
-    let best = null, bd = 1e9;
-    for (const id of CHASERS) { const u = U(S, id); if (!S.flags.chasing[id]) continue; const d = Math.hypot(u.x - s.x, u.z - s.z); if (d < bd) { bd = d; best = u; } }
-    const ux = best ? (best.x - s.x) / bd : 0, uz = best ? (best.z - s.z) / bd : 1;
-    const x0 = s.x + ux * (s.r + t.r + 15), z0 = s.z + uz * (s.r + t.r + 15);
-    setOrder(S, 'toyohisa', { type: 'move', x: x0, z: z0 }); t.speed = 4;
-    Object.assign(t, { blocker: true, noRout: true, fort: 1, frail: 5, face: (Math.atan2(ux, -uz) * 180 / Math.PI + 360) % 360 });
-    t.def0x = () => x0; t.def0z = () => z0;
+  // 豊久は先頭から歩を緩めて本隊を先へ通す。殿を引き受ける台詞は実際の接近まで待つ。
+  when('toyohisa_rear', S => S.flags.chasing && U(S,'shimazu').order.i >= 12 && U(S,'toyohisa').order.type === 'path', S => {
+    U(S,'toyohisa').order.speed = 0.65;
+  });
+  rules.push({ id: 'toyohisa_contact', repeat: true, when: S => !S.flags.rearStand && S.fired.has('rule:toyohisa_rear') &&
+    S.byId.shimazu.order.type === 'path' && !isBroken(S.byId.toyohisa), fn: S => {
+    const t = S.byId.toyohisa, main = S.byId.shimazu;
+    let best, gap = 25;
+    for (const id of CHASERS) {
+      const enemy = U(S,id);
+      if (!S.flags.chasing[id] || isBroken(enemy) || enemy.stunUntil > S.t ||
+          Math.hypot(enemy.x-t.x, enemy.z-t.z) > enemy.r + t.r + 180) continue;
+      for (const g of t.cohorts) if (g.n) for (const h of enemy.cohorts) if (h.n) {
+        const d = Math.hypot(h.x-g.x,h.z-g.z);
+        if (d < gap) { gap = d; best = { g, h, enemy }; }
+      }
+    }
+    if (!best || Math.hypot(best.h.x-main.x,best.h.z-main.z) < Math.hypot(best.h.x-t.x,best.h.z-t.z)) return;
+    const { g,h,enemy } = best;
+    // すでに追いつかれた道で踏みとどまり、旗だけが先に敵陣へ飛ぶのを避ける。
+    setOrder(S,t.id,{ type:'hold' });
+    Object.assign(t,{blocker:true,noRout:true,fort:1,frail:5});
+    const x=t.x,z=t.z;
+    t.def0x=()=>x; t.def0z=()=>z;
+    attack(S,enemy.id,t.id);
     S.flags.rearStand = S.t;
-    S.emit('toyohisa_stand');
-  });
+    S.emit('toyohisa_stand',{pursuer:enemy.id, rearGroup:g.id, leadGroup:h.id,
+      rear:{x:g.x,z:g.z}, lead:{x:h.x,z:h.z}, main:{x:main.x,z:main.z}});
+  }});
   // 豊久は追手と4分戦うか、兵が尽きたら討たれる
   when('toyohisa_die', (S) => { if (!S.flags.rearStand) return false; const t = U(S, 'toyohisa'); if (t.fighting) S.flags.tyFight = (S.flags.tyFight || 0) + 2; return t.n < 60 || S.flags.tyFight >= 240; }, (S) => {
     const t = U(S, 'toyohisa'); Cohorts.removePeople(t,t.n,S.onCohortLoss); t.status = 'gone'; S.emit('toyohisa_die');

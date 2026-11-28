@@ -120,7 +120,16 @@ const T = sideTotals(S);
 console.log(`結果: ${S.result?.winner} @${S.result ? hhmm(S.result.t) : '-'}  西軍損害 ${Math.round(T.W.killed)} / 東軍損害 ${Math.round(T.E.killed)}`);
 if (!Object.keys(opt).length) {
   const t = (id) => { const e = S.log.find((x) => x.id === id); return e ? e.t / 3600 : null; };
+  const stand = S.log.find(e => e.id === 'toyohisa_stand');
+  const gap = stand && Math.hypot(stand.rear.x-stand.lead.x,stand.rear.z-stand.lead.z);
   const checks = [
+    ['豊久が立ち止まるのは追手の組が最後尾から25m以内に達し、義弘がまだ離脱していない時', stand && gap <= 25 &&
+      stand.t < S.flags.escapeAt && S.cohorts[stand.rearGroup].company.unit.id === 'toyohisa' &&
+      S.cohorts[stand.leadGroup].company.unit.id === stand.pursuer],
+    ['落馬・被弾の位置と向きを履歴に残す', ['honda_fall','ii_wound'].every(id => {
+      const impact = S.log.find(e=>e.id===id)?.impact;
+      return impact && [impact.x,impact.z,impact.yaw].every(Number.isFinite);
+    })],
     [`宇喜多勢は局地的な後退も含めて一つの戦線に留まる（備の最大間隔 ${Math.round(formation.maxWidth)} m）`, formation.maxWidth < 550],
     ['総崩れの解説は六隊が戦場にいる本隊退却開始から1ステップ以内', formation.atCollapse?.present === 6 &&
       formation.commandRoutTime !== null && Math.abs(formation.atCollapse.t - formation.commandRoutTime) <= 2],

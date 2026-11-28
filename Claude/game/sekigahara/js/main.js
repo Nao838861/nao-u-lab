@@ -172,7 +172,7 @@ function footFlag() {
   g.translate(0.17, 2.08, -0.19);
   return flagify(g, 0);
 }
-function horseman() {
+function horseman(separateRider = false) {
   const H = '#4a3526';
   const ps = [
     part(box(0.52, 0.62, 1.75), H, 0, 0, 1.30, 0),
@@ -188,6 +188,38 @@ function horseman() {
     part(box(0.025, 1.3, 0.025), WOOD, 0, 0, 2.95, -0.16),
     part(box(0.035, 3.6, 0.035), WOOD, 0, 0.34, 2.6, 0.2),
   ];
+  if (separateRider) {
+    const rider = ps.slice(8);
+    for (const side of [-1,1]) {
+      rider.push(part(box(0.18,0.39,0.29),WHITE,1,side*0.3,2.04,0.05,-0.3),
+        part(box(0.15,0.36,0.16),CLOTH,0,side*0.28,1.86,0.22,-0.95),
+        part(box(0.17,0.52,0.22),CLOTH,0,side*0.33,1.52,0.06,0.2),
+        part(box(0.18,0.13,0.30),WOOD,0,side*0.34,1.28,0.14));
+    }
+    rider.push(part(new THREE.ConeGeometry(0.27,0.24,8),WHITE,1,0,2.69,0.05),
+      part(box(0.2,0.035,0.04),'#d6b37c',0,0,2.51,0.21));
+    // 寄りで見える胸・臀・鼻先は面取りした馬体にする。通常の騎馬の頂点数は増やさない。
+    const oval = (w,h,d,color,x,y,z,tilt=0) => part(new THREE.SphereGeometry(1,10,7).scale(w,h,d),color,0,x,y,z,tilt);
+    const horse = [...ps.slice(3,8), oval(0.40,0.43,0.94,'#79513b',0,1.22,0),
+      oval(0.32,0.52,0.36,'#82543b',0,1.62,0.64,0.45),
+      oval(0.20,0.29,0.40,'#79513b',0,1.98,0.98,0.34),
+      oval(0.16,0.17,0.26,'#503e34',0,1.86,1.24),
+      part(box(0.70,0.12,0.77),'#884531',0,0,1.60,-0.05)];
+    for (const side of [-1,1]) {
+      horse.push(part(new THREE.ConeGeometry(0.074,0.27,5),'#63432f',0,side*0.12,2.25,0.85),
+        part(box(0.035,0.04,0.92),'#c59a68',0,side*0.21,1.87,0.56,0.22));
+    }
+    const shapes = { horse: marchingBody(horse), rider: marchingBody(rider) };
+    // 素材の頂点色は通常の兵用に暗め。近景では元の革・肌の色に戻す。
+    for (const geo of Object.values(shapes)) {
+      const colors = geo.attributes.color, color = new THREE.Color();
+      for (let i=0;i<colors.count;i++) {
+        color.fromBufferAttribute(colors,i).convertLinearToSRGB();
+        colors.setXYZ(i,color.r,color.g,color.b);
+      }
+    }
+    return shapes;
+  }
   return marchingBody(ps);
 }
 function horseFlag() {
@@ -261,9 +293,11 @@ const CROWD_SAMPLES=12, CROWD_INTERVAL=0.45;
 const SHARED = {
   footMap: { value: null }, cohortMap: { value: null }, cohortAlpha: { value: 1 },
   crowdMap: { value: null }, crowdHead: { value: 0 }, crowdPhase: { value: 0 }, crowdTime: { value: 0 },
+  shotSubject: { value: new THREE.Vector3() },
   uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, uTime: { value: 0 }, uAnim: { value: 0 },
 };
 const UNIT_PARS = `
+uniform vec3 shotSubject; // xz座標と手前の兵を透かす幅（通常は0）
 uniform vec4 uMarch[6]; uniform vec2 uExtent; uniform vec3 uLook;
 uniform float uVis; uniform vec3 uRout; varying float vExit;
 uniform float uTime; uniform float uAnim; uniform sampler2D uDem; uniform vec4 uDemInfo;
@@ -404,6 +438,13 @@ transformedNormal = normalMatrix * transformedNormal;
 const UNIT_PROJECT = `
 vec3 lp = mat3(instanceMatrix) * transformed;
 vec2 footW = uFoot;
+if (shotSubject.z > 0.0) {
+  // 一騎を撮る3秒だけ、レンズと落馬地点を遮る兵を透かす。奥と両脇の隊列は残す。
+  vec2 sight = cameraPosition.xz - shotSubject.xy;
+  vec2 offset = footW - shotSubject.xy;
+  float along = clamp(dot(offset,sight) / max(dot(sight,sight),0.01),0.0,1.0);
+  vExit *= smoothstep(shotSubject.z,shotSubject.z+1.4,length(offset-along*sight));
+}
 vec2 pw = footW + rotY(lp.xz, uBodyYaw);
 float bob = uAct * abs(sin(gaitPhase)) * 0.055;
 vec3 wpos = vec3(pw.x, lp.y + demH(footW) + bob, pw.y);
@@ -1135,7 +1176,9 @@ async function seek(t, interactive = true) {
 const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
 let activeScene = null;
 // 勝敗を動かす場面の出だしだけ、標準再生を実時間3秒間、4分の3の速さにする。
-const highlightEvents = new Set(['kobaya_betray', 'kobaya_early', 'shimazu_shoot', 'konishi_flee', 'ukita_flee', 'sute_first']);
+const highlightEvents = new Set(['kobaya_betray', 'kobaya_early', 'shimazu_shoot', 'konishi_flee', 'ukita_flee']);
+const retreatMessages = new Set(['breakout', 'breakout_ieyasu', 'pursuit', 'sutegamari', 'sute_first', 'sute_again',
+  'ii_wound', 'honda_fall', 'chojuin', 'toyohisa_stand', 'toyohisa_die', 'shimazu_escape']);
 let highlightLeft = 0;
 const pendingCards = [];
 function evInfo(e) {
@@ -1193,6 +1236,12 @@ function onEvent(e) {
   const conclude = e.id === 'west_win' || e.id === 'draw' ||
     (e.id === 'east_win' && !SIM.flags.breakoutAt) || (e.id === 'finale' && SIM.flags.breakoutAt);
   const totals = conclude ? sideTotals(SIM) : null;
+  // 隊列の位置が肝心な三場面は、追手がその場所にいるうちに映す。直前の解説は履歴から再生できる。
+  if (activeScene && (e.impact || e.rearGroup != null)) {
+    pendingCards.length = 0;
+    clearTalks();
+    closeCard();
+  }
   if (!activeScene) showCard(info, e, totals);
   else {
     pendingCards.push({ info, e, totals });
@@ -1415,6 +1464,11 @@ function updateTalk(alpha) {
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
     const unitLabel = labels.find(l => l.V.label && l.V.id === it.unit);
     let anchor = fixedAnchor ?? unitLabel?.anchor;
+    if (cameraScene?.event === talk.event && activeScene?.retreatLead > 0 && !manualCamera && play.autoCam) {
+      const focus = talk.event.impact ?? talk.event.rear;
+      if (talk.event.impact && impactActor?.root.visible) anchor = impactActor.root.position.clone().add(new THREE.Vector3(0,5.4,0));
+      else if (focus) anchor = { x: focus.x, y: heightAt(focus.x,focus.z)+17, z: focus.z };
+    }
     if (it.pointer) {
       const group = SIM.cohorts[talk.event.speakerGroup];
       const x = group.n ? THREE.MathUtils.lerp(group.px, group.x, alpha) : place.x;
@@ -1493,6 +1547,7 @@ function showCard(info, e, totals = null) {
   const readTime = talkTime || Math.max(9000, info.body.length * 110);
   const scene = { info, finish, readyAt: cineFig ? Infinity : performance.now() + readTime };
   activeScene = scene;
+  scene.retreatLead = retreatMessages.has(e.id) ? 3 : 0;
   // 履歴から開き直すときも、動き出す時刻にだけ減速を合わせる。
   if (e.t === SIM.t && highlightEvents.has(e.id)) highlightLeft = 3;
   if (cineFig) cineFig.addEventListener('cine-end', () => {
@@ -2120,8 +2175,81 @@ function updateRetreatDetail(talk, unit, a) {
   renderer.setViewport(0, 0, innerWidth, innerHeight);
   renderer.setScissorTest(false);
 }
+// 発生地点の騎馬を一騎だけ近景用に描く。通常の兵と同じ形・鎧色を使い、馬と騎手は別々に動かす。
+let impactActor;
+function showImpact(event, age) {
+  if (!impactActor) {
+    const parts = horseman(true), root = new THREE.Group();
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const horse = new THREE.Mesh(parts.horse,material), rider = new THREE.Mesh(parts.rider,material);
+    rider.geometry.translate(0,-1.7,0);
+    root.name = '追手の落馬';
+    root.add(horse,rider);
+    scene.add(root);
+    impactActor = { root,horse,rider };
+  }
+  const { root,horse,rider } = impactActor, { x,z,yaw } = event.impact;
+  const hitHorse = event.id === 'honda_fall';
+  if (impactActor.event !== event) {
+    impactActor.event = event;
+    const color = C(SIM.byId[hitHorse ? 'honda' : 'ii'].def.armor ?? '#653329');
+    const { armor, color:colors } = rider.geometry.attributes;
+    for (let i=0;i<armor.count;i++) if (armor.getX(i)) colors.setXYZ(i,color.r,color.g,color.b);
+    colors.needsUpdate=true;
+  }
+  root.visible = true;
+  root.rotation.y = yaw;
+  const scale = Math.max(1.4,state.scale);
+  root.scale.setScalar(scale);
+  const strike = THREE.MathUtils.smoothstep(age,0.65,1.12);
+  const fall = THREE.MathUtils.smoothstep(age,0.98,2.05);
+  // 組の中心では味方の馬像に埋もれる。隊列の前縁に出た一騎を横から捉える。
+  const step = 9 + Math.min(age,0.85)*2.4;
+  const px=x+Math.sin(yaw)*step+Math.cos(yaw)*5, pz=z+Math.cos(yaw)*step-Math.sin(yaw)*5;
+  root.position.set(px,heightAt(px,pz),pz);
+  SHARED.shotSubject.value.set(px,pz,2.8*scale);
+  horse.rotation.z = hitHorse ? 1.18*fall : -0.12*Math.sin(strike*Math.PI);
+  horse.rotation.x = -0.22*Math.sin(strike*Math.PI) + (hitHorse ? 0.38*fall : 0);
+  horse.scale.y = hitHorse ? 1-0.32*fall : 1;
+  horse.position.y = hitHorse ? 0.24*fall : 0;
+  // 忠勝は馬の前へ投げ出され、直政は鞍の手前側へ崩れる。馬体の陰で動作を隠さない。
+  rider.position.set(1.5*fall,1.7-1.35*fall+0.55*Math.sin(fall*Math.PI),(hitHorse?2.3:-1.3)*fall);
+  rider.rotation.set(hitHorse ? 1.28*fall : -0.4*strike,0,hitHorse ? -0.55*fall : -1.42*fall);
+  const eye = new THREE.Vector3(Math.cos(yaw)+0.24*Math.sin(yaw),0.55,-Math.sin(yaw)+0.24*Math.cos(yaw)).normalize();
+  const frame = fieldFrame(eye);
+  frame.add(px,pz,scale*1.3);
+  const landing = root.localToWorld(rider.position.clone());
+  frame.add(landing.x,landing.z,0.6*scale);
+  const {target,position}=frame.fit(13*scale,0.52,1.7*scale);
+  controls.target.copy(target); camera.position.copy(position);
+}
 function updateRetreatCamera(dt, a) {
+  if (impactActor) { impactActor.root.visible = false; SHARED.shotSubject.value.z = 0; }
   if (!followingRetreat() || manualCamera) { trackingRetreat = false; detailView.hidden = true; detailTop = 0; return; }
+  const cue = cameraScene?.event;
+  if (activeScene?.retreatLead > 0 && (cue.impact || cue.rearGroup != null)) {
+    detailView.hidden = true; detailTop = 0; fly = null; trackingRetreat = true;
+    if (cue.impact) showImpact(cue, 3 - activeScene.retreatLead);
+    else {
+      // 最後尾と追手の先頭の間を横から見通す。義弘の遠い旗でこの距離を縮尺から消さない。
+      const rear = SIM.cohorts[cue.rearGroup], lead = SIM.cohorts[cue.leadGroup];
+      const dx = cue.main.x-cue.lead.x, dz = cue.main.z-cue.lead.z, len = Math.hypot(dx,dz) || 1;
+      const eye = new THREE.Vector3(dz/len,0.85,-dx/len).normalize();
+      const frame = fieldFrame(eye);
+      for (const [g,start] of [[rear,cue.rear],[lead,cue.lead]]) {
+        const live = g.n && g.company.unit.status !== 'gone';
+        frame.add(live ? THREE.MathUtils.lerp(g.px,g.x,a) : start.x,live ? THREE.MathUtils.lerp(g.pz,g.z,a) : start.z,3);
+      }
+      cameraScene.guide = {front:lead,exit:rear};
+      $('front-guide').textContent = SIM.byId[cue.pursuer].name + 'の先手';
+      $('exit-guide').textContent = '豊久隊の最後尾';
+      frame.add(cue.rear.x+dx/len*28,cue.rear.z+dz/len*28);
+      const {target,position} = frame.fit(115,0.55,14);
+      controls.target.copy(target); camera.position.copy(position);
+    }
+    return;
+  }
+  if (cue?.rearGroup != null) cameraScene.guide = null;
   const main = SIM.byId.shimazu;
   const route = SIM.flags.route, toyohisa = SIM.byId.toyohisa;
   const front = !SIM.flags.rearStand && !isBroken(toyohisa) ? toyohisa : main;
@@ -2302,11 +2430,16 @@ function loop() {
   if (running) {
     const highlightTime = Math.min(elapsed, highlightLeft);
     highlightLeft -= highlightTime;
-    const slow = highlightTime > 0 && play.speed === STANDARD_SPEED;
-    const advance = play.speed * (elapsed - (slow ? highlightTime * 0.25 : 0));
+    const retreatTime = Math.min(elapsed, activeScene?.retreatLead ?? 0);
+    if (activeScene) activeScene.retreatLead -= retreatTime;
+    const standard = play.speed === STANDARD_SPEED;
+    const slow = standard && highlightTime > 0;
+    const retreatSlow = standard && retreatTime > 0;
+    const advance = play.speed * (elapsed - (retreatSlow ? retreatTime * 11 / 12 : slow ? highlightTime * 0.25 : 0));
     renderRate = elapsed > 0 ? advance / elapsed : play.speed;
     const option = $('speed').selectedOptions[0];
-    if (slow) option.label = '見せ場（1秒＝45秒）';
+    if (retreatSlow) option.label = '退き口（1秒＝5秒）';
+    else if (slow) option.label = '見せ場（1秒＝45秒）';
     else if (option.hasAttribute('label')) option.removeAttribute('label');
     play.gameT += advance;
     let guard = 0;
