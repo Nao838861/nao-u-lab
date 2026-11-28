@@ -4,8 +4,8 @@ export const SUPPORTING_SPEAKERS = {
   ishida_envoy: { name: '石田の使者', side: 'W' },
   yuasa_gosuke: { name: '湯浅五助', side: 'W' },
   ukita_retainer: { name: '宇喜多の家臣', side: 'W' },
-  shimazu_rearguard_first: { name: '島津の兵', side: 'W' },
-  shimazu_rearguard_next: { name: '島津の兵', side: 'W' },
+  shimazu_rearguard_first: { name: '島津の捨て奸', side: 'W' },
+  shimazu_rearguard_next: { name: '島津の捨て奸', side: 'W' },
   chojuin_moriatsu: { name: '長寿院盛淳', side: 'W' },
 };
 

@@ -422,12 +422,15 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     }
   } });
   rules.push({ id: 'guard_speaks', repeat: true, when: () => guardSpeakers.length > 0, fn: S => {
-    const main = U(S, 'shimazu'), column = Cohorts.center(main);
+    const main = U(S, 'shimazu');
     for (const entry of [...guardSpeakers]) {
-      const { guard, cue } = entry, place = Cohorts.center(guard);
-      if (place && guard.status !== 'gone') {
-        if (column && Math.hypot(place.x - column.x, place.z - column.z) < main.r + 20) continue;
-        S.emit(cue, { speakerUnit: guard.id, place });
+      const { guard, cue } = entry;
+      if (guard.n && guard.status !== 'gone') {
+        // 指令上の分遣位置に、実際に兵が到着した組から声を出す。
+        const speaker = guard.cohorts.find(g => g.n && Math.hypot(g.x - guard.hx, g.z - guard.hz) <= guard.r &&
+          main.cohorts.every(m => !m.n || Math.hypot(g.x - m.x, g.z - m.z) > main.r));
+        if (!speaker) continue;
+        S.emit(cue, { speakerUnit: guard.id, speakerGroup: speaker.id, place: { x: speaker.x, z: speaker.z } });
       }
       guardSpeakers.splice(guardSpeakers.indexOf(entry), 1);
     }

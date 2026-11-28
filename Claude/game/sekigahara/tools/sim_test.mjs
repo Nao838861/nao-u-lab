@@ -33,10 +33,10 @@ export function run(opts = {}, trace = false) {
     if (e.id === 'sutegamari') guards.explainedBeforeDrop = !S.units.some(u => u.hidden && u.used);
     if (['sute_first','sute_again','chojuin'].includes(e.id)) {
       const guard = S.byId[e.speakerUnit];
-      const x = guard.cohorts.reduce((sum, g) => sum + g.n * g.x, 0) / guard.n;
-      const z = guard.cohorts.reduce((sum, g) => sum + g.n * g.z, 0) / guard.n;
-      guards.calls.push(guard.used && guard.n > 0 && Math.hypot(x - e.place.x, z - e.place.z) < 0.01 &&
-        Math.hypot(x - shimazu.x, z - shimazu.z) > 35 && e.speakerUnit === ({sute_first:'sute1', sute_again:'sute9', chojuin:'sute11'})[e.id]);
+      const g = S.cohorts[e.speakerGroup];
+      guards.calls.push(guard.used && guard.cohorts.includes(g) && g.n > 0 &&
+        g.x === e.place.x && g.z === e.place.z && Math.hypot(g.x - guard.hx, g.z - guard.hz) <= guard.r &&
+        shimazu.cohorts.every(m => !m.n || Math.hypot(g.x - m.x, g.z - m.z) > shimazu.r) && e.speakerUnit === ({sute_first:'sute1', sute_again:'sute9', chojuin:'sute11'})[e.id]);
     }
     if (e.id === 'sakon') foot.woundedAt = e.t;
     if (e.id === 'ukita_flee') formation.atCollapse = {

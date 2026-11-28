@@ -1803,12 +1803,15 @@ function makeBrain(opts = DEFAULT_OPTS) {
     }
   } });
   rules.push({ id: 'guard_speaks', repeat: true, when: () => guardSpeakers.length > 0, fn: S => {
-    const main = U(S, 'shimazu'), column = Cohorts.center(main);
+    const main = U(S, 'shimazu');
     for (const entry of [...guardSpeakers]) {
-      const { guard, cue } = entry, place = Cohorts.center(guard);
-      if (place && guard.status !== 'gone') {
-        if (column && Math.hypot(place.x - column.x, place.z - column.z) < main.r + 20) continue;
-        S.emit(cue, { speakerUnit: guard.id, place });
+      const { guard, cue } = entry;
+      if (guard.n && guard.status !== 'gone') {
+        // 指令上の分遣位置に、実際に兵が到着した組から声を出す。
+        const speaker = guard.cohorts.find(g => g.n && Math.hypot(g.x - guard.hx, g.z - guard.hz) <= guard.r &&
+          main.cohorts.every(m => !m.n || Math.hypot(g.x - m.x, g.z - m.z) > main.r));
+        if (!speaker) continue;
+        S.emit(cue, { speakerUnit: guard.id, speakerGroup: speaker.id, place: { x: speaker.x, z: speaker.z } });
       }
       guardSpeakers.splice(guardSpeakers.indexOf(entry), 1);
     }
@@ -1974,8 +1977,8 @@ const SUPPORTING_SPEAKERS = {
   ishida_envoy: { name: '石田の使者', side: 'W' },
   yuasa_gosuke: { name: '湯浅五助', side: 'W' },
   ukita_retainer: { name: '宇喜多の家臣', side: 'W' },
-  shimazu_rearguard_first: { name: '島津の兵', side: 'W' },
-  shimazu_rearguard_next: { name: '島津の兵', side: 'W' },
+  shimazu_rearguard_first: { name: '島津の捨て奸', side: 'W' },
+  shimazu_rearguard_next: { name: '島津の捨て奸', side: 'W' },
   chojuin_moriatsu: { name: '長寿院盛淳', side: 'W' },
 };
 
@@ -4295,10 +4298,19 @@ function queueTalk(info, e) {
     el.className = `talk${say.startsWith('（') ? ' think' : ''}${d ? ' ' + d.side : ''}`;
     el.innerHTML = (d ? `<img src="img/faces/${d.portrait ?? who + '.jpg'}" alt="">` : `<i>${who.slice(0, 1)}</i>`)
       + `<div class="tb"><b>${d ? d.name : who}</b><span>${say}</span></div>`;
+    let pointer;
+    if (e.speakerGroup != null) {
+      el.classList.add('guard-call');
+      pointer = document.createElement('span');
+      pointer.className = 'guard-pointer';
+      pointer.setAttribute('aria-hidden', 'true');
+      pointer.appendChild(document.createElement('i'));
+      el.appendChild(pointer);
+    }
     el.hidden = true;
     talkEl.appendChild(el);
     const dur = Math.max(3840, say.length * 192) * scale;
-    const it = { el, unit, t0: t, t1: t + dur };
+    const it = { el, unit, pointer, t0: t, t1: t + dur };
     t += dur + 350 * scale;
     return it;
   });
@@ -4353,7 +4365,37 @@ function talkPosition(anchor, x0, x1, y0, y1) {
   }
   return { x: dy ? cx + dx * hh / Math.abs(dy) : cx, y: dy < 0 ? y0 : y1, edge: 'horizontal' };
 }
-function updateTalk() {
+// 発話枠は画面内に収めつつ、線の先は名札でなく地上の発話組に固定する。
+function placeGuardCall(it, anchor, x, y, w, h, limits) {
+  const point = tmp.copy(anchor).project(camera);
+  const px = (point.x + 1) * innerWidth / 2, py = (1 - point.y) * innerHeight / 2;
+  const { left, right, top, bottom } = limits;
+  it.pointer.hidden = point.z < -1 || point.z > 1 || px < left || px > right || py < top || py > bottom;
+  if (it.pointer.hidden) return { x, y };
+  const lord = labels.find(l => l.V.unitId === 'shimazu').el.getBoundingClientRect();
+  const guard = labels.find(l => l.V.unitId === it.unit).el.getBoundingClientRect();
+  const clamp = THREE.MathUtils.clamp;
+  const overlap = (cx, by, r) => Math.max(0, Math.min(cx+w/2,r.right+6) - Math.max(cx-w/2,r.left-6)) *
+    Math.max(0, Math.min(by,r.bottom+6) - Math.max(by-h,r.top-6));
+  const above = Math.min(py-36, guard.width ? guard.top-8 : py-36);
+  // 上に空きがなければ横か下へ。義弘や分遣隊の名札にかぶらない候補を優先する。
+  const positions = [[px,above], [px-w/2-30,py+h/2], [px+w/2+30,py+h/2], [px,py+h+32]];
+  let best = Infinity;
+  for (const [cx,by] of positions) {
+    const bx = clamp(cx, left+w/2, right-w/2), bottomY = clamp(by, top+h, bottom);
+    const cost = overlap(bx,bottomY,lord) + overlap(bx,bottomY,guard) +
+      Math.hypot(bx-cx,bottomY-by);
+    if (cost < best) { x = bx; y = bottomY; best = cost; }
+  }
+  const fromX = clamp(px, x-w/2+4, x+w/2-4), fromY = clamp(py, y-h, y);
+  const dx = px-fromX, dy = py-fromY;
+  it.pointer.style.left = (fromX-x+w/2) + 'px';
+  it.pointer.style.top = (fromY-y+h) + 'px';
+  it.pointer.style.width = Math.hypot(dx,dy) + 'px';
+  it.pointer.style.transform = `rotate(${Math.atan2(dy,dx)}rad)`;
+  return { x, y };
+}
+function updateTalk(alpha) {
   const time = performance.now();
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
@@ -4396,7 +4438,13 @@ function updateTalk() {
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
     const unitAnchor = labels.find(l => l.V.id === it.unit)?.anchor;
-    const anchor = talk.event.speakerUnit && SIM.byId[it.unit]?.n ? unitAnchor : fixedAnchor ?? unitAnchor;
+    let anchor = fixedAnchor ?? unitAnchor;
+    if (it.pointer) {
+      const group = SIM.cohorts[talk.event.speakerGroup];
+      const x = group.n ? THREE.MathUtils.lerp(group.px, group.x, alpha) : place.x;
+      const z = group.n ? THREE.MathUtils.lerp(group.pz, group.z, alpha) : place.z;
+      anchor = new THREE.Vector3(x, heightAt(x,z) + 2, z);
+    }
     const w = it.el.offsetWidth, h = it.el.offsetHeight;
     const x0 = right - left >= w ? left + w / 2 : w / 2;
     const x1 = right - left >= w ? right - w / 2 : innerWidth - w / 2;
@@ -4416,6 +4464,10 @@ function updateTalk() {
         const above = p.y - p.h - 6;
         y = above - h >= top ? above : Math.min(bottom, p.y + h + 6);
       }
+    }
+    if (it.pointer) {
+      const bounds = { left: x0-w/2, right: x1+w/2, top, bottom: Math.max(top+h,bottom) };
+      ({ x, y } = placeGuardCall(it, anchor, x, y, w, h, bounds));
     }
     placed.push({ x, y, w, h });
     it.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
@@ -4549,6 +4601,7 @@ function buildLabels() {
     }
     const el = document.createElement('button');
     el.type = 'button';
+    el.dataset.unit = V.unitId;
     el.setAttribute('aria-label', u.name + 'の解説');
     el.className = 'lbl';
     el.style.setProperty('--c', u.color);
@@ -5092,7 +5145,7 @@ function loop() {
   updateRetreatGuide();
   renderer.render(scene, camera);
   updateLabels(a);
-  updateTalk();
+  updateTalk(a);
   $('clock').textContent = `${hhmm(play.gameT)}`;
   $('koku').textContent = play.seeking ? '指定時刻へ移動中' : koku(play.gameT);
   if (!play.seeking && !$('seek').matches(':active')) $('seek').value = play.gameT;
