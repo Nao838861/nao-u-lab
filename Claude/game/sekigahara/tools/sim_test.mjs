@@ -135,6 +135,10 @@ if (!Object.keys(opt).length) {
     ['島津の生還 30〜400', (() => { const e = S.log.find((x) => x.id === 'shimazu_escape'); return e && e.n >= 30 && e.n <= 400; })()],
     ['豊久討死', t('toyohisa_die') !== null],
     ['井伊負傷', t('ii_wound') !== null],
+    ['南宮山の撤収は西軍主力が崩れてから島津の場面が始まるまでに一度だけ', S.log.filter(e=>e.id==='nangu_withdraw').length===1 &&
+      t('nangu_withdraw') > t('ukita_flee') && t('nangu_withdraw') < t('shimazu_alone')],
+    ['義弘と豊久の結末を見届けてから戦後へ進む', t('shimazu_legacy') >= t('toyohisa_die') &&
+      t('kubi') > t('shimazu_legacy') && t('shimazu_legacy') > t('shimazu_escape')],
     ['南宮山は戦わず（毛利の損害0）', S.byId.mori.killed < 1],
     ['島左近は撃たれてから崩れる', t('sakon') !== null && t('sakon') <= (t('rout:sakon') ?? 99)],
     ['小西隊は小早川の寝返り後に崩れる', t('konishi_flee') >= t('kobaya_betray')],

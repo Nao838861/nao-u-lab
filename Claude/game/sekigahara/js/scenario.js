@@ -165,8 +165,10 @@ export const EVENTS = {
     body: '家老の長寿院盛淳は、義弘の陣羽織をまとって「我こそ島津兵庫頭」と名乗り、追手を引きつけて討死した。' },
   shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
-  nangu_withdraw: { title: '南宮山の諸隊、戦わずに退く', tag: '史実', who: ['mori', 'kikkawa', 'chosokabe'], focus: ['mori', 'chosokabe'], cam: 'nangu',
+  nangu_withdraw: { title: '南宮山の諸隊、戦わずに退く', tag: '史実', who: ['mori', 'kikkawa', 'chosokabe'], focus: ['mori', 'chosokabe'], cam: 'nangu', brief: true,
     body: '南宮山の毛利秀元らは、一戦も交えずに退いていく。吉川の内通で守ったはずの毛利家は、戦後、120万石から約37万石へ減らされることになる。' },
+  nangu_return: { title: '南宮山の諸隊、戦場を離れる', tag: 'もしも', brief: true, focus: ['mori', 'kikkawa'],
+    body: '東軍の勝利を受け、南宮山から参戦した諸隊も戦場を離れる。' },
   east_win: { title: '東軍の勝利', tag: '史実', who: ['ieyasu'], cam: 'overview', slow: true,
     body: '西軍の主力が崩れ、天下分け目の戦いは東軍の勝利に終わった。勝負は、わずか半日で決した。' },
   west_win: { title: '西軍の勝利', tag: 'もしも', who: ['ishida'], cam: 'overview', slow: true, body: '東軍が崩れた。歴史は別の道を歩みはじめる。' },
@@ -498,9 +500,14 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const ty = U(S, 'toyohisa'), tyAlive = S.flags.rearStand && ty.status !== 'gone';
     if (S.flags.chasing) for (const id of CHASERS) { const on = S.flags.chasing[id]; S.flags.chasing[id] = false; if (isBroken(U(S, id))) continue; if (on && tyAlive) attack(S, id, 'toyohisa'); else setOrder(S, id, { type: 'hold' }); }
     const s = U(S, 'shimazu'); s.status = 'gone';
+    S.flags.escapeAt = S.t;
     S.emit('shimazu_escape', { n: Math.round(s.n + (S.flags.rearStand || isBroken(U(S, 'toyohisa')) ? 0 : U(S, 'toyohisa').n)) });
   });
-  when('shimazu_legacy', (S) => S.fired.has('shimazu_escape') && S.t >= S.log.find((e) => e.id === 'shimazu_escape').t + 60, (S) => S.emit('shimazu_legacy'));
+  when('shimazu_legacy', S => {
+    if (!S.fired.has('shimazu_escape')) return false;
+    const elapsed = S.t - S.flags.escapeAt;
+    return elapsed >= 60 && (!S.flags.rearStand || S.fired.has('toyohisa_die') || elapsed >= 600);
+  }, S => { S.flags.legacyAt = S.t; S.emit('shimazu_legacy'); });
   // 勝敗
   when('east_win', (S) => !S.result && broken(S, 'ishida', 'ukita', 'konishi', 'otani') &&
     (O.kobaya !== 'west' || isBroken(U(S, 'kobayakawa'))), (S) => {
@@ -510,12 +517,16 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     S.result = { winner: 'W', t: S.t }; S.emit('west_win');
     for (const u of S.units) if (u.side === 'E' && !isBroken(u) && u.id !== 'ieyasu') rout(S, u, 'collapse');
   });
-  when('nangu_withdraw', (S) => S.result && S.result.winner === 'E' && S.t >= S.result.t + 1500, (S) => {
+  // 動かなかった南宮山勢は、西軍主力が崩れ、笹尾山も持ちこたえられなくなる段階で引く。
+  // 下山して戦った分岐は、東軍の勝敗が決まってから撤収する。
+  when('nangu_withdraw', S => O.kikkawa === 'history'
+    ? S.result?.winner === 'E' || (S.fired.has('ishida_isolated') && broken(S, 'otani', 'ukita', 'konishi') && U(S, 'ishida').morale < 0.35)
+    : S.result?.winner === 'E' && S.t >= S.result.t + 1500, (S) => {
     for (const id of ['mori', 'kikkawa', 'ankokuji', 'natsuka', 'chosokabe']) {
       const u = U(S, id); if (isBroken(u)) continue;
       const to = u.retreat; u.status = 'rout'; u.order = { type: 'flee', x: to[0], z: to[1] }; u.speed = 0.9;
     }
-    S.emit('nangu_withdraw');
+    S.emit(O.kikkawa === 'history' ? 'nangu_withdraw' : 'nangu_return');
   });
   when('mop', (S) => S.result && S.result.winner === 'E', (S) => {
     // 残る西軍への掃討
@@ -524,7 +535,8 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       if (e) setOrder(S, u.id, { type: 'attack', target: e.id });
     }
   });
-  when('kubi', (S) => S.result && S.result.winner === 'E' && S.t >= Math.max(H(15, 0), S.result.t + 2400) && (S.fired.has('shimazu_legacy') || O.shimazu !== 'history' || S.t > H(16, 0) && !S.flags.breakoutT), (S) => {
+  const retreatFinished = S => S.flags.legacyAt && S.t >= S.flags.legacyAt + 120;
+  when('kubi', (S) => S.result && S.result.winner === 'E' && S.t >= Math.max(H(15, 0), S.result.t + 2400) && (S.flags.breakoutAt ? retreatFinished(S) : O.shimazu !== 'history' || S.t > H(16, 0)), (S) => {
     S.emit('kubi'); S.flags.kubiT = S.t;
   });
   // その後（三成の最期まで）

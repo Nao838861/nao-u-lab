@@ -119,6 +119,10 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 #summary .caveat { font-size: 11px; opacity: .7; }
 #log { position: fixed; left: 16px; top: 64px; width: 250px; max-height: 36vh; overflow: auto; margin: 0; padding: 0; list-style: none;
   font-size: 12px; line-height: 1.4; }
+#retreat-road { position: fixed; left: 0; top: 0; padding: 2px 7px; color: #fff4d2;
+  background: #3f3525e8; border-bottom: 2px solid #d8be78; font-size: 12px; pointer-events: none; }
+#dispatch { position: fixed; left: 16px; bottom: 90px; padding: 5px 10px; background: var(--paper);
+  border-left: 3px solid #8a5a1a; color: #30291f; font-size: 13px; pointer-events: none; }
 #log li { background: rgba(246,241,230,.85); margin-bottom: 3px; padding: 3px 7px; cursor: pointer; border-left: 4px solid #888; }
 #log li:hover { background: #fff; }
 #log li time { font-family: system-ui, sans-serif; font-size: 11px; margin-right: 6px; opacity: .7; }
