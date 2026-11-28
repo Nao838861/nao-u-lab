@@ -69,7 +69,7 @@ button:hover { background: #efe6d2; }
 @media (max-width: 640px) { #panel { width: 180px; font-size: 12px; } #title h1 { font-size: 20px; } #title h1 small { display: block; margin: 0; } }
 #info { position: fixed; } #info .x { position: absolute; right: 8px; top: 6px; border: none; background: none; font-size: 18px; }
 
-#info { bottom: 120px; }
+#info { bottom: 120px; z-index: 2; }
 #info { max-height: calc(100vh - 136px); overflow-y: auto; }
 #officer-preview { position: fixed; z-index: 5; pointer-events: none; width: min(290px, calc(100vw - 16px));
   padding: 10px 12px; background: #f8f3e7; color: #29251e; border: 1px solid #938363;

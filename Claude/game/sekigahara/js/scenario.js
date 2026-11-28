@@ -1,3 +1,4 @@
+import { Cohorts } from './cohorts.js';
 // 史実シナリオ：武将の判断ルール＋イベント（解説カード）＋もしも（if）
 import { setOrder, rout, isBroken } from './sim.js';
 
@@ -5,13 +6,13 @@ const H = (h, m = 0) => h * 3600 + m * 60;
 
 // 部隊ごとの能力（q=戦闘力倍率, fort=陣地の守りの堅さ, morale=初期士気, msens=損害に対する士気の脆さ, retreat=敗走先）
 export const PARAMS = {
-  ishida: { fixedHQ: true, q: 1.25, fort: 2.2, homeR: 400, msens: 0.7, retreat: [136.4579, 35.3740] },
+  ishida: { fixedHQ: true, q: 1.25, fort: 2.2, homeR: 400, msens: 0.9, retreat: [136.4579, 35.3740] },
   sakon: { q: 1.4, fort: 1.8, holdRadius: 40, msens: 0.6, retreat: [136.4588, 35.3705] },
   gamo: { q: 1.2, fort: 2.8, holdRadius: 35, msens: 0.9, noRout: true, retreat: [136.4588, 35.3705] },
   shimazu: { q: 2.2, fort: 1.8, morale: 0.95, msens: 0.5, noRout: true },
   toyohisa: { q: 2.0, fort: 1.8, morale: 0.95, msens: 0.5, noRout: true },
-  konishi: { q: 0.8, fort: 1.9, homeR: 400, morale: 0.82, msens: 1.1, retreat: [136.4400, 35.3850] },
-  ukita: { q: 1.0, fort: 1.3, holdRadius: 55, msens: 1.3, retreat: [136.4320, 35.3690] },
+  konishi: { q: 0.8, fort: 1.9, homeR: 400, morale: 0.82, msens: 1.6, retreat: [136.4400, 35.3850] },
+  ukita: { q: 1.0, fort: 1.3, holdRadius: 55, msens: 1.25, retreat: [136.4320, 35.3690] },
   otani: { q: 1.7, fort: 1.4, morale: 0.95, retreat: [136.4320, 35.3580] },
   otani2: { q: 1.3, fort: 1.3, retreat: [136.4320, 35.3620] },
   hiratsuka: { q: 1.6, fort: 1.3, morale: 0.95, retreat: [136.4320, 35.3580] },
@@ -297,7 +298,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   for (const wave of [1, 2]) {
     when('otani_counter_' + wave, (S) => {
       const k = U(S, 'kobayakawa');
-      return otaniClash(S) && !S.fired.has('rule:four') && U(S, 'otani').contacts.includes(k) &&
+      return otaniClash(S) && !S.fired.has('rule:four') && k.killed > 0 && U(S, 'otani').contacts.includes(k) &&
         (wave === 1 || fromMatsuo(k) >= S.flags.kobayaReturnDistance + 20);
     }, (S) => {
       const k = U(S, 'kobayakawa'), d = fromMatsuo(k);
@@ -341,7 +342,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   // 追手が迫るたびに、島津は追手との間に捨て奸を一組残す。捨て奸は追手の大将を撃ち、1〜2分で全滅する。
   // そのあいだに本隊が距離を稼ぎ、追手がまた詰める——を繰り返す。最後は豊久が殿に残り、長寿院が身代わりになる。
   const CHASERS = ['ii', 'tadayoshi', 'honda'];
-  const V_SHIMAZU = 1.5, V_CHASE = 2.1;   // m/s
+  const V_SHIMAZU = 1.5, V_CHASE = 2.8;   // m/s
   const SUTE_MARGIN = 130;                  // 追手が本隊に接する130m手前で捨て奸を残す
   const rearOf = (S) => U(S, 'shimazu');   // 列の最後尾は義弘の本隊（豊久は列の前を進み、最後に殿として引き返す）
   // 道（route）の上で、u に最も近い先の経由点
@@ -361,8 +362,8 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const route = [P(136.4625, 35.3650), P(136.4672, 35.3629), P(136.4680, 35.3621), P(136.4685, 35.3571), P(136.4692, 35.3558), P(136.4715, 35.3548),
       P(136.4739, 35.3526), P(136.4786, 35.3539), P(136.4817, 35.3530), P(136.4815, 35.3489), P(136.4817, 35.3454), P(136.4840, 35.3428),
       P(136.4856, 35.3413), P(136.4892, 35.3377), P(136.4899, 35.3347), P(136.4946, 35.3321), P(136.4944, 35.3306)];
-    setOrder(S, 'shimazu', { type: 'path', pts: route.slice(), i: 0, speed: V_SHIMAZU });
-    setOrder(S, 'toyohisa', { type: 'path', pts: route.slice(), i: 0, speed: V_SHIMAZU * 1.01 }); // 豊久の隊は列の前を進む
+    setOrder(S, 'shimazu', { type: 'path', exposed: true, pts: route.slice(), i: 0, speed: V_SHIMAZU });
+    setOrder(S, 'toyohisa', { type: 'path', exposed: true, pts: route.slice(), i: 0, speed: V_SHIMAZU * 1.01 }); // 豊久の隊は列の前を進む
     S.flags.breakoutT = S.t; S.flags.route = route;
     S.emit('breakout', { shimazuN: Math.round(U(S, 'shimazu').n) });
   });
@@ -404,11 +405,11 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const d = S.units.find((u) => u.hidden && u.status === 'gone' && !u.used);
     if (!d || s.n < 120) return;
     const k = Math.max(20, Math.min(50, Math.round(s.n * 0.08)));   // 本隊から20〜50人
-    s.n -= k;
     const ux = (best.x - rear.x) / bd, uz = (best.z - rear.z) / bd;
     const face = (Math.atan2(ux, -uz) * 180 / Math.PI + 360) % 360;   // 追手の方を向く
     Object.assign(d, { used: true, n: k, n0: k, killed: 0, status: 'hold', morale: 1, morale0: 1, q: 2.5, fort: 1, frail: 8, noRout: true, msens: 0.3,
       x: rear.x + ux * (s.r + 60), z: rear.z + uz * (s.r + 60), face, homeFace: face, r: 14 });
+    Cohorts.deploy(s,d,k);
     d.hx = d.x; d.hz = d.z; d.order = { type: 'hold' };
     const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
     S.flags.suteCool = S.t + 60; S.flags.suteCount = (S.flags.suteCount || 0) + 1;
@@ -452,22 +453,23 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   });
   // 豊久は追手と4分戦うか、兵が尽きたら討たれる
   when('toyohisa_die', (S) => { if (!S.flags.rearStand) return false; const t = U(S, 'toyohisa'); if (t.fighting) S.flags.tyFight = (S.flags.tyFight || 0) + 2; return t.n < 60 || S.flags.tyFight >= 240; }, (S) => {
-    const t = U(S, 'toyohisa'); t.killed += t.n; t.n = 0; t.status = 'gone'; S.emit('toyohisa_die');
+    const t = U(S, 'toyohisa'); Cohorts.removePeople(t,t.n,S.onCohortLoss); t.status = 'gone'; S.emit('toyohisa_die');
   });
   // 長寿院盛淳: 追撃のさなか、義弘の陣羽織をまとって名乗りを上げ、大きめの一隊で追手を引きつける
   when('chojuin', (S) => (S.flags.suteCount || 0) >= 10 && !S.flags.rearStand && U(S, 'shimazu').order.type === 'path', (S) => {
     const s = U(S, 'shimazu'), d = S.units.find((u) => u.hidden && u.status === 'gone' && !u.used);
     let best = null, bd = 1e9;
     for (const id of CHASERS) { const u = U(S, id); if (!S.flags.chasing[id]) continue; const dd = Math.hypot(u.x - s.x, u.z - s.z); if (dd < bd) { bd = dd; best = u; } }
-    const k = Math.round(s.n * 0.10); s.n -= k;
+    const k = Math.round(s.n * 0.10);
     if (d && best) {
       const ux = (best.x - s.x) / bd, uz = (best.z - s.z) / bd, face = (Math.atan2(ux, -uz) * 180 / Math.PI + 360) % 360;
       Object.assign(d, { used: true, n: k, n0: k, killed: 0, status: 'hold', morale: 1, morale0: 1, q: 2.5, fort: 1, frail: 4, noRout: true, msens: 0.3,
         x: s.x + ux * (s.r + 25), z: s.z + uz * (s.r + 25), face, homeFace: face, r: 20 });
+      Cohorts.deploy(s,d,k);
       d.hx = d.x; d.hz = d.z; d.order = { type: 'hold' };
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
       S.flags.suteCool = S.t + 120;
-    } else s.killed += k;
+    } else Cohorts.removePeople(s,k,S.onCohortLoss);
     S.emit('chojuin', { speakerUnit: d && best ? d.id : s.id });
   });
   when('shimazu_escape', (S) => { const o = U(S, 'shimazu').order; return o.type === 'path' && o.i >= o.pts.length; }, (S) => {
@@ -475,7 +477,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const ty = U(S, 'toyohisa'), tyAlive = S.flags.rearStand && ty.status !== 'gone';
     if (S.flags.chasing) for (const id of CHASERS) { const on = S.flags.chasing[id]; S.flags.chasing[id] = false; if (isBroken(U(S, id))) continue; if (on && tyAlive) attack(S, id, 'toyohisa'); else setOrder(S, id, { type: 'hold' }); }
     const s = U(S, 'shimazu'); s.status = 'gone';
-    S.emit('shimazu_escape', { n: Math.round(s.n + (U(S, 'toyohisa').status === 'gone' || isBroken(U(S, 'toyohisa')) ? 0 : U(S, 'toyohisa').n)) });
+    S.emit('shimazu_escape', { n: Math.round(s.n + (S.flags.rearStand || isBroken(U(S, 'toyohisa')) ? 0 : U(S, 'toyohisa').n)) });
   });
   when('shimazu_legacy', (S) => S.fired.has('shimazu_escape') && S.t >= S.log.find((e) => e.id === 'shimazu_escape').t + 60, (S) => S.emit('shimazu_legacy'));
   // 勝敗
@@ -520,7 +522,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   });
   when('gamo_joined', (S) => !isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')) && U(S, 'gamo').order.done, (S) => {
     const g = U(S, 'gamo'), i = U(S, 'ishida');
-    i.n += g.n; i.morale = Math.min(i.morale0, i.morale + 0.05); g.n = 0; g.status = 'gone';
+    Cohorts.merge(g,i); i.morale = Math.min(i.morale0, i.morale + 0.05); g.status = 'gone';
   });
   when('gamo_fall', (S) => isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')), (S) => { U(S, 'gamo').noRout = false; rout(S, U(S, 'gamo'), 'collapse'); });
   // 大谷隊の壊滅で西軍の南翼が開く

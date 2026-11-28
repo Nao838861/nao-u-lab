@@ -72,6 +72,7 @@ export const Skirmish = (() => {
       cells.get(key).push(g);
     }
   }
+  function canReform(g) { return g.quiet >= 20 && g.cohesion > 0.67 && g.fatigue < 0.60; }
   function step(s) {
     if (s.finished) return;
     s.t += dt;
@@ -150,7 +151,7 @@ export const Skirmish = (() => {
       if (g.phase === 'fall' && arrived) phase(s,g,'rally');
       if (g.phase === 'rally') {
         g.quiet = arrived && !underPressure ? g.quiet + dt : 0;
-        if (g.quiet >= 20 && g.cohesion > 0.67 && g.fatigue < 0.60) {
+        if (canReform(g)) {
           g.returns++; phase(s,g,'return');
         }
       } else if (!yielding(g) && (g.phase !== 'return' || engaged || arrived)) {
@@ -163,5 +164,5 @@ export const Skirmish = (() => {
     if (s.control === 'W' || s.control === 'E') s.held[s.control] += dt;
     s.finished = s.t >= end;
   }
-  return { create, step, reserve, dt, end, mark };
+  return { create, step, reserve, dt, end, mark, canReform };
 })();

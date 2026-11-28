@@ -1,11 +1,12 @@
+import { Cohorts } from './cohorts.js';
 // 部隊シミュレーション層（描画から独立。Node でもそのまま動く）
 // 時刻は「0時からの秒」。1ステップ = SIM_DT 秒。決定論（乱数なし）。
 
 export const T_START = 7.5 * 3600;   // 7:30
 export const T_END = 17 * 3600;      // 17:00 日没
 export const SIM_DT = 2;
-const K_FIRE = 0.0011;
-export let PATH_EXPOSE = 2;               // 戦闘力係数（人/秒/√人）
+const K_FIRE = 0.0015;
+const PATH_EXPOSE = 3; // 突破中の列が接敵したときの損耗倍率
 
 export function hhmm(t) {
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60);
@@ -53,6 +54,7 @@ export function createSim(units, xz, params, bounds) {
     for (const f of S.listeners) f(e);
     return true;
   };
+  Cohorts.init(S);
   return S;
 }
 
@@ -146,6 +148,15 @@ function moveToward(u, tx, tz, speed, dt, stopAt = 0) {
   return false;
 }
 
+function pressure(a,b) {
+  if (!a.fire || !a.targetWeight || (a.side===b.side && a.order.type!=='aloof')) return 0;
+  const brg=Math.atan2(a.x-b.x,-(a.z-b.z))*180/Math.PI;
+  const off=Math.abs(((brg-b.face+540)%360)-180), flank=off>110?1.8:off>65?1.35:1;
+  if(flank>1)b.flanked=(b.flanked||0)+1;
+  return a.fire*Math.sqrt(b.n)/a.targetWeight*flank*(b.frail||1)*
+    (b.status==='rout'?2.5:b.order.exposed?PATH_EXPOSE:b.atHome?1/b.fort:1);
+}
+
 export function stepSim(S, brain) {
   const dt = SIM_DT;
   S.t += dt;
@@ -172,37 +183,17 @@ export function stepSim(S, brain) {
     }
     group.frontageScale = Math.min(1, Math.sqrt(fielded) / (frontage || 1));
   }
-  const dmg = new Map();
   for (const a of U) {
-    const targets = a.contacts.filter((b) => a.side !== b.side || a.order.type === 'aloof');
-    a.fighting = targets.length ? 1 : 0;
-    if (!targets.length) continue;
-    let F = K_FIRE * a.q * (0.35 + 0.65 * Math.max(0, a.morale)) * Math.sqrt(a.n) * dt;
-    if (a.group) F *= a.group.frontageScale;
-    if (a.status === 'rout') F *= 0.15;
-    a.fire = F;
-    const W = targets.reduce((s, b) => s + Math.sqrt(Math.max(0, b.n)), 0);
-    if (W <= 0) continue;
-    for (const b of targets) {
-      let f = F * Math.sqrt(Math.max(0, b.n)) / W;
-      // 側面・背後からの攻撃は効く
-      const brg = Math.atan2(a.x - b.x, -(a.z - b.z)) * 180 / Math.PI;
-      const off = Math.abs(((brg - b.face + 540) % 360) - 180);
-      const flank = off > 110 ? 1.8 : off > 65 ? 1.35 : 1;
-      f *= flank;
-      if (b.frail) f *= b.frail; // 捨て奸: 少人数で座り込むため、接されれば短時間で全滅する
-      if (flank > 1) b.flanked = (b.flanked || 0) + 1;
-      if (b.status === 'rout') f *= 2.5;
-      else if (b.order.type === 'path') f *= PATH_EXPOSE; // 敵中を駆け抜ける隊は四方から撃たれる
-      else if (b.atHome) f /= b.fort;
-      dmg.set(b, (dmg.get(b) || 0) + f);
-    }
+    a.fighting = Number(a.contacts.length > 0);
+    a.targetWeight = 0;
+    for (const b of a.contacts) if (a.side !== b.side || a.order.type === 'aloof') a.targetWeight += Math.sqrt(b.n);
+    if (a.targetWeight) a.fire = K_FIRE * a.q * (0.35 + 0.65 * Math.max(0,a.morale)) * Math.sqrt(a.n) *
+      dt * (a.group?.frontageScale ?? 1) * (a.status === 'rout' ? 0.15 : 1);
   }
-  for (const [b, f] of dmg) {
-    const real = Math.min(f, b.n);
-    b.n -= real; b.killed += real;
-    if (b.n < 1 && b.status !== 'gone') { b.n = 0; b.status = 'gone'; S.emit('gone:' + b.id, { unit: b.id }); }
-    if (b.status !== 'rout') b.morale -= real / b.n0 * b.msens;
+  for (const [a,b] of S.contacts) Cohorts.exchange(S,a,b,pressure(a,b),pressure(b,a));
+  for (const u of U) {
+    Cohorts.tick(S,u,dt);
+    if (!u.n && u.status !== 'gone') { u.status='gone'; S.emit('gone:'+u.id,{unit:u.id}); }
   }
   // 士気の回復・崩壊判定
   for (const u of U) {

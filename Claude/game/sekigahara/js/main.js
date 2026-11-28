@@ -255,13 +255,14 @@ const MAT = { body: bodyMaterial(), flag: flagMaterial() };
 const demTex = new THREE.DataTexture(DEM, DW, DH, THREE.RedFormat, THREE.FloatType);
 demTex.needsUpdate = true;
 const SHARED = {
+  cohortMap: { value: null }, cohortAlpha: { value: 1 },
   uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, uTime: { value: 0 }, uAnim: { value: 0 },
 };
 const UNIT_PARS = `
 uniform vec4 uMarch[6]; uniform vec2 uExtent; uniform vec3 uLook;
-uniform float uSpread; uniform float uLost; uniform float uVis; uniform float uFight;
+uniform float uVis;
 uniform float uTime; uniform float uAnim; uniform sampler2D uDem; uniform vec4 uDemInfo;
-attribute float aRank; attribute float aFront;
+attribute float aRank; attribute float aCohort; uniform sampler2D cohortMap; uniform float cohortAlpha;
 float demH(vec2 p) {
   vec2 g = clamp((p / uDemInfo.zw + 0.5) * (uDemInfo.xy - 1.0), vec2(0.0), uDemInfo.xy - 1.001);
   ivec2 i = ivec2(floor(g)); vec2 f = fract(g);
@@ -282,27 +283,21 @@ vec4 marchAt(vec2 slot) {
 // 兵一人の足元（ワールド xz）と体の向き。yaw は rotY の角度（前 = (sin, cos)）。act は動きの大きさ（上下動用）
 void unitPose(out vec2 foot, out float yaw, out float act) {
   vec2 slot = vec2(instanceMatrix[3].x, instanceMatrix[3].z);
-  float sd = hash1(aRank * 97.13 + slot.x * 0.137 + slot.y * 0.311), sd2 = hash1(sd * 71.7 + 3.1);
-  vec2 s = slot + slot * (uSpread - 1.0) * 0.6 + vec2(sin(aRank * 913.0), cos(aRank * 517.0)) * (uSpread - 1.0) * 9.0;
-  vec4 track = marchAt(s);
-  vec2 p = track.xy;
-  float row = clamp(slot.y / uExtent.y + 1.0, 0.0, 2.0);
-  int band = row < 1.0 ? 0 : 1;
-  float facing = uLook[band] + wrapA(uLook[band+1] - uLook[band]) * (row - float(band));
-  float speed = length(track.zw), walk = smoothstep(0.06, 0.55, speed);
-  yaw = facing;
-  if (speed > 0.001) yaw += wrapA(atan(track.z, track.w) - yaw) * walk;
-  yaw += (sd2 - 0.5) * 0.32;
-  vec2 fw = vec2(sin(facing), cos(facing)), rt = vec2(fw.y, -fw.x);
-  // 戦闘：前列は前へ出て入り混じり、それぞれの間合いで突いては引く。後列は詰める
-  float fz = uFight * (1.0 - smoothstep(0.18, 0.5, aFront));
-  float per = 1.6 + sd2 * 2.2, ph = fract(uAnim / per + sd);
-  float lunge = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.3, 0.55, ph));
-  p += fw * fz * (4.0 + 10.0 * sd + lunge * (2.5 + 3.0 * sd2)) + rt * fz * sin(uAnim * 0.45 + sd * 20.0) * 3.5;
-  p += fw * uFight * (1.0 - aFront) * 2.5;
-  yaw += sin(uAnim * 2.1 + sd * 60.0) * 0.35 * fz;
-  act = max(walk, fz * (0.4 + lunge));
-  foot = p;
+  if (aCohort < 0.0) {
+    vec4 track=marchAt(slot); foot=track.xy; yaw=uLook.y; act=0.0; return;
+  }
+  int id=int(aCohort), col=(id%64)*3, row=id/64;
+  vec4 path=texelFetch(cohortMap,ivec2(col,row),0);
+  vec4 pose=texelFetch(cohortMap,ivec2(col+1,row),0);
+  vec4 state=texelFetch(cohortMap,ivec2(col+2,row),0);
+  float seed=hash1(aRank*73.13+slot.x), alpha=cohortAlpha;
+  vec2 local=slot+vec2(seed-0.5,hash1(seed*57.7)-0.5)*(1.0-state.y)*1.8;
+  foot=mix(path.xy,path.zw,alpha)+rotY(local,pose.x+wrapA(state.z-pose.x)*alpha);
+  yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
+  act=clamp(length(path.zw-path.xy)*0.55+state.x*0.45,0.0,1.0);
+  if (state.x>0.0) foot+=vec2(sin(yaw),cos(yaw))*sin(uAnim*2.2+seed*40.0)*0.65;
+  if (aRank>pose.w) act=-1.0;
+
 }
 #endif
 `;
@@ -322,15 +317,15 @@ vec2 footW = uFoot;
 vec2 pw = footW + rotY(lp.xz, uBodyYaw);
 float bob = uAct * abs(sin(uAnim * 6.6 + aRank * 60.0)) * 0.055;
 vec3 wpos = vec3(pw.x, lp.y + demH(footW) + bob, pw.y);
-if (aRank < uLost || uVis < 0.02) wpos = vec3(0.0, -500.0, 0.0);
+if (uAct < 0.0 || (aCohort < 0.0 && uVis < 0.02)) wpos = vec3(0.0, -500.0, 0.0);
 vec4 mvPosition = viewMatrix * vec4(wpos, 1.0);
 gl_Position = projectionMatrix * mvPosition;
 `;
-function unitMaterials(color) {
+function unitMaterials() {
   const uni = {
     uMarch: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
     uExtent: { value: new THREE.Vector2() }, uLook: { value: new THREE.Vector3() },
-    uSpread: { value: 1 }, uLost: { value: 0 }, uVis: { value: 1 }, uFight: { value: 0 },
+    uVis: { value: 1 },
   };
   const hook = (s) => { Object.assign(s.uniforms, SHARED, uni); };
   const body = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -364,41 +359,11 @@ function unitMaterials(color) {
       .replace('#include <project_vertex>', UNIT_PROJECT);
   };
   flag.customProgramCacheKey = () => 'unit-flag';
-  const foot = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  foot.onBeforeCompile = (s) => {
-    hook(s);
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>' + UNIT_PARS)
-      .replace('#include <project_vertex>', `
-        vec2 pw = marchAt(transformed.xz * (1.0 + (uSpread - 1.0) * 0.6)).xy;
-        vec4 mvPosition = viewMatrix * vec4(pw.x, demH(pw) + 2.5, pw.y, 1.0);
-        gl_Position = projectionMatrix * mvPosition;`);
-  };
-  foot.customProgramCacheKey = () => 'unit-foot';
-  return { uni, body, flag, foot };
+  return { uni, body, flag };
 }
 
 // ───────────────── 部隊の隊形 ─────────────────
-// 1つの「備」の構成（前から）: 鉄砲 → 弓 → 長柄（槍） → 騎馬 → 旗本 → 小荷駄
-const BLOCKS = [
-  { type: 'teppo', frac: 0.12, sx: 1.4, sz: 2.2, wf: 1.0 },
-  { type: 'yumi', frac: 0.05, sx: 1.4, sz: 2.2, wf: 0.8 },
-  { type: 'yari', frac: 0.45, sx: 1.15, sz: 1.7, wf: 0.9 },
-  { type: 'kiba', frac: 0.10, sx: 2.6, sz: 3.6, wf: 0.75 },
-  { type: 'yari', frac: 0.15, sx: 1.5, sz: 2.0, wf: 0.45, honjin: true },
-  { type: 'nimotsu', frac: 0.13, sx: 1.9, sz: 2.5, wf: 0.55 },
-];
-const SONAE_MAX = 6500;
 function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function estimateDepth(per, F, sp) {
-  let d = 0;
-  for (const bl of BLOCKS) {
-    const files = Math.max(1, Math.floor(F * bl.wf / (bl.sx * sp)));
-    d += Math.ceil(per * bl.frac / (sp * sp) / files) * bl.sz * sp + 5 * sp;
-  }
-  return d;
-}
-
 const state = { ratio: 1, scale: 1.6, labels: 'all' };
 const armyGroup = new THREE.Group();
 scene.add(armyGroup);
@@ -433,7 +398,14 @@ function addCorpse(x, z, yaw, color) {
 }
 
 function buildArmies() {
-  armyGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+  const materials = new Set();
+  armyGroup.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.isInstancedMesh) o.dispose();
+    o.geometry.dispose();
+    materials.add(o.material);
+  });
+  for (const material of materials) material.dispose();
   armyGroup.clear();
   VIS = [];
   const jm = [];
@@ -447,67 +419,36 @@ function buildArmies() {
     const b = THREE.MathUtils.degToRad(u.face);
     const fx = Math.sin(b), fz = -Math.cos(b), rx = Math.cos(b), rz = Math.sin(b);
     const strength = unit.group ? unit.n0 : u.n;
-    const k = Math.ceil(strength / SONAE_MAX);
-    const per = strength / k;
-    const F = THREE.MathUtils.clamp(Math.sqrt(per) * 2.5, 28, 240);
     const lists = { yari: [], teppo: [], yumi: [], nimotsu: [], kiba: [], nob: [] };
-    let honjinAt = null;
-    const bb = [Infinity, -Infinity, Infinity, -Infinity];
-    let depthAcc = 0;
-    const sonaeDepth = estimateDepth(per, F, sp);
-    for (let si = 0; si < k; si++) {
-      const row = Math.floor(si / 2), inRow = Math.min(2, k - row * 2), col = si % 2;
-      const ou = inRow === 1 ? 0 : (col === 0 ? -1 : 1) * (F / 2 + 18);
-      let v = -row * (sonaeDepth + 45);
-      const isMain = si === k - 1;
-      for (const bl of BLOCKS) {
-        if (bl.honjin && !isMain) continue;
-        const frac = bl.honjin ? bl.frac : bl.frac + (isMain ? 0 : BLOCKS[4].frac / 5);
-        const count = Math.max(bl.type === 'kiba' ? 1 : 0, Math.round(per * frac / r));
-        if (!count) continue;
-        const sx = bl.sx * sp, sz = bl.sz * sp;
-        const files = Math.max(1, Math.floor(F * bl.wf / sx));
-        const rows = Math.ceil(count / files);
-        for (let q = 0; q < count; q++) {
-          const fi = q % files, ri = Math.floor(q / files);
-          const inThisRow = Math.min(files, count - ri * files);
-          const lu = ou + (fi - (inThisRow - 1) / 2) * sx + (rnd() - 0.5) * sx * 0.45;
-          const lv = v - ri * sz + (rnd() - 0.5) * sz * 0.35;
-          lists[bl.type].push([lu, lv, (rnd() - 0.5) * 0.5]);
-          if (lu < bb[0]) bb[0] = lu; if (lu > bb[1]) bb[1] = lu; if (lv < bb[2]) bb[2] = lv; if (lv > bb[3]) bb[3] = lv;
-        }
-        const nob = Math.round(per * frac / 60 / Math.max(1, sp * 0.7));
-        for (let q = 0; q < nob; q++) lists.nob.push([ou + (rnd() - 0.5) * F * bl.wf, v - rnd() * rows * sz, (rnd() - 0.5) * 0.3]);
-        if (bl.honjin) honjinAt = [ou, v - rows * sz / 2, F * bl.wf / 2 + 6, rows * sz / 2 + 6];
-        v -= rows * sz + 5 * sp;
+    const base = unit.originalCohorts;
+    const depth = Math.max(...base.map(g => Math.abs(g.lz)));
+    const honjinAt = [0, unit.fixedHQ ? 0 : -depth, 10, 9];
+    for (const group of base) {
+      const count = Math.ceil(group.cap / r), files = Math.ceil(Math.sqrt(count * 1.5));
+      for (let i=0;i<count;i++) {
+        const row=Math.floor(i/files), inRow=Math.min(files,count-row*files);
+        const x=(i%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35*sp;
+        const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8*sp;
+        lists[group.role].push([x,z,(rnd()-0.5)*0.32,group.id,(i*r+0.5)/group.cap]);
       }
-      depthAcc = Math.max(depthAcc, -v);
+      lists.nob.push([0,0,0,group.id,0.001]);
     }
-    // 笹尾山の座標は備の中央ではなく三成本陣の跡。陣幕・馬印・名札の原点を合わせる。
-    const hq = PARAMS[u.id]?.fixedHQ && honjinAt;
-    const originU = hq ? hq[0] : 0, originV = hq ? hq[1] : -depthAcc / 2;
-    // 部隊ローカル座標（x=左右, z=前後, 前が+z）
-    const L = (lu, lv) => [originU - lu, lv - originV];
-    const front = bb[3], back = bb[2];
-    const rankOf = (lv) => Math.min(0.999, 0.5 * rnd() + 0.5 * (1 - (lv - back) / Math.max(1, front - back)));
-    const toWorld = (lu, lv) => {
-      const [lx, lz] = L(lu, lv);
-      const x = cx - rx * lx + fx * lz, z = cz - rz * lx + fz * lz;
-      return [x, heightAt(x, z), z];
+    const toWorld = (lx,lz) => {
+      const x=cx-rx*lx+fx*lz,z=cz-rz*lx+fz*lz;
+      return [x,heightAt(x,z),z];
     };
-    const mats = unitMaterials(u.color);
+    const mats = unitMaterials();
     const armorCol = C(u.armor || '#3a302a');
     const flagCol = C(u.color);
-    const soldiers = []; // 遺体を置くための記録 [lx, lz, rank, yaw]
     const add = (geoKey, list, ranks, colFn, sc, isFlag) => {
       if (!list.length) return;
       const g = GEO[geoKey].clone();
       g.setAttribute('aRank', new THREE.InstancedBufferAttribute(ranks, 1));
-      g.setAttribute('aFront', new THREE.InstancedBufferAttribute(new Float32Array(list.map((p) => (front - p[1]) / Math.max(1, front - back))), 1));
+      g.setAttribute('aCohort', new THREE.InstancedBufferAttribute(Float32Array.from(list,p=>p[3]), 1));
       const mesh = new THREE.InstancedMesh(g, isFlag ? mats.flag : mats.body, list.length);
       const col = new THREE.Color();
       list.forEach((p, i) => {
-        const [lx, lz] = L(p[0], p[1]);
+        const [lx, lz] = p;
         dummy.position.set(lx, 0, lz);
         dummy.rotation.set(0, p[2], 0);
         dummy.scale.setScalar(sc);
@@ -523,31 +464,23 @@ function buildArmies() {
     let n = 0;
     const rankLists = {};
     const soldierTypes = ['yari', 'teppo', 'yumi', 'nimotsu', 'kiba'];
-    if (unit.group) {
-      // 前列ほど損害を受けやすい順序を保ち、脱落する兵の数を各備の実損に合わせる。
-      const byLoss = soldierTypes.flatMap(type => lists[type]).map(slot => ({ slot, priority: rankOf(slot[1]) }));
-      byLoss.sort((a, b) => a.priority - b.priority);
-      byLoss.forEach(({ slot }, i) => { slot[3] = (i + 0.5) / byLoss.length; });
-    }
     for (const t of soldierTypes) {
-      const rk = new Float32Array(lists[t].map((p) => p[3] ?? rankOf(p[1])));
+      const rk = new Float32Array(lists[t].map((p) => p[4]));
       rankLists[t] = rk;
       add(t, lists[t], rk, vary(armorCol, 0.35), S, false);
-      lists[t].forEach((p, i) => { const [lx, lz] = L(p[0], p[1]); soldiers.push([lx, lz, rk[i], p[2]]); });
       n += lists[t].length;
     }
     const foot = [...lists.yari, ...lists.teppo, ...lists.yumi];
     const footRk = new Float32Array([...rankLists.yari, ...rankLists.teppo, ...rankLists.yumi]);
     add('footFlag', foot, footRk, vary(flagCol, 0.12), S, true);
     add('horseFlag', lists.kiba, rankLists.kiba, vary(flagCol, 0.12), S, true);
-    const nobRk = new Float32Array(lists.nob.map((p) => rankOf(p[1])));
+    const nobRk = new Float32Array(lists.nob.map((p) => p[4]));
     add('nobPole', lists.nob, nobRk, (c) => c.set(1, 1, 1), 1 + (S - 1) * 0.5, false);
     add('nobFlag', lists.nob, nobRk, vary(flagCol, 0.08), 1 + (S - 1) * 0.5, true);
     if (!u.hidden) { total += strength; drawn += n; }
-    soldiers.sort((a, b) => a[2] - b[2]);
     // 本陣（大将と馬印）: 部隊とともに動く。陣幕は陣所に残る
     let anchorL = [0, 0];
-    if (honjinAt) {
+    if (!u.hidden) {
       const [hu, hv, hw, hd] = honjinAt;
       const corners = [[hu - hw, hv + hd], [hu + hw, hv + hd], [hu + hw, hv - hd], [hu - hw, hv - hd], [hu - hw, hv + hd]];
       for (let e = 0; e < 4; e++) {
@@ -558,18 +491,17 @@ function buildArmies() {
           jm.push([toWorld(a0 + (a1 - a0) * s / seg, b0 + (b1 - b0) * s / seg), toWorld(a0 + (a1 - a0) * (s + 1) / seg, b0 + (b1 - b0) * (s + 1) / seg), flagCol]);
         }
       }
-      anchorL = L(hu, hv);
+      anchorL = [hu, hv];
       const ug = umaGeo(u);
       ug.setAttribute('aRank', new THREE.InstancedBufferAttribute(new Float32Array([2]), 1));
-      ug.setAttribute('aFront', new THREE.InstancedBufferAttribute(new Float32Array([1]), 1));
+      ug.setAttribute('aCohort', new THREE.InstancedBufferAttribute(new Float32Array([-1]), 1));
       const um = new THREE.InstancedMesh(ug, mats.body, 1);
       dummy.position.set(anchorL[0], 0, anchorL[1]); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(Math.max(1.4, S * 1.1)); dummy.updateMatrix();
       um.setMatrixAt(0, dummy.matrix); um.setColorAt(0, flagCol); um.frustumCulled = false;
       armyGroup.add(um);
     }
     // 遠景用の色面は置かない（部隊の下に色の板が見えると不自然なため）
-    if (!u.hidden) { total += 0; }
-    VIS.push({ id: u.id, unitId: unit.id, label: !unit.group || unit.command, def: u, mats, soldiers, ptr: 0, armorCol, vis: u.hidden ? 0 : 1, anchorL, fight: 0 });
+    VIS.push({ id: u.id, unitId: unit.id, label: !unit.group || unit.command, def: u, mats, armorCol, vis: u.hidden ? 0 : 1, anchorL });
   }
   // 陣幕
   const P = [], CC = [];
@@ -586,7 +518,7 @@ function buildArmies() {
   jg.setAttribute('color', new THREE.Float32BufferAttribute(CC, 3));
   jg.computeVertexNormals();
   armyGroup.add(new THREE.Mesh(jg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-  document.getElementById('count').textContent = `兵 ${total.toLocaleString()} 人 → 描画 ${drawn.toLocaleString()} 体（1体 = ${r}人）`;
+  document.getElementById('count').textContent = `兵 ${total.toLocaleString()} 人 ／ ${SIM.companies.filter(c=>!c.unit.hidden).length} 隊・${SIM.cohorts.filter(g=>!g.company.unit.hidden).length.toLocaleString()} 組 → 描画 ${drawn.toLocaleString()} 体（1体 = ${r}人）`;
   resetCorpses();
   buildLabels();
 }
@@ -813,15 +745,23 @@ const HALF = { hx: SX / 2, hz: SY / 2 };
 const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 function initialMarch(u) {
-  const strength = u.group ? u.n0 : u.def.n;
-  const groups = Math.ceil(strength / SONAE_MAX), per = strength / groups;
-  const frontage = THREE.MathUtils.clamp(Math.sqrt(per) * 2.5, 28, 240);
-  const depth = Math.ceil(groups / 2) * (estimateDepth(per, frontage, 1) + 45);
-  return createMarch(u, groups > 1 ? frontage + 18 : frontage / 2, depth / 2);
+  const groups = u.originalCohorts;
+  const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
+  const depth = Math.max(...groups.map(g => Math.abs(g.lz))) + 6;
+  return createMarch(u, width, depth);
 }
 function newSim() {
   SIM = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
   SIM.retarget = retarget;
+  SIM.fallen=[];
+  const armor=new Map(SIM.units.map(u=>[u,C(u.def.armor || '#3a302a')]));
+  SIM.onCohortLoss=(g,n)=>{
+    for(let i=0;i<n;i++){
+      const seed=(g.id*79+g.lost-i)*1.618;
+      const f={x:g.x+Math.sin(seed*13)*4,z:g.z+Math.cos(seed*9)*3,yaw:seed,color:armor.get(g.company.unit)};
+      drawFallen(f,SIM.fallen.length);SIM.fallen.push(f);
+    }
+  };
   BRAIN = makeBrain(play.opts);
   SIM.listeners.push(onEvent);
   for (const u of SIM.units) u.march = initialMarch(u);
@@ -839,13 +779,12 @@ function simStep() {
   }
   // 硝煙
   for (const u of SIM.units) {
-    if (!u.fighting || u.status === 'gone') continue;
-    const nPuff = u.status === 'rout' ? 0 : Math.min(3, 1 + Math.floor(u.fire * 2));
-    const b = u.face * Math.PI / 180, fx = Math.sin(b), fz = -Math.cos(b);
-    for (let i = 0; i < nPuff; i++) {
+    if (u.status === 'gone' || !u.shooters.length) continue;
+    const count = Math.min(3, u.shooters.length);
+    for (let i = 0; i < count; i++) {
       if (Math.random() > 0.6) continue;
-      const lat = (Math.random() - 0.5) * u.r * 1.5, fw = u.r * (0.4 + Math.random() * 0.4);
-      puff(u.x + fx * fw - fz * lat, u.z + fz * fw + fx * lat, SIM.t);
+      const group = u.shooters[(SIM.t / SIM_DT + i) % u.shooters.length];
+      puff(group.x, group.z, SIM.t);
     }
   }
   if (SIM.flags.cannon && SIM.t - SIM.flags.cannon < 900 && Math.random() < 0.25) {
@@ -856,22 +795,36 @@ function simStep() {
     const [x, z] = ll2xz(136.4587, 35.3720);
     for (let i = 0; i < 4; i++) puff(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, SIM.t - i * 0.5, 2);
   }
-  spawnCorpses();
 }
-function spawnCorpses() {
-  for (const V of VIS) {
-    const u = SIM.byId[V.unitId];
-    const lost = Math.min(1, u.killed / u.n0);
-    while (V.ptr < V.soldiers.length && V.soldiers[V.ptr][2] < lost) {
-      const [lx, lz, rk, ry] = V.soldiers[V.ptr++];
-      const sp = u.march.spread - 1;
-      const ox = lx + lx * sp * 0.6 + Math.sin(rk * 913) * sp * 9, oz = lz + lz * sp * 0.6 + Math.cos(rk * 517) * sp * 9;
-      const [x, z] = marchPosition(u.march, ox, oz, 1);
-      addCorpse(x, z, u.march.axis + ry + (rk * 37 % 1 - 0.5) * 2, V.armorCol);
-    }
+function drawFallen(f,i) {
+  if (i % state.ratio === 0) addCorpse(f.x,f.z,f.yaw,f.color);
+}
+function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
+
+let uploadedSim=null, uploadedTick=-1;
+function updateCohortMap(a) {
+  SHARED.cohortAlpha.value=a;
+  if (uploadedSim===SIM && uploadedTick===SIM.t) return;
+  const h=Math.ceil(SIM.cohorts.length/64);
+  let tex=SHARED.cohortMap.value;
+  if(!tex || tex.image.height!==h) {
+    if(tex)tex.dispose();
+    tex=new THREE.DataTexture(new Float32Array(192*h*4),192,h,THREE.RGBAFormat,THREE.FloatType);
+    SHARED.cohortMap.value=tex;
   }
+  const data=tex.image.data;
+  for(const g of SIM.cohorts) {
+    const i=g.id*12, u=g.company.unit;
+    data[i]=g.px;data[i+1]=g.pz;data[i+2]=g.x;data[i+3]=g.z;
+    data[i+4]=g.prevRankYaw;data[i+5]=g.prevYaw??g.yaw;data[i+6]=g.yaw;
+    data[i+7]=u.status==='gone'?0:g.n/g.cap;
+    data[i+8]=Number(g.phase==='contact');data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
+  }
+  tex.needsUpdate=true;uploadedSim=SIM;uploadedTick=SIM.t;
 }
-function seek(t) {
+let seekVersion = 0;
+async function seek(t, interactive = true) {
+  const version = ++seekVersion;
   cameraScene = null;
   trackingRetreat = false;
   fly = null;
@@ -879,17 +832,24 @@ function seek(t) {
   closeCard();
   clearTalks();
   play.seeking = true;
-  for (const V of VIS) { V.ptr = 0; V.vis = V.def.hidden ? 0 : 1; V.fight = 0; }
-  resetCorpses(); clearSmoke();
-  newSim();
-  logEl.innerHTML = '';
-  while (SIM.t < t && !SIM.over) simStep();
-  for (const v of VIS) {
-    const u = SIM.byId[v.unitId];
-    v.fight = u.fighting && !isBroken(u) ? 1 : 0;
+  if (t <= SIM.t) {
+    resetCorpses(); clearSmoke();
+    newSim();
+    logEl.replaceChildren();
   }
+  while (SIM.t < t && !SIM.over) {
+    const deadline = performance.now() + 24;
+    do { simStep(); } while (SIM.t < t && !SIM.over && (!interactive || performance.now() < deadline));
+    play.gameT = SIM.t;
+    if (interactive && SIM.t < t && !SIM.over) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (version !== seekVersion) return false;
+    }
+  }
+  for (const v of VIS) v.vis = Number(SIM.byId[v.unitId].status !== 'gone');
   play.gameT = SIM.t;
   play.seeking = false;
+  return true;
 }
 
 // ───────────────── イベント表示 ─────────────────
@@ -919,7 +879,7 @@ function onEvent(e) {
   const li = document.createElement('li');
   li.className = 'tag-' + info.tag;
   li.innerHTML = `<time>${hhmm(e.t)}</time>${info.title}`;
-  li.onclick = () => { seek(e.t); showCard(info, e); };
+  li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
   if (play.seeking) return;
   const totals = ['east_win', 'west_win', 'draw'].includes(e.id) ? sideTotals(SIM) : null;
@@ -1201,8 +1161,7 @@ function updateLabels(a) {
     const army = SIM.byId[V.id], u = SIM.byId[V.unitId];
     const st = (V.label ? army : u).status;
     if (V.label) updateUnitLabel(L, army, st === 'gone' || st === 'rout' ? st : '');
-    const scale = 1 + (V.mats.uni.uSpread.value - 1) * 0.6;
-    const [ax, az] = marchPosition(u.march, V.anchorL[0] * scale, V.anchorL[1] * scale, a);
+    const [ax, az] = marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
     tmp.set(ax, heightAt(ax, az) + (V.label ? 40 : 12), az);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
@@ -1222,16 +1181,30 @@ function updateLabels(a) {
   }
   if (previewLabel) positionOfficer(previewLabel.getBoundingClientRect());
 }
+let selectedArmy = null;
+function updateArmyInfo() {
+  const panel = document.getElementById('info');
+  if (panel.hidden || !selectedArmy) return;
+  const u = SIM.byId[selectedArmy], parts = (u.parts || [u]).filter(p => p.status !== 'gone');
+  const groups = parts.flatMap(p => p.cohorts).filter(g => g.n);
+  const teams = new Set(groups.map(g => g.company));
+  const count = phase => groups.filter(g => g.phase === phase).length;
+  panel.querySelector('.strength').textContent = parts.reduce((n,p) => n+p.n,0).toLocaleString() + ' 人（士気 ' + Math.round(Math.max(0,u.morale)*100) + '）';
+  panel.querySelector('.formation').textContent = teams.size + ' 隊・' + groups.length + ' 組';
+  panel.querySelector('.contact').textContent = '交戦 ' + count('contact') + ' ／ 後退 ' + count('fall') + ' ／ 再集合 ' + count('rally') + ' ／ 復帰中 ' + count('return') + ' 組';
+}
 function select(V) {
+  selectedArmy = V.id;
   const d = V.def, u = SIM.byId[V.id];
   const p = document.getElementById('info');
   const tags = [d.betray ? '<i class="tag b">合戦中に寝返り</i>' : '', d.idle ? '<i class="tag i">戦わず</i>' : ''].join('');
   p.innerHTML = `<button class="x" title="閉じる">×</button><div class="hd ${d.side}"><span class="side">${SIDE[d.side]}</span><h2>${d.name}</h2>${tags}</div>
     ${officerProfile(d)}
-    <dl><dt>兵数（通説）</dt><dd>${d.n.toLocaleString()}</dd><dt>いま</dt><dd>${Math.round(u.n).toLocaleString()}（士気 ${Math.round(Math.max(0, u.morale) * 100)}）</dd><dt>陣所</dt><dd>${d.place}</dd></dl>
+    <dl><dt>兵数（通説）</dt><dd>${d.n.toLocaleString()}</dd><dt>いま</dt><dd class="strength"></dd><dt>編成</dt><dd class="formation"></dd><dt>組の動き</dt><dd class="contact"></dd><dt>陣所</dt><dd>${d.place}</dd></dl>
     <p>${d.note}</p><p class="caveat">位置・兵数は通説に基づく概略。</p>
     <button id="goto">この隊へ寄る</button> <button id="toZukan">図鑑で読む</button>`;
   p.hidden = false;
+  updateArmyInfo();
   loadOfficerPortrait(p, d);
   p.querySelector('.x').onclick = () => { p.hidden = true; };
   document.getElementById('goto').onclick = () => focusUnits([V.id], 420);
@@ -1456,9 +1429,9 @@ function updateEnvironment(t) {
 // ───────────────── UI ─────────────────
 const $ = (id) => document.getElementById(id);
 function bindUI() {
-  $('ratio').onchange = (e) => { state.ratio = +e.target.value; buildArmies(); for (const V of VIS) V.ptr = 0; spawnCorpses(); };
+  $('ratio').onchange = (e) => { state.ratio = +e.target.value; buildArmies(); spawnCorpses(); };
   $('scale').oninput = (e) => { $('scaleV').textContent = (+e.target.value).toFixed(1) + '倍'; };
-  $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); for (const V of VIS) V.ptr = 0; spawnCorpses(); };
+  $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
   $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; if (!play.autoCam) fly = null; };
@@ -1501,21 +1474,37 @@ function syncPlayButton() {
 function setPlaying(v) { play.playing = v; syncPlayButton(); $('start').hidden = true; }
 function togglePlay() { if (!waitingForNext) setPlaying(!play.playing); }
 // 先に最後まで計算して、年表に主な出来事の印をつける
+let markerJob = 0;
 function buildMarkers() {
+  const job = ++markerJob;
+  const box = $('marks'); box.replaceChildren();
+  $('seek').max = T_END;
   const S2 = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
   S2.retarget = retarget;
   const br = makeBrain(play.opts);
-  while (!S2.over && S2.t < T_END) stepSim(S2, br);
-  const box = $('marks'); box.innerHTML = '';
+  // 日没近くに決着する分岐は、戦後の解説が終わるまで進める。
+  const lastTime = T_END + 7200;
+  function advance() {
+    if (job !== markerJob) return;
+    const until = performance.now() + 6;
+    do { stepSim(S2, br); } while (!S2.over && S2.t < lastTime && performance.now() < until);
+    if (!S2.over && S2.t < lastTime) { setTimeout(advance, 12); return; }
+    renderMarkers(box, S2);
+  }
+  setTimeout(advance, 0);
+}
+function renderMarkers(box, S2) {
+  const end = Math.max(T_END, S2.t);
+  $('seek').max = end;
   for (const e of S2.log) {
     let info = EVENTS[e.id];
     if (e.id.startsWith('rout:') && !ROUT_EVENTS[e.unit] && !['shimazu', 'toyohisa'].includes(e.unit)) info = { title: S2.byId[e.unit].name + '隊、崩れる', tag: '戦況', slow: true };
     if (!info || !info.slow) continue;
     const m = document.createElement('i');
-    m.style.left = ((e.t - T_START) / (T_END - T_START) * 100) + '%';
+    m.style.left = ((e.t - T_START) / (end - T_START) * 100) + '%';
     m.title = `${hhmm(e.t)} ${info.title}`;
     m.className = 'tag-' + info.tag;
-    m.onclick = () => { seek(Math.max(T_START, e.t - 40)); setPlaying(true); };
+    m.onclick = async () => { if (await seek(Math.max(T_START, e.t - 40))) setPlaying(true); };
     box.appendChild(m);
   }
 }
@@ -1526,7 +1515,7 @@ let frames = 0, fpsT = 0;
 function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
-  const running = play.playing && !waitingForNext && !SIM.over;
+  const running = play.playing && !play.seeking && !waitingForNext && !SIM.over;
   if (running) SHARED.uAnim.value += dt;
   if (running) {
     const now = performance.now();
@@ -1540,6 +1529,7 @@ function loop() {
   }
   // 部隊の描画を更新（シム2秒刻みの間を補間）
   const a = THREE.MathUtils.clamp(1 - (SIM.t - play.gameT) / SIM_DT, 0, 1);
+  updateCohortMap(a);
   for (const V of VIS) {
     const u = SIM.byId[V.unitId], U = V.mats.uni;
     const m = u.march;
@@ -1550,10 +1540,6 @@ function loop() {
         p.pvx + (p.vx - p.pvx) * a, p.pvz + (p.vz - p.pvz) * a);
     }
     for (let i = 0; i < 3; i++) U.uLook.value.setComponent(i, m.prevLook[i] + (m.look[i] - m.prevLook[i]) * a);
-    if (running) V.fight += ((u.fighting && u.status !== 'rout' && u.status !== 'gone' ? 1 : 0) - V.fight) * Math.min(1, dt * 1.5);
-    U.uFight.value = V.fight;
-    U.uSpread.value = m.prevSpread + (m.spread - m.prevSpread) * a;
-    U.uLost.value = Math.min(1, u.killed / u.n0);
     V.vis += ((u.status === 'gone' ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
     U.uVis.value = V.vis;
   }
@@ -1580,10 +1566,10 @@ function loop() {
   updateLabels(a);
   updateTalk();
   $('clock').textContent = `${hhmm(play.gameT)}`;
-  $('koku').textContent = koku(play.gameT);
-  if (!$('seek').matches(':active')) $('seek').value = play.gameT;
+  $('koku').textContent = play.seeking ? '指定時刻へ移動中' : koku(play.gameT);
+  if (!play.seeking && !$('seek').matches(':active')) $('seek').value = play.gameT;
   frames++; fpsT += dt;
-  if (fpsT > 0.5) { $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
+  if (fpsT > 0.5) { updateArmyInfo(); $('fps').textContent = Math.round(frames / fpsT) + ' fps'; frames = 0; fpsT = 0; }
   requestAnimationFrame(loop);
 }
 addEventListener('resize', () => {
@@ -1623,7 +1609,7 @@ buildMarkers();
   const q = new URLSearchParams(location.search);
   if (q.get('ratio')) { state.ratio = +q.get('ratio'); $('ratio').value = q.get('ratio'); buildArmies(); }
   if (q.get('if')) { for (const kv of q.get('if').split(',')) { const [k, v] = kv.split('='); play.opts[k] = v; } newSim(); buildMarkers(); }
-  if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); seek(hh * 3600 + (mm || 0) * 60); $('start').hidden = true; }
+  if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); seek(hh * 3600 + (mm || 0) * 60, false); $('start').hidden = true; }
   const fin = () => { if (fly) { fly.k = 1; camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; controls.update(); } };
   if (q.get('view') && PRESETS[q.get('view')]) { PRESETS[q.get('view')](); fin(); }
   if (q.get('cam')) { presetFrom(...q.get('cam').split(',').map(Number)); fin(); }
