@@ -207,10 +207,10 @@ function cineArmy(P, id, pts, color, t0, t1, tag, w = 7) {
       <g transform="translate(0,-17)"><rect x="-30" y="-17" width="60" height="24" rx="4" fill="${color}" stroke="#fff" stroke-width="1.5"/>
       <text y="1" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">${esc(tag)}</text></g></g>`;
 }
-function cineFigure(key, vbs, svgBody, overlays, label) {
+function cineFigure(key, vbs, svgBody, overlays, label, end) {
   const [, x, y, w] = vbs[0], h = w / CINE_ASPECT;
-  return `<figure class="cine-fig" data-cine="${key}"><svg class="cine" role="img" aria-label="${esc(label)}" viewBox="${x - w / 2} ${y - h / 2} ${w} ${h}" preserveAspectRatio="xMidYMid slice" data-vb='${JSON.stringify(vbs)}' xmlns="http://www.w3.org/2000/svg">
-    ${svgBody}</svg>${overlays}<button type="button" class="cine-replay" title="もう一度再生">↻ もう一度</button></figure>`;
+  return `<figure class="cine-fig" data-cine="${key}" data-end="${end}"><svg class="cine" role="img" aria-label="${esc(label)}" viewBox="${x - w / 2} ${y - h / 2} ${w} ${h}" preserveAspectRatio="xMidYMid slice" data-vb='${JSON.stringify(vbs)}' xmlns="http://www.w3.org/2000/svg">
+    ${svgBody}</svg>${overlays}</figure>`;
 }
 const sideTotal = (side) => UNITS.filter((u) => u.side === side && !u.hidden).reduce((a, u) => a + u.n, 0);
 const faceSrc = (id) => { const u = UNITS.find((d) => d.id === id); return 'img/faces/' + (u.portrait ?? id + '.jpg'); };
@@ -248,7 +248,7 @@ const CINE = {
         <div class="vsE"><img src="${faceSrc('ieyasu')}" alt=""><b>東軍</b><span>徳川家康</span><em data-count="8.8 10.6 0 ${E}">0</em></div>
       </div>
       <div class="cine-head big" data-t="13.4"><small>慶長5年9月15日</small>決戦の地、関ヶ原</div>`;
-    return cineFigure('opening', vbs, g, ov, '大坂から西軍、江戸から東軍が美濃へ進み、関ヶ原で向かい合う。');
+    return cineFigure('opening', vbs, g, ov, '大坂から西軍、江戸から東軍が美濃へ進み、関ヶ原で向かい合う。', 15);
   },
   // 2ページ目：雨の夜、両軍が関ヶ原へ入り、夜が明ける
   night() {
@@ -282,7 +282,88 @@ const CINE = {
       <div class="cine-cap" data-t="4.6 7.6">東軍も赤坂を発ち、西へ向かう</div>
       <div class="cine-tally" data-t="7.8"><span class="W">西軍 <em data-count="7.8 10.6 0 ${W}">0</em></span><span class="E">東軍 <em data-count="7.8 10.6 0 ${E}">0</em></span></div>
       <div class="cine-head big" data-t="12.6"><small>両軍あわせて十数万</small>夜が明ける。だが、一面の霧——</div>`;
-    return cineFigure('night', vbs, g, ov, '雨の夜、西軍は大垣城から南宮山の南を回って関ヶ原へ、東軍は赤坂から西へ進む。夜明けには両軍が布陣を終えている。');
+    return cineFigure('night', vbs, g, ov, '雨の夜、西軍は大垣城から南宮山の南を回って関ヶ原へ、東軍は赤坂から西へ進む。夜明けには両軍が布陣を終えている。', 14.4);
+  },
+  // なぜ関ヶ原なのか：山に挟まれた盆地へ寄り、三つの街道と陣所が浮かび上がる
+  fuwa() {
+    const { P } = cineBase();
+    const vbs = [cineVB(P, 0, 136.5, 35.36, 0.95), cineVB(P, 3.2, 136.5, 35.36, 0.95), cineVB(P, 5.4, 136.484, 35.36, 0.2), cineVB(P, 30, 136.484, 35.36, 0.18)];
+    const col = { '中山道': '#b0331f', '北国脇往還': '#2f55b4', '伊勢街道': '#2f6a3a' };
+    let g = cineImg(P, 'hidetada') + cineImg(P, 'region') + cineImg(P, 'local');
+    window.GEO.roads.forEach((r, i) => {
+      g += `<path d="${cinePath(P, r.pts)}" fill="none" stroke="rgba(255,250,235,.9)" data-sw="8" stroke-linecap="round" data-draw="${5.4 + i * 0.5} ${7.6 + i * 0.5}"/>
+        <path d="${cinePath(P, r.pts)}" fill="none" stroke="${col[r.name] || '#333'}" data-sw="5" stroke-linecap="round" data-draw="${5.4 + i * 0.5} ${7.6 + i * 0.5}"/>`;
+    });
+    g += cinePin(P, [136.44, 35.5], cineTxt(0, 0, '伊吹山地', { size: 20, color: '#2f4a36' }), '0.4 4.2');
+    g += cinePin(P, [136.4, 35.2], cineTxt(0, 0, '鈴鹿山脈', { size: 20, color: '#2f4a36' }), '0.4 4.2');
+    g += cinePin(P, [136.75, 35.33], cineTxt(0, 0, '濃尾平野', { size: 20, color: '#6b5532' }), '0.4 4.2');
+    g += cinePin(P, [136.28, 35.33], cineTxt(0, 0, '近江', { size: 20, color: '#6b5532' }), '0.4 4.2');
+    g += cinePin(P, [136.4315, 35.3545], cineTxt(0, 0, '← 京・大坂へ', { anchor: 'start', color: '#b0331f' }), '7');
+    g += cinePin(P, [136.5435, 35.3765], cineTxt(0, 0, '大垣・江戸へ →', { anchor: 'end', color: '#b0331f' }), '7');
+    g += cinePin(P, [136.431, 35.385], cineTxt(0, 0, '← 北国へ', { anchor: 'start', color: '#2f55b4' }), '7.5');
+    g += cinePin(P, [136.497, 35.343], cineTxt(0, 0, '伊勢へ ↓', { anchor: 'start', color: '#2f6a3a' }), '8');
+    g += cinePin(P, [136.4565, 35.3612], '<circle r="10" class="burst"/>' + cineDot('#7a3a8a', 5) + cineTxt(-9, 16, '不破関跡', { anchor: 'end', size: 13, color: '#5d2a6c' }), '8.6');
+    const peak = (txt, dx = 11, dy = 5, anchor = 'start') => '<path d="M-8 6L0 -8L8 6z" fill="#6b5a3a" stroke="#fff" class="pop"/>' + cineTxt(dx, dy, txt, { anchor, size: 13 });
+    g += cinePin(P, [136.4587, 35.3718], peak('笹尾山（三成）', -11, -6, 'end'), '9.2');
+    g += cinePin(P, [136.4541, 35.3464], peak('松尾山（小早川）', 11, 14), '9.5');
+    g += cinePin(P, [136.5066, 35.3498], peak('南宮山（毛利）'), '9.8');
+    g += cinePin(P, [136.4884, 35.3654], peak('桃配山（家康）', 11, 14), '10.1');
+    const ov = `<div class="cine-cap" data-t="0.5 4.6">北の伊吹山地と南の鈴鹿山脈。その間の、ただ一つの低い通り道</div>
+      <div class="cine-cap" data-t="5.6 8.4">京へ、江戸へ、北国へ、伊勢へ。四方へ向かう道が、ここで交わる</div>
+      <div class="cine-head" data-t="10.6"><small>古代には不破関が置かれた要の地</small>天下を分けるなら、ここ</div>`;
+    return cineFigure('fuwa', vbs, g, ov, '伊吹山地と鈴鹿山脈の間の盆地で、中山道・北国脇往還・伊勢街道が交わる。', 11.8);
+  },
+  // 来ない3万8千：家康は東海道を、秀忠は中山道を。秀忠は上田城で止まる
+  hidetada() {
+    const { P } = cineBase();
+    const vbs = [cineVB(P, 0, 137.9, 35.7, 4.6), cineVB(P, 30, 137.95, 35.72, 4.3)];
+    const edo = [139.75, 35.68], utsunomiya = [139.88, 36.56], ueda = [138.25, 36.4], komoro = [138.42, 36.33];
+    const coast = [edo, [139.62, 35.47], [139.30, 35.33], [139.02, 35.20], [138.86, 35.13], [138.63, 35.12], [138.38, 34.98],
+      [138.18, 34.87], [137.85, 34.71], [137.57, 34.69], [137.32, 34.84], [137.08, 35.00], [136.91, 35.12], [136.78, 35.30], [136.76, 35.41], AKASAKA];
+    const inland = [utsunomiya, [139.53, 36.31], [139.16, 36.31], [138.80, 36.32], [138.58, 36.34], komoro, ueda];
+    const kiso = [ueda, komoro, [138.46, 36.18], [138.20, 36.15], [138.02, 36.12], [137.82, 36.0], [137.70, 35.88], [137.61, 35.6], [137.5, 35.49]];
+    let g = cineImg(P, 'hidetada');
+    g += cineArmy(P, 'hdE', coast, '#a8661c', 0.8, 5.2, '家康', 6);
+    g += cineArmy(P, 'hdH', inland, '#9a3529', 0.8, 3.2, '秀忠', 6);
+    g += cineArmy(P, 'hdK', kiso, '#9a3529', 6.6, 10, '秀忠', 4);
+    g += cinePin(P, edo, cineDot('#a8661c', 5) + cineTxt(10, 16, '江戸', { anchor: 'start', size: 15 }), '0.2');
+    g += cinePin(P, utsunomiya, cineDot('#9a3529', 5) + cineTxt(-10, -6, '宇都宮', { anchor: 'end', size: 15 }), '0.2');
+    g += cinePin(P, ueda, '<circle r="14" class="burst"/>' + cineDot('#9a3529', 6) + cineTxt(-12, -8, '上田城', { anchor: 'end', size: 17, color: '#7a2219' }), '3.2');
+    g += cinePin(P, ueda, cineTxt(-12, 14, '真田昌幸 わずか2千余', { anchor: 'end', size: 13, color: '#3a2a1a' }), '3.6');
+    g += cinePin(P, SEKI, '<circle r="14" class="target"/>' + cineDot('#a3261c', 6) + cineTxt(0, -18, '関ヶ原', { size: 18, color: '#7d1d15' }), '5');
+    const ov = `<div class="cine-date" data-t="0.2 3.2">9月1日　家康、江戸を発つ</div>
+      <div class="cine-date" data-t="3.2 6.4">9月6日　秀忠、上田城を攻める</div>
+      <div class="cine-date" data-t="6.4">9月15日　秀忠、いまだ木曽路の山中</div>
+      <div class="cine-cap" data-t="3.6 6.4">徳川の主力3万8千が、小城ひとつに足止めされる</div>
+      <div class="cine-head" data-t="10.2"><small>徳川の主力</small>3万8千、間に合わず</div>`;
+    return cineFigure('hidetada', vbs, g, ov, '家康は江戸から東海道を西へ進み関ヶ原に到着。秀忠は上田城で真田昌幸に足止めされ、木曽路を進んだが決戦に間に合わなかった。', 11.4);
+  },
+  // もう一つの戦場：大津城を囲む西軍の精鋭
+  otsu() {
+    const { P } = cineBase();
+    const OTSU = [135.864, 35.012];
+    const vbs = [cineVB(P, 0, 136.15, 35.2, 1.25), cineVB(P, 1.2, 136.15, 35.2, 1.25), cineVB(P, 3.2, 135.87, 35.0, 0.45),
+      cineVB(P, 6.2, 135.87, 35.0, 0.45), cineVB(P, 8.4, 136.17, 35.15, 1.26), cineVB(P, 30, 136.17, 35.15, 1.22)];
+    const road = [OTSU, [135.88, 35.001], [135.925, 34.987], KUSATSU, [136.023, 35.069], [136.073, 35.12], [136.161, 35.175],
+      [136.237, 35.24], [136.29, 35.305], [136.35, 35.325], [136.40, 35.345], [136.436, 35.355], SEKI];
+    let g = cineImg(P, 'hidetada') + cineImg(P, 'otsu') + cineImg(P, 'region');
+    g += cinePin(P, OTSU, '<circle r="11" fill="none" stroke="#fff8df" stroke-width="5"/><circle r="11" fill="none" stroke="#364f83" stroke-width="2.6"/>' + cineTxt(-30, -14, '大津城', { anchor: 'end', size: 18, color: '#253f76' }), '0.4');
+    g += cinePin(P, OTSU, cineTxt(-30, 4, '京極高次 3千で籠城', { anchor: 'end', size: 13, color: '#2a2218' }), '3.4 8');
+    // 城を囲む西軍：輪の上に印が次々と現れる
+    // 城は湖岸にあるので、囲みは陸側（北西から南東へ回る半円）だけに置く
+    for (let i = 0; i < 14; i++) {
+      const a = (100 + i * 14) * Math.PI / 180, r = 0.02;
+      const ll = [OTSU[0] + Math.cos(a) * r * 1.2, OTSU[1] + Math.sin(a) * r];
+      g += cinePin(P, ll, '<circle r="5" fill="#2f55b4" stroke="#fff" stroke-width="1.2" class="pop"/>', (3.3 + i * 0.07).toFixed(2) + ' 8.2');
+    }
+    g += `<path id="otR" d="${cinePath(P, road)}" fill="none" stroke="#795837" data-sw="4" stroke-dasharray="1 0" stroke-linecap="round" data-draw="8.4 10.4"/>`;
+    g += cinePin(P, SEKI, '<circle r="14" class="target"/>' + cineDot('#a3261c', 6) + cineTxt(10, -12, '関ヶ原', { anchor: 'start', size: 18, color: '#7d1d15' }), '0.4');
+    g += cinePin(P, [136.18, 35.12], cineTxt(0, 0, '関ヶ原まで およそ80km', { size: 15, color: '#5a3c1e' }), '9.4');
+    const ov = `<div class="cine-date" data-t="0.2 6.4">9月7日〜　大津城の攻防</div>
+      <div class="cine-date" data-t="6.4 9.8">9月15日　大津城、開城</div>
+      <div class="cine-cap" data-t="3.4 6.4">立花宗茂ら西軍の精鋭1万5千が、城を取り囲む</div>
+      <div class="cine-head top" data-t="10.4"><small>城は落ちた。だが、その日</small>精鋭は、関ヶ原に来られない</div>`;
+    return cineFigure('otsu', vbs, g, ov, '大津城は琵琶湖の南端にあり、関ヶ原は湖の北東。京極高次が大津城に籠城し、立花宗茂ら西軍は関ヶ原に間に合わなかった。', 11.6);
   },
 };
 
@@ -303,8 +384,8 @@ export function runCardAnim(root) {
   const counts = [...fig.querySelectorAll('[data-count]')].map((el) => ({ el, a: num(el, 'count') }));
   const clamp01 = (v) => Math.min(1, Math.max(0, v)), ease = (k) => k * k * (3 - 2 * k);
   for (const d of draws) d.el.style.strokeDasharray = `${d.len} ${d.len}`;
-  let start = performance.now();
-  fig.querySelector('.cine-replay').onclick = () => { start = performance.now(); };
+  const start = performance.now(), end = +fig.dataset.end || 0;
+  let ended = false;
   function frame(now) {
     if (!fig.isConnected) return;
     const t = (now - start) / 1000;
@@ -328,6 +409,7 @@ export function runCardAnim(root) {
       f.el.classList.toggle('on', on);
     }
     for (const c of counts) c.el.textContent = Math.round(c.a[3] * ease(clamp01((t - c.a[0]) / (c.a[1] - c.a[0])))).toLocaleString();
+    if (!ended && t >= end) { ended = true; fig.dispatchEvent(new Event('cine-end')); } // 終わりを知らせる（ボタンを「次へ」に）
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

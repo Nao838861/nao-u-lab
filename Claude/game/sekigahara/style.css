@@ -285,9 +285,10 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 @keyframes cine-pop { from { scale: 0; } to { scale: 1; } }
 .cine-fig > div { position: absolute; pointer-events: none; }
 .cine-date { left: 14px; top: 12px; padding: 4px 12px; background: rgba(20,14,8,.78); color: #f3e7c9; font-size: 15px; letter-spacing: .08em; border-left: 3px solid #b3261c; }
-.cine-head { left: 0; right: 0; bottom: 9%; text-align: center; color: #fff; font: 700 34px/1.25 "Yu Mincho", "Hiragino Mincho ProN", serif; letter-spacing: .14em; text-shadow: 0 2px 12px rgba(0,0,0,.9), 0 0 3px #000; }
-.cine-head small { display: block; font-size: 15px; letter-spacing: .3em; color: #f0dfb8; margin-bottom: 4px; }
-.cine-head.big { bottom: 8%; font-size: 42px; }
+.cine-head { left: 0; right: 0; bottom: 0; padding: 40px 0 6%; background: linear-gradient(rgba(10,6,2,0), rgba(10,6,2,.62) 45%, rgba(10,6,2,.72)); text-align: center; color: #fff; font: 700 34px/1.25 "Yu Mincho", "Hiragino Mincho ProN", serif; letter-spacing: .14em; text-shadow: 0 2px 12px rgba(0,0,0,.9), 0 0 3px #000; }
+.cine-head small { display: block; font-size: 17px; font-weight: 700; letter-spacing: .3em; color: #ffe9b8; margin-bottom: 6px; text-shadow: 0 1px 4px #000, 0 0 2px #000; }
+.cine-head.big { font-size: 42px; }
+.cine-head.top { top: 0; bottom: auto; padding: 4% 0 44px; background: linear-gradient(rgba(10,6,2,.74), rgba(10,6,2,.6) 55%, rgba(10,6,2,0)); }
 .cine-head.on { animation: cine-title 1.2s ease-out; }
 @keyframes cine-title { from { letter-spacing: .5em; filter: blur(6px); } to { letter-spacing: .14em; filter: blur(0); } }
 .cine-cap { left: 50%; bottom: 7%; transform: translateX(-50%); padding: 6px 16px; background: rgba(20,14,8,.72); color: #f6ecd2; font-size: 16px; white-space: nowrap; border-radius: 3px; }
@@ -312,6 +313,9 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 .cine-rain { inset: -20% 0 0; background: repeating-linear-gradient(105deg, transparent 0 22px, rgba(190,205,235,.35) 22px 23px, transparent 23px 47px); animation: cine-rain .5s linear infinite; }
 @keyframes cine-rain { to { transform: translate(-12px, 46px); } }
 .cine-fog { inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(245,245,240,.35), rgba(235,235,230,.75)); }
-.cine-replay { position: absolute; right: 10px; bottom: 10px; padding: 3px 10px; font-size: 12px; background: rgba(20,14,8,.6); color: #f3e7c9; border: 1px solid rgba(243,231,201,.5); border-radius: 3px; cursor: pointer; opacity: .7; }
-.cine-replay:hover { opacity: 1; }
+#card .card-actions button.skip { background: transparent; color: #8a7d68; border: 1px solid #cfc3ad; padding: 4px 12px; font-size: 12px; box-shadow: none; }
+#card .card-actions button.next { background: linear-gradient(#b23a26, #84231a); color: #fff; padding: 8px 26px; font-size: 16px; font-weight: 700; letter-spacing: .2em; border-radius: 4px; box-shadow: 0 3px 0 #5a160f, 0 0 0 0 rgba(178,58,38,.6); animation: next-glow 1.6s ease-out infinite, next-in .4s cubic-bezier(.2,1.8,.5,1); }
+#card .card-actions button.next::after { content: ' ▶'; font-size: 12px; }
+@keyframes next-glow { 0% { box-shadow: 0 3px 0 #5a160f, 0 0 0 0 rgba(178,58,38,.55); } 100% { box-shadow: 0 3px 0 #5a160f, 0 0 0 14px rgba(178,58,38,0); } }
+@keyframes next-in { from { scale: .6; } to { scale: 1; } }
 @media (max-width: 900px) { #card.cine { width: calc(100vw - 32px); } .cine-head { font-size: 22px; } .cine-head.big { font-size: 26px; } .cine-vs img { width: 64px; height: 80px; } .cine-cap { font-size: 12px; white-space: normal; width: 86%; } }

@@ -826,6 +826,7 @@ let seekVersion = 0;
 async function seek(t, interactive = true) {
   const version = ++seekVersion;
   cameraScene = null;
+  manualCamera = false;
   trackingRetreat = false;
   fly = null;
   pendingCards.length = 0;
@@ -950,9 +951,12 @@ function talkShot(it, its) {
   };
   return [...frontOf(it.unit, partners), ...partners.flatMap((id) => frontOf(id, [it.unit]))];
 }
-// 台詞の演出中（自動カメラが有効な時）は、カメラの手動操作を止める
 const followingRetreat = () => play.autoCam && SIM?.fired.has('sutegamari') && !SIM.fired.has('shimazu_escape');
-const camLocked = () => play.autoCam && (talks.length > 0 || followingRetreat());
+// 最後の吹き出しを出すフレームで、次の台詞を待つためのロックを解く。
+function camLocked(now = performance.now()) {
+  const talk = talks[0];
+  return play.autoCam && !!talk && now < talk.start + talk.items.at(-1).t0;
+}
 function updateTalk() {
   const time = performance.now();
   while (talks.length && time > talks[0].end) {
@@ -960,7 +964,7 @@ function updateTalk() {
     for (const it of finished.items) it.el.remove();
     if (finished.event.place && cardEl.hidden) advanceAfterCard();
   }
-  controls.enabled = !camLocked();
+  controls.enabled = !camLocked(time);
   const talk = talks[0];
   if (!talk) return;
   const now = time - talk.start, placed = [];
@@ -1025,9 +1029,17 @@ function showCard(info, e, totals = null) {
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.classList.toggle('cine', !!info.cine);
   runCardAnim(cardEl);
+  // 動く地図の間は控えめな「スキップ」。終わったら押したくなる「次へ」に変える
+  const nextBtn = cardEl.querySelector('.card-actions button'), cineFig = cardEl.querySelector('[data-cine]');
+  if (cineFig) {
+    nextBtn.textContent = 'スキップ';
+    nextBtn.className = 'skip';
+    cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });
+  }
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   cameraScene = { event: e, shot: info.shot };
+  manualCamera = false;
   if (play.autoCam) focusEvent(info, e);
   const talkTime = queueTalk(info, e);
   cardEl.querySelector('.card-actions button').onclick = () => {
@@ -1207,7 +1219,7 @@ function select(V) {
   updateArmyInfo();
   loadOfficerPortrait(p, d);
   p.querySelector('.x').onclick = () => { p.hidden = true; };
-  document.getElementById('goto').onclick = () => focusUnits([V.id], 420);
+  document.getElementById('goto').onclick = () => { takeCameraControl(); focusUnits([V.id], 420); };
   document.getElementById('toZukan').onclick = () => zukan.open(V.id);
 }
 
@@ -1215,6 +1227,11 @@ function select(V) {
 let fly = null;
 // カードを閉じても場面は続く。次の出来事かシークで視点を引き渡す。
 let cameraScene = null;
+let manualCamera = false;
+function takeCameraControl() {
+  if (!camLocked()) manualCamera = true;
+  fly = null;
+}
 const movementKeys = new Set();
 let draggingMap = false;
 const editingControl = (el) => el?.isContentEditable || el?.matches?.('select, input, textarea');
@@ -1223,7 +1240,7 @@ addEventListener('keydown', (e) => {
       e.isComposing || editingControl(e.target) || camLocked()) return;
   e.preventDefault();
   movementKeys.add(e.code);
-  fly = null;
+  takeCameraControl();
 });
 addEventListener('keyup', (e) => movementKeys.delete(e.code));
 addEventListener('focusin', (e) => { if (editingControl(e.target)) movementKeys.clear(); });
@@ -1233,7 +1250,7 @@ function releaseCameraInputs() {
 }
 addEventListener('blur', releaseCameraInputs);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseCameraInputs(); });
-controls.addEventListener('start', () => { draggingMap = true; fly = null; });
+controls.addEventListener('start', () => { draggingMap = true; takeCameraControl(); });
 controls.addEventListener('end', () => { draggingMap = false; });
 renderer.domElement.addEventListener('pointercancel', () => { draggingMap = false; });
 
@@ -1264,6 +1281,7 @@ renderer.domElement.addEventListener('dblclick', (e) => {
   ray.setFromCamera(cursor, camera);
   const hit = ray.intersectObject(terrain, false)[0];
   if (!hit) return;
+  takeCameraControl();
   const offset = camera.position.clone().sub(controls.target);
   offset.setLength(THREE.MathUtils.clamp(hit.distance * 0.5, controls.minDistance, controls.maxDistance));
   flyCam(offset.add(hit.point), hit.point, 0.65);
@@ -1362,7 +1380,7 @@ function focusEvent(info, e) {
 
 function updateDescentShot() {
   const shot = cameraScene?.shot;
-  if ((shot !== 'descent' && shot !== 'slope') || !play.autoCam || draggingMap || movementKeys.size) return;
+  if ((shot !== 'descent' && shot !== 'slope') || !play.autoCam || manualCamera || draggingMap || movementKeys.size) return;
   const k = SIM.byId.kobayakawa, o = SIM.byId.otani;
   if (SIM.fired.has('rule:otani_meet')) {
     cameraScene.shot = 'clash';
@@ -1380,7 +1398,7 @@ const retreatRight = new THREE.Vector3(retreatEye.z, 0, -retreatEye.x).normalize
 const retreatUp = new THREE.Vector3().crossVectors(retreatEye, retreatRight);
 let trackingRetreat = false;
 function updateRetreatCamera(dt, a) {
-  if (!followingRetreat()) { trackingRetreat = false; return; }
+  if (!followingRetreat() || manualCamera) { trackingRetreat = false; return; }
   const main = SIM.byId.shimazu;
   const pursuers = Object.keys(SIM.flags.chasing).filter(id => SIM.flags.chasing[id])
     .map(id => SIM.byId[id]).filter(u => !isBroken(u));
@@ -1459,9 +1477,9 @@ function bindUI() {
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
-  $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; if (!play.autoCam) fly = null; };
+  $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; manualCamera = false; if (!play.autoCam) fly = null; };
   $('slowEv').onchange = (e) => { play.slowEv = e.target.checked; };
-  document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => PRESETS[b.dataset.view]()));
+  document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { takeCameraControl(); PRESETS[b.dataset.view](); }));
   $('playBtn').onclick = togglePlay;
   $('startBtn').onclick = () => { $('start').hidden = true; setPlaying(true); };
   $('zukanBtn').onclick = $('zukanStart').onclick = () => zukan.open();
@@ -1490,7 +1508,7 @@ function bindUI() {
 const zukan = initZukan({
   units: UNITS,
   onOpen: () => { if (play.playing) togglePlay(); },
-  onLocate: (id) => { const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); focusUnits([id], 420); } },
+  onLocate: (id) => { const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); takeCameraControl(); focusUnits([id], 420); } },
 });
 function syncPlayButton() {
   $('playBtn').disabled = waitingForNext;
