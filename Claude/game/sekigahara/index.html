@@ -2072,10 +2072,27 @@ function part(g, color, armor, x, y, z, rx = 0, ry = 0, rz = 0) {
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const SKIN = '#c49a76', CLOTH = '#2e2822', WOOD = '#5a4128', IRON = '#9a9a9a', WHITE = '#ffffff';
 
+// 脚の下端だけを交互に運ぶ。旗・胴・馬印には歩幅を加えない。
+function leg(g, side) {
+  const pos = g.attributes.position, stride = new Float32Array(pos.count);
+  g.computeBoundingBox();
+  const top = g.boundingBox.max.y, height = top - g.boundingBox.min.y;
+  for (let i = 0; i < pos.count; i++) stride[i] = side * (top - pos.getY(i)) / height;
+  g.setAttribute('stride', new THREE.BufferAttribute(stride, 1));
+  return g;
+}
+function marchingBody(parts) {
+  for (const g of parts) if (!g.hasAttribute('stride')) {
+    g.setAttribute('stride', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+  }
+  return mergeGeometries(parts);
+}
+
 // 足軽（正面 = +Z）
 function footman(weapon) {
   const ps = [
-    part(box(0.36, 0.74, 0.24), CLOTH, 0, 0, 0.37, 0),
+    leg(part(box(0.15, 0.74, 0.24), CLOTH, 0, -0.10, 0.37, 0), -1),
+    leg(part(box(0.15, 0.74, 0.24), CLOTH, 0, 0.10, 0.37, 0), 1),
     part(box(0.52, 0.22, 0.36), WHITE, 1, 0, 0.80, 0),            // 草摺
     part(box(0.46, 0.50, 0.30), WHITE, 1, 0, 1.15, 0),            // 胴
     part(box(0.14, 0.42, 0.14), WHITE, 1, 0.30, 1.12, 0.04),      // 腕
@@ -2094,7 +2111,7 @@ function footman(weapon) {
   } else if (weapon === 'nimotsu') {
     ps.push(part(box(0.5, 0.4, 0.4), '#7a6a4a', 0, 0, 1.25, -0.3)); // 背負い荷
   }
-  return mergeGeometries(ps);
+  return marchingBody(ps);
 }
 function footFlag() {
   const g = new THREE.PlaneGeometry(0.34, 0.6, 2, 1);
@@ -2107,8 +2124,8 @@ function horseman() {
     part(box(0.52, 0.62, 1.75), H, 0, 0, 1.30, 0),
     part(box(0.30, 0.78, 0.36), H, 0, 0, 1.78, 0.88, -0.55),
     part(box(0.24, 0.26, 0.56), H, 0, 0, 2.05, 1.22, 0.25),
-    part(box(0.12, 1.0, 0.12), H, 0, 0.17, 0.5, 0.65), part(box(0.12, 1.0, 0.12), H, 0, -0.17, 0.5, 0.65),
-    part(box(0.12, 1.0, 0.12), H, 0, 0.17, 0.5, -0.65), part(box(0.12, 1.0, 0.12), H, 0, -0.17, 0.5, -0.65),
+    leg(part(box(0.12, 1.0, 0.12), H, 0, 0.17, 0.5, 0.65), 1), leg(part(box(0.12, 1.0, 0.12), H, 0, -0.17, 0.5, 0.65), -1),
+    leg(part(box(0.12, 1.0, 0.12), H, 0, 0.17, 0.5, -0.65), -1), leg(part(box(0.12, 1.0, 0.12), H, 0, -0.17, 0.5, -0.65), 1),
     part(box(0.09, 0.7, 0.10), '#2a1d14', 0, 0, 1.25, -0.98, 0.35),
     part(box(0.62, 0.28, 0.40), CLOTH, 0, 0, 1.70, 0.05),
     part(box(0.48, 0.56, 0.32), WHITE, 1, 0, 2.05, 0.05),
@@ -2117,7 +2134,7 @@ function horseman() {
     part(box(0.025, 1.3, 0.025), WOOD, 0, 0, 2.95, -0.16),
     part(box(0.035, 3.6, 0.035), WOOD, 0, 0.34, 2.6, 0.2),
   ];
-  return mergeGeometries(ps);
+  return marchingBody(ps);
 }
 function horseFlag() {
   const g = new THREE.PlaneGeometry(0.38, 0.7, 2, 1);
@@ -2125,7 +2142,7 @@ function horseFlag() {
   return flagify(g, 0);
 }
 function noboriPole() {
-  return mergeGeometries([part(box(0.07, 6.0, 0.07), '#3b2a1a', 0, 0, 3.0, 0), part(box(0.75, 0.05, 0.05), '#3b2a1a', 0, 0.38, 5.95, 0)]);
+  return marchingBody([part(box(0.07, 6.0, 0.07), '#3b2a1a', 0, 0, 3.0, 0), part(box(0.75, 0.05, 0.05), '#3b2a1a', 0, 0.38, 5.95, 0)]);
 }
 function noboriFlag() {
   const g = new THREE.PlaneGeometry(0.72, 3.4, 3, 6);
@@ -2187,12 +2204,12 @@ const MAT = { body: bodyMaterial(), flag: flagMaterial() };
 const demTex = new THREE.DataTexture(DEM, DW, DH, THREE.RedFormat, THREE.FloatType);
 demTex.needsUpdate = true;
 const SHARED = {
-  uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, uTime: { value: 0 }, uAnim: { value: 0 }, uNow: { value: 0 },
+  uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, uTime: { value: 0 }, uAnim: { value: 0 },
 };
 const UNIT_PARS = `
 uniform vec4 uMarch[6]; uniform vec2 uExtent; uniform vec3 uLook;
 uniform float uSpread; uniform float uLost; uniform float uVis; uniform float uFight;
-uniform float uTime; uniform float uAnim; uniform float uNow; uniform sampler2D uDem; uniform vec4 uDemInfo;
+uniform float uTime; uniform float uAnim; uniform sampler2D uDem; uniform vec4 uDemInfo;
 attribute float aRank; attribute float aFront;
 float demH(vec2 p) {
   vec2 g = clamp((p / uDemInfo.zw + 0.5) * (uDemInfo.xy - 1.0), vec2(0.0), uDemInfo.xy - 1.001);
@@ -2252,7 +2269,7 @@ const UNIT_PROJECT = `
 vec3 lp = mat3(instanceMatrix) * transformed;
 vec2 footW = uFoot;
 vec2 pw = footW + rotY(lp.xz, uBodyYaw);
-float bob = uAct * abs(sin(uAnim * 9.0 + aRank * 60.0)) * 0.15;
+float bob = uAct * abs(sin(uAnim * 6.6 + aRank * 60.0)) * 0.055;
 vec3 wpos = vec3(pw.x, lp.y + demH(footW) + bob, pw.y);
 if (aRank < uLost || uVis < 0.02) wpos = vec3(0.0, -500.0, 0.0);
 vec4 mvPosition = viewMatrix * vec4(wpos, 1.0);
@@ -2269,7 +2286,11 @@ function unitMaterials(color) {
   body.onBeforeCompile = (s) => {
     hook(s);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float armor;' + UNIT_PARS)
+      .replace('#include <common>', '#include <common>\nattribute float armor; attribute float stride;' + UNIT_PARS)
+      .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
+        float stepPhase = sin(uAnim * 6.6 + aRank * 60.0);
+        transformed.z += stride * stepPhase * 0.33 * uAct;
+        transformed.y += max(0.0, stride * cos(uAnim * 6.6 + aRank * 60.0)) * 0.11 * uAct;`)
       .replace('#include <color_vertex>', `vColor = vec3(1.0);
         #ifdef USE_COLOR
           vColor *= color;
@@ -2486,18 +2507,7 @@ function buildArmies() {
       um.setMatrixAt(0, dummy.matrix); um.setColorAt(0, flagCol); um.frustumCulled = false;
       armyGroup.add(um);
     }
-    // 遠景用の色面
-    const N = 6, pad = 8, P = [], I = [];
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      const [lx, lz] = L(bb[0] - pad + (bb[1] - bb[0] + pad * 2) * i / N, bb[2] - pad + (bb[3] - bb[2] + pad * 2) * j / N);
-      P.push(lx, 0, lz);
-    }
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; I.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
-    const fg = new THREE.BufferGeometry();
-    fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.setIndex(I);
-    const fm = new THREE.Mesh(fg, mats.foot);
-    fm.frustumCulled = false; fm.renderOrder = 1;
-    armyGroup.add(fm);
+    // 遠景用の色面は置かない（部隊の下に色の板が見えると不自然なため）
     if (!u.hidden) { total += 0; }
     VIS.push({ id: u.id, def: u, mats, soldiers, ptr: 0, armorCol, vis: u.hidden ? 0 : 1, anchorL, fight: 0 });
   }
@@ -2524,7 +2534,7 @@ function umaGeo(u) {
   const ps = [horseman(), part(new THREE.CylinderGeometry(0.08, 0.1, 9, 6), '#3b2a1a', 0, 1.2, 4.5, -1.5)];
   if (u.leaderMark === 'fan') ps.push(part(new THREE.CircleGeometry(1.9, 16, Math.PI * 0.15, Math.PI * 0.7), '#e8b828', 0, 1.2, 7.6, -1.5));
   else ps.push(part(new THREE.PlaneGeometry(1.4, 2.6), WHITE, 1, 1.95, 7.4, -1.5));
-  return mergeGeometries(ps.map((g) => { if (g.attributes.uv) g.deleteAttribute('uv'); return g; }));
+  return marchingBody(ps);
 }
 
 // 硝煙
@@ -3211,13 +3221,9 @@ function loop() {
     U.uLost.value = Math.min(1, u.killed / u.n0);
     V.vis += ((u.status === 'gone' ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
     U.uVis.value = V.vis;
-    const d = camera.position.distanceTo(tmp.set(u.x, heightAt(u.x, u.z), u.z));
-    V.mats.foot.opacity = THREE.MathUtils.clamp((d - 700) / 2200, 0, 0.6) * V.vis * (u.status === 'rout' ? 0.5 : 1);
-    V.mats.foot.visible = V.mats.foot.opacity > 0.01;
   }
   if (smoke.dirty) { smoke.g.attributes.position.needsUpdate = true; smoke.g.attributes.aBirth.needsUpdate = true; smoke.g.attributes.aBig.needsUpdate = true; smoke.dirty = false; }
   smoke.m.uniforms.uNow.value = play.gameT;
-  SHARED.uNow.value = play.gameT;
   smoke.m.uniforms.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   updateEnvironment(play.gameT);
   moveCamera(dt);
