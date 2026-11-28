@@ -4172,7 +4172,7 @@ function queueTalk(info, e) {
   const now = performance.now();
   const start = Math.max(now, talks.at(-1)?.end ?? 0);
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
-  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200 });
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, freezeOnEvent: info.freezeOnEvent });
   return fadeAt - now;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
@@ -4224,7 +4224,7 @@ function updateTalk() {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
-    if (finished.event.place && cardEl.hidden) advanceAfterCard();
+    if (finished.freezeOnEvent && cardEl.hidden) advanceAfterCard();
   }
   controls.enabled = !camLocked(time);
   const talk = talks[0];
@@ -4345,8 +4345,8 @@ function closeCard() {
   syncPlayButton();
 }
 function advanceAfterCard() {
-  // 最期の歌はカードを先に閉じても五助の返事まで同じ場面で聞ける。
-  waitingForNext = talks.some(talk => talk.event.place);
+  // 戦況を止めて見せる場面は、カードを先に閉じても最後の台詞まで見届ける。
+  waitingForNext = talks.some(talk => talk.freezeOnEvent);
   syncPlayButton();
   if (waitingForNext) return;
   const next = pendingCards.shift();
