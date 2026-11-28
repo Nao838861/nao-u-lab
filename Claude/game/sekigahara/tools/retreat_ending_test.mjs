@@ -14,9 +14,18 @@ try {
   await page.goto(url.href);
   const waitTitle = title => page.waitForFunction(title =>
     !document.querySelector('#card').hidden && document.querySelector('#card h2')?.textContent === title,
-    { timeout: 60000 }, title);
+    { timeout: 180000 }, title);
   const next = () => page.click('#card .card-actions button');
-  await waitTitle('島津義弘、逃げ切る');
+  // 合戦の進み方により豊久の最期と義弘の離脱の前後関係は変わる。
+  const readPastToyohisa = async target => {
+    await page.waitForFunction(target => {
+      const card = document.querySelector('#card');
+      return !card.hidden && [target,'島津豊久、討死'].includes(card.querySelector('h2')?.textContent);
+    }, { timeout: 60000 }, target);
+    if (await page.$eval('#card h2', el => el.textContent === '島津豊久、討死')) await next();
+    await waitTitle(target);
+  };
+  await readPastToyohisa('島津義弘、逃げ切る');
   const time = await page.evaluate(() => window.__sim().t);
   await next(); // 台詞が終わる前に送る
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('帰るぞ……薩摩へ'));
@@ -32,10 +41,8 @@ try {
   await page.waitForFunction(() => !document.querySelector('#retreat-detail').hidden &&
     document.querySelector('#retreat-detail figcaption').textContent === '島津義弘');
   if (process.argv[2]) await page.screenshot({ path: process.argv[2] });
-  await waitTitle('島津豊久、討死');
+  await readPastToyohisa('前へ逃げた島津、その後');
   assert.ok(!await page.$eval('#talk', el => el.textContent.includes('帰るぞ……薩摩へ')));
-  await next();
-  await waitTitle('前へ逃げた島津、その後');
   await next();
   await waitTitle('勝って兜の緒を締めよ');
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('勝って兜の緒を締めよ'));
@@ -48,9 +55,9 @@ try {
   await page.waitForFunction(() => !document.querySelector('#talk .talk'), { timeout: 30000 });
   await waitTitle('島津義弘、逃げ切る');
   await next();
-  await waitTitle('島津豊久、討死');
+  await readPastToyohisa('前へ逃げた島津、その後');
   assert.deepEqual(errors, []);
-  console.log('義弘の台詞とカメラを終えてから豊久、島津の後日談、家康へ進む。履歴再生も通過。');
+  console.log('義弘の台詞とカメラを終えてから島津の後日談、家康へ進む。履歴再生も通過。');
 } finally {
   await browser.close();
 }

@@ -4478,7 +4478,8 @@ async function seek(t, interactive = true) {
   closeCard();
   clearTalks();
   play.seeking = true;
-  if (t <= SIM.t) {
+  // 停止中の同じ場面を履歴から読み直すときは、その時点の兵と戦況を再利用する。
+  if (t < SIM.t || t === T_START) {
     resetCorpses(); clearSmoke();
     newSim();
     logEl.replaceChildren();
