@@ -56,8 +56,8 @@ try {
     console.log(scene.name, 'の名札から印まで', Math.round(info.guard), 'px ／ 義弘から', Math.round(info.lord), 'px');
   }
   for (const scene of [
-    { start: '15:09', cue: 'sute_again', unit: 'sute5', line: '次は我ら', name: '島津 捨て奸', title: 'また一組' },
-    { start: '15:21', cue: 'chojuin', unit: 'sute8', line: '我こそは島津兵庫頭', name: '長寿院盛淳', title: '長寿院盛淳、身代わりに' },
+    { start: '15:12', cue: 'sute_again', unit: 'sute9', line: '次は我ら', name: '島津 捨て奸', title: 'また一組' },
+    { start: '15:17', cue: 'chojuin', unit: 'sute11', line: '我こそは島津兵庫頭', name: '長寿院盛淳', title: '長寿院盛淳、身代わりに' },
   ]) {
     await page.setViewport({ width: 1240, height: 1078 });
     url.search = '?t=' + scene.start + '&ratio=4&speed=480&play=1';
