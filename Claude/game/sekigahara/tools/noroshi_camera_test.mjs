@@ -15,30 +15,28 @@ try {
   async function shot(line, ids, name) {
     await page.waitForFunction(line => [...document.querySelectorAll('#talk .talk:not([hidden]):not(.gone)')]
       .some(el => el.textContent.includes(line)), { timeout: 90000 }, line);
-    // カメラが到着するまで描画フレームを待つ。
-    await page.waitForFunction(ids => ids.every(id => {
-      const r = document.querySelector('.lbl[data-unit="'+id+'"]').getBoundingClientRect();
-      return r.width && r.left > document.querySelector('#log').getBoundingClientRect().right &&
-        r.right < document.querySelector('#panel').getBoundingClientRect().left &&
-        r.top > document.querySelector('#card').getBoundingClientRect().bottom &&
-        r.bottom < document.querySelector('#timeline').getBoundingClientRect().top;
-    }), { timeout: 5200 }, ids).catch(async error => {
-      console.log(name, await page.evaluate(ids => ids.map(id => {
-        const el = document.querySelector('.lbl[data-unit="'+id+'"]');
-        return [id, el.getBoundingClientRect().toJSON(), el.style.zIndex];
-      }), ids));
-      if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], 'noroshi-' + name + '.jpg') });
-      throw error;
-    });
-    const result = await page.evaluate(([ids, line]) => {
-      const visible = [...document.querySelectorAll('#talk .talk:not([hidden]):not(.gone)')];
-      if (!visible.some(el => el.textContent.includes(line))) return null;
-      return ids.map(id => {
-        const el = document.querySelector('.lbl[data-unit="'+id+'"]'), r = el.getBoundingClientRect();
-        return { d: 100000 - Number(el.style.zIndex), x: r.x, y: r.y };
-      });
-    }, [ids, line]);
-    assert.ok(result, name);
+    // 名札の位置が落ち着いたフレームで、戦場と台詞を一緒に検査する。
+    const result = await page.evaluate(async ({ ids, line }) => {
+      const labels = ids.map(id => document.querySelector('.lbl[data-unit="' + id + '"]'));
+      const sample = el => {
+        const r = el.getBoundingClientRect();
+        return { d: 100000 - Number(el.style.zIndex), x: r.x, y: r.y,
+          inside: r.width > 0 && r.left >= document.querySelector('#log').getBoundingClientRect().right &&
+            r.right <= document.querySelector('#panel').getBoundingClientRect().left &&
+            r.top >= document.querySelector('#card').getBoundingClientRect().bottom &&
+            r.bottom <= document.querySelector('#timeline').getBoundingClientRect().top };
+      };
+      let previous = [];
+      while ([...document.querySelectorAll('#talk .talk:not([hidden]):not(.gone)')].some(el => el.textContent.includes(line))) {
+        await new Promise(requestAnimationFrame);
+        const shots = labels.map(sample);
+        if (shots.every((s, i) => s.inside && previous[i]?.d === s.d &&
+            Math.hypot(s.x - previous[i].x, s.y - previous[i].y) < 0.1)) return shots;
+        previous = shots;
+      }
+      return null;
+    }, { ids, line });
+    assert.ok(result, name + 'の台詞の間に両端の名札が画面に収まる');
     if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], 'noroshi-' + name + '.jpg') });
     return result;
   }
@@ -48,6 +46,8 @@ try {
   const [envoy] = await shot('なぜ山を下りられぬ', ['mori', 'kikkawa'], 'bento');
   assert.ok(order.d < 650 && ridge.d > 1000, JSON.stringify({ order, ridge }));
   assert.equal(await page.$eval('#card h2', el => el.textContent), '宰相殿の空弁当');
+  assert.ok(Math.hypot(reply.x - envoy.x, reply.y - envoy.y) < 40, '使者が来ても南宮山の構図が続く');
+  await shot('兵に弁当を食わせておる', ['mori', 'kikkawa'], 'answer');
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ order, ridge, reply, envoy }));
 } finally {

@@ -1173,8 +1173,8 @@ function updateTalk(alpha) {
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
         if (signal && !manualCamera && !draggingMap && !movementKeys.size) {
-          if (it.unit === 'kobayakawa') focusUnits(['kobayakawa', 'wakisaka'], 1500, 0.59, 1.8);
-          if (it.unit === 'mori') focusNangu();
+          if (it.unit === 'kobayakawa') focusMountain(['kobayakawa', 'wakisaka']);
+          if (it.unit === 'mori') focusMountain(EVENTS.bento.focus);
         } else if (!cameraScene.shot && !EVENTS[talk.event.id]?.cam && talk.event.id !== 'shimazu_alone') {
           // 複数の陣が関わる会話は、話者が替わっても相手の陣を画面に残す。
           const cast = EVENTS[talk.event.id]?.focus ?? [];
@@ -1184,8 +1184,8 @@ function updateTalk(alpha) {
     }
     it.el.hidden = false;
     it.el.classList.toggle('gone', now > end); // 消える時はフェードで
-    const unitAnchor = labels.find(l => l.V.id === it.unit)?.anchor;
-    let anchor = fixedAnchor ?? unitAnchor;
+    const unitLabel = labels.find(l => l.V.id === it.unit);
+    let anchor = fixedAnchor ?? unitLabel?.anchor;
     if (it.pointer) {
       const group = SIM.cohorts[talk.event.speakerGroup];
       const x = group.n ? THREE.MathUtils.lerp(group.px, group.x, alpha) : place.x;
@@ -1197,6 +1197,10 @@ function updateTalk(alpha) {
     const x1 = right - left >= w ? right - w / 2 : innerWidth - w / 2;
     const pos = talkPosition(anchor, x0, x1, top + h, Math.max(top + h, bottom));
     let { x, y } = pos;
+    if (signal || cameraScene?.shot === 'nangu') {
+      const label = unitLabel?.el.getBoundingClientRect();
+      if (label?.width && label.top - 8 - h >= top) y = Math.min(y, label.top - 8);
+    }
     it.el.classList.toggle('off', !!pos.edge);
     for (const p of placed) {
       if (Math.abs(p.x - x) < (p.w + w) / 2 && y > p.y - p.h && y - h < p.y) {
@@ -1297,16 +1301,53 @@ function closeCard() {
   sceneHoldsClock = false;
   cardEl.hidden = true;
 }
+// 合戦の結果：両軍の比較、勝敗を動かした武将（押すと図鑑）、図鑑ともしもへの案内
+const SUMMARY_KEY = [
+  ['ieyasu', { E: '勝者。直属の3万は最後まで温存した', W: '敗れて江戸へ退く', D: '決着つかず、陣を引く' }],
+  ['kobayakawa', { E: '寝返りで勝敗を決めた', W: '動きが勝敗を分けた', D: '最後まで迷い続けた' }],
+  ['otani', { E: '裏切りを読み、最後まで戦った', W: '小早川の裏切りを退けた', D: '持ち場を守り抜いた' }],
+  ['shimazu', { E: '敵中を突破して薩摩へ', W: '鬼島津の名を残した', D: '最後まで陣を崩さなかった' }],
+  ['ishida', { E: '西軍を率い、敗れて斬首', W: '西軍を勝利に導いた', D: '笹尾山を守り抜いた' }],
+];
 function showSummary(T) {
-  const w = SIM.result?.winner;
+  const w = SIM.result?.winner, key = w === 'E' ? 'E' : w === 'W' ? 'W' : 'D';
   const head = w === 'E' ? '東軍の勝利' : w === 'W' ? '西軍の勝利' : '決着つかず';
-  document.getElementById('summary').innerHTML = `<button class="x">×</button><h2>${head}</h2>
-    <p>決着 ${SIM.result ? hhmm(SIM.result.t) : '-'}（${SIM.result ? koku(SIM.result.t) : ''}）</p>
-    <dl><dt>西軍の死傷（この再現）</dt><dd>${Math.round(T.W.killed).toLocaleString()} 人</dd><dt>東軍の死傷（この再現）</dt><dd>${Math.round(T.E.killed).toLocaleString()} 人</dd></dl>
-    <p class="caveat">死傷者数には諸説ある（西軍約8千、東軍約4千などとされる）。この数字は簡易モデルによる再現値。</p>
-    <p>右のパネルの「もしも」で条件を変えて、もう一度見てみよう。</p>`;
-  const el = document.getElementById('summary'); el.hidden = false;
+  const span = SIM.result ? Math.round((SIM.result.t - 8 * 3600) / 360) / 10 : null;
+  const max = Math.max(T.W.n0, T.E.n0);
+  const side = (k, name) => {
+    const n0 = T[k].n0, killed = Math.min(n0, T[k].killed), left = n0 - killed;
+    return `<div class="sm-side ${k}"><h3>${name}</h3>
+      <div class="sm-bar" title="兵 ${n0.toLocaleString()} 人"><i class="left" style="width:${(left / max * 100).toFixed(1)}%"></i><i class="lost" style="width:${(killed / max * 100).toFixed(1)}%"></i></div>
+      <dl><dt>兵数</dt><dd>${Math.round(n0).toLocaleString()}</dd><dt>死傷</dt><dd class="lost">${Math.round(killed).toLocaleString()}</dd><dt>残った兵</dt><dd>${Math.round(left).toLocaleString()}</dd></dl></div>`;
+  };
+  const people = SUMMARY_KEY.map(([id, txt]) => {
+    const d = CARD_FACES[id];
+    return `<button type="button" class="sm-face ${d.side}" data-zk="${id}" title="${d.name}（図鑑で読む）"><img src="img/faces/${d.portrait ?? id + '.jpg'}" alt=""><b>${d.name}</b><small>${txt[key]}</small></button>`;
+  }).join('');
+  const el = document.getElementById('summary');
+  el.className = 'win-' + key;
+  el.innerHTML = `<button class="x" title="閉じる">×</button>
+    <p class="sm-kicker">慶長5年9月15日　関ヶ原</p>
+    <h2>${head}</h2>
+    <p class="sm-when">${SIM.result ? `決着 ${hhmm(SIM.result.t)}（${koku(SIM.result.t)}）・開戦からおよそ${span}時間` : '日没までに決着はつかなかった'}</p>
+    <div class="sm-sides">${side('W', '西軍')}<span class="sm-vs">対</span>${side('E', '東軍')}</div>
+    <p class="caveat">死傷はこの再現での数。史料では西軍約8千、東軍約4千などとされ、諸説ある。</p>
+    <h4>この戦いを動かした武将</h4>
+    <div class="sm-people">${people}</div>
+    <div class="sm-actions">
+      <button type="button" class="sm-zukan">武将図鑑で、この日の武将たちを読む ▶</button>
+      <button type="button" class="sm-again">条件を変えてもう一度（もしも）</button>
+    </div>`;
+  el.hidden = false;
   el.querySelector('.x').onclick = () => { el.hidden = true; };
+  el.querySelectorAll('[data-zk]').forEach((b) => { b.onclick = () => zukan.open(b.dataset.zk); });
+  el.querySelector('.sm-zukan').onclick = () => zukan.open();
+  el.querySelector('.sm-again').onclick = () => {
+    el.hidden = true;
+    const box = $('ifs').closest('section');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.classList.remove('sm-flash'); void box.offsetWidth; box.classList.add('sm-flash');
+  };
 }
 
 // ───────────────── 名札 ─────────────────
@@ -1617,9 +1658,12 @@ function frameBattleLine(from, to, weight = 0.5) {
   center.addScaledVector(right, (1 - (left + rightEdge) / innerWidth) * halfHeight * camera.aspect);
   flyCam(center.clone().addScaledVector(eye, d), center, 1.4);
 }
-// 秀元の返事と、続いて使者を迎える場面で南宮山を同じ向きから映す。
-function focusNangu() {
-  focusUnits(EVENTS.bento.focus, 950, 0.58, 1.8);
+// 山上の本陣から麓の隊までを収め、両端に名札の幅を空ける。
+function focusMountain(ids) {
+  const frame = fieldFrame(battleEye);
+  for (const id of ids) frame.addUnit(SIM.byId[id]);
+  const { target, position } = frame.fit(1500, 0.58, 35, 90);
+  flyCam(position, target, 1.8);
 }
 function focusEvent(info, e) {
   if (movementKeys.size || draggingMap || followingRetreat()) return;
@@ -1632,7 +1676,7 @@ function focusEvent(info, e) {
     const { target, position } = frame.fit(260, 0.63, 14);
     flyCam(position, target, 0.65);
   } else if (info.shot === 'nangu') {
-    focusNangu();
+    focusMountain(info.focus);
   } else if (e.id === 'shimazu_alone') {
     focusUnits(['ishida', 'shimazu', 'ieyasu'], 1500, 0.52, 1.8, false, retreatEye);
   } else if (e.place) {
