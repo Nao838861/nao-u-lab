@@ -1255,8 +1255,13 @@ function showCard(info, e, totals = null) {
     if (next) showCard(next.info, next.e, next.totals);
   };
   nextBtn.onclick = () => {
-    if (!talks.length) { finish(); return; }
-    // 先に押しても現在の札・視点を保ち、最後の台詞が消えたフレームで一度だけ送る。
+    const keepLastLine = e.id === 'mitsunari_visit' || e.id === 'yoshitsugu' || e.id === 'shimazu_escape';
+    if (!keepLastLine || !talks.length) {
+      clearTalks();
+      finish();
+      return;
+    }
+    // 要請への返答、辞世への返歌、生還者の最後の一言は、その場面で言い終えてから送る。
     finishAfterTalk = finish;
     nextBtn.disabled = true;
     if (info.playThroughTalk) cardEl.querySelector('[role="status"]').textContent = '台詞が終わると次へ';

@@ -44,7 +44,14 @@ try {
   await waitLine('狙うは大谷の陣');
   const first = await shot();
   assert.ok(first.travel < 35 && first.k.distance < 500, JSON.stringify(first));
-  await page.click('#card .card-actions button');
+  // 秀秋の号令を読んだところで送れば、大谷の返事やフェードを待たずに下山を追える。
+  const skipped = await page.evaluate(() => {
+    const card = document.querySelector('#card'), title = card.querySelector('h2').textContent;
+    card.querySelector('.card-actions button').click();
+    return (card.hidden || card.querySelector('h2').textContent !== title) &&
+      !document.querySelector('#talk').textContent.includes('狙うは大谷の陣');
+  });
+  assert.ok(skipped, '通常の台詞とカードがクリックした時点で閉じる');
   await page.waitForFunction(() => {
     const k = window.__sim().byId.kobayakawa;
     return Math.hypot(k.x-k.def0x(), k.z-k.def0z()) > 420;
