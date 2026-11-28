@@ -727,10 +727,11 @@ function makeBrain(opts = DEFAULT_OPTS) {
   when('breakout_ieyasu', (S) => U(S, 'shimazu').order.type === 'path' && Math.hypot(U(S, 'shimazu').x - U(S, 'ieyasu').x, U(S, 'shimazu').z - U(S, 'ieyasu').z) < 520, (S) => S.emit('breakout_ieyasu'));
   when('sakon', (S) => S.t >= H(9, 50) && U(S, 'sakon').fighting && !isBroken(U(S, 'sakon')), (S) => {
     const u = U(S, 'sakon');
-    const [x, z] = S.xz(136.4597, 35.3701);
-    setOrder(S, u.id, { type: 'move', x, z });
-    u.morale -= 0.35; u.q *= 0.6; S.emit('sakon');
+    setOrder(S, u.id, { type: 'path', pts: [S.xz(136.4597, 35.3701)], i: 0, speed: u.speed });
+    u.morale -= 0.12; u.q *= 0.6; S.emit('sakon');
   });
+  when('sakon_inside', (S) => !isBroken(U(S, 'sakon')) && U(S, 'sakon').order.done,
+    (S) => setOrder(S, 'sakon', { type: 'hold' }));
   at(H(10, 12), 'taiho', (S) => { S.flags.cannon = S.t; S.emit('taiho'); });
   at(H(10, 40), 'noroshi', (S) => {
     S.flags.noroshi = S.t;
@@ -971,10 +972,14 @@ function makeBrain(opts = DEFAULT_OPTS) {
   when('end_w', (S) => S.result && S.result.winner === 'W' && S.t >= S.result.t + 2400, (S) => { S.over = true; });
   when('draw', (S) => !S.result && S.t >= H(17, 0) - 4, (S) => { S.result = { winner: 'D', t: S.t }; S.emit('draw'); S.over = true; });
 
-  // 蒲生郷舎は石田隊の前衛として最後まで踏みとどまり、本隊とともに崩れる
+  // 蒲生のその後は不詳。前備の残兵が本陣の麓まで下がったら石田隊に数え入れる。
   when('gamo_merge', (S) => !isBroken(U(S, 'gamo')) && !isBroken(U(S, 'ishida')) && U(S, 'gamo').n < 0.4 * U(S, 'gamo').n0, (S) => {
-    const g = U(S, 'gamo'), i = U(S, 'ishida');
+    const g = U(S, 'gamo');
+    setOrder(S, 'gamo', { type: 'path', pts: [S.xz(136.4593, 35.3709)], i: 0, speed: g.speed });
     S.emit('gamo_merge', { n: Math.round(g.n) });
+  });
+  when('gamo_joined', (S) => !isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')) && U(S, 'gamo').order.done, (S) => {
+    const g = U(S, 'gamo'), i = U(S, 'ishida');
     i.n += g.n; i.morale = Math.min(i.morale0, i.morale + 0.05); g.n = 0; g.status = 'gone';
   });
   when('gamo_fall', (S) => isBroken(U(S, 'ishida')) && !isBroken(U(S, 'gamo')), (S) => { U(S, 'gamo').noRout = false; rout(S, U(S, 'gamo'), 'collapse'); });
@@ -1446,7 +1451,7 @@ const ZUKAN = {
     after: '関ヶ原で討死したとされる（生存説あり）。' },
 
   gamo: { yomi: 'がもう さといえ', born: null, died: null, fate: 1,
-    catch: '名将・蒲生氏郷に姓を許された猛者',
+    catch: '笹尾山の麓で石田隊の前備を守る',
     ep: [
       { t: '主君の名をもらう', tag: '史実', b: 'もとは横山という姓だったが、仕えた蒲生氏郷に働きを認められて「蒲生」の姓と「郷」の字を許された。主君の家の名をもらうのは最高の褒美である。' },
       { t: '主家を出て三成のもとへ', tag: '史実', b: '氏郷の死後、蒲生家はお家騒動で大きく領地を減らされた。郷舎は家を去り、三成に仕えることになった。' },

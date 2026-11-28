@@ -5,6 +5,12 @@ import { createSim, stepSim, prepare, hhmm, sideTotals, isBroken } from '../js/s
 import { PARAMS, makeBrain, retarget, DEFAULT_OPTS } from '../js/scenario.js';
 
 const M = JSON.parse(fs.readFileSync(new URL('../data/dem.json', import.meta.url)));
+const elevations = fs.readFileSync(new URL('../data/dem.bin', import.meta.url));
+function groundAtUnit(u) {
+  const x = Math.round((u.x / M.meters_x + 0.5) * (M.width - 1));
+  const y = Math.round((u.z / M.meters_y + 0.5) * (M.height - 1));
+  return elevations.readUInt16LE(2 * (y * M.width + x)) / 10;
+}
 const CLON = (M.west + M.east) / 2, CLAT = (M.north + M.south) / 2;
 const xz = (lon, lat) => [(lon - CLON) / (M.east - M.west) * M.meters_x, (CLAT - lat) / (M.north - M.south) * M.meters_y];
 
@@ -13,7 +19,8 @@ export function run(opts = {}, trace = false) {
   S.retarget = retarget;
   const brain = makeBrain({ ...DEFAULT_OPTS, ...opts });
   const ev = [];
-  const { ishida, shimazu, kobayakawa, otani } = S.byId;
+  const { ishida, shimazu, kobayakawa, otani, sakon, gamo } = S.byId;
+  const foot = { maxHeight: 0, sakonFoughtKuroda: false, gamoFought: false, sakonFellBack: false };
   let maxCampOffset = 0, atBreakout = null;
   S.listeners.push((e) => {
     if (e.id === 'breakout') atBreakout = {
@@ -27,6 +34,12 @@ export function run(opts = {}, trace = false) {
   let lastTrace = 0;
   while (!S.over && S.t < 17 * 3600 + 60) {
     stepSim(S, brain);
+    for (const u of [sakon, gamo]) {
+      if (u.status !== 'gone') foot.maxHeight = Math.max(foot.maxHeight, groundAtUnit(u));
+    }
+    if (!S.fired.has('sakon') && sakon.contacts.includes(S.byId.kuroda)) foot.sakonFoughtKuroda = true;
+    if (!isBroken(gamo) && gamo.fighting) foot.gamoFought = true;
+    if (S.fired.has('sakon') && sakon.order.type === 'hold' && sakon.x < gamo.def0x()) foot.sakonFellBack = true;
     if (!isBroken(ishida)) maxCampOffset = Math.max(maxCampOffset, Math.hypot(ishida.x - ishida.def0x(), ishida.z - ishida.def0z()));
     if (trace && S.t - lastTrace >= 1800) {
       lastTrace = S.t;
@@ -34,20 +47,23 @@ export function run(opts = {}, trace = false) {
         .map((u) => `${u.name.slice(0, 4)}${u.side}:${Math.round(u.n)}/${u.morale.toFixed(2)}${u.status === 'rout' ? 'R' : u.status === 'gone' ? 'G' : ''}`).join(' '));
     }
   }
-  return { S, ev, maxCampOffset, atBreakout };
+  return { S, ev, maxCampOffset, atBreakout, foot };
 }
 
 const args = process.argv.slice(2);
 const opt = {};
 const i = args.indexOf('--if');
 if (i >= 0) for (const kv of args[i + 1].split(',')) { const [k, v] = kv.split('='); opt[k] = v; }
-const { S, ev, maxCampOffset, atBreakout } = run(opt, args.includes('--trace'));
+const { S, ev, maxCampOffset, atBreakout, foot } = run(opt, args.includes('--trace'));
 console.log(ev.filter((e) => !e.includes('gone:')).join('\n'));
 const T = sideTotals(S);
 console.log(`結果: ${S.result?.winner} @${S.result ? hhmm(S.result.t) : '-'}  西軍損害 ${Math.round(T.W.killed)} / 東軍損害 ${Math.round(T.E.killed)}`);
 if (!Object.keys(opt).length) {
   const t = (id) => { const e = S.log.find((x) => x.id === id); return e ? e.t / 3600 : null; };
   const checks = [
+    [`蒲生・島の両隊は戦闘から離脱まで笹尾山の麓に収まる（最高 ${foot.maxHeight.toFixed(0)} m）`, foot.gamoFought && foot.maxHeight < 175],
+    ['左近は蒲生の前で黒田隊と交戦し、負傷後は柵の内で隊を立て直す', S.byId.sakon.def0x() > S.byId.gamo.def0x() && foot.sakonFoughtKuroda && foot.sakonFellBack],
+    ['蒲生の残兵は麓を退いてから石田本隊に合流する', S.fired.has('gamo_merge') && S.fired.has('rule:gamo_joined') && S.byId.gamo.order.done && S.byId.gamo.n === 0],
     [`石田本隊は潰走まで笹尾山の本陣を維持（最大変位 ${maxCampOffset.toFixed(1)} m）`, maxCampOffset < 1],
     ['島津が動くまでに石田隊の残兵は戦場を離脱', atBreakout?.ishidaDispersed],
     [`退き口開始時、小早川は大谷陣跡付近で停止（大谷まで ${atBreakout?.toOtaniCamp.toFixed(0)} m、島津まで ${atBreakout?.toShimazu.toFixed(0)} m）`, atBreakout?.kobayaHolding && atBreakout.toOtaniCamp < 450 && atBreakout.toShimazu > 650],
