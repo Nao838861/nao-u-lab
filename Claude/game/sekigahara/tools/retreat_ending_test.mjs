@@ -48,14 +48,12 @@ try {
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('勝って兜の緒を締めよ'));
   assert.ok(!await page.$eval('#talk', el => el.textContent.includes('帰るぞ……薩摩へ')));
   assert.ok(await page.$eval('#retreat-detail', el => el.hidden));
-  // 履歴から見直し、押さずに読み終えた場合も同じ札のまま待てる。
+  // 履歴から見直した場合も、送りを押さずに離脱の台詞を終えて自動で時計が戻る。
   await page.evaluate(() => [...document.querySelectorAll('#log li')].find(el => el.textContent.includes('島津義弘、逃げ切る')).click());
   await waitTitle('島津義弘、逃げ切る');
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('帰るぞ……薩摩へ'));
-  await page.waitForFunction(() => !document.querySelector('#talk .talk'), { timeout: 30000 });
-  await waitTitle('島津義弘、逃げ切る');
-  await next();
   await readPastToyohisa('前へ逃げた島津、その後');
+  assert.ok(!await page.$eval('#talk', el => el.textContent.includes('帰るぞ……薩摩へ')));
   assert.deepEqual(errors, []);
   console.log('義弘の台詞とカメラを終えてから島津の後日談、家康へ進む。履歴再生も通過。');
 } finally {

@@ -1700,7 +1700,7 @@ const EVENTS = {
     body: '家康直属の3万は、ほとんど動かない。血を流しているのは福島・黒田ら豊臣恩顧の大名たちだ。徳川の兵は温存し、彼らに手柄を立てさせて、天下取りの味方に縛りつける。' },
   ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
     body: '小西・宇喜多の両隊が崩れ、笹尾山の南に並んでいた味方の陣が空いた。三成の馬印はまだ笹尾山にある。東軍と向き合う石田隊を支える味方は、もう少ない。' },
-  sakon_last: { title: '島左近の最期', tag: '逸話', who: ['sakon'], focus: ['ishida'], freezeOnEvent: true,
+  sakon_last: { title: '島左近の最期', tag: '逸話', who: ['sakon'], focus: ['ishida'],
     body: '島左近の姿が、戦場から消えた。最後に打って出て討ち死にしたのか、落ち延びたのか、見届けた者はいない。遺体は見つからず、のちに各地に「左近の墓」が生まれる。' },
   breakout_ieyasu: { title: '家康本陣の目の前を', tag: '通説', who: ['shimazu', 'ieyasu'], focus: ['shimazu', 'ieyasu'], slow: true,
     body: '島津勢が、家康本陣の目の前をかすめて駆け抜ける。3万の本陣は動かない。勝ちの決まった今、死に物狂いの島津とぶつかる理由はない。' },
@@ -1731,7 +1731,7 @@ const EVENTS = {
     body: '戦が膠着する。家康は桃配山から陣場野へ本陣を進め、諸隊を励ます。' },
   tsume: { title: '爪を噛む家康', tag: '逸話', who: ['ieyasu', 'kobayakawa'], focus: ['ieyasu'], shot: 'camp',
     body: '寝返るはずの小早川が、まだ動かない。桃配山から前へ出た家康の本陣に、苛立ちが満ちる。家康は、知らず知らず爪を噛んでいる。' },
-  toi_deppo: { title: '問鉄砲', tag: '通説', who: ['ieyasu', 'kobayakawa'], focus: ['kobayakawa', 'ieyasu'], slow: true, shot: 'order', freezeOnEvent: true,
+  toi_deppo: { title: '問鉄砲', tag: '通説', who: ['ieyasu', 'kobayakawa'], focus: ['kobayakawa', 'ieyasu'], slow: true, shot: 'order', realtimeTalk: true,
     body: '業を煮やした家康が、ついに動く。松尾山の小早川陣へ、鉄砲が撃ちかけられる。世にいう「問鉄砲」だ。' },
   kobaya_betray: { title: '小早川秀秋、寝返る', tag: '通説', who: ['kobayakawa', 'otani'], focus: ['kobayakawa', 'hiratsuka', 'otani'], slow: true, shot: 'descent',
     body: '松尾山の小早川勢1万5千が、山を駆け下りる。向かう先は、味方のはずの大谷隊。勝敗の天秤が、大きく傾く。' },
@@ -1748,13 +1748,13 @@ const EVENTS = {
   four_loyal: { title: '4隊は踏みとどまる', tag: 'もしも', who: ['wakisaka', 'otani'], focus: ['wakisaka', 'otani'], body: '脇坂ら4隊は寝返らず、大谷隊とともに小早川勢を迎え撃つ。' },
   hiratsuka_die: { title: '平塚為広・戸田勝成、討死', tag: '通説', who: ['tamehiro', 'toda'], focus: ['hiratsuka'],
     body: '大谷隊の脇を支えていた平塚為広と戸田勝成も、最後まで踏みとどまる。二人はこの戦場で討ち死にした。' },
-  yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], playThroughTalk: true, talkTimeScale: 1, lineTrimMs: 3000,
+  yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], realtimeTalk: true, talkTimeScale: 1, lineTrimMs: 3000,
     body: '崩れゆく陣で、吉継のもとに平塚為広の歌が届く。吉継は友に別れの歌を返し、自害したと伝わる。家臣の湯浅五助は、敵に渡らぬよう主の首を隠した。' },
   konishi_flee: { title: '小西隊、崩れる', tag: '通説', who: ['konishi'], focus: ['konishi'],
     body: '大谷隊が崩れて側面が開き、小西隊も崩れる。行長は伊吹山中へ逃れていく。' },
-  ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], slow: true, freezeOnEvent: true,
+  ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], slow: true,
     body: '南天満山の麓で踏みとどまっていた宇喜多勢の戦列が崩れた。秀家の本隊が退き始め、まだ持ち場にいた備も後に続く。' },
-  mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true, freezeOnEvent: true,
+  mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
     body: '石田隊が崩れた。三成は笹尾山を離れ、伊吹山の方へ落ちていく。' },
   shimazu_shoot: { title: '味方であっても撃つ', tag: '逸話', who: ['shimazu'], focus: ['shimazu'], slow: true,
     body: '笹尾山の南には、まだ島津の旗が立っていた。西軍が崩れるなか、島津勢は陣を保とうと、逃げ込む味方にまで撃ちかけたという。' },
@@ -1762,9 +1762,9 @@ const EVENTS = {
     body: '笹尾山から石田の旗が消えた。陣を保ってきた島津勢は、味方が退くと敵中に取り残された。家康のもとへ討ち入ると言い出した義弘を、甥の豊久が引き止めたと伝わる。' },
   pursuit: { title: '追手、迫る', tag: '通説', who: ['ii', 'tadayoshi', 'honda'], focus: ['honda', 'tadayoshi', 'ii', 'shimazu'], slow: true,
     body: '井伊直政・松平忠吉・本多忠勝が馬を飛ばして追う。狙うは義弘の首。勝負の決まった戦場に残った、最後の大手柄だ。' },
-  sute_first: { title: '最初の一組が残る', tag: '通説', slow: true, freezeOnEvent: true,
+  sute_first: { title: '最初の一組が残る', tag: '通説', slow: true,
     body: '街道に一組が踏みとどまる。義弘の旗は、その先へ遠ざかっていく。' },
-  sute_again: { title: 'また一組、残る', tag: '通説', slow: true, freezeOnEvent: true,
+  sute_again: { title: 'また一組、残る', tag: '通説', slow: true,
     body: '追手が追いつくたびに、次の組が道に座りこむ。追う側は進むほどに、先頭を駆ける大将が撃たれていく。' },
   toyohisa_stand: { title: '豊久、踏みとどまる', tag: '通説', who: ['toyohisa', 'shimazu'], focus: ['toyohisa', 'shimazu'], slow: true,
     body: '追手がまた迫る。甥の豊久は手勢とともに道に踏みとどまり、追手の前に立ちふさがった。伯父を逃がすための、最後の大きな捨て奸だった。' },
@@ -1778,9 +1778,9 @@ const EVENTS = {
     body: '捨て奸の一発が、先頭を駆ける井伊直政を撃ち抜いた。直政は落馬し、この傷がもとで2年後に世を去る。' },
   honda_fall: { title: '本多忠勝、落馬', tag: '逸話', who: ['honda'], focus: ['honda'], slow: true,
     body: '本多忠勝の馬が撃たれ、忠勝は地面に投げ出される。生涯57度の戦で傷一つ負わなかった猛将の足が、ここで止まる。' },
-  toyohisa_die: { title: '島津豊久、討死', tag: '通説', who: ['toyohisa'], focus: ['toyohisa'], slow: true, freezeOnEvent: true,
+  toyohisa_die: { title: '島津豊久、討死', tag: '通説', who: ['toyohisa'], focus: ['toyohisa'], slow: true,
     body: '豊久が、烏頭坂のあたりで討たれた。31歳。伯父を逃がすための、最後の盾だった。' },
-  chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', slow: true, freezeOnEvent: true,
+  chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', slow: true,
     body: '家老の長寿院盛淳は、義弘の陣羽織をまとって「我こそ島津兵庫頭」と名乗り、追手を引きつけて討死した。' },
   shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true, freezeOnEvent: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
@@ -4501,9 +4501,8 @@ async function seek(t, interactive = true) {
 
 // ───────────────── イベント表示 ─────────────────
 const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
-let cardTimer = 0;
-let finishAfterTalk = null;
-let waitingForNext = false;
+let activeCard = null;
+let sceneHoldsClock = false;
 const pendingCards = [];
 function evInfo(e) {
   if (e.id === 'konishi_flee' && SIM.fired.has('yoshitsugu')) {
@@ -4547,9 +4546,10 @@ function onEvent(e) {
   const totals = conclude ? sideTotals(SIM) : null;
   if (cardEl.hidden) showCard(info, e, totals);
   else {
-    // 前のカードを読み終える前に次の出来事が起きたら、時間を止めて待つ（カードと戦況をずらさない）
+    // 表示は発生順に送り、次の場面にとって不可欠な瞬間だけ確保する。
     pendingCards.push({ info, e, totals });
-    if (!talks[0]?.playThrough) pauseForCard();
+    play.gameT = SIM.t;
+    updateSceneHold();
   }
 }
 // 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す
@@ -4598,8 +4598,8 @@ function queueTalk(info, e) {
   });
   const start = performance.now();
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
-  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, playThrough: info.playThroughTalk });
-  return fadeAt - start;
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, realtime: info.realtimeTalk || e.speakerGroup != null });
+  return fadeAt + 1200 - start;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
 // 備えに分かれた軍勢は、戦っている備え（なければ相手に近い先陣の二つ）だけを映して、ぶつかり合いを見せる
@@ -4706,8 +4706,9 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
-    if (finishAfterTalk) finishAfterTalk();
   }
+  if (activeCard && !talks.length && (activeCard.requested ||
+      ((play.playing || SIM.over) && time >= activeCard.readyAt))) activeCard.finish();
   controls.enabled = !camLocked(time);
   const talk = talks[0];
   if (!talk) return;
@@ -4806,7 +4807,6 @@ function showCard(info, e, totals = null) {
     clearTalks(); // 動く地図の上に、前の場面の台詞を残さない
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
-    cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });
   }
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
@@ -4820,6 +4820,17 @@ function showCard(info, e, totals = null) {
     const next = pendingCards.shift();
     if (next) showCard(next.info, next.e, next.totals);
   };
+  // 戦場では、台詞とその余韻が終わればクリックを待たず次の出来事へ進む。
+  const readTime = talkTime || Math.max(9000, info.body.length * 110);
+  const card = { info, finish, requested: false, readyAt: cineFig ? Infinity : performance.now() + readTime };
+  activeCard = card;
+  play.gameT = SIM.t;
+  updateSceneHold();
+  if (cineFig) cineFig.addEventListener('cine-end', () => {
+    nextBtn.textContent = '次へ';
+    nextBtn.className = 'next';
+    card.readyAt = performance.now() + 2500;
+  }, { once: true });
   nextBtn.onclick = () => {
     const keepLastLine = e.id === 'mitsunari_visit' || e.id === 'yoshitsugu' || e.id === 'shimazu_escape';
     if (!keepLastLine || !talks.length) {
@@ -4827,45 +4838,23 @@ function showCard(info, e, totals = null) {
       finish();
       return;
     }
-    // 要請への返答、辞世への返歌、生還者の最後の一言は、その場面で言い終えてから送る。
-    finishAfterTalk = finish;
+    card.requested = true;
     nextBtn.disabled = true;
-    if (info.playThroughTalk) cardEl.querySelector('[role="status"]').textContent = '台詞が終わると次へ';
-    else pauseForCard();
+    cardEl.querySelector('[role="status"]').textContent = '台詞が終わると次へ';
   };
-  if (info.playThroughTalk && talkTime) {
-    // 戦況は進めたまま、同じ刻みに起きた潰走の札を最後の台詞のあとで開く。
-    play.gameT = SIM.t;
-    finishAfterTalk = finish;
-    return;
-  }
-  // 先のカードを読み進めている間も、総崩れの瞬間を通り過ぎないようにする。
-  if (info.freezeOnEvent || pendingCards.some(item => item.info.freezeOnEvent)) {
-    pauseForCard();
-    return;
-  }
-  const readTime = Math.max(9000, info.body.length * 110, talkTime);
-  const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi';
-  cardTimer = setTimeout(() => {
-    if (duringBattle && pendingCards.length === 0) {
-      cardTimer = setTimeout(pauseForCard, 2 * readTime);
-    } else {
-      pauseForCard();
-    }
-  }, readTime);
 }
-function pauseForCard() {
-  clearTimeout(cardTimer);
-  waitingForNext = true;
-  cardEl.querySelector('[role="status"]').textContent = finishAfterTalk ? '台詞が終わると次へ' : '読み終わるまで一時停止';
-  syncPlayButton();
+function updateSceneHold() {
+  // 分遣や離脱、下山の一歩目を前の台詞の裏で通り過ぎないようにする。
+  sceneHoldsClock = activeCard.info.freezeOnEvent || pendingCards.some(({ info, e }) =>
+    info.freezeOnEvent || info.shot === 'descent' || e.speakerGroup != null);
+  if (sceneHoldsClock && !activeCard.requested) {
+    cardEl.querySelector('[role="status"]').textContent = 'この場面の間だけ一時停止';
+  }
 }
 function closeCard() {
-  clearTimeout(cardTimer);
-  finishAfterTalk = null;
-  waitingForNext = false;
+  activeCard = null;
+  sceneHoldsClock = false;
   cardEl.hidden = true;
-  syncPlayButton();
 }
 function showSummary(T) {
   const w = SIM.result?.winner;
@@ -5470,11 +5459,10 @@ const zukan = initZukan({
   onLocate: (id) => { const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); takeCameraControl(); focusUnits([id], 420); } },
 });
 function syncPlayButton() {
-  $('playBtn').disabled = waitingForNext;
-  $('playBtn').textContent = play.playing && !waitingForNext ? '❚❚' : '▶';
+  $('playBtn').textContent = play.playing ? '❚❚' : '▶';
 }
 function setPlaying(v) { play.playing = v; syncPlayButton(); $('start').hidden = true; }
-function togglePlay() { if (!waitingForNext) setPlaying(!play.playing); }
+function togglePlay() { setPlaying(!play.playing); }
 // 先に最後まで計算して、年表に主な出来事の印をつける
 let markerJob = 0;
 function buildMarkers() {
@@ -5517,7 +5505,7 @@ let frames = 0, fpsT = 0;
 function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
-  const running = play.playing && !play.seeking && !waitingForNext && !SIM.over;
+  const running = play.playing && !play.seeking && !sceneHoldsClock && !SIM.over;
   if (running) SHARED.uAnim.value += dt;
   if (running) {
     const now = performance.now();
@@ -5525,17 +5513,18 @@ function loop() {
     const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
     const startingDownhill = play.slowEv && play.autoCam && !manualCamera &&
       cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 90;
-    const playThrough = talks[0]?.playThrough;
-    const sp = now < play.holdUntil ? 0 : (close || playThrough) ? 1 : (startingDownhill || now < play.slowUntil) ? Math.min(play.speed, 12) : play.speed;
+    const realtime = talks[0]?.realtime || pendingCards.length > 0 || activeCard?.info.cine;
+    const slow = startingDownhill || now < play.slowUntil || (play.slowEv && talks.length > 0);
+    const sp = now < play.holdUntil ? 0 : (close || realtime) ? Math.min(play.speed, 1) : slow ? Math.min(play.speed, 12) : play.speed;
     const speedOption=$('speed').selectedOptions[0];
-    if (playThrough && play.speed>1) speedOption.label='台詞中・等速';
+    if (realtime && play.speed>1) speedOption.label='場面再生中・等速';
     else if (close && play.speed>1) speedOption.label='接写中・等速';
     else if (speedOption.hasAttribute('label')) speedOption.removeAttribute('label');
     $('timeline').classList.toggle('hold', now < play.holdUntil);
     play.gameT += dt * sp;
     let guard = 0;
-    while (SIM.t < play.gameT && !waitingForNext && !SIM.over && guard++ < 400) simStep();
-    if (waitingForNext) play.gameT = SIM.t;
+    while (SIM.t < play.gameT && !sceneHoldsClock && !SIM.over && guard++ < 400) simStep();
+    if (sceneHoldsClock) play.gameT = SIM.t;
     if (SIM.over) { play.gameT = SIM.t; setPlaying(false); }
   }
   // 部隊の描画を更新（シム2秒刻みの間を補間）

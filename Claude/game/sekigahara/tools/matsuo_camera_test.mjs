@@ -36,7 +36,8 @@ try {
   await snapshot('ieyasu-order');
   await waitLine('内府殿がお怒りだ');
   const reverse = await shot();
-  assert.equal(reverse.t, 12 * 3600);
+  assert.ok(reverse.t > order.t && reverse.t < 12 * 3600 + 6 * 60, JSON.stringify(reverse));
+  assert.equal(reverse.travel, 0);
   assert.ok(reverse.k.distance < 500 && reverse.i.distance > 1000 && reverse.i.visible, JSON.stringify(reverse));
   assert.ok(reverse.i.x > 266 && reverse.i.x < 1118 && reverse.i.y > 0 && reverse.i.y < 820, JSON.stringify(reverse));
   await snapshot('matsuo-reply');

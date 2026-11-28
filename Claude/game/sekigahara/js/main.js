@@ -935,9 +935,8 @@ async function seek(t, interactive = true) {
 
 // ───────────────── イベント表示 ─────────────────
 const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
-let cardTimer = 0;
-let finishAfterTalk = null;
-let waitingForNext = false;
+let activeCard = null;
+let sceneHoldsClock = false;
 const pendingCards = [];
 function evInfo(e) {
   if (e.id === 'konishi_flee' && SIM.fired.has('yoshitsugu')) {
@@ -981,9 +980,10 @@ function onEvent(e) {
   const totals = conclude ? sideTotals(SIM) : null;
   if (cardEl.hidden) showCard(info, e, totals);
   else {
-    // 前のカードを読み終える前に次の出来事が起きたら、時間を止めて待つ（カードと戦況をずらさない）
+    // 表示は発生順に送り、次の場面にとって不可欠な瞬間だけ確保する。
     pendingCards.push({ info, e, totals });
-    if (!talks[0]?.playThrough) pauseForCard();
+    play.gameT = SIM.t;
+    updateSceneHold();
   }
 }
 // 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す
@@ -1032,8 +1032,8 @@ function queueTalk(info, e) {
   });
   const start = performance.now();
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
-  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, playThrough: info.playThroughTalk });
-  return fadeAt - start;
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, realtime: info.realtimeTalk || e.speakerGroup != null });
+  return fadeAt + 1200 - start;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
 // 備えに分かれた軍勢は、戦っている備え（なければ相手に近い先陣の二つ）だけを映して、ぶつかり合いを見せる
@@ -1140,8 +1140,9 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
-    if (finishAfterTalk) finishAfterTalk();
   }
+  if (activeCard && !talks.length && (activeCard.requested ||
+      ((play.playing || SIM.over) && time >= activeCard.readyAt))) activeCard.finish();
   controls.enabled = !camLocked(time);
   const talk = talks[0];
   if (!talk) return;
@@ -1240,7 +1241,6 @@ function showCard(info, e, totals = null) {
     clearTalks(); // 動く地図の上に、前の場面の台詞を残さない
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
-    cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });
   }
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
@@ -1254,6 +1254,17 @@ function showCard(info, e, totals = null) {
     const next = pendingCards.shift();
     if (next) showCard(next.info, next.e, next.totals);
   };
+  // 戦場では、台詞とその余韻が終わればクリックを待たず次の出来事へ進む。
+  const readTime = talkTime || Math.max(9000, info.body.length * 110);
+  const card = { info, finish, requested: false, readyAt: cineFig ? Infinity : performance.now() + readTime };
+  activeCard = card;
+  play.gameT = SIM.t;
+  updateSceneHold();
+  if (cineFig) cineFig.addEventListener('cine-end', () => {
+    nextBtn.textContent = '次へ';
+    nextBtn.className = 'next';
+    card.readyAt = performance.now() + 2500;
+  }, { once: true });
   nextBtn.onclick = () => {
     const keepLastLine = e.id === 'mitsunari_visit' || e.id === 'yoshitsugu' || e.id === 'shimazu_escape';
     if (!keepLastLine || !talks.length) {
@@ -1261,45 +1272,23 @@ function showCard(info, e, totals = null) {
       finish();
       return;
     }
-    // 要請への返答、辞世への返歌、生還者の最後の一言は、その場面で言い終えてから送る。
-    finishAfterTalk = finish;
+    card.requested = true;
     nextBtn.disabled = true;
-    if (info.playThroughTalk) cardEl.querySelector('[role="status"]').textContent = '台詞が終わると次へ';
-    else pauseForCard();
+    cardEl.querySelector('[role="status"]').textContent = '台詞が終わると次へ';
   };
-  if (info.playThroughTalk && talkTime) {
-    // 戦況は進めたまま、同じ刻みに起きた潰走の札を最後の台詞のあとで開く。
-    play.gameT = SIM.t;
-    finishAfterTalk = finish;
-    return;
-  }
-  // 先のカードを読み進めている間も、総崩れの瞬間を通り過ぎないようにする。
-  if (info.freezeOnEvent || pendingCards.some(item => item.info.freezeOnEvent)) {
-    pauseForCard();
-    return;
-  }
-  const readTime = Math.max(9000, info.body.length * 110, talkTime);
-  const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi';
-  cardTimer = setTimeout(() => {
-    if (duringBattle && pendingCards.length === 0) {
-      cardTimer = setTimeout(pauseForCard, 2 * readTime);
-    } else {
-      pauseForCard();
-    }
-  }, readTime);
 }
-function pauseForCard() {
-  clearTimeout(cardTimer);
-  waitingForNext = true;
-  cardEl.querySelector('[role="status"]').textContent = finishAfterTalk ? '台詞が終わると次へ' : '読み終わるまで一時停止';
-  syncPlayButton();
+function updateSceneHold() {
+  // 分遣や離脱、下山の一歩目を前の台詞の裏で通り過ぎないようにする。
+  sceneHoldsClock = activeCard.info.freezeOnEvent || pendingCards.some(({ info, e }) =>
+    info.freezeOnEvent || info.shot === 'descent' || e.speakerGroup != null);
+  if (sceneHoldsClock && !activeCard.requested) {
+    cardEl.querySelector('[role="status"]').textContent = 'この場面の間だけ一時停止';
+  }
 }
 function closeCard() {
-  clearTimeout(cardTimer);
-  finishAfterTalk = null;
-  waitingForNext = false;
+  activeCard = null;
+  sceneHoldsClock = false;
   cardEl.hidden = true;
-  syncPlayButton();
 }
 function showSummary(T) {
   const w = SIM.result?.winner;
@@ -1904,11 +1893,10 @@ const zukan = initZukan({
   onLocate: (id) => { const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); takeCameraControl(); focusUnits([id], 420); } },
 });
 function syncPlayButton() {
-  $('playBtn').disabled = waitingForNext;
-  $('playBtn').textContent = play.playing && !waitingForNext ? '❚❚' : '▶';
+  $('playBtn').textContent = play.playing ? '❚❚' : '▶';
 }
 function setPlaying(v) { play.playing = v; syncPlayButton(); $('start').hidden = true; }
-function togglePlay() { if (!waitingForNext) setPlaying(!play.playing); }
+function togglePlay() { setPlaying(!play.playing); }
 // 先に最後まで計算して、年表に主な出来事の印をつける
 let markerJob = 0;
 function buildMarkers() {
@@ -1951,7 +1939,7 @@ let frames = 0, fpsT = 0;
 function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
-  const running = play.playing && !play.seeking && !waitingForNext && !SIM.over;
+  const running = play.playing && !play.seeking && !sceneHoldsClock && !SIM.over;
   if (running) SHARED.uAnim.value += dt;
   if (running) {
     const now = performance.now();
@@ -1959,17 +1947,18 @@ function loop() {
     const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
     const startingDownhill = play.slowEv && play.autoCam && !manualCamera &&
       cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 90;
-    const playThrough = talks[0]?.playThrough;
-    const sp = now < play.holdUntil ? 0 : (close || playThrough) ? 1 : (startingDownhill || now < play.slowUntil) ? Math.min(play.speed, 12) : play.speed;
+    const realtime = talks[0]?.realtime || pendingCards.length > 0 || activeCard?.info.cine;
+    const slow = startingDownhill || now < play.slowUntil || (play.slowEv && talks.length > 0);
+    const sp = now < play.holdUntil ? 0 : (close || realtime) ? Math.min(play.speed, 1) : slow ? Math.min(play.speed, 12) : play.speed;
     const speedOption=$('speed').selectedOptions[0];
-    if (playThrough && play.speed>1) speedOption.label='台詞中・等速';
+    if (realtime && play.speed>1) speedOption.label='場面再生中・等速';
     else if (close && play.speed>1) speedOption.label='接写中・等速';
     else if (speedOption.hasAttribute('label')) speedOption.removeAttribute('label');
     $('timeline').classList.toggle('hold', now < play.holdUntil);
     play.gameT += dt * sp;
     let guard = 0;
-    while (SIM.t < play.gameT && !waitingForNext && !SIM.over && guard++ < 400) simStep();
-    if (waitingForNext) play.gameT = SIM.t;
+    while (SIM.t < play.gameT && !sceneHoldsClock && !SIM.over && guard++ < 400) simStep();
+    if (sceneHoldsClock) play.gameT = SIM.t;
     if (SIM.over) { play.gameT = SIM.t; setPlaying(false); }
   }
   // 部隊の描画を更新（シム2秒刻みの間を補間）
