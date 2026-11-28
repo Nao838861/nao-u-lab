@@ -1452,7 +1452,7 @@ const EVENTS = {
     body: '家康直属の3万は、ほとんど動かない。血を流しているのは福島・黒田ら豊臣恩顧の大名たちだ。徳川の兵は温存し、彼らに手柄を立てさせて、天下取りの味方に縛りつける。' },
   ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
     body: '小西・宇喜多の両隊が崩れ、笹尾山の南に並んでいた味方の陣が空いた。三成の馬印はまだ笹尾山にある。東軍と向き合う石田隊を支える味方は、もう少ない。' },
-  sakon_last: { title: '島左近の最期', tag: '逸話', who: ['sakon'], focus: ['ishida'],
+  sakon_last: { title: '島左近の最期', tag: '逸話', who: ['sakon'], focus: ['ishida'], freezeOnEvent: true,
     body: '島左近の姿が、戦場から消えた。最後に打って出て討ち死にしたのか、落ち延びたのか、見届けた者はいない。遺体は見つからず、のちに各地に「左近の墓」が生まれる。' },
   breakout_ieyasu: { title: '家康本陣の目の前を', tag: '通説', who: ['shimazu', 'ieyasu'], focus: ['shimazu', 'ieyasu'], slow: true,
     body: '島津勢が、家康本陣の目の前をかすめて駆け抜ける。3万の本陣は動かない。勝ちの決まった今、死に物狂いの島津とぶつかる理由はない。' },
@@ -1514,10 +1514,10 @@ const EVENTS = {
     body: '大谷隊が崩れて側面が開き、小西隊も崩れる。行長は伊吹山中へ逃れていく。' },
   ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], slow: true, freezeOnEvent: true,
     body: '南天満山の麓で踏みとどまっていた宇喜多勢の戦列が崩れた。秀家の本隊が退き始め、まだ持ち場にいた備も後に続く。' },
-  mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
+  mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true, freezeOnEvent: true,
     body: '石田隊が崩れた。三成は笹尾山を離れ、伊吹山の方へ落ちていく。' },
   shimazu_shoot: { title: '味方であっても撃つ', tag: '逸話', who: ['shimazu'], focus: ['shimazu'], slow: true,
-    body: '崩れた西軍の兵が島津の陣へ逃げ込もうとする。島津勢は陣が乱れるのを嫌い、味方であろうと容赦なく撃ちかけた。' },
+    body: '笹尾山の南には、まだ島津の旗が立っていた。西軍が崩れるなか、島津勢は陣を保とうと、逃げ込む味方にまで撃ちかけたという。' },
   shimazu_alone: { title: '取り残された島津', tag: '逸話', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa'], slow: true,
     body: '笹尾山から石田の旗が消えた。陣を保ってきた島津勢は、味方が退くと敵中に取り残された。家康のもとへ討ち入ると言い出した義弘を、甥の豊久が引き止めたと伝わる。' },
   pursuit: { title: '追手、迫る', tag: '通説', who: ['ii', 'tadayoshi', 'honda'], focus: ['honda', 'tadayoshi', 'ii', 'shimazu'], slow: true,
@@ -1538,7 +1538,7 @@ const EVENTS = {
     body: '捨て奸の一発が、先頭を駆ける井伊直政を撃ち抜いた。直政は落馬し、この傷がもとで2年後に世を去る。' },
   honda_fall: { title: '本多忠勝、落馬', tag: '逸話', who: ['honda'], focus: ['honda'], slow: true,
     body: '本多忠勝の馬が撃たれ、忠勝は地面に投げ出される。生涯57度の戦で傷一つ負わなかった猛将の足が、ここで止まる。' },
-  toyohisa_die: { title: '島津豊久、討死', tag: '通説', who: ['toyohisa'], focus: ['toyohisa'], slow: true,
+  toyohisa_die: { title: '島津豊久、討死', tag: '通説', who: ['toyohisa'], focus: ['toyohisa'], slow: true, freezeOnEvent: true,
     body: '豊久が、烏頭坂のあたりで討たれた。31歳。伯父を逃がすための、最後の盾だった。' },
   chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', slow: true, freezeOnEvent: true,
     body: '家老の長寿院盛淳は、義弘の陣羽織をまとって「我こそ島津兵庫頭」と名乗り、追手を引きつけて討死した。' },
@@ -1713,10 +1713,6 @@ function makeBrain(opts = DEFAULT_OPTS) {
       S.emit('four_loyal');
     }
   });
-  // 西軍の崩壊の連鎖
-  when('shimazu_shoot', (S) => O.shimazu === 'history' && S.t >= H(12, 0) && S.units.some((u) => u.side === 'W' && u.status === 'rout' && u.contacts.includes(U(S, 'shimazu'))),
-    (S) => S.emit('shimazu_shoot'));
-  when('shimazu_shoot_late', (S) => O.shimazu === 'history' && S.flags.breakoutReady && !S.fired.has('shimazu_shoot'), (S) => S.emit('shimazu_shoot'));
   // ───── 島津の退き口 ─────
   // 西軍が崩れると、島津は敵中に取り残される。前へ（家康本陣の前→関ヶ原宿→伊勢街道）突き抜けて逃げる。
   // 追手（井伊・松平忠吉・本多）は騎馬で島津より少し速く、放っておけば追いつく。
@@ -1734,10 +1730,14 @@ function makeBrain(opts = DEFAULT_OPTS) {
     if (i < R.length - 1 && Math.hypot(R[i + 1][0] - u.x, R[i + 1][1] - u.z) < Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1])) i++;
     return i;
   };
-  when('breakout', (S) => O.shimazu === 'history' && broken(S, 'ishida', 'ukita', 'konishi') && !isBroken(U(S, 'shimazu')), (S) => {
-    S.flags.breakoutReady = true; S.emit('shimazu_alone');
+  when('breakout_ready', (S) => O.shimazu === 'history' && broken(S, 'ishida', 'ukita', 'konishi') && !isBroken(U(S, 'shimazu')), (S) => {
+    S.flags.breakoutAt = S.t + 300;
   });
-  when('breakout_go', (S) => S.flags.breakoutReady && S.fired.has('shimazu_shoot') && S.t >= (S.flags.breakoutAt ||= S.t + 300), (S) => {
+  when('breakout', (S) => S.flags.breakoutAt && S.fired.has('sakon_last'), (S) => {
+    S.emit('shimazu_shoot');
+    S.emit('shimazu_alone');
+  });
+  when('breakout_go', (S) => S.fired.has('shimazu_alone') && S.t >= S.flags.breakoutAt, (S) => {
     const P = (lo, la) => S.xz(lo, la);
     // 島津陣から田を突っ切って家康本陣（陣場野）の前をかすめ、関ヶ原宿で伊勢街道に入って南へ
     // （data/geo.json の伊勢街道を 40m の許容で間引き、折り返しのとげを除いたもの。街道を引き直したら合わせる）
@@ -1901,7 +1901,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
       if (e) setOrder(S, u.id, { type: 'attack', target: e.id });
     }
   });
-  when('kubi', (S) => S.result && S.result.winner === 'E' && S.t >= Math.max(H(15, 0), S.result.t + 2400) && (S.fired.has('shimazu_escape') || O.shimazu !== 'history' || S.t > H(16, 0)), (S) => {
+  when('kubi', (S) => S.result && S.result.winner === 'E' && S.t >= Math.max(H(15, 0), S.result.t + 2400) && (S.fired.has('shimazu_legacy') || O.shimazu !== 'history' || S.t > H(16, 0) && !S.flags.breakoutT), (S) => {
     S.emit('kubi'); S.flags.kubiT = S.t;
   });
   // その後（三成の最期まで）
@@ -4140,6 +4140,7 @@ async function seek(t, interactive = true) {
   trackingRetreat = false;
   fly = null;
   pendingCards.length = 0;
+  retreatPostscript = null;
   closeCard();
   clearTalks();
   play.seeking = true;
@@ -4169,6 +4170,7 @@ let cardTimer = 0;
 let inCardExtension = false;
 let waitingForNext = false;
 const pendingCards = [];
+let retreatPostscript = null;
 function evInfo(e) {
   if (e.id === 'konishi_flee' && SIM.fired.has('yoshitsugu')) {
     return { ...EVENTS.konishi_flee, shot: 'otani-konishi' };
@@ -4196,12 +4198,21 @@ function onEvent(e) {
   li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
   if (play.seeking) return;
+  // 南宮山の撤退は起きた時刻に履歴へ残し、自動再生のカードだけを島津の場面の後に回す。
+  if (e.id === 'nangu_withdraw' && SIM.fired.has('shimazu_alone') && !SIM.fired.has('shimazu_legacy')) {
+    retreatPostscript = { info, e };
+    return;
+  }
   const totals = ['east_win', 'west_win', 'draw'].includes(e.id) ? sideTotals(SIM) : null;
   if (cardEl.hidden) showCard(info, e, totals);
   else {
     // 前のカードを読み終える前に次の出来事が起きたら、時間を止めて待つ（カードと戦況をずらさない）
     pendingCards.push({ info, e, totals });
     pauseForCard();
+  }
+  if (e.id === 'shimazu_legacy' && retreatPostscript) {
+    pendingCards.push(retreatPostscript);
+    retreatPostscript = null;
   }
 }
 // 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す

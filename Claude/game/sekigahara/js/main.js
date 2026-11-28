@@ -873,6 +873,7 @@ async function seek(t, interactive = true) {
   trackingRetreat = false;
   fly = null;
   pendingCards.length = 0;
+  retreatPostscript = null;
   closeCard();
   clearTalks();
   play.seeking = true;
@@ -902,6 +903,7 @@ let cardTimer = 0;
 let inCardExtension = false;
 let waitingForNext = false;
 const pendingCards = [];
+let retreatPostscript = null;
 function evInfo(e) {
   if (e.id === 'konishi_flee' && SIM.fired.has('yoshitsugu')) {
     return { ...EVENTS.konishi_flee, shot: 'otani-konishi' };
@@ -929,12 +931,21 @@ function onEvent(e) {
   li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
   if (play.seeking) return;
+  // 南宮山の撤退は起きた時刻に履歴へ残し、自動再生のカードだけを島津の場面の後に回す。
+  if (e.id === 'nangu_withdraw' && SIM.fired.has('shimazu_alone') && !SIM.fired.has('shimazu_legacy')) {
+    retreatPostscript = { info, e };
+    return;
+  }
   const totals = ['east_win', 'west_win', 'draw'].includes(e.id) ? sideTotals(SIM) : null;
   if (cardEl.hidden) showCard(info, e, totals);
   else {
     // 前のカードを読み終える前に次の出来事が起きたら、時間を止めて待つ（カードと戦況をずらさない）
     pendingCards.push({ info, e, totals });
     pauseForCard();
+  }
+  if (e.id === 'shimazu_legacy' && retreatPostscript) {
+    pendingCards.push(retreatPostscript);
+    retreatPostscript = null;
   }
 }
 // 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す

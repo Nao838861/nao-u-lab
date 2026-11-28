@@ -127,7 +127,11 @@ if (!Object.keys(opt).length) {
     ['初回の捨て奸は説明・分遣・発話の順で、説明中は分遣兵がいない', guards.explainedBeforeDrop &&
       t('sutegamari') < t('sute:sute1') && t('sute:sute1') < t('sute_first')],
     ['最初の組・九組目・盛淳の声は、それぞれ本隊を離れた生存兵の位置に出る', guards.calls.length === 3 && guards.calls.every(Boolean)],
-    ['島津の退き口が起きる', t('breakout') !== null],
+    ['三成と左近の場面を終えてから島津の退き口に入り、戦後の家康へ続く', (() => {
+      const scenes = ['mitsunari_flee', 'sakon_last', 'shimazu_shoot', 'shimazu_alone', 'breakout', 'shimazu_escape', 'shimazu_legacy', 'kubi'];
+      const order = S.log.filter(e => scenes.includes(e.id)).map(e => e.id);
+      return order.join() === scenes.join();
+    })()],
     ['島津の生還 30〜400', (() => { const e = S.log.find((x) => x.id === 'shimazu_escape'); return e && e.n >= 30 && e.n <= 400; })()],
     ['豊久討死', t('toyohisa_die') !== null],
     ['井伊負傷', t('ii_wound') !== null],
