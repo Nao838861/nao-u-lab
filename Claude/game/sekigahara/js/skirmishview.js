@@ -169,9 +169,11 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
     el('pin').textContent=g.name+'・'+stateName[g.phase]; el('state').textContent=weapon[g.type]+'　'+g.n+'人　／　'+stateName[g.phase];
     el('health').textContent='まとまり '+Math.round(g.cohesion*100)+'　疲労 '+Math.round(g.fatigue*100)+'　士気 '+Math.round(g.morale*100);
     el('score').textContent='西 '+s.held.W+'秒　東 '+s.held.E+'秒';
-    el('send').disabled=!!s.orders.length || s.finished; el('hold').disabled=el('send').disabled || (asked && decisionAt!==null);
+    const decided = decisionAt!==null && decisionAt<=t;
+    el('send').disabled=!!s.orders.length || s.finished; el('hold').disabled=el('send').disabled || decided;
     el('brief').textContent=s.orders.length?(s.companies[0].command==='hold'?'命令を伝達中。':'控え槍に、左の持ち場への出動を命じた。'):
-      asked && decisionAt===null?'左先手が後退。控えを出しますか？':decisionAt!==null?'控え槍は待機中。必要なら出動を命じられる。':'印の持ち場を、相手より長く確保せよ。';
+      asked && decisionAt===null?'左先手が後退。控えを出しますか？':decided?'控え槍は待機中。必要なら出動を命じられる。':
+      sendAt!==null?'再生中の命令　'+stamp(sendAt)+'に控え出動。':'印の持ち場を、相手より長く確保せよ。';
     el('events').replaceChildren(...s.events.slice(-18).reverse().map(e=>{
       const li=document.createElement('li'), u=s.groups[e.group]; li.textContent=stamp(e.t)+'　'+side[u.side]+' '+u.name+'・'+eventName[e.what];return li;
     }));
@@ -218,7 +220,7 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
     if(e.code==='Space' && !/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();toggle();}
   });
   updateUI();
-  let last=performance.now();
+  let last=performance.now(), lastState=null, lastTick=-1, lastAlpha=-1;
   function frame(now) {
     const realDt=Math.min(0.15,(now-last)/1000);last=now;
     if (running) {
@@ -226,7 +228,10 @@ export function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, b
       while(running && acc>=Skirmish.dt){acc-=Skirmish.dt;advance(true);updateUI();}
     }
     const a=snapPose?1:Math.min(1,acc/Skirmish.dt);
-    pace.value=visualTime;soldiers(a);
+    pace.value=visualTime;
+    if (s!==lastState || s.t!==lastTick || a!==lastAlpha) {
+      soldiers(a);lastState=s;lastTick=s.t;lastAlpha=a;
+    }
     const g=s.groups[selected],gx=g.px+(g.x-g.px)*a,gz=g.pz+(g.z-g.pz)*a;
     selectedRing(gx,gz);renderField(realDt);
     pin(el('pin'),gx,gz,9);pin(el('site'),mark.x-9,mark.z+5,0.4);
