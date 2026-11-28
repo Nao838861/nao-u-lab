@@ -3996,6 +3996,7 @@ float demH(vec2 p) {
 vec2 rotY(vec2 v, float a) { float c = cos(a), s = sin(a); return vec2(c * v.x + s * v.y, -s * v.x + c * v.y); }
 float wrapA(float a) { return mod(a + PI, 2.0 * PI) - PI; }
 float hash1(float n) { return fract(sin(n) * 43758.5453); }
+float soldierSeed() { return fract(aRank*271.79+fract(aCohort*0.7548777)*17.1); }
 // xy は地上の位置、zw はその場所の歩行速度。遠景の色面も同じ六点に張る。
 vec4 marchAt(vec2 slot) {
   float col = (slot.x / uExtent.x + 1.0) * 0.5, row = slot.y / uExtent.y + 1.0;
@@ -4011,11 +4012,15 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
     vec4 track=marchAt(slot); foot=track.xy + uRout.xy*uRout.z; yaw=uLook.y; act=0.0;
     vExit=1.0-smoothstep(5.5,7.0,uRout.z); return;
   }
-  int id=int(aCohort), col=(id%64)*3, row=id/64;
+  int id=int(aCohort), col=(id%64)*4, row=id/64;
   vec4 path=texelFetch(cohortMap,ivec2(col,row),0);
   vec4 pose=texelFetch(cohortMap,ivec2(col+1,row),0);
   vec4 state=texelFetch(cohortMap,ivec2(col+2,row),0);
-  float seed=hash1(aRank*73.13+slot.x), alpha=cohortAlpha;
+  // 組と兵の番号で決める。描画人数が変わっても同じ兵と指物は同じ一歩を踏む。
+  float seed=soldierSeed();
+  float rear=clamp(0.5-slot.y*0.10,0.0,1.0);
+  float delay=0.06+0.54*seed+0.40*rear;
+  float alpha=cohortAlpha+(0.65-1.45*delay)*cohortAlpha*(1.0-cohortAlpha);
   vec2 local=slot+vec2(seed-0.5,hash1(seed*57.7)-0.5)*(1.0-state.y)*1.8;
   vec4 personal=vec4(0.0);
   if (aFoot>=0.0) {
@@ -4026,9 +4031,15 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
     // 潰走を始めた足元から、再生倍率に依存しない走幅で逃がす。旗も持ち主と同じ軌跡を取る。
     float age=max(0.0,uAnim-(state.w-1.0));
     float heading=pose.z+(seed-0.5)*0.38;
-    foot=(aFoot>=0.0?personal.zw:path.xy+rotY(local,pose.x))+vec2(sin(heading),cos(heading))*age*(aFoot>=0.0?1.30:mix(4.2,5.4,seed));
+    float runAge=max(0.0,age-delay*0.55);
+    vec2 start=aFoot>=0.0?personal.zw:path.xy+rotY(local,pose.x);
+    if (aFoot<0.0) {
+      vec2 lag=texelFetch(cohortMap,ivec2(col+3,row),0).zw;
+      start+=(lag*delay+vec2(-lag.y,lag.x)*((seed-0.5)*0.12))*(1.0-smoothstep(0.0,0.8,age));
+    }
+    foot=start+vec2(sin(heading),cos(heading))*runAge*(aFoot>=0.0?1.30:mix(4.2,5.4,seed));
     yaw=pose.y+wrapA(heading-pose.y)*smoothstep(0.0,0.4,age);
-    act=1.4;
+    act=1.4*smoothstep(0.0,0.18,runAge);
     float leave=3.0+3.5*hash1(aCohort*3.7+aRank*79.0);
     vExit=1.0-smoothstep(leave,leave+1.4,age);
   } else if (aFoot>=0.0) {
@@ -4038,9 +4049,13 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
     act=clamp(length(walk)/2.4,0.0,1.0);
     if (length(walk)>0.3 && state.x<0.5) yaw=atan(walk.x,walk.y);
   } else {
-    foot=mix(path.xy,path.zw,alpha)+rotY(local,pose.x+wrapA(state.z-pose.x)*alpha);
+    vec4 trail=texelFetch(cohortMap,ivec2(col+3,row),0);
+    vec2 lag=mix(trail.xy,trail.zw,alpha);
+    foot=mix(path.xy,path.zw,alpha)+rotY(local,pose.x+wrapA(state.z-pose.x)*alpha)
+      +lag*delay+vec2(-lag.y,lag.x)*((seed-0.5)*0.12);
     yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
-    act=clamp(length(path.zw-path.xy)*0.55+state.x*0.45,0.0,1.0);
+    vec2 walk=path.zw-path.xy+(trail.zw-trail.xy)*delay;
+    act=clamp(length(walk)*0.55+state.x*0.45,0.0,1.0);
     if (state.x>0.0) foot+=vec2(sin(yaw),cos(yaw))*sin(uAnim*2.2+seed*40.0)*0.65;
   }
   if (aRank>pose.w) act=-1.0;
@@ -4051,6 +4066,7 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
 const UNIT_NORMAL = `
 vec2 uFoot; float uBodyYaw, uAct;
 unitPose(uFoot, uBodyYaw, uAct);
+float gaitPhase=uAnim*(uAct>1.0?10.5:6.6)*mix(0.91,1.09,soldierSeed())+soldierSeed()*6.2831853;
 vec3 transformedNormal = mat3(instanceMatrix) * objectNormal;
 transformedNormal.xz = rotY(transformedNormal.xz, uBodyYaw);
 transformedNormal = normalMatrix * transformedNormal;
@@ -4062,7 +4078,7 @@ const UNIT_PROJECT = `
 vec3 lp = mat3(instanceMatrix) * transformed;
 vec2 footW = uFoot;
 vec2 pw = footW + rotY(lp.xz, uBodyYaw);
-float bob = uAct * abs(sin(uAnim * (uAct > 1.0 ? 10.5 : 6.6) + aRank * 60.0)) * 0.055;
+float bob = uAct * abs(sin(gaitPhase)) * 0.055;
 vec3 wpos = vec3(pw.x, lp.y + demH(footW) + bob, pw.y);
 if (uAct < 0.0 || vExit <= 0.0 || (aCohort < 0.0 && uRout.z <= 0.0 && uVis < 0.02)) wpos = vec3(0.0, -500.0, 0.0);
 vec4 mvPosition = viewMatrix * vec4(wpos, 1.0);
@@ -4087,7 +4103,6 @@ function unitMaterials() {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float armor; attribute float stride;' + UNIT_PARS)
       .replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
-        float gaitPhase = uAnim * (uAct > 1.0 ? 10.5 : 6.6) + aRank * 60.0;
         float stepPhase = sin(gaitPhase);
         transformed.z += stride * stepPhase * 0.33 * uAct;
         transformed.y += max(0.0, stride * cos(gaitPhase)) * 0.11 * uAct;`)
@@ -4188,7 +4203,7 @@ function buildArmies() {
         const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8*sp;
         const person=Math.min(i*r+Math.floor(r/2),group.cap-1);
         const foot=group.firstFoot===undefined?-1:group.firstFoot+person;
-        const seat=group.formation && foot<0 ? Footsteps.seat(group,person) : {x,z};
+        const seat=group.formation ? Footsteps.seat(group,person) : {x,z};
         lists[group.role].push([seat.x,seat.z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
       }
       if (!group.formation || group===group.company.groups.find(g=>g.band==='honjin')) {
@@ -4608,20 +4623,41 @@ function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
 
 // 離脱の刻みでは生還した兵を街道に残し、義弘の最後の声を見届ける。
 const departing = u => u.id === 'shimazu' && SIM.flags.escapeAt === SIM.t;
-let uploadedSim=null, uploadedTick=-1;
-function updateCohortMap(a) {
+let uploadedSim=null, uploadedTick=-1, uploadedSeek=-1;
+function storeLag(data, index, x, z) {
+  const lengthSq=x*x+z*z;
+  const scale=lengthSq<0.000001 ? 0 : lengthSq>36 ? 6/Math.sqrt(lengthSq) : 1;
+  data[index]=x*scale;
+  data[index+1]=z*scale;
+}
+function updateCohortMap(a, rate) {
   SHARED.cohortAlpha.value=a;
-  if (uploadedSim===SIM && uploadedTick===SIM.t) return;
+  if (uploadedSim===SIM && uploadedTick===SIM.t && uploadedSeek===seekVersion) return;
   const h=Math.ceil(SIM.cohorts.length/64);
   let tex=SHARED.cohortMap.value;
   if(!tex || tex.image.height!==h) {
     if(tex)tex.dispose();
-    tex=new THREE.DataTexture(new Float32Array(192*h*4),192,h,THREE.RGBAFormat,THREE.FloatType);
+    tex=new THREE.DataTexture(new Float32Array(256*h*4),256,h,THREE.RGBAFormat,THREE.FloatType);
     SHARED.cohortMap.value=tex;
   }
   const data=tex.image.data;
+  // 組ごとに遅れて追う位置を一つだけ持ち、兵それぞれの遅れはGPUで混ぜる。
+  // 早送りで描画を飛ばした分も減衰させる。シーク先と新しく現れた組は現地から始める。
+  const carry=uploadedSim===SIM && uploadedSeek===seekVersion && !play.seeking && SIM.t>uploadedTick;
+  const response=Math.min(8,1.15+rate*0.12);
+  const keep=Math.exp(-SIM_DT/response);
+  const gapKeep=carry ? Math.exp(-Math.max(0,SIM.t-uploadedTick-SIM_DT)/response) : 0;
   for(const g of SIM.cohorts) {
-    const i=g.id*12, u=g.company.unit;
+    const i=g.id*16, u=g.company.unit;
+    if (!carry || !g.n || data[i+7]<=0 || g.firstFoot!==undefined) {
+      data[i+12]=data[i+13]=data[i+14]=data[i+15]=0;
+    } else if (!u.routView) {
+      const dx=(data[i+2]-g.px+data[i+14])*gapKeep;
+      const dz=(data[i+3]-g.pz+data[i+15])*gapKeep;
+      // 判定上の持ち場から最大6m。急な切り返しでも過去の位置まで引き戻さない。
+      storeLag(data,i+12,dx,dz);
+      storeLag(data,i+14,(data[i+12]+g.px-g.x)*keep,(data[i+13]+g.pz-g.z)*keep);
+    }
     data[i]=g.px;data[i+1]=g.pz;data[i+2]=g.x;data[i+3]=g.z;
     data[i+4]=g.prevRankYaw;data[i+5]=g.prevYaw??g.yaw;data[i+6]=g.yaw;
     data[i+7]=u.status==='gone' && !u.routView && !departing(u)?0:g.n/g.cap;
@@ -4633,7 +4669,7 @@ function updateCohortMap(a) {
       data[i+11]=1+u.routView.start;
     }
   }
-  tex.needsUpdate=true;uploadedSim=SIM;uploadedTick=SIM.t;
+  tex.needsUpdate=true;uploadedSim=SIM;uploadedTick=SIM.t;uploadedSeek=seekVersion;
 }
 // 煙は直近に発生したものだけを記録する。樹木や人形のメッシュは再利用する。
 function captureReplayPoint() {
@@ -4705,6 +4741,7 @@ async function seek(t, interactive = true) {
   }
   for (const v of VIS) v.vis = Number(SIM.byId[v.unitId].status !== 'gone');
   play.gameT = SIM.t;
+  uploadedSim=null;
   play.seeking = false;
   return true;
 }
@@ -5809,6 +5846,7 @@ function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
   const running = play.playing && !play.seeking && !sceneHoldsClock && !SIM.over;
+  let renderRate=0;
   if (running) SHARED.uAnim.value += dt;
   if (running) {
     const now = performance.now();
@@ -5819,6 +5857,7 @@ function loop() {
     const realtime = talks[0]?.realtime || pendingCards.length > 0 || activeScene?.info.cine;
     const slow = startingDownhill || now < play.slowUntil || (play.slowEv && talks.length > 0 && cameraScene?.shot !== 'signal');
     const sp = now < play.holdUntil ? 0 : (close || realtime) ? Math.min(play.speed, 1) : slow ? Math.min(play.speed, 12) : play.speed;
+    renderRate=sp;
     const speedOption=$('speed').selectedOptions[0];
     if (realtime && play.speed>1) speedOption.label='場面再生中・等速';
     else if (close && play.speed>1) speedOption.label='接写中・等速';
@@ -5832,7 +5871,7 @@ function loop() {
   }
   // 部隊の描画を更新（シム2秒刻みの間を補間）
   const a = THREE.MathUtils.clamp(1 - (SIM.t - play.gameT) / SIM_DT, 0, 1);
-  updateCohortMap(a);
+  updateCohortMap(a,renderRate);
   for (const V of VIS) {
     const u = SIM.byId[V.unitId], U = V.mats.uni;
     const m = u.march;
