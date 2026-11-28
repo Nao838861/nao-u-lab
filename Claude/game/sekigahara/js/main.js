@@ -899,7 +899,6 @@ talkEl.id = 'talk';
 document.body.appendChild(talkEl);
 const talks = [];
 const TALK_TIME_SCALE = 1.3;
-const LAST_LINE_HOLD = 1800 * TALK_TIME_SCALE;
 function clearTalks() { talks.length = 0; talkEl.replaceChildren(); }
 // 台詞の長さに応じて一人ずつ出し、前の台詞も次の台詞が終わるまで読めるように残す。
 function queueTalk(info, e) {
@@ -908,6 +907,7 @@ function queueTalk(info, e) {
   const unitOf = (who) => (CARD_FACES[who] ? PERSON_UNIT[who] ?? who : null);
   const named = lines.map(([who]) => unitOf(who));
   const fallback = e.speakerUnit ?? (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
+  const scale = info.talkTimeScale ?? TALK_TIME_SCALE;
   let t = 900;
   const items = lines.map(([who, say, visiting], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
@@ -921,16 +921,16 @@ function queueTalk(info, e) {
       + `<div class="tb"><b>${d ? d.name : who}</b><span>${say}</span></div>`;
     el.hidden = true;
     talkEl.appendChild(el);
-    const dur = Math.max(3840, say.length * 192) * TALK_TIME_SCALE;
+    const dur = Math.max(3840, say.length * 192) * scale;
     const it = { el, unit, t0: t, t1: t + dur };
-    t += dur + 350 * TALK_TIME_SCALE;
+    t += dur + 350 * scale;
     return it;
   });
   // 次のカードを先に開いても、前の会話がフェードを終えてから次の話者を出す。
   const now = performance.now();
   const start = Math.max(now, talks.at(-1)?.end ?? 0);
-  const fadeAt = start + items.at(-1).t1 + LAST_LINE_HOLD;
-  talks.push({ event: e, items, start, end: fadeAt + 1200 });
+  const fadeAt = start + items.at(-1).t1 + 1800 * scale;
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200 });
   return fadeAt - now;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
@@ -999,7 +999,7 @@ function updateTalk() {
   const its = talk.items;
   for (let i = its.length - 1; i >= 0; i--) {
     const it = its[i], next = its[i + 1];
-    const end = next ? next.t1 : it.t1 + LAST_LINE_HOLD;
+    const end = next ? next.t1 : talk.fadeAt - talk.start;
     if (now < it.t0) { it.el.hidden = true; continue; }
     if (!it.shown) {
       it.shown = true;
