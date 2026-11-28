@@ -11,6 +11,7 @@ try {
   const url = new URL('../index.html', import.meta.url);
   url.search = '?t=13:10&speed=480&ratio=4&play=1';
   await page.goto(url.href, { timeout: 150000 });
+  await page.waitForFunction(() => window.__ready, { timeout: 150000 });
   const result = await page.evaluate(async advance => {
     const stamps = [], times = [], lines = [];
     let paused = false;
@@ -18,14 +19,17 @@ try {
     while (performance.now() - start < 60000) {
       const card = document.querySelector('#card'), title = card.querySelector('h2')?.textContent;
       const sim = window.__sim();
-      if (!card.hidden && title === '大谷吉継、自害') {
+      if (title === '大谷吉継、自害') {
         const visible = [...document.querySelectorAll('#talk .talk:not([hidden]):not(.gone)')];
         for (const el of visible) {
           if (lines.includes(el.textContent)) continue;
           lines.push(el.textContent);
           stamps.push(performance.now());
           times.push(sim.t);
-          if (advance && lines.length === 1) card.querySelector('button').click();
+          if (advance && lines.length === 1) {
+            card.querySelector('button').click();
+            if (!card.hidden || !el.isConnected) throw Error('カードを閉じた時に台詞が途切れた');
+          }
         }
         paused ||= document.querySelector('#playBtn').disabled;
       } else if (!card.hidden && lines.length) {

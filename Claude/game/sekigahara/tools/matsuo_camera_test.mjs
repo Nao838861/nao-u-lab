@@ -45,14 +45,17 @@ try {
   await waitLine('狙うは大谷の陣');
   const first = await shot();
   assert.ok(first.travel < 35 && first.k.distance < 500, JSON.stringify(first));
-  // 秀秋の号令を読んだところで送れば、大谷の返事やフェードを待たずに下山を追える。
+  // カードを閉じても秀秋は話し続け、大谷が応じる間にも兵は下山する。
   const skipped = await page.evaluate(() => {
-    const card = document.querySelector('#card'), title = card.querySelector('h2').textContent;
+    const card = document.querySelector('#card');
+    const line = document.querySelector('#talk .talk:not([hidden]):not(.gone)');
     card.querySelector('.card-actions button').click();
-    return (card.hidden || card.querySelector('h2').textContent !== title) &&
-      !document.querySelector('#talk').textContent.includes('狙うは大谷の陣');
+    return card.hidden && line.isConnected && line.getBoundingClientRect().width > 0 &&
+      line.textContent.includes('狙うは大谷の陣');
   });
-  assert.ok(skipped, '通常の台詞とカードがクリックした時点で閉じる');
+  assert.ok(skipped, '号令の吹き出しを残して解説がすぐ消える');
+  await waitLine('やはり来たか、金吾');
+  assert.ok((await shot()).t > first.t);
   await page.waitForFunction(() => {
     const k = window.__sim().byId.kobayakawa;
     return Math.hypot(k.x-k.def0x(), k.z-k.def0z()) > 420;

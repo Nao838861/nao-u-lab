@@ -32,12 +32,12 @@ try {
   const state = await page.evaluate(() => ({
     t: window.__sim().t,
     title: document.querySelector('#card h2').textContent,
-    waiting: document.querySelector('#card .card-actions button').disabled,
+    cardHidden: document.querySelector('#card').hidden,
     lord: document.querySelector('.lbl[data-unit="shimazu"]').getBoundingClientRect().width,
   }));
   assert.equal(state.t, time);
   assert.equal(state.title, '島津義弘、逃げ切る');
-  assert.ok(state.waiting && state.lord > 0);
+  assert.ok(state.cardHidden && state.lord > 0);
   await page.waitForFunction(() => !document.querySelector('#retreat-detail').hidden &&
     document.querySelector('#retreat-detail figcaption').textContent === '島津義弘');
   if (process.argv[2]) await page.screenshot({ path: process.argv[2] });

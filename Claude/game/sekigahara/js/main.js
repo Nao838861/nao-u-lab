@@ -985,7 +985,7 @@ async function seek(t, interactive = true) {
 
 // ───────────────── イベント表示 ─────────────────
 const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
-let activeCard = null;
+let activeScene = null;
 let sceneHoldsClock = false;
 const pendingCards = [];
 function evInfo(e) {
@@ -1032,7 +1032,7 @@ function onEvent(e) {
   const conclude = e.id === 'west_win' || e.id === 'draw' ||
     (e.id === 'east_win' && !SIM.flags.breakoutAt) || (e.id === 'finale' && SIM.flags.breakoutAt);
   const totals = conclude ? sideTotals(SIM) : null;
-  if (cardEl.hidden) showCard(info, e, totals);
+  if (!activeScene) showCard(info, e, totals);
   else {
     // 表示は発生順に送り、次の場面にとって不可欠な瞬間だけ確保する。
     pendingCards.push({ info, e, totals });
@@ -1195,8 +1195,8 @@ function updateTalk(alpha) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
   }
-  if (activeCard && !talks.length && (activeCard.requested ||
-      ((play.playing || SIM.over) && time >= activeCard.readyAt))) activeCard.finish();
+  if (activeScene && !talks.length && (cardEl.hidden ||
+      ((play.playing || SIM.over) && time >= activeScene.readyAt))) activeScene.finish();
   controls.enabled = !camLocked(time);
   const talk = talks[0];
   if (!talk) return;
@@ -1302,7 +1302,6 @@ function showCard(info, e, totals = null) {
   // 動く地図の間は控えめな「スキップ」。終わったら押したくなる「次へ」に変える
   const nextBtn = cardEl.querySelector('.card-actions button'), cineFig = cardEl.querySelector('[data-cine]');
   if (cineFig) {
-    clearTalks(); // 動く地図の上に、前の場面の台詞を残さない
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
   }
@@ -1320,37 +1319,31 @@ function showCard(info, e, totals = null) {
   };
   // 戦場では、台詞とその余韻が終わればクリックを待たず次の出来事へ進む。
   const readTime = talkTime || Math.max(9000, info.body.length * 110);
-  const card = { info, finish, requested: false, readyAt: cineFig ? Infinity : performance.now() + readTime };
-  activeCard = card;
+  const scene = { info, finish, readyAt: cineFig ? Infinity : performance.now() + readTime };
+  activeScene = scene;
   play.gameT = SIM.t;
   updateSceneHold();
   if (cineFig) cineFig.addEventListener('cine-end', () => {
     nextBtn.textContent = '次へ';
     nextBtn.className = 'next';
-    card.readyAt = performance.now() + 2500;
+    scene.readyAt = performance.now() + 2500;
   }, { once: true });
   nextBtn.onclick = () => {
-    const keepLastLine = e.id === 'mitsunari_visit' || e.id === 'yoshitsugu' || e.id === 'shimazu_escape';
-    if (!keepLastLine || !talks.length) {
-      clearTalks();
-      finish();
-      return;
-    }
-    card.requested = true;
-    nextBtn.disabled = true;
-    cardEl.querySelector('[role="status"]').textContent = '台詞が終わると次へ';
+    // 解説はすぐに閉じる。発話中なら最後のフェードで updateTalk が次の場面へ送る。
+    cardEl.hidden = true;
+    if (!talks.length) finish();
   };
 }
 function updateSceneHold() {
   // 分遣や離脱、下山の一歩目を前の台詞の裏で通り過ぎないようにする。
-  sceneHoldsClock = activeCard.info.freezeOnEvent || pendingCards.some(({ info, e }) =>
+  sceneHoldsClock = activeScene.info.freezeOnEvent || pendingCards.some(({ info, e }) =>
     info.freezeOnEvent || info.shot === 'descent' || e.speakerGroup != null);
-  if (sceneHoldsClock && !activeCard.requested) {
+  if (sceneHoldsClock && !cardEl.hidden) {
     cardEl.querySelector('[role="status"]').textContent = 'この場面の間だけ一時停止';
   }
 }
 function closeCard() {
-  activeCard = null;
+  activeScene = null;
   sceneHoldsClock = false;
   cardEl.hidden = true;
 }
@@ -2050,7 +2043,7 @@ function loop() {
     const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
     const startingDownhill = play.slowEv && play.autoCam && !manualCamera &&
       cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 90;
-    const realtime = talks[0]?.realtime || pendingCards.length > 0 || activeCard?.info.cine;
+    const realtime = talks[0]?.realtime || pendingCards.length > 0 || activeScene?.info.cine;
     const slow = startingDownhill || now < play.slowUntil || (play.slowEv && talks.length > 0 && cameraScene?.shot !== 'signal');
     const sp = now < play.holdUntil ? 0 : (close || realtime) ? Math.min(play.speed, 1) : slow ? Math.min(play.speed, 12) : play.speed;
     const speedOption=$('speed').selectedOptions[0];
