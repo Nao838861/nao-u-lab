@@ -9,7 +9,7 @@ export const SUPPORTING_SPEAKERS = {
   chojuin_moriatsu: { name: '長寿院盛淳', side: 'W' },
 };
 
-// [部隊・武将・台詞専用の話者の id, 台詞]。（ ）で始まる台詞は心の声。
+// [話者の id, 台詞, 出先で話す場合はその陣の id]。（ ）で始まる台詞は心の声。
 export const LINES = {
   hidetada: [['ieyasu', '（秀忠はまだか……。あの3万8千が来れば、こんな戦は……）']],
   fog: [['ishida', '霧が晴れる……。全軍、構えよ！']],
@@ -68,12 +68,12 @@ export const LINES = {
   ],
   mori_descend: [['mori', '吉川が道を開けた！　全軍、山を下りよ！　家康の背後を突け！']],
   shimazu_envoy: [
-    ['ishida_envoy', '島津殿、ただちに加勢を！'],
-    ['toyohisa', '無礼者！　馬上から物を頼むか！　今日は、それぞれが己の戦をするまでよ'],
+    ['ishida_envoy', '笹尾山の味方が押されております。島津勢からも援軍を！'],
+    ['toyohisa', '馬から下りもせず、伯父上の兵を出せと申すか。お引き取りあれ！'],
   ],
   mitsunari_visit: [
-    ['ishida', '義弘殿、頼む！　今こそ島津の力を貸してくだされ！'],
-    ['shimazu', '……'],
+    ['ishida', '義弘殿、黒田勢が笹尾山に迫っております。島津の兵を、少しでもお貸しくだされ。', 'shimazu'],
+    ['shimazu', '（笹尾山へ兵を割けば、ここに残る者は誰が守る。……わしはこの陣を動かぬ）'],
   ],
   shimazu_join: [['shimazu', 'よかろう。鬼島津の戦、見せてくれる！']],
   ieyasu_move: [['ieyasu', '本陣を前へ出せ！　皆の者、押せ、押せ！']],
@@ -120,9 +120,9 @@ export const LINES = {
   shimazu_shoot: [['shimazu', '陣に入れるな！　味方であろうと撃て！']],
   shimazu_alone: [
     ['shimazu', '家康の本陣へ斬り込む。ここが我が死に場所よ'],
-    ['toyohisa', 'なりませぬ！　伯父上は、生きて薩摩へ帰られよ！'],
+    ['toyohisa', '伯父上、兵がまだ旗の下におります。この者たちを誰が薩摩へ連れ帰るのです！'],
   ],
-  breakout: [['shimazu', '退くぞ。……前へだ！　敵のど真ん中を突き抜けよ！']],
+  breakout: [['shimazu', '……皆で薩摩へ帰るぞ。旗を上げよ！　退く道は、前だ！']],
   breakout_ieyasu: [
     ['shimazu', '目の前に家康の本陣……構うな、駆け抜けよ！'],
     ['ieyasu', '（……手負いの獣には手を出すな）'],

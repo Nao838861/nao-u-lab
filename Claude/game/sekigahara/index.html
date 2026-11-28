@@ -1400,7 +1400,7 @@ const OPTIONS = [
   { id: 'kobaya', label: '小早川秀秋', choices: [['history', '正午、問鉄砲を受けて寝返る'], ['early', '開戦まもなく寝返る（白峰旬らの説）', 'alt'], ['neutral', '最後まで松尾山で傍観'], ['west', '西軍として東軍に攻めかかる']] },
   { id: 'four', label: '脇坂ら4隊', choices: [['history', '小早川に続いて寝返る'], ['loyal', '西軍に留まり大谷隊を助ける']] },
   { id: 'kikkawa', label: '吉川広家', choices: [['history', '道を塞ぎ、南宮山の毛利勢は動かず'], ['open', '道を開け、毛利勢が家康の背後を突く']] },
-  { id: 'shimazu', label: '島津義弘', choices: [['history', '要請を断り孤高、最後に敵中突破'], ['fight', '三成の要請に応じて参戦']] },
+  { id: 'shimazu', label: '島津義弘', choices: [['history', '自陣を守り、西軍の敗走後に敵中突破'], ['fight', '三成の要請に応じ、援軍を出す']] },
   { id: 'open', label: '開戦', choices: [['history', '井伊直政・松平忠吉の抜け駆け'], ['fukushima', '先鋒・福島正則が一番に攻める']] },
 ];
 const DEFAULT_OPTS = Object.fromEntries(OPTIONS.map((o) => [o.id, 'history']));
@@ -1471,12 +1471,12 @@ const EVENTS = {
     body: '南宮山の毛利秀元は、山を下りられない。前に陣取る吉川広家が、道をふさいで動かないのだ。吉川はひそかに東軍と通じている。そこへ、三成からの催促の使者が駆けつける。世にいう「宰相殿の空弁当」である。' },
   mori_descend: { title: '毛利勢、下山', tag: 'もしも', who: ['mori', 'chosokabe', 'ikeda'], focus: ['mori', 'kikkawa', 'ikeda', 'asano'], slow: true,
     body: '吉川広家が道を開けた。南宮山の毛利秀元・長宗我部盛親ら2万8千が山を下り、家康の背後を押さえる池田輝政・浅野幸長らに襲いかかる。' },
-  shimazu_envoy: { title: '島津、動かず', tag: '逸話', who: ['toyohisa', 'shimazu'], focus: ['shimazu'], slow: true,
-    body: '三成の使者が、馬に乗ったまま島津の陣へ駆け込み、加勢を求める。島津の陣に怒気が走る。' },
-  mitsunari_visit: { title: '三成みずから島津陣へ', tag: '逸話', who: ['ishida', 'shimazu'], focus: ['shimazu', 'ishida'],
-    body: '三成がみずから馬を走らせ、島津義弘の陣へ出向く。' },
-  shimazu_join: { title: '島津、参戦', tag: 'もしも', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa'], slow: true,
-    body: '島津義弘が三成の要請に応じた。「鬼島津」の精兵が正面の東軍に斬り込む。' },
+  shimazu_envoy: { title: '島津の陣に援軍の使い', tag: '逸話', who: ['toyohisa', 'shimazu'], focus: ['toyohisa'], slow: true,
+    body: '薩摩から西軍に加わった島津義弘と甥の豊久は、合わせて約千五百の兵で自陣を守っていた。そこへ三成の使者が来る。馬上から加勢を求めた使者を、豊久が無礼だと追い返したという。' },
+  mitsunari_visit: { title: '三成みずから島津陣へ', tag: '逸話', who: ['ishida', 'shimazu'], focus: ['shimazu'],
+    body: '使者は援軍を得られずに戻った。今度は三成自身が島津の陣を訪ねたという。目の前で頭を下げる三成に、義弘は答えない。三成が去ったあとも、島津の旗は陣にとどまった。' },
+  shimazu_join: { title: '島津、援軍に立つ', tag: 'もしも', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa'], slow: true,
+    body: '三成から加勢を求める使者が来た。義弘は要請を受け入れ、甥の豊久とともに陣を出る。西軍の味方を支えようと、島津勢が東軍へ向かう。' },
   ieyasu_move: { title: '家康、本陣を前へ', tag: '通説', who: ['ieyasu'], focus: ['ieyasu'],
     body: '戦が膠着する。家康は桃配山から陣場野へ本陣を進め、諸隊を励ます。' },
   tsume: { title: '爪を噛む家康', tag: '逸話', who: ['ieyasu', 'kobayakawa'], focus: ['ieyasu'], shot: 'camp',
@@ -1509,7 +1509,7 @@ const EVENTS = {
   shimazu_shoot: { title: '味方であっても撃つ', tag: '逸話', who: ['shimazu'], focus: ['shimazu'], slow: true,
     body: '崩れた西軍の兵が島津の陣へ逃げ込もうとする。島津勢は陣が乱れるのを嫌い、味方であろうと容赦なく撃ちかけた。' },
   shimazu_alone: { title: '取り残された島津', tag: '逸話', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa'], slow: true,
-    body: '西軍は総崩れ。戦場に残る西軍は、島津の1,500だけになった。まわりは勝ちに沸く東軍7万。66歳の義弘が、覚悟を決める。' },
+    body: '笹尾山から石田の旗が消えた。陣を保ってきた島津勢は、味方が退くと敵中に取り残された。家康のもとへ討ち入ると言い出した義弘を、甥の豊久が引き止めたと伝わる。' },
   pursuit: { title: '追手、迫る', tag: '通説', who: ['ii', 'tadayoshi', 'honda'], focus: ['honda', 'tadayoshi', 'ii', 'shimazu'], slow: true,
     body: '井伊直政・松平忠吉・本多忠勝が馬を飛ばして追う。狙うは義弘の首。勝負の決まった戦場に残った、最後の大手柄だ。' },
   sute_again: { title: 'また一組、残る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
@@ -1943,7 +1943,7 @@ const SUPPORTING_SPEAKERS = {
   chojuin_moriatsu: { name: '長寿院盛淳', side: 'W' },
 };
 
-// [部隊・武将・台詞専用の話者の id, 台詞]。（ ）で始まる台詞は心の声。
+// [話者の id, 台詞, 出先で話す場合はその陣の id]。（ ）で始まる台詞は心の声。
 const LINES = {
   hidetada: [['ieyasu', '（秀忠はまだか……。あの3万8千が来れば、こんな戦は……）']],
   fog: [['ishida', '霧が晴れる……。全軍、構えよ！']],
@@ -2002,12 +2002,12 @@ const LINES = {
   ],
   mori_descend: [['mori', '吉川が道を開けた！　全軍、山を下りよ！　家康の背後を突け！']],
   shimazu_envoy: [
-    ['ishida_envoy', '島津殿、ただちに加勢を！'],
-    ['toyohisa', '無礼者！　馬上から物を頼むか！　今日は、それぞれが己の戦をするまでよ'],
+    ['ishida_envoy', '笹尾山の味方が押されております。島津勢からも援軍を！'],
+    ['toyohisa', '馬から下りもせず、伯父上の兵を出せと申すか。お引き取りあれ！'],
   ],
   mitsunari_visit: [
-    ['ishida', '義弘殿、頼む！　今こそ島津の力を貸してくだされ！'],
-    ['shimazu', '……'],
+    ['ishida', '義弘殿、黒田勢が笹尾山に迫っております。島津の兵を、少しでもお貸しくだされ。', 'shimazu'],
+    ['shimazu', '（笹尾山へ兵を割けば、ここに残る者は誰が守る。……わしはこの陣を動かぬ）'],
   ],
   shimazu_join: [['shimazu', 'よかろう。鬼島津の戦、見せてくれる！']],
   ieyasu_move: [['ieyasu', '本陣を前へ出せ！　皆の者、押せ、押せ！']],
@@ -2054,9 +2054,9 @@ const LINES = {
   shimazu_shoot: [['shimazu', '陣に入れるな！　味方であろうと撃て！']],
   shimazu_alone: [
     ['shimazu', '家康の本陣へ斬り込む。ここが我が死に場所よ'],
-    ['toyohisa', 'なりませぬ！　伯父上は、生きて薩摩へ帰られよ！'],
+    ['toyohisa', '伯父上、兵がまだ旗の下におります。この者たちを誰が薩摩へ連れ帰るのです！'],
   ],
-  breakout: [['shimazu', '退くぞ。……前へだ！　敵のど真ん中を突き抜けよ！']],
+  breakout: [['shimazu', '……皆で薩摩へ帰るぞ。旗を上げよ！　退く道は、前だ！']],
   breakout_ieyasu: [
     ['shimazu', '目の前に家康の本陣……構うな、駆け抜けよ！'],
     ['ieyasu', '（……手負いの獣には手を出すな）'],
@@ -2754,6 +2754,7 @@ const ZUKAN = {
       { t: '300で3000を破る', tag: '史実', b: '37歳の時、木崎原の戦いで約300の兵で伊東氏の約3000を破った。わざと退いて誘い込み、伏兵で囲んで叩く。島津のお家芸「釣り野伏せ」である。' },
       { t: '「鬼石曼子」', tag: '逸話', b: '朝鮮出兵の泗川の戦いでは、数倍とされる明・朝鮮の大軍を破った。明の兵は「鬼石曼子（グイシーマンズ＝鬼島津）」と呼んで恐れたという。' },
       { t: '西軍に入ったわけ', tag: '通説', b: 'はじめは家康側に付くつもりで伏見城に入ろうとしたが、守将の鳥居元忠に拒まれた。行き場を失って西軍に加わったとされる。率いる兵が少なかったのは、国元の兄・義久が出兵に乗り気でなかったため。' },
+      { t: 'なぜ援軍を出さなかったのか', tag: '逸話', b: '義弘は午前中、自陣の守りに徹した。使者の無礼を怒ったという逸話は残るが、援軍を断った胸の内までは分からない。この再現では、千五百ほどの手勢を率いる義弘が、陣に残す兵の身を案じたと描いた。' },
       { t: '85歳の大往生', tag: 'うんちく', b: '晩年は若い家臣を慰めに鷹狩りや茶を楽しんだ。死後、殉死した家臣が13人もいた。それほど慕われていた。' },
     ],
     after: '国元に戻り、本領安堵を勝ち取った。85歳で死去。' },
@@ -4147,9 +4148,9 @@ function queueTalk(info, e) {
   const named = lines.map(([who]) => unitOf(who));
   const fallback = e.speakerUnit ?? (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   let t = 900;
-  const items = lines.map(([who, say], i) => {
+  const items = lines.map(([who, say, visiting], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
-    let unit = named[i];
+    let unit = visiting ?? named[i];
     for (let k = 1; !unit && k < lines.length; k++) unit = named[i - k] ?? named[i + k];
     unit = unit ?? fallback;
     const d = CARD_FACES[who] ?? SUPPORTING_SPEAKERS[who];

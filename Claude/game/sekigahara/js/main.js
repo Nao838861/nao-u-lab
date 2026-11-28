@@ -909,9 +909,9 @@ function queueTalk(info, e) {
   const named = lines.map(([who]) => unitOf(who));
   const fallback = e.speakerUnit ?? (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   let t = 900;
-  const items = lines.map(([who, say], i) => {
+  const items = lines.map(([who, say, visiting], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
-    let unit = named[i];
+    let unit = visiting ?? named[i];
     for (let k = 1; !unit && k < lines.length; k++) unit = named[i - k] ?? named[i + k];
     unit = unit ?? fallback;
     const d = CARD_FACES[who] ?? SUPPORTING_SPEAKERS[who];
