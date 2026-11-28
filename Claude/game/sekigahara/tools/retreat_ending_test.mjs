@@ -10,7 +10,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewport({ width: 1360, height: 1120 });
   const url = new URL('../index.html', import.meta.url);
-  url.search = '?t=15:23&ratio=4&speed=480&play=1';
+  url.search = '?t=15:23&ratio=4&play=1';
   await page.goto(url.href);
   const waitTitle = title => page.waitForFunction(title =>
     !document.querySelector('#card').hidden && document.querySelector('#card h2')?.textContent === title,
@@ -29,13 +29,14 @@ try {
   const time = await page.evaluate(() => window.__sim().t);
   await next(); // 台詞が終わる前に送る
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('帰るぞ……薩摩へ'));
+  await page.waitForFunction(t => window.__sim().over || window.__sim().t > t, {}, time);
   const state = await page.evaluate(() => ({
-    t: window.__sim().t,
+    t: window.__sim().t, over: window.__sim().over,
     title: document.querySelector('#card h2').textContent,
     cardHidden: document.querySelector('#card').hidden,
     lord: document.querySelector('.lbl[data-unit="shimazu"]').getBoundingClientRect().width,
   }));
-  assert.equal(state.t, time);
+  assert.ok(state.over || state.t > time, '終幕に達するまで義弘の台詞の間も時計は進む');
   assert.equal(state.title, '島津義弘、逃げ切る');
   assert.ok(state.cardHidden && state.lord > 0);
   await page.waitForFunction(() => !document.querySelector('#retreat-detail').hidden &&
@@ -48,7 +49,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('勝って兜の緒を締めよ'));
   assert.ok(!await page.$eval('#talk', el => el.textContent.includes('帰るぞ……薩摩へ')));
   assert.ok(await page.$eval('#retreat-detail', el => el.hidden));
-  // 履歴から見直した場合も、送りを押さずに離脱の台詞を終えて自動で時計が戻る。
+  // 履歴から見直した場合も、送りを押さずに離脱の台詞を終えて次の場面に進む。
   await page.evaluate(() => [...document.querySelectorAll('#log li')].find(el => el.textContent.includes('島津義弘、逃げ切る')).click());
   await waitTitle('島津義弘、逃げ切る');
   await page.waitForFunction(() => document.querySelector('#talk .talk:not([hidden])')?.textContent.includes('帰るぞ……薩摩へ'));

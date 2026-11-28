@@ -73,7 +73,7 @@
   <button id="playBtn">▶</button>
   <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
   <div class="track"><div id="marks"></div><input id="seek" type="range" step="60"></div>
-  <select id="speed" aria-label="再生速度"><option value="1" selected>等速（1秒＝1秒）</option><option value="2">2倍</option><option value="15">15倍</option><option value="60">60倍</option><option value="180">180倍</option><option value="480">480倍</option></select>
+  <select id="speed" aria-label="再生速度"><option value="1">実時間（1秒＝1秒）</option><option value="2">1秒＝2秒</option><option value="15">1秒＝15秒</option><option value="60" selected>等速（1秒＝1分）</option><option value="180">3倍速（1秒＝3分）</option><option value="480">8倍速（1秒＝8分）</option></select>
 </nav>
 
 <footer id="credit">地形：国土地理院 標高タイル（DEM10B）を加工 ／ 布陣・兵数・推移：通説に基づく簡易モデル ／ 武将名にカーソルで能力、クリックで解説 ／ 右上の「武将図鑑」で全武将の逸話</footer>
@@ -4630,7 +4630,8 @@ function roofGeo(w, h, d) {
 
 // ───────────────── シミュレーション（再生） ─────────────────
 const HALF = { hx: SX / 2, hz: SY / 2 };
-const play = { opts: { ...DEFAULT_OPTS }, speed: 1, playing: false, gameT: T_START, seeking: false, autoCam: true, weather: 'auto' };
+const STANDARD_SPEED = 60;
+const play = { opts: { ...DEFAULT_OPTS }, speed: STANDARD_SPEED, playing: false, gameT: T_START, seeking: false, autoCam: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 const replayCache=ReplayPoints.cache();
 const replayFiles=[{"t": 32400, "path": "data/replay/32400-1583c756a7ef.js"}, {"t": 37800, "path": "data/replay/37800-9999b9400d6a.js"}, {"t": 43200, "path": "data/replay/43200-81ac2145783a.js"}, {"t": 48600, "path": "data/replay/48600-3215ac2c9195.js"}, {"t": 54000, "path": "data/replay/54000-12fb3aad474a.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
@@ -4734,7 +4735,9 @@ function drawFallen(f,i) {
 function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
 
 // 離脱の刻みでは生還した兵を街道に残し、義弘の最後の声を見届ける。
-const departing = u => u.id === 'shimazu' && SIM.flags.escapeAt === SIM.t;
+// 離脱後の兵数計算は進めたまま、最後の台詞の間は退路の出口に義弘の姿を残す。
+const departing = u => u.id === 'shimazu' && (SIM.flags.escapeAt === SIM.t ||
+  (activeScene && cameraScene?.event.id === 'shimazu_escape'));
 let uploadedSim=null, uploadedTick=-1, uploadedSeek=-1;
 let crowdGameT=0, crowdSampleTime=0;
 let quietSamples;
@@ -4863,6 +4866,7 @@ async function seek(t, interactive = true) {
   $('summary').hidden = true;
   fly = null;
   pendingCards.length = 0;
+  highlightLeft = 0;
   closeCard();
   clearTalks();
   play.seeking = true;
@@ -4911,7 +4915,9 @@ async function seek(t, interactive = true) {
 // ───────────────── イベント表示 ─────────────────
 const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
 let activeScene = null;
-let sceneHoldsClock = false;
+// 勝敗を動かす場面の出だしだけ、標準再生を実時間3秒間、4分の3の速さにする。
+const highlightEvents = new Set(['kobaya_betray', 'kobaya_early', 'shimazu_shoot', 'konishi_flee', 'ukita_flee', 'sute_first']);
+let highlightLeft = 0;
 const pendingCards = [];
 function evInfo(e) {
   if (EVENTS[e.id]) return EVENTS[e.id];
@@ -4933,7 +4939,13 @@ function addHistoryEntry(info,e) {
   const li = document.createElement('li');
   li.className = 'tag-' + info.tag;
   li.innerHTML = `<time>${hhmm(e.t)}</time>${info.title}`;
-  li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
+  li.onclick = async () => {
+    const replayEnding = SIM.over;
+    if (await seek(e.t)) {
+      showCard(info, e);
+      if (replayEnding) setPlaying(true);
+    }
+  };
   logEl.prepend(li);
 }
 function onEvent(e) {
@@ -4942,13 +4954,21 @@ function onEvent(e) {
   SIM.cardHistory.push([SIM.log.length-1,info]);
   addHistoryEntry(info,e);
   if (play.seeking) return;
-  if (info.brief) {
+  const highlight = highlightEvents.has(e.id);
+  if (highlight) {
+    highlightLeft = 3;
+    // 直前の無言の戦況札から、陣際での発砲や敗走の瞬間へ直接つなぐ。
+    if (activeScene?.info.shot === 'front' && !talks.length && !pendingCards.length) activeScene.finish();
+  }
+  if (info.brief || (highlight && activeScene)) {
     const notice = $('dispatch');
-    notice.textContent = info.title;
+    notice.textContent = highlight && !notice.hidden && notice.dataset.at === String(e.t)
+      ? notice.textContent + ' ／ ' + info.title : info.title;
+    notice.dataset.at = String(e.t);
     notice.hidden = false;
     clearTimeout(dispatchTimer);
     dispatchTimer = setTimeout(() => { notice.hidden = true; }, 3200);
-    return;
+    if (info.brief) return;
   }
   // 退き口が続く場合の戦果一覧は、戦後の終幕を閉じたときに開く。
   const conclude = e.id === 'west_win' || e.id === 'draw' ||
@@ -4956,10 +4976,7 @@ function onEvent(e) {
   const totals = conclude ? sideTotals(SIM) : null;
   if (!activeScene) showCard(info, e, totals);
   else {
-    // 表示は発生順に送り、次の場面にとって不可欠な瞬間だけ確保する。
     pendingCards.push({ info, e, totals });
-    play.gameT = SIM.t;
-    updateSceneHold();
   }
 }
 // 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す
@@ -5008,7 +5025,7 @@ function queueTalk(info, e) {
   });
   const start = performance.now();
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
-  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, realtime: info.realtimeTalk || e.speakerGroup != null });
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200 });
   return fadeAt + 1200 - start;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
@@ -5247,8 +5264,8 @@ function showCard(info, e, totals = null) {
   const readTime = talkTime || Math.max(9000, info.body.length * 110);
   const scene = { info, finish, readyAt: cineFig ? Infinity : performance.now() + readTime };
   activeScene = scene;
-  play.gameT = SIM.t;
-  updateSceneHold();
+  // 履歴から開き直すときも、動き出す時刻にだけ減速を合わせる。
+  if (e.t === SIM.t && highlightEvents.has(e.id)) highlightLeft = 3;
   if (cineFig) cineFig.addEventListener('cine-end', () => {
     nextBtn.textContent = '次へ';
     nextBtn.className = 'next';
@@ -5260,17 +5277,8 @@ function showCard(info, e, totals = null) {
     if (!talks.length) finish();
   };
 }
-function updateSceneHold() {
-  // 分遣や離脱、下山の一歩目を前の台詞の裏で通り過ぎないようにする。
-  sceneHoldsClock = activeScene.info.freezeOnEvent || pendingCards.some(({ info, e }) =>
-    info.freezeOnEvent || (info.shot === 'rout' && activeScene.info.shot !== 'rout') || ['descent', 'shimazu-camp'].includes(info.shot) || e.speakerGroup != null);
-  if (sceneHoldsClock && !cardEl.hidden) {
-    cardEl.querySelector('[role="status"]').textContent = 'この場面の間だけ一時停止';
-  }
-}
 function closeCard() {
   activeScene = null;
-  sceneHoldsClock = false;
   cardEl.hidden = true;
 }
 // 合戦の結果：両軍の比較、勝敗を動かした武将（押すと図鑑）、図鑑ともしもへの案内
@@ -5717,7 +5725,6 @@ function focusEvent(info, e) {
     // 家康の陣越しに松尾山を見る。秀秋が応じたところで山上へ切り返す。
     lookOverUnit(SIM.byId.ieyasu, SIM.byId.kobayakawa, 370, 110, 460);
   } else if (info.shot === 'descent') {
-    play.gameT = SIM.t;
     // 斜面を斜め後方から見渡し、隊が山を出て大谷陣へ近づく間はこの場所に据える。
     const { kobayakawa, otani } = SIM.byId;
     const ranks = Cohorts.center(kobayakawa) ?? kobayakawa;
@@ -6012,25 +6019,21 @@ function loop() {
   const elapsed = Math.min(1, clock.getDelta());
   const dt = Math.min(0.1, elapsed);
   SHARED.uTime.value += dt;
-  const running = play.playing && !play.seeking && !sceneHoldsClock && !SIM.over;
+  const running = play.playing && !play.seeking && !SIM.over;
   let renderRate=0;
   if (running) SHARED.uAnim.value += elapsed;
   if (running) {
-    // 接写時には解説・損耗を含む時計全体を等速にする。
-    const close=(manualCamera || !play.autoCam) && controls.getDistance()<300;
-    const downhill = play.autoCam && !manualCamera && cameraScene?.shot === 'descent' && SIM.t < SIM.flags.betrayT + 8;
-    const realtime = downhill || talks[0]?.realtime || ['front', 'camp'].includes(activeScene?.info.shot) ||
-      pendingCards.some(({ info }) => info.realtimeTalk || info.shot === 'front' || info.shot === 'camp');
-    const sp = close || realtime ? Math.min(play.speed, 1) : play.speed;
-    renderRate=sp;
-    const speedOption=$('speed').selectedOptions[0];
-    if (realtime && play.speed>1) speedOption.label='場面再生中・等速';
-    else if (close && play.speed>1) speedOption.label='接写中・等速';
-    else if (speedOption.hasAttribute('label')) speedOption.removeAttribute('label');
-    play.gameT += elapsed * sp;
+    const highlightTime = Math.min(elapsed, highlightLeft);
+    highlightLeft -= highlightTime;
+    const slow = highlightTime > 0 && play.speed === STANDARD_SPEED;
+    const advance = play.speed * (elapsed - (slow ? highlightTime * 0.25 : 0));
+    renderRate = elapsed > 0 ? advance / elapsed : play.speed;
+    const option = $('speed').selectedOptions[0];
+    if (slow) option.label = '見せ場（1秒＝45秒）';
+    else if (option.hasAttribute('label')) option.removeAttribute('label');
+    play.gameT += advance;
     let guard = 0;
-    while (SIM.t < play.gameT && !sceneHoldsClock && !SIM.over && guard++ < 400) simStep();
-    if (sceneHoldsClock) play.gameT = SIM.t;
+    while (SIM.t < play.gameT && !SIM.over && guard++ < 400) simStep();
     if (SIM.over) { play.gameT = SIM.t; setPlaying(false); }
   }
   // 部隊の描画を更新（シム2秒刻みの間を補間）
@@ -6134,7 +6137,7 @@ buildMarkers();
   const speed = Number(q.get('speed'));
   if (Number.isFinite(speed) && speed > 0) {
     const select = $('speed');
-    if (![...select.options].some(opt => opt.value === String(speed))) select.add(new Option(speed + '倍', String(speed)));
+    if (![...select.options].some(opt => opt.value === String(speed))) select.add(new Option('1秒＝' + speed + '秒', String(speed)));
     select.value = String(speed);
     play.speed = speed;
   }

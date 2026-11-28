@@ -11,14 +11,38 @@ try {
   url.search = '?t=7:55&ratio=4';
   await page.goto(url.href, { timeout: 120000 });
   await page.waitForFunction(() => window.__ready);
-  assert.equal(await page.$eval('#speed', el => el.value), '1');
+  assert.equal(await page.$eval('#speed', el => el.value), '60');
   await page.click('#playBtn');
   const sample = await page.evaluate(async () => {
     const first = window.__sim().t, start = performance.now();
     await new Promise(resolve => setTimeout(resolve, 4500));
     return { sim: window.__sim().t-first, real: (performance.now()-start)/1000 };
   });
-  assert.ok(Math.abs(sample.sim-sample.real) <= 2, JSON.stringify(sample));
+  assert.ok(Math.abs(sample.sim / sample.real - 60) < 4, JSON.stringify(sample));
+  // 履歴から発砲の瞬間を開き、同じカードを表示したまま45秒/秒から60秒/秒へ戻ることを測る。
+  url.search = '?t=13:02&ratio=4';
+  await page.goto(url.href, { timeout: 120000 });
+  await page.waitForFunction(() => window.__ready);
+  await page.evaluate(() => [...document.querySelectorAll('#log li')].find(li => li.textContent.includes('味方であっても撃つ')).click());
+  await page.waitForFunction(() => !document.querySelector('#card').hidden && document.querySelector('#card h2').textContent === '味方であっても撃つ');
+  const rates = await page.evaluate(async () => {
+    document.querySelector('#playBtn').click();
+    const until = performance.now() + 6000, samples = [];
+    while (performance.now() < until) {
+      await new Promise(requestAnimationFrame);
+      samples.push([performance.now(), window.__sim().t, document.querySelector('#speed').selectedOptions[0].label]);
+    }
+    const firstSlow = samples.findIndex(s => s[2].includes('45秒'));
+    const normal = samples.findIndex((s,i) => i > firstSlow && s[2].includes('1秒＝1分'));
+    const nextSlow = samples.findIndex((s,i) => i > normal && s[2].includes('45秒'));
+    return [samples.slice(firstSlow, normal), samples.slice(normal, nextSlow < 0 ? samples.length : nextSlow)].map(rows => {
+      const first = rows[0], last = rows.at(-1);
+      return first && { duration: (last[0]-first[0])/1000, rate: (last[1]-first[1])*1000/(last[0]-first[0]) };
+    });
+  });
+  assert.ok(rates[0]?.duration > 2.5 && rates[0].duration <= 3.2 && Math.abs(rates[0].rate-45) < 3, JSON.stringify(rates));
+  assert.ok(rates[1]?.duration > 0.8 && Math.abs(rates[1].rate-60) < 4, JSON.stringify(rates));
+  console.log('標準速度での実測（合戦秒/実秒）', sample.sim/sample.real, rates);
   url.search = '?t=7:59&speed=480&ratio=4';
   await page.goto(url.href, { timeout: 120000 });
   assert.equal(await page.$('#slowEv'), null);
