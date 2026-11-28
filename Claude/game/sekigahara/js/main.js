@@ -991,7 +991,7 @@ function queueTalk(info, e) {
     el.hidden = true;
     talkEl.appendChild(el);
     const dur = Math.max(3840, say.length * 192) * scale;
-    const it = { el, unit, pointer, t0: t, t1: t + dur };
+    const it = { el, unit, pointer, bubble: el.querySelector('.tb'), t0: t, t1: t + dur };
     t += dur + 350 * scale;
     return it;
   });
@@ -1068,7 +1068,21 @@ function placeGuardCall(it, anchor, x, y, w, h, limits) {
       Math.hypot(bx-cx,bottomY-by);
     if (cost < best) { x = bx; y = bottomY; best = cost; }
   }
-  const fromX = clamp(px, x-w/2+4, x+w/2-4), fromY = clamp(py, y-h, y);
+  // 顔絵と台詞で高さが違う。透明な余白で線を途切れさせず、白い台詞枠まで結ぶ。
+  const bubble = it.bubble;
+  const bubbleLeft = x - w/2 + bubble.offsetLeft, bubbleTop = y - h + bubble.offsetTop;
+  const fromX = clamp(px, bubbleLeft + 4, bubbleLeft + bubble.offsetWidth - 4);
+  const fromY = clamp(py, bubbleTop, bubbleTop + bubble.offsetHeight);
+  // 隣の捨て奸の札が話者の足元・名札に重なる間だけ、その札を譲らせる。
+  if (guard.width) {
+    const left = Math.min(px - 8, guard.left), right = Math.max(px + 8, guard.right);
+    const top = Math.min(py - 8, guard.top), bottom = Math.max(py + 8, guard.bottom);
+    for (const label of labels) {
+      if (!label.V.def.hidden || label.V.unitId === it.unit || label.el.style.display === 'none') continue;
+      const r = label.el.getBoundingClientRect();
+      if (r.left < right && r.right > left && r.top < bottom && r.bottom > top) label.el.style.display = 'none';
+    }
+  }
   const dx = px-fromX, dy = py-fromY;
   it.pointer.style.left = (fromX-x+w/2) + 'px';
   it.pointer.style.top = (fromY-y+h) + 'px';
@@ -1292,10 +1306,16 @@ function buildLabels() {
     el.onpointerleave = el.onblur = () => { if (previewLabel === el) hideOfficer(); };
     el.onclick = () => { hideOfficer(); select(V); };
     labelLayer.appendChild(el);
-    return { V, el, sd: el.querySelector('.sd'), n: el.querySelector('.n'), bar: el.querySelector('u'), last: '' };
+    return { V, el, title: el.querySelector('b'), sd: el.querySelector('.sd'), n: el.querySelector('.n'), bar: el.querySelector('u'), last: '' };
   });
 }
 function updateUnitLabel(L, u, st) {
+  // 分遣時に指揮官が決まる隊も、再生・巻き戻しともにその時点の名で表示する。
+  const title = L.V.def.armyLabel || u.name;
+  if (L.title.textContent !== title) {
+    L.title.textContent = title;
+    L.el.setAttribute('aria-label', u.name + 'の解説');
+  }
   const key = u.side + st + (u.side !== u.origSide ? 't' : '') + (u.order.type === 'aloof' ? 'a' : '') + (u.order.type === 'idle' ? 'i' : '') + (u.fighting ? 'f' : '');
   if (key !== L.last) {
     L.last = key;
@@ -1356,7 +1376,7 @@ function select(V) {
   const d = V.def, u = SIM.byId[V.id];
   const p = document.getElementById('info');
   const tags = [d.betray ? '<i class="tag b">合戦中に寝返り</i>' : '', d.idle ? '<i class="tag i">戦わず</i>' : ''].join('');
-  p.innerHTML = `<button class="x" title="閉じる">×</button><div class="hd ${d.side}"><span class="side">${SIDE[d.side]}</span><h2>${d.name}</h2>${tags}</div>
+  p.innerHTML = `<button class="x" title="閉じる">×</button><div class="hd ${d.side}"><span class="side">${SIDE[d.side]}</span><h2>${u.name}</h2>${tags}</div>
     ${officerProfile(d)}
     <dl><dt>兵数（通説）</dt><dd>${d.n.toLocaleString()}</dd><dt>いま</dt><dd class="strength"></dd><dt>編成</dt><dd class="formation"></dd><dt>組の動き</dt><dd class="contact"></dd><dt>陣所</dt><dd>${d.place}</dd></dl>
     <p>${d.note}</p><p class="caveat">位置・兵数は通説に基づく概略。</p>

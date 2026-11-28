@@ -487,6 +487,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       d.hx = d.x; d.hz = d.z; d.order = { type: 'hold' };
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
       S.flags.suteCool = S.t + 120;
+      d.name = '長寿院盛淳';
       guardSpeakers.push({ guard: d, cue: 'chojuin' });
     }
   });
