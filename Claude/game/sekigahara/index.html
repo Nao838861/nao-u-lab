@@ -3637,6 +3637,7 @@ function spawnCorpses() {
 function seek(t) {
   pendingCards.length = 0;
   closeCard();
+  clearTalks();
   play.seeking = true;
   for (const V of VIS) { V.ptr = 0; V.vis = V.def.hidden ? 0 : 1; V.fight = 0; }
   resetCorpses(); clearSmoke();
@@ -3695,11 +3696,10 @@ const PERSON_UNIT = Object.fromEntries(Object.entries(ZK_PEOPLE).flatMap(([u, ps
 const talkEl = document.createElement('div');
 talkEl.id = 'talk';
 document.body.appendChild(talkEl);
-let talk = null;
-function stopTalk() { talk = null; talkEl.replaceChildren(); }
+const talks = [];
+function clearTalks() { talks.length = 0; talkEl.replaceChildren(); }
 // 台詞の長さに応じて一人ずつ出す。前の台詞は次の台詞が終わるまで薄く残し、やり取りが追えるようにする
-function startTalk(info, e) {
-  stopTalk();
+function queueTalk(info, e) {
   const lines = LINES[e.id];
   if (!lines?.length) return 0;
   const unitOf = (who) => (CARD_FACES[who] ? PERSON_UNIT[who] ?? who : null);
@@ -3723,8 +3723,11 @@ function startTalk(info, e) {
     t += dur + 350;
     return it;
   });
-  talk = { items, start: performance.now() };
-  return t + 1500;
+  // 次のカードを先に開いても、前の会話がフェードを終えてから次の話者を出す。
+  const now = performance.now();
+  const start = Math.max(now, talks.at(-1)?.end ?? 0);
+  talks.push({ items, start, end: start + items.at(-1).t1 + 3000 });
+  return start - now + t + 1500;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
 // 備えに分かれた軍勢は、戦っている備え（なければ相手に近い先陣の二つ）だけを映して、ぶつかり合いを見せる
@@ -3745,18 +3748,22 @@ function talkShot(it, its) {
   return [...frontOf(it.unit, partners), ...partners.flatMap((id) => frontOf(id, [it.unit]))];
 }
 // 台詞の演出中（自動カメラが有効な時）は、カメラの手動操作を止める
-const camLocked = () => !!talk && play.autoCam;
+const camLocked = () => talks.length > 0 && play.autoCam;
 function updateTalk() {
+  const time = performance.now();
+  while (talks.length && time > talks[0].end) {
+    for (const it of talks.shift().items) it.el.remove();
+  }
   controls.enabled = !camLocked();
+  const talk = talks[0];
   if (!talk) return;
-  const now = performance.now() - talk.start, placed = [];
+  const now = time - talk.start, placed = [];
   // 吹き出しを置ける範囲：左の出来事一覧・右のパネル・上のカード・下の再生バーを避ける
   const box = (id) => { const el = document.getElementById(id); if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); return r.width > 0 ? r : null; };
   const lg = box('log'), pn = box('panel'), cd = box('card'), tl = box('timeline');
   const x0 = (lg ? lg.right : 0) + 175, x1 = (pn ? pn.left : innerWidth) - 175;
   const y0 = Math.max(cd ? cd.bottom + 80 : 0, 90), y1 = (tl ? tl.top : innerHeight) - 16;
   const its = talk.items;
-  if (now > its[its.length - 1].t1 + 3000) { stopTalk(); return; }
   for (let i = its.length - 1; i >= 0; i--) {
     const it = its[i], next = its[i + 1];
     const end = next ? next.t1 : it.t1 + 1800;
@@ -3797,7 +3804,7 @@ function showCard(info, e, totals = null) {
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   if (play.autoCam) focusEvent(info, e.id);
-  const talkTime = startTalk(info, e);
+  const talkTime = queueTalk(info, e);
   cardEl.querySelector('.card-actions button').onclick = () => {
     closeCard();
     if (totals) showSummary(totals);
@@ -3829,7 +3836,6 @@ function pauseForCard() {
 }
 function closeCard() {
   clearTimeout(cardTimer);
-  stopTalk();
   inCardExtension = false;
   waitingForNext = false;
   cardEl.hidden = true;
