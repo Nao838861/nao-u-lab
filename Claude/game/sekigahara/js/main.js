@@ -870,6 +870,10 @@ function seek(t) {
   newSim();
   logEl.innerHTML = '';
   while (SIM.t < t && !SIM.over) simStep();
+  for (const v of VIS) {
+    const u = SIM.byId[v.unitId];
+    v.fight = u.fighting && !isBroken(u) ? 1 : 0;
+  }
   play.gameT = SIM.t;
   play.seeking = false;
 }
@@ -937,7 +941,6 @@ function showCard(info, e, totals = null) {
     // 寄って、しばらくゆっくり進める
     play.slowUntil = performance.now() + 9000;
   }
-  if (play.autoCam) focusEvent(info);
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
   const manga = mangaHTML(info, e);
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
@@ -948,8 +951,9 @@ function showCard(info, e, totals = null) {
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
+  if (play.autoCam) focusEvent(info, e.id);
   cardEl.querySelectorAll('[data-zk]').forEach((b) => { b.onclick = () => zukan.open(b.dataset.zk); });
-  cardEl.querySelector('button').onclick = () => {
+  cardEl.querySelector('.card-actions button').onclick = () => {
     closeCard();
     if (totals) showSummary(totals);
     const next = pendingCards.shift();
@@ -1161,7 +1165,7 @@ const PRESETS = {
   nangu: () => presetFrom(136.5066, 35.3498, 40, 136.4800, 35.3660),
   road: () => presetFrom(136.47537, 35.36290, 4.7, 136.47503, 35.36285),
 };
-function focusUnits(ids, minDist = 600) {
+function focusUnits(ids, minDist = 600, frameY = 0.5) {
   const us = ids.map((id) => SIM.byId[id]).filter(Boolean).flatMap(u => {
     if (!u.parts) return [u];
     const onField = u.parts.filter(p => isBroken(u) ? p.status !== 'gone' : !isBroken(p));
@@ -1173,11 +1177,24 @@ function focusUnits(ids, minDist = 600) {
   const d = THREE.MathUtils.clamp(ext * 2.2 + 250, minDist, 3200), pitch = 0.62, brg = 1.92; // 東南東から
   const t = new THREE.Vector3(cx, heightAt(cx, cz), cz);
   const p = t.clone().add(new THREE.Vector3(Math.sin(brg) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(brg) * Math.cos(pitch) * d));
+  if (frameY !== 0.5) {
+    const up = new THREE.Vector3(-Math.sin(brg) * Math.sin(pitch), Math.cos(pitch), Math.cos(brg) * Math.sin(pitch));
+    const offset = (frameY - 0.5) * 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    t.addScaledVector(up, offset); p.addScaledVector(up, offset);
+  }
   flyCam(p, t);
 }
-function focusEvent(info) {
+function focusEvent(info, id) {
   if (movementKeys.size || draggingMap) return;
   if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
+  else if (id === 'otani_push') {
+    // 吹き出しの下（狭い画面では上）に、押し合う両隊を収める。
+    const r = cardEl.getBoundingClientRect();
+    const top = innerWidth > 900 ? r.bottom : 0;
+    const bottom = innerWidth > 900 ? $('timeline').getBoundingClientRect().top : r.top;
+    const distance = 460 * innerHeight / Math.max(120, bottom - top);
+    focusUnits(info.focus, distance, THREE.MathUtils.clamp((top + bottom) / (2 * innerHeight) + 0.03, 0.16, 0.83));
+  }
   else if (info.focus) focusUnits(info.focus);
 }
 

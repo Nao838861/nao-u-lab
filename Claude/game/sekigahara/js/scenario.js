@@ -119,8 +119,8 @@ export const EVENTS = {
     body: '問鉄砲にも秀秋は動かない。松尾山の1万5千は最後まで傍観を決めこむ。' },
   kobaya_west: { title: '小早川、東軍を攻める', tag: 'もしも', who: ['kobayakawa', 'todo'], focus: ['kobayakawa', 'todo'], slow: true, cam: 'matsuo',
     body: '秀秋は西軍として松尾山を下り、藤堂・京極隊の側面に襲いかかった。' },
-  otani_push: { title: '大谷吉継、裏切りを撃退', tag: '通説', who: ['otani', 'kobayakawa'], focus: ['otani', 'hiratsuka', 'kobayakawa'], slow: true,
-    body: '小早川の裏切りを、吉継は読んでいた。備えの兵が小早川勢を迎え撃ち、押し返す。数では比べものにならない。それでも、また押し返す。' },
+  otani_push: { title: '大谷吉継、小早川の先手を押し返す', tag: '通説', who: ['otani', 'kobayakawa'], focus: ['otani', 'kobayakawa'], slow: true,
+    body: '松尾山から下ってきた小早川勢を、吉継の備えが迎え撃つ。押し合ううち、小早川の先手が来た道を下がり始めた。大谷勢は数にまさる相手をたびたび押し返したと伝わる。' },
   four_betray: { title: '脇坂・朽木・小川・赤座も寝返る', tag: '通説', who: ['wakisaka', 'kutsuki', 'otani'], focus: ['wakisaka', 'ogawa', 'otani'], slow: true,
     body: '大谷隊の脇を固めていた脇坂・朽木・小川・赤座の4隊までが寝返り、大谷隊に襲いかかる。挟まれた大谷隊は、もう支えきれない。' },
   four_loyal: { title: '4隊は踏みとどまる', tag: 'もしも', who: ['wakisaka', 'otani'], focus: ['wakisaka', 'otani'], body: '脇坂ら4隊は寝返らず、大谷隊とともに小早川勢を迎え撃つ。' },
@@ -266,11 +266,12 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   at(H(11, 37), 'mitsunari_visit', (S) => { if (O.shimazu === 'history') S.emit('mitsunari_visit'); });
   at(H(11, 48), 'tsume', (S) => { if (O.kobaya === 'history' || O.kobaya === 'neutral') S.emit('tsume'); });
   // 小早川
+  // 松尾山を下った小早川は大谷本隊へ。再攻撃でも大谷方面の戦線に留まる。
+  const pressOtani = (S) => setOrder(S, 'kobayakawa', { type: 'attack', target: 'otani',
+    targets: ['hiratsuka', 'otani', 'otani2', ...(O.four === 'loyal' ? ['wakisaka', 'kutsuki', 'ogawa', 'akaza'] : [])] });
   const betray = (S) => {
-    const k = U(S, 'kobayakawa'); k.side = 'E'; k.speed = 1.1;
-    // 松尾山を下った本隊は大谷方面で戦う。四隊が西軍に残る分岐ではその反撃にも応じる。
-    setOrder(S, k.id, { type: 'attack', target: 'hiratsuka',
-      targets: ['hiratsuka', 'otani', 'otani2', ...(O.four === 'loyal' ? ['wakisaka', 'kutsuki', 'ogawa', 'akaza'] : [])] });
+    const k = U(S, 'kobayakawa'); k.side = 'E'; k.speed = 1.4;
+    pressOtani(S);
     S.flags.betrayT = S.t;
   };
   if (O.kobaya === 'history') {
@@ -284,7 +285,37 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   } else if (O.kobaya === 'west') {
     at(H(12, 0), 'kwest', (S) => { U(S, 'kobayakawa').q = 0.9; U(S, 'kobayakawa').speed = 1.1; attack(S, 'kobayakawa', 'todo'); S.emit('kobaya_west'); });
   }
-  when('otani_push', (S) => S.flags.betrayT && S.t >= S.flags.betrayT + 900 && !isBroken(U(S, 'otani')), (S) => S.emit('otani_push'));
+  // 本隊の手前で迎え撃つ。交戦と実際の後退を確かめてから解説する。
+  const otaniClash = (S) => S.flags.betrayT && !isBroken(U(S, 'otani')) && !isBroken(U(S, 'kobayakawa'));
+  when('otani_meet', (S) => otaniClash(S) && near(S, 'otani', 'kobayakawa', 330),
+    (S) => setOrder(S, 'otani', { type: 'attack', target: 'kobayakawa', targets: ['kobayakawa'] }));
+  const fromMatsuo = (k) => Math.hypot(k.x - k.def0x(), k.z - k.def0z());
+  // 一度退いた先手が再び間を詰めたとき、二度目の押し返しが起きる。
+  for (const wave of [1, 2]) {
+    when('otani_counter_' + wave, (S) => {
+      const k = U(S, 'kobayakawa');
+      return otaniClash(S) && !S.fired.has('rule:four') && U(S, 'otani').contacts.includes(k) &&
+        (wave === 1 || fromMatsuo(k) >= S.flags.kobayaReturnDistance + 20);
+    }, (S) => {
+      const k = U(S, 'kobayakawa'), d = fromMatsuo(k);
+      S.flags.otaniCounterDistance = d;
+      // 接触範囲に入った後も、退く先手を追って前進する。
+      setOrder(S, 'otani', { type: 'attack', target: k.id, targets: [k.id], closeBy: 35 });
+      setOrder(S, k.id, { type: 'move', x: k.x + (k.def0x() - k.x) / d * 65, z: k.z + (k.def0z() - k.z) / d * 65 });
+      k.speed = 0.65;
+    });
+    when('kobaya_return_' + wave, (S) => S.fired.has('rule:otani_counter_' + wave) && U(S, 'kobayakawa').order.type === 'hold', (S) => {
+      const k = U(S, 'kobayakawa');
+      S.flags.kobayaReturnDistance = fromMatsuo(k);
+      k.speed = 1.1;
+      setOrder(S, 'otani', { type: 'hold' });
+      pressOtani(S);
+    });
+  }
+  when('otani_push', (S) => {
+    const start = S.flags.otaniCounterDistance, k = U(S, 'kobayakawa');
+    return start && otaniClash(S) && U(S, 'otani').contacts.includes(k) && start - fromMatsuo(k) >= 44;
+  }, (S) => S.emit('otani_push'));
   // 脇坂ら4隊
   when('four', (S) => S.flags.betrayT && S.t >= S.flags.betrayT + 1500, (S) => {
     if (O.four === 'history') {

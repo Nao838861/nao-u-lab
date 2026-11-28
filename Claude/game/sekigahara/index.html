@@ -402,7 +402,9 @@ function stepSim(S, brain) {
         if (T) o.target = T.id; else { setOrder(S, u.id, { type: 'hold' }); }
       }
       // 捨て奸に接していれば、それを片づけるまで先へ進めない（足止め）
-      if (T && !u.contacts.includes(T) && !u.contacts.some((c) => (c.hidden || c.blocker) && c.side !== u.side)) moveToward(u, T.x, T.z, u.speed, dt, u.r + T.r + 15);
+      if (T && (o.closeBy || !u.contacts.includes(T)) && !u.contacts.some((c) => (c.hidden || c.blocker) && c.side !== u.side)) {
+        moveToward(u, T.x, T.z, u.speed, dt, u.r + T.r + 15 - (o.closeBy || 0));
+      }
     } else if (o.type === 'move') {
       if (moveToward(u, o.x, o.z, u.speed, dt)) setOrder(S, u.id, { type: 'hold' });
     } else if (o.type === 'path') {
@@ -668,8 +670,8 @@ const EVENTS = {
     body: '問鉄砲にも秀秋は動かない。松尾山の1万5千は最後まで傍観を決めこむ。' },
   kobaya_west: { title: '小早川、東軍を攻める', tag: 'もしも', who: ['kobayakawa', 'todo'], focus: ['kobayakawa', 'todo'], slow: true, cam: 'matsuo',
     body: '秀秋は西軍として松尾山を下り、藤堂・京極隊の側面に襲いかかった。' },
-  otani_push: { title: '大谷吉継、裏切りを撃退', tag: '通説', who: ['otani', 'kobayakawa'], focus: ['otani', 'hiratsuka', 'kobayakawa'], slow: true,
-    body: '小早川の裏切りを、吉継は読んでいた。備えの兵が小早川勢を迎え撃ち、押し返す。数では比べものにならない。それでも、また押し返す。' },
+  otani_push: { title: '大谷吉継、小早川の先手を押し返す', tag: '通説', who: ['otani', 'kobayakawa'], focus: ['otani', 'kobayakawa'], slow: true,
+    body: '松尾山から下ってきた小早川勢を、吉継の備えが迎え撃つ。押し合ううち、小早川の先手が来た道を下がり始めた。大谷勢は数にまさる相手をたびたび押し返したと伝わる。' },
   four_betray: { title: '脇坂・朽木・小川・赤座も寝返る', tag: '通説', who: ['wakisaka', 'kutsuki', 'otani'], focus: ['wakisaka', 'ogawa', 'otani'], slow: true,
     body: '大谷隊の脇を固めていた脇坂・朽木・小川・赤座の4隊までが寝返り、大谷隊に襲いかかる。挟まれた大谷隊は、もう支えきれない。' },
   four_loyal: { title: '4隊は踏みとどまる', tag: 'もしも', who: ['wakisaka', 'otani'], focus: ['wakisaka', 'otani'], body: '脇坂ら4隊は寝返らず、大谷隊とともに小早川勢を迎え撃つ。' },
@@ -815,11 +817,12 @@ function makeBrain(opts = DEFAULT_OPTS) {
   at(H(11, 37), 'mitsunari_visit', (S) => { if (O.shimazu === 'history') S.emit('mitsunari_visit'); });
   at(H(11, 48), 'tsume', (S) => { if (O.kobaya === 'history' || O.kobaya === 'neutral') S.emit('tsume'); });
   // 小早川
+  // 松尾山を下った小早川は大谷本隊へ。再攻撃でも大谷方面の戦線に留まる。
+  const pressOtani = (S) => setOrder(S, 'kobayakawa', { type: 'attack', target: 'otani',
+    targets: ['hiratsuka', 'otani', 'otani2', ...(O.four === 'loyal' ? ['wakisaka', 'kutsuki', 'ogawa', 'akaza'] : [])] });
   const betray = (S) => {
-    const k = U(S, 'kobayakawa'); k.side = 'E'; k.speed = 1.1;
-    // 松尾山を下った本隊は大谷方面で戦う。四隊が西軍に残る分岐ではその反撃にも応じる。
-    setOrder(S, k.id, { type: 'attack', target: 'hiratsuka',
-      targets: ['hiratsuka', 'otani', 'otani2', ...(O.four === 'loyal' ? ['wakisaka', 'kutsuki', 'ogawa', 'akaza'] : [])] });
+    const k = U(S, 'kobayakawa'); k.side = 'E'; k.speed = 1.4;
+    pressOtani(S);
     S.flags.betrayT = S.t;
   };
   if (O.kobaya === 'history') {
@@ -833,7 +836,37 @@ function makeBrain(opts = DEFAULT_OPTS) {
   } else if (O.kobaya === 'west') {
     at(H(12, 0), 'kwest', (S) => { U(S, 'kobayakawa').q = 0.9; U(S, 'kobayakawa').speed = 1.1; attack(S, 'kobayakawa', 'todo'); S.emit('kobaya_west'); });
   }
-  when('otani_push', (S) => S.flags.betrayT && S.t >= S.flags.betrayT + 900 && !isBroken(U(S, 'otani')), (S) => S.emit('otani_push'));
+  // 本隊の手前で迎え撃つ。交戦と実際の後退を確かめてから解説する。
+  const otaniClash = (S) => S.flags.betrayT && !isBroken(U(S, 'otani')) && !isBroken(U(S, 'kobayakawa'));
+  when('otani_meet', (S) => otaniClash(S) && near(S, 'otani', 'kobayakawa', 330),
+    (S) => setOrder(S, 'otani', { type: 'attack', target: 'kobayakawa', targets: ['kobayakawa'] }));
+  const fromMatsuo = (k) => Math.hypot(k.x - k.def0x(), k.z - k.def0z());
+  // 一度退いた先手が再び間を詰めたとき、二度目の押し返しが起きる。
+  for (const wave of [1, 2]) {
+    when('otani_counter_' + wave, (S) => {
+      const k = U(S, 'kobayakawa');
+      return otaniClash(S) && !S.fired.has('rule:four') && U(S, 'otani').contacts.includes(k) &&
+        (wave === 1 || fromMatsuo(k) >= S.flags.kobayaReturnDistance + 20);
+    }, (S) => {
+      const k = U(S, 'kobayakawa'), d = fromMatsuo(k);
+      S.flags.otaniCounterDistance = d;
+      // 接触範囲に入った後も、退く先手を追って前進する。
+      setOrder(S, 'otani', { type: 'attack', target: k.id, targets: [k.id], closeBy: 35 });
+      setOrder(S, k.id, { type: 'move', x: k.x + (k.def0x() - k.x) / d * 65, z: k.z + (k.def0z() - k.z) / d * 65 });
+      k.speed = 0.65;
+    });
+    when('kobaya_return_' + wave, (S) => S.fired.has('rule:otani_counter_' + wave) && U(S, 'kobayakawa').order.type === 'hold', (S) => {
+      const k = U(S, 'kobayakawa');
+      S.flags.kobayaReturnDistance = fromMatsuo(k);
+      k.speed = 1.1;
+      setOrder(S, 'otani', { type: 'hold' });
+      pressOtani(S);
+    });
+  }
+  when('otani_push', (S) => {
+    const start = S.flags.otaniCounterDistance, k = U(S, 'kobayakawa');
+    return start && otaniClash(S) && U(S, 'otani').contacts.includes(k) && start - fromMatsuo(k) >= 44;
+  }, (S) => S.emit('otani_push'));
   // 脇坂ら4隊
   when('four', (S) => S.flags.betrayT && S.t >= S.flags.betrayT + 1500, (S) => {
     if (O.four === 'history') {
@@ -3024,6 +3057,10 @@ function seek(t) {
   newSim();
   logEl.innerHTML = '';
   while (SIM.t < t && !SIM.over) simStep();
+  for (const v of VIS) {
+    const u = SIM.byId[v.unitId];
+    v.fight = u.fighting && !isBroken(u) ? 1 : 0;
+  }
   play.gameT = SIM.t;
   play.seeking = false;
 }
@@ -3091,7 +3128,6 @@ function showCard(info, e, totals = null) {
     // 寄って、しばらくゆっくり進める
     play.slowUntil = performance.now() + 9000;
   }
-  if (play.autoCam) focusEvent(info);
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
   const manga = mangaHTML(info, e);
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
@@ -3102,8 +3138,9 @@ function showCard(info, e, totals = null) {
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
+  if (play.autoCam) focusEvent(info, e.id);
   cardEl.querySelectorAll('[data-zk]').forEach((b) => { b.onclick = () => zukan.open(b.dataset.zk); });
-  cardEl.querySelector('button').onclick = () => {
+  cardEl.querySelector('.card-actions button').onclick = () => {
     closeCard();
     if (totals) showSummary(totals);
     const next = pendingCards.shift();
@@ -3315,7 +3352,7 @@ const PRESETS = {
   nangu: () => presetFrom(136.5066, 35.3498, 40, 136.4800, 35.3660),
   road: () => presetFrom(136.47537, 35.36290, 4.7, 136.47503, 35.36285),
 };
-function focusUnits(ids, minDist = 600) {
+function focusUnits(ids, minDist = 600, frameY = 0.5) {
   const us = ids.map((id) => SIM.byId[id]).filter(Boolean).flatMap(u => {
     if (!u.parts) return [u];
     const onField = u.parts.filter(p => isBroken(u) ? p.status !== 'gone' : !isBroken(p));
@@ -3327,11 +3364,24 @@ function focusUnits(ids, minDist = 600) {
   const d = THREE.MathUtils.clamp(ext * 2.2 + 250, minDist, 3200), pitch = 0.62, brg = 1.92; // 東南東から
   const t = new THREE.Vector3(cx, heightAt(cx, cz), cz);
   const p = t.clone().add(new THREE.Vector3(Math.sin(brg) * Math.cos(pitch) * d, Math.sin(pitch) * d, -Math.cos(brg) * Math.cos(pitch) * d));
+  if (frameY !== 0.5) {
+    const up = new THREE.Vector3(-Math.sin(brg) * Math.sin(pitch), Math.cos(pitch), Math.cos(brg) * Math.sin(pitch));
+    const offset = (frameY - 0.5) * 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    t.addScaledVector(up, offset); p.addScaledVector(up, offset);
+  }
   flyCam(p, t);
 }
-function focusEvent(info) {
+function focusEvent(info, id) {
   if (movementKeys.size || draggingMap) return;
   if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
+  else if (id === 'otani_push') {
+    // 吹き出しの下（狭い画面では上）に、押し合う両隊を収める。
+    const r = cardEl.getBoundingClientRect();
+    const top = innerWidth > 900 ? r.bottom : 0;
+    const bottom = innerWidth > 900 ? $('timeline').getBoundingClientRect().top : r.top;
+    const distance = 460 * innerHeight / Math.max(120, bottom - top);
+    focusUnits(info.focus, distance, THREE.MathUtils.clamp((top + bottom) / (2 * innerHeight) + 0.03, 0.16, 0.83));
+  }
   else if (info.focus) focusUnits(info.focus);
 }
 

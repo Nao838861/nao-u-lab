@@ -23,8 +23,12 @@ export function run(opts = {}, trace = false) {
   const foot = { maxHeight: 0, sakonFoughtKuroda: false, gamoFought: false, sakonFellBack: false };
   const ukita = S.byId.ukita;
   const formation = { attackingFront: false, partialRout: false, totalsMatch: true };
+  const defense = { inContactAtCard: false, retreats: 0 };
+  const fromMatsuo = () => Math.hypot(kobayakawa.x - kobayakawa.def0x(), kobayakawa.z - kobayakawa.def0z());
+  let retreatStart = null;
   let maxCampOffset = 0, atBreakout = null;
   S.listeners.push((e) => {
+    if (e.id === 'otani_push') defense.cardTime = e.t;
     if (e.id === 'breakout') atBreakout = {
       ishidaDispersed: ishida.status === 'gone' && ishida.n > 0,
       kobayaHolding: kobayakawa.order.type === 'hold',
@@ -36,6 +40,16 @@ export function run(opts = {}, trace = false) {
   let lastTrace = 0;
   while (!S.over && S.t < 17 * 3600 + 60) {
     stepSim(S, brain);
+    // カードを履歴から開き直したときにも描画される、ステップ完了時点を検査する。
+    if (S.t === defense.cardTime) defense.inContactAtCard = otani.contacts.includes(kobayakawa) &&
+      kobayakawa.contacts.includes(otani) && otani.killed > 0 && kobayakawa.killed > 0 &&
+      retreatStart !== null && retreatStart - fromMatsuo() > 35;
+    if (kobayakawa.side === 'E' && kobayakawa.order.type === 'move') {
+      if (retreatStart === null) retreatStart = fromMatsuo();
+    } else if (retreatStart !== null) {
+      if (retreatStart - fromMatsuo() > 50 && !isBroken(otani)) defense.retreats++;
+      retreatStart = null;
+    }
     const present = ukita.parts.filter(p => p.status !== 'gone');
     if (ukita.parts.some(p => p.fighting) && ukita.flag.killed === 0 && !ukita.flag.fighting) formation.attackingFront = true;
     if (ukita.parts.some(isBroken) && ukita.parts.some(p => !isBroken(p)) && !isBroken(ukita)) formation.partialRout = true;
@@ -53,20 +67,22 @@ export function run(opts = {}, trace = false) {
         .map((u) => `${u.name.slice(0, 4)}${u.side}:${Math.round(u.n)}/${u.morale.toFixed(2)}${u.status === 'rout' ? 'R' : u.status === 'gone' ? 'G' : ''}`).join(' '));
     }
   }
-  return { S, ev, maxCampOffset, atBreakout, foot, formation };
+  return { S, ev, maxCampOffset, atBreakout, foot, formation, defense };
 }
 
 const args = process.argv.slice(2);
 const opt = {};
 const i = args.indexOf('--if');
 if (i >= 0) for (const kv of args[i + 1].split(',')) { const [k, v] = kv.split('='); opt[k] = v; }
-const { S, ev, maxCampOffset, atBreakout, foot, formation } = run(opt, args.includes('--trace'));
+const { S, ev, maxCampOffset, atBreakout, foot, formation, defense } = run(opt, args.includes('--trace'));
 console.log(ev.filter((e) => !e.includes('gone:')).join('\n'));
 const T = sideTotals(S);
 console.log(`結果: ${S.result?.winner} @${S.result ? hhmm(S.result.t) : '-'}  西軍損害 ${Math.round(T.W.killed)} / 東軍損害 ${Math.round(T.E.killed)}`);
 if (!Object.keys(opt).length) {
   const t = (id) => { const e = S.log.find((x) => x.id === id); return e ? e.t / 3600 : null; };
   const checks = [
+    ['撃退カードの時点で大谷本隊と小早川勢が交戦し、小早川は松尾山側へ下がっている', defense.inContactAtCard],
+    ['大谷本隊が健在なうちに小早川勢の後退が二度起きる', defense.retreats === 2],
     ['宇喜多勢の六隊は各2,000〜3,000人で計17,000人、西軍総兵数にも一度だけ算入', S.byId.ukita.parts.length === 6 && S.byId.ukita.parts.every(p => p.n0 >= 2000 && p.n0 <= 3000) && S.byId.ukita.parts.reduce((n, p) => n + p.n0, 0) === 17000 && T.W.n0 === UNITS.filter(u => u.side === 'W' && !u.hidden).reduce((n, u) => n + u.n, 0)],
     ['宇喜多勢の前方の備が本隊より先に交戦し、一部が潰走しても他隊は戦闘を続ける', formation.attackingFront && formation.partialRout],
     ['宇喜多隊の表示用兵数は戦場に残る備の合計で、総崩れの解説は一度だけ', formation.totalsMatch && S.log.filter(e => e.id === 'ukita_flee').length === 1 && !S.log.some(e => e.unit?.startsWith('ukita_'))],
