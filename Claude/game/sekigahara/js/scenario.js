@@ -129,7 +129,7 @@ export const EVENTS = {
     body: '南天満山の麓で踏みとどまっていた宇喜多勢の戦列が崩れた。秀家の本隊が退き始め、まだ持ち場にいた備も後に続く。' },
   mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
     body: '石田隊が崩れた。三成は笹尾山を離れ、伊吹山の方へ落ちていく。' },
-  shimazu_shoot: { title: '味方であっても撃つ', tag: '逸話', who: ['shimazu'], focus: ['shimazu'], slow: true,
+  shimazu_shoot: { title: '味方であっても撃つ', tag: '逸話', who: ['shimazu'], shot: 'shimazu-camp', slow: true, realtimeTalk: true,
     body: '笹尾山の南には、まだ島津の旗が立っていた。西軍が崩れるなか、島津勢は陣を保とうと、逃げ込む味方にまで撃ちかけたという。' },
   shimazu_alone: { title: '取り残された島津', tag: '逸話', who: ['shimazu', 'toyohisa'], focus: ['shimazu', 'toyohisa'], slow: true,
     body: '笹尾山から石田の旗が消えた。陣を保ってきた島津勢は、味方が退くと敵中に取り残された。家康のもとへ討ち入ると言い出した義弘を、甥の豊久が引き止めたと伝わる。' },
@@ -348,11 +348,17 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     if (i < R.length - 1 && Math.hypot(R[i + 1][0] - u.x, R[i + 1][1] - u.z) < Math.hypot(R[i + 1][0] - R[i][0], R[i + 1][1] - R[i][1])) i++;
     return i;
   };
+  // 小西の先の組が島津陣に迫り、後ろの組にはまだ東軍が食いついている間の逸話。
+  const pursuingKonishi = u => u.contacts.find(enemy => enemy.side === 'E' && !isBroken(enemy));
+  when('shimazu_shoot', S => {
+    const { shimazu, konishi } = S.byId;
+    return O.shimazu === 'history' && shimazu.order.type === 'aloof' && konishi.status === 'rout' &&
+      pursuingKonishi(konishi) && konishi.cohorts.some(g => g.n && Math.hypot(g.x - shimazu.x, g.z - shimazu.z) <= shimazu.r + 65);
+  }, S => S.emit('shimazu_shoot', { pursuer: pursuingKonishi(S.byId.konishi).id }));
   when('breakout_ready', (S) => O.shimazu === 'history' && broken(S, 'ishida', 'ukita', 'konishi') && !isBroken(U(S, 'shimazu')), (S) => {
     S.flags.breakoutAt = S.t + 300;
   });
   when('breakout', (S) => S.flags.breakoutAt && S.fired.has('sakon_last'), (S) => {
-    S.emit('shimazu_shoot');
     S.emit('shimazu_alone');
   });
   when('breakout_go', (S) => S.fired.has('shimazu_alone') && S.t >= S.flags.breakoutAt, (S) => {

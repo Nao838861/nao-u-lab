@@ -28,8 +28,15 @@ export function run(opts = {}, trace = false) {
   const defense = { inContactAtCard: false, retreats: 0 };
   const fromMatsuo = () => Math.hypot(kobayakawa.x - kobayakawa.def0x(), kobayakawa.z - kobayakawa.def0z());
   let retreatStart = null;
-  let maxCampOffset = 0, atBreakout = null;
+  let maxCampOffset = 0, atBreakout = null, fightingAtShimazu = false;
   S.listeners.push((e) => {
+    if (e.id === 'shimazu_shoot') {
+      const { konishi } = S.byId, enemy = S.byId[e.pursuer];
+      fightingAtShimazu = konishi.status === 'rout' && konishi.side === 'W' && enemy?.side === 'E' &&
+        konishi.contacts.includes(enemy) && konishi.cohorts.some(g => g.n > 0 &&
+          Math.hypot(g.x - shimazu.x, g.z - shimazu.z) < 110) &&
+        konishi.cohorts.some(g => g.n && enemy.cohorts.some(h => h.n && Math.hypot(h.x-g.x, h.z-g.z) < 35));
+    }
     if (e.id === 'sutegamari') guards.explainedBeforeDrop = !S.units.some(u => u.hidden && u.used);
     if (['sute_first','sute_again','chojuin'].includes(e.id)) {
       const guard = S.byId[e.speakerUnit];
@@ -91,14 +98,14 @@ export function run(opts = {}, trace = false) {
         .map((u) => `${u.name.slice(0, 4)}${u.side}:${Math.round(u.n)}/${u.morale.toFixed(2)}${u.status === 'rout' ? 'R' : u.status === 'gone' ? 'G' : ''}`).join(' '));
     }
   }
-  return { S, ev, maxCampOffset, atBreakout, foot, formation, defense, guards };
+  return { S, ev, maxCampOffset, atBreakout, foot, formation, defense, guards, fightingAtShimazu };
 }
 
 const args = process.argv.slice(2);
 const opt = {};
 const i = args.indexOf('--if');
 if (i >= 0) for (const kv of args[i + 1].split(',')) { const [k, v] = kv.split('='); opt[k] = v; }
-const { S, ev, maxCampOffset, atBreakout, foot, formation, defense, guards } = run(opt, args.includes('--trace'));
+const { S, ev, maxCampOffset, atBreakout, foot, formation, defense, guards, fightingAtShimazu } = run(opt, args.includes('--trace'));
 console.log(ev.filter((e) => !e.includes('gone:')).join('\n'));
 const T = sideTotals(S);
 console.log(`結果: ${S.result?.winner} @${S.result ? hhmm(S.result.t) : '-'}  西軍損害 ${Math.round(T.W.killed)} / 東軍損害 ${Math.round(T.E.killed)}`);
@@ -127,8 +134,10 @@ if (!Object.keys(opt).length) {
     ['初回の捨て奸は説明・分遣・発話の順で、説明中は分遣兵がいない', guards.explainedBeforeDrop &&
       t('sutegamari') < t('sute:sute1') && t('sute:sute1') < t('sute_first')],
     ['最初の組・九組目・盛淳の声は、それぞれ本隊を離れた生存兵の位置に出る', guards.calls.length === 3 && guards.calls.every(Boolean)],
+    ['小西の敗兵が島津に迫り、東軍と入り乱れている間に一度だけ義弘が号令する', fightingAtShimazu &&
+      S.log.filter(e => e.id === 'shimazu_shoot').length === 1 && t('konishi_flee') < t('shimazu_shoot') && t('shimazu_shoot') < t('mitsunari_flee')],
     ['三成と左近の場面を終えてから島津の退き口に入り、戦後の家康へ続く', (() => {
-      const scenes = ['mitsunari_flee', 'sakon_last', 'shimazu_shoot', 'shimazu_alone', 'breakout', 'shimazu_escape', 'shimazu_legacy', 'kubi'];
+      const scenes = ['mitsunari_flee', 'sakon_last', 'shimazu_alone', 'breakout', 'shimazu_escape', 'shimazu_legacy', 'kubi'];
       const order = S.log.filter(e => scenes.includes(e.id)).map(e => e.id);
       return order.join() === scenes.join();
     })()],

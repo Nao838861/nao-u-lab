@@ -836,7 +836,10 @@ function simStep() {
       u.march = initialMarch(u);
       u.march.deployed = true;
     }
-    if (!u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
+    // 島津陣を横切る小西隊は、陣から離れるまで生きた各組の移動をそのまま描く。
+    const crossingCamp = u.id === 'konishi' && play.opts.shimazu === 'history' && u.status === 'rout' &&
+      Math.hypot(u.x - SIM.byId.shimazu.x, u.z - SIM.byId.shimazu.z) < 550;
+    if (!crossingCamp && !u.routView && u.order.type === 'flee' && SIM.fired.has('rout:' + u.id)) {
       const heading = Math.atan2(u.order.x - u.x, u.order.z - u.z);
       u.routView = { start: SHARED.uAnim.value, heading, vx: (u.cohorts[0]?.formation?1.3:4.8) * Math.sin(heading), vz: (u.cohorts[0]?.formation?1.3:4.8) * Math.cos(heading) };
       for (const g of u.cohorts) {
@@ -1683,6 +1686,15 @@ function focusEvent(info, e) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
   } else if (info.shot === 'fence') {
     frameBattleLine(SIM.byId.ishida, SIM.byId.kuroda, .62);
+  } else if (info.shot === 'shimazu-camp') {
+    const frame = fieldFrame(battleEye);
+    for (const id of ['shimazu', 'konishi', e.pursuer]) {
+      const u = SIM.byId[id];
+      frame.addUnit(u);
+      for (const g of u.cohorts) if (g.n) frame.add(g.x, g.z);
+    }
+    const { target, position } = frame.fit(570, 0.55, 25, 45);
+    flyCam(position, target, 1.5);
   } else if (info.shot === 'otani-konishi') {
     frameBattleLine(SIM.log.find(event => event.id === 'yoshitsugu').place, SIM.byId.konishi);
   } else if (info.shot === 'order') {
