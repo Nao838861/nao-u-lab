@@ -339,7 +339,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   const V_SHIMAZU = 1.5, V_CHASE = 2.8;   // m/s
   const SUTE_FROM = 6;                      // 道筋のこの点（伊勢街道を南へ下る所）から捨て奸を使う
   const SUTE_MARGIN = 130;                  // 追手が本隊に接する130m手前で捨て奸を残す
-  const guardSpeakers = []; // 同時に別の組が残っても、本人が離れるまで声を保留する。
+  // 発話待ちも戦況に含め、途中の時刻から再生しても同じ組が名乗る。
   const rearOf = (S) => U(S, 'shimazu');   // 列の最後尾は義弘の本隊（豊久は列の前を進み、最後に殿として引き返す）
   // 道（route）の上で、u に最も近い先の経由点
   const nextOnRoute = (R, u) => {
@@ -427,10 +427,11 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     S.flags.suteCool = S.t + 60; S.flags.suteCount = (S.flags.suteCount || 0) + 1;
     S.emit('sute:' + d.id, { unit: d.id, n: k });
     if (S.flags.suteCount === 1 || S.flags.suteCount === 5) {
-      guardSpeakers.push({ guard: d, cue: S.flags.suteCount === 1 ? 'sute_first' : 'sute_again' });
+      (S.flags.guardSpeakers ??= []).push({ guard: d, cue: S.flags.suteCount === 1 ? 'sute_first' : 'sute_again' });
     }
   } });
-  rules.push({ id: 'guard_speaks', repeat: true, when: () => guardSpeakers.length > 0, fn: S => {
+  rules.push({ id: 'guard_speaks', repeat: true, when: S => S.flags.guardSpeakers?.length > 0, fn: S => {
+    const guardSpeakers=S.flags.guardSpeakers;
     const main = U(S, 'shimazu');
     for (const entry of [...guardSpeakers]) {
       const { guard, cue } = entry;
@@ -498,7 +499,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
       S.flags.suteCool = S.t + 60;
       d.name = '長寿院盛淳';
-      guardSpeakers.push({ guard: d, cue: 'chojuin' });
+      (S.flags.guardSpeakers ??= []).push({ guard: d, cue: 'chojuin' });
     }
   });
   when('shimazu_escape', (S) => { const o = U(S, 'shimazu').order; return o.type === 'path' && o.i >= o.pts.length; }, (S) => {

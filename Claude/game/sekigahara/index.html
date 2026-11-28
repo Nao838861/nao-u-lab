@@ -196,6 +196,122 @@ const UNITS = [
   { id: 'arima', name: '有馬豊氏', side: 'E', n: 900, lon: 136.4950, lat: 35.3700, face: 180, color: '#d0b09a', place: '野上付近（南宮山の押さえ）', note: '南宮山に備えた。' },
 ];
 
+// シーク中に通った戦況を同じページ内で再利用する。描画資源や固定の席を複製しない。
+const ReplayPoints = (() => {
+  const interval=1800, limit=12*1024*1024;
+  const skip=new Set(['listeners','emit','xz','bounds','retarget','onCohortLoss','footwork','fallen','byId']);
+  const fixedUnit=new Set(['def','originalCohorts','def0x','def0z']);
+  const fixedGroup=new Set(['formation']);
+  function entities(s) {return [s,...s.units,...s.groups,...s.companies,...s.cohorts];}
+  function schema(s) {
+    const ids=entities(s), refs=new Map(ids.map((item,i)=>[item,i]));
+    const fixed=new Map([[s,new Set([...skip,'units','groups','companies','cohorts'])]]);
+    for (const u of [...s.units,...s.groups]) fixed.set(u,fixedUnit);
+    for (const g of s.cohorts) fixed.set(g,fixedGroup);
+    return {ids,refs,fixed};
+  }
+  function table(items, fixed) {
+    // 同じ種類の実体のキーは一度だけ書く。存在しないキーと数値0を区別する。
+    const keys=new Set();
+    for (const item of items) for (const key of Object.keys(item)) {
+      if (!fixed.get(item)?.has(key)) keys.add(key);
+    }
+    const columns=[...keys];
+    return {columns, rows:items.map(item=>columns.map(k=>item[k]===null?{nil:true}:item[k]))};
+  }
+  function pack(s, visual) {
+    const {refs,fixed}=schema(s);
+    const tables=[[s],s.units,s.groups,s.companies,s.cohorts].map(items=>table(items,fixed));
+    const data={tables, homes:s.units.map(u=>[u.def0x(),u.def0z()]),
+      settled:s.footwork.detail.map(entry=>+entry.settled),
+      fallen:s.fallen.map(f=>[f.x,f.z,f.yaw,f.color.getHex()]),visual};
+    const text=JSON.stringify(data,(_,v)=>{
+      if (refs.has(v)) return {ref:refs.get(v)};
+      if (v instanceof Map) return {map:[...v]};
+      if (v instanceof Set) return {set:[...v]};
+      if (typeof v==='number' && !Number.isFinite(v)) return {number:String(v)};
+      if (typeof v==='function') throw Error('未登録の関数を含む途中記録');
+      return v;
+    });
+    const json=new TextEncoder().encode(text);
+    return new Blob([new Uint32Array([json.byteLength]),json,s.footwork.paths]);
+  }
+  function unpack(buffer,s,makeColor) {
+    const {ids,fixed}=schema(s);
+    const length=new DataView(buffer).getUint32(0,true);
+    const data=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,length)),(_,v)=>{
+      if (v && typeof v==='object' && !Array.isArray(v)) {
+        if (Object.hasOwn(v,'ref')) return ids[v.ref];
+        if (Object.hasOwn(v,'map') && Array.isArray(v.map)) return new Map(v.map);
+        if (Object.hasOwn(v,'set') && Array.isArray(v.set)) return new Set(v.set);
+        if (Object.hasOwn(v,'number')) return Number(v.number);
+      }
+      return v;
+    });
+    const lists=[[s],s.units,s.groups,s.companies,s.cohorts];
+    data.tables.forEach(({columns,rows},ti)=>rows.forEach((row,i)=>{
+      const obj=lists[ti][i],keep=fixed.get(obj);
+      for (const k of Object.keys(obj)) if (!keep?.has(k)) delete obj[k];
+      row.forEach((v,j)=>{if(v!==null) obj[columns[j]]=v?.nil===true?null:v;});
+    }));
+    s.units.forEach((u,i)=>{const [x,z]=data.homes[i];u.def0x=()=>x;u.def0z=()=>z;});
+    s.footwork.detail.forEach((entry,i)=>{entry.settled=!!data.settled[i];});
+    new Uint8Array(s.footwork.paths.buffer).set(new Uint8Array(buffer,4+length));
+    const colors=new Map();
+    s.fallen=data.fallen.map(([x,z,yaw,hex])=>{
+      if (!colors.has(hex)) colors.set(hex,makeColor(hex));
+      return {x,z,yaw,color:colors.get(hex)};
+    });
+    return data.visual;
+  }
+  function cache() {
+    const points=new Map();
+    let key='',bytes=0;
+    return {
+      configure(opts) {
+        const next=JSON.stringify(opts);
+        if (next!==key) {points.clear();bytes=0;key=next;}
+      },
+      has(t) {return points.has(t);},
+      save(t,raw) {
+        if (raw.size>limit || points.has(t)) return;
+        while (bytes+raw.size>limit) {const oldest=points.keys().next().value;bytes-=points.get(oldest).blob.size;points.delete(oldest);}
+        const rec={t,blob:raw,zipped:false}; points.set(t,rec); bytes+=raw.size;
+        if (typeof CompressionStream!=='undefined') {
+          new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).blob().then(blob=>{
+            if (points.get(t)!==rec || blob.size>=raw.size) return;
+            bytes+=blob.size-raw.size;rec.blob=blob;rec.zipped=true;
+          }).catch(()=>{}); // 圧縮できない場合も、容量上限内の生データを使える。
+        }
+      },
+      nearest(t,after) {
+        let best=after, rec=null;
+        for (const [at,point] of points) if (at>best && at<=t) {best=at;rec=point;}
+        return rec;
+      },
+      read(rec) {
+        return rec.zipped?new Response(rec.blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():rec.blob.arrayBuffer();
+      },
+      get bytes() {return bytes;},
+      get count() {return points.size;},
+    };
+  }
+  // file:// 直開きにも対応するため、必要な一時点だけを通常のスクリプトとして読む。
+  async function readFile(path) {
+    const script=document.createElement('script');
+    try {
+      await new Promise((resolve,reject)=>{
+        script.onload=resolve;script.onerror=()=>reject(Error(path));
+        script.src=path;document.head.appendChild(script);
+      });
+      const chars=atob(script.dataset.point);
+      const bytes=Uint8Array.from(chars,c=>c.charCodeAt(0));
+      return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    } finally {script.remove();}
+  }
+  return {interval,pack,unpack,cache,readFile};
+})();
+
 // 小合戦では全員の足元を持ち、同じ兵を停止・交代・再生の間も追う。
 const Footsteps = (() => {
   const interval = 0.2, maxSpeed = 1.4, frames = 10, cell = 2.4;
@@ -359,8 +475,9 @@ const Footsteps = (() => {
             }
           }
         }
-        const dist=Math.hypot(dx,dz);
-        if (dist<0.002) continue;
+        const square=dx*dx+dz*dz;
+        if (square<0.002*0.002) continue;
+        const dist=Math.sqrt(square);
         settled=false;
         const pace=1.08+0.32*p.seed;
         const response=seconds/(seconds+0.12+p.lag+p.seed*0.28);
@@ -371,7 +488,8 @@ const Footsteps = (() => {
         for (;;) {
           const mx=dx*f, mz=dz*f, mid=ground(x+mx/2,z+mz/2), end=ground(x+mx,z+mz);
           const half=dist*f/2;
-          const travel=Math.hypot(half,mid-y)+Math.hypot(half,end-mid);
+          const h2=half*half, rise=mid-y, rest=end-mid;
+          const travel=Math.sqrt(h2+rise*rise)+Math.sqrt(h2+rest*rest);
           if (travel<=maxSpeed*seconds) break;
           f*=Math.min(0.95,maxSpeed*seconds/travel);
         }
@@ -1966,7 +2084,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   const V_SHIMAZU = 1.5, V_CHASE = 2.8;   // m/s
   const SUTE_FROM = 6;                      // 道筋のこの点（伊勢街道を南へ下る所）から捨て奸を使う
   const SUTE_MARGIN = 130;                  // 追手が本隊に接する130m手前で捨て奸を残す
-  const guardSpeakers = []; // 同時に別の組が残っても、本人が離れるまで声を保留する。
+  // 発話待ちも戦況に含め、途中の時刻から再生しても同じ組が名乗る。
   const rearOf = (S) => U(S, 'shimazu');   // 列の最後尾は義弘の本隊（豊久は列の前を進み、最後に殿として引き返す）
   // 道（route）の上で、u に最も近い先の経由点
   const nextOnRoute = (R, u) => {
@@ -2054,10 +2172,11 @@ function makeBrain(opts = DEFAULT_OPTS) {
     S.flags.suteCool = S.t + 60; S.flags.suteCount = (S.flags.suteCount || 0) + 1;
     S.emit('sute:' + d.id, { unit: d.id, n: k });
     if (S.flags.suteCount === 1 || S.flags.suteCount === 5) {
-      guardSpeakers.push({ guard: d, cue: S.flags.suteCount === 1 ? 'sute_first' : 'sute_again' });
+      (S.flags.guardSpeakers ??= []).push({ guard: d, cue: S.flags.suteCount === 1 ? 'sute_first' : 'sute_again' });
     }
   } });
-  rules.push({ id: 'guard_speaks', repeat: true, when: () => guardSpeakers.length > 0, fn: S => {
+  rules.push({ id: 'guard_speaks', repeat: true, when: S => S.flags.guardSpeakers?.length > 0, fn: S => {
+    const guardSpeakers=S.flags.guardSpeakers;
     const main = U(S, 'shimazu');
     for (const entry of [...guardSpeakers]) {
       const { guard, cue } = entry;
@@ -2125,7 +2244,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
       const x0 = d.x, z0 = d.z; d.def0x = () => x0; d.def0z = () => z0;
       S.flags.suteCool = S.t + 60;
       d.name = '長寿院盛淳';
-      guardSpeakers.push({ guard: d, cue: 'chojuin' });
+      (S.flags.guardSpeakers ??= []).push({ guard: d, cue: 'chojuin' });
     }
   });
   when('shimazu_escape', (S) => { const o = U(S, 'shimazu').order; return o.type === 'path' && o.i >= o.pts.length; }, (S) => {
@@ -4366,6 +4485,8 @@ function roofGeo(w, h, d) {
 const HALF = { hx: SX / 2, hz: SY / 2 };
 const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
+const replayCache=ReplayPoints.cache();
+const replayFiles=[{"t": 32400, "path": "data/replay/32400-9c595cea17c5.js"}, {"t": 37800, "path": "data/replay/37800-4512a23b4e62.js"}, {"t": 43200, "path": "data/replay/43200-b337b97c8f22.js"}, {"t": 48600, "path": "data/replay/48600-e527b29a48bb.js"}, {"t": 54000, "path": "data/replay/54000-75d8a3410824.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
 function initialMarch(u) {
   const groups = u.originalCohorts;
   const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
@@ -4373,6 +4494,7 @@ function initialMarch(u) {
   return createMarch(u, width, depth);
 }
 function newSim() {
+  replayCache.configure(play.opts);
   SIM = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
   SIM.footwork=Footsteps.field(SIM.cohorts);
   SHARED.footMap.value?.dispose();
@@ -4381,6 +4503,7 @@ function newSim() {
   SHARED.footMap.value.needsUpdate=true;
   SIM.retarget = retarget;
   SIM.fallen=[];
+  SIM.cardHistory=[];
   const armor=new Map(SIM.units.map(u=>[u,C(u.def.armor || '#3a302a')]));
   SIM.onCohortLoss=(g,n)=>{
     const rout = g.company.unit.routView;
@@ -4448,6 +4571,7 @@ function simStep() {
     const [x, z] = signalSite;
     for (let i = 0; i < 4; i++) puff(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, SIM.t - i * 0.5, 2);
   }
+  if ((SIM.t-T_START)%ReplayPoints.interval===0 && !replayCache.has(SIM.t)) captureReplayPoint();
 }
 function drawFallen(f,i) {
   if (i % state.ratio === 0) addCorpse(f.x,f.z,f.yaw,f.color);
@@ -4483,6 +4607,26 @@ function updateCohortMap(a) {
   }
   tex.needsUpdate=true;uploadedSim=SIM;uploadedTick=SIM.t;
 }
+// 煙は直近に発生したものだけを記録する。樹木や人形のメッシュは再利用する。
+function captureReplayPoint() {
+  const attrs=smoke.g.attributes, smokePoints=[];
+  for (let i=0;i<SMOKE_N;i++) {
+    const born=attrs.aBirth.getX(i);
+    if (SIM.t-born<=480 && born<=SIM.t) smokePoints.push([i,attrs.position.getX(i),attrs.position.getZ(i),born,attrs.aBig.getX(i)]);
+  }
+  replayCache.save(SIM.t,ReplayPoints.pack(SIM,{anim:SHARED.uAnim.value,smokePoints,smokeIndex:smoke.i}));
+}
+function restoreReplayPoint(buffer) {
+  const visual=ReplayPoints.unpack(buffer,SIM,hex=>new THREE.Color(hex));
+  SHARED.uAnim.value=visual.anim;
+  SHARED.footMap.value.needsUpdate=true;
+  for (const [i,x,z,t,big] of visual.smokePoints) {
+    smoke.i=(i+SMOKE_N-1)%SMOKE_N; puff(x,z,t,big);
+  }
+  smoke.i=visual.smokeIndex;
+  spawnCorpses();
+  for (const [i,info] of SIM.cardHistory) addHistoryEntry(info,SIM.log[i]);
+}
 let seekVersion = 0;
 async function seek(t, interactive = true) {
   const version = ++seekVersion;
@@ -4497,14 +4641,34 @@ async function seek(t, interactive = true) {
   clearTalks();
   play.seeking = true;
   // 停止中の同じ場面を履歴から読み直すときは、その時点の兵と戦況を再利用する。
-  if (t < SIM.t || t === T_START) {
+  replayCache.configure(play.opts);
+  const point=replayCache.nearest(t,t<SIM.t?T_START:SIM.t);
+  let buffer;
+  const historical=play.speed===60 && Object.keys(DEFAULT_OPTS).every(k=>play.opts[k]===DEFAULT_OPTS[k]);
+  const after=point?.t ?? (t<SIM.t?T_START:SIM.t);
+  const file=historical && typeof DecompressionStream!=='undefined' &&
+    replayFiles.findLast(entry=>entry.t>after && entry.t<=t);
+  if (point || file) {
+    let loadedFile=false;
+    if (file) {
+      try {buffer=await ReplayPoints.readFile(file.path);loadedFile=true;}
+      catch { /* 同梱記録が読めないときも、手元の戦況から進める。 */ }
+    }
+    if (!buffer && point) buffer=await replayCache.read(point);
+    if (version!==seekVersion) return false;
+    if (loadedFile) replayCache.save(file.t,new Blob([buffer]));
+  }
+  if (buffer || t < SIM.t || t === T_START) {
     resetCorpses(); clearSmoke();
     newSim();
     logEl.replaceChildren();
+    if (buffer) restoreReplayPoint(buffer);
   }
   while (SIM.t < t && !SIM.over) {
     const deadline = performance.now() + 24;
-    do { simStep(); } while (SIM.t < t && !SIM.over && (!interactive || performance.now() < deadline));
+    do {
+      simStep();
+    } while (SIM.t < t && !SIM.over && (!interactive || performance.now() < deadline));
     play.gameT = SIM.t;
     if (interactive && SIM.t < t && !SIM.over) {
       await new Promise(resolve => setTimeout(resolve, 0));
@@ -4541,14 +4705,18 @@ function evInfo(e) {
   return null;
 }
 let dispatchTimer;
-function onEvent(e) {
-  const info = evInfo(e);
-  if (!info) return;
+function addHistoryEntry(info,e) {
   const li = document.createElement('li');
   li.className = 'tag-' + info.tag;
   li.innerHTML = `<time>${hhmm(e.t)}</time>${info.title}`;
   li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
+}
+function onEvent(e) {
+  const info=evInfo(e);
+  if (!info) return;
+  SIM.cardHistory.push([SIM.log.length-1,info]);
+  addHistoryEntry(info,e);
   if (play.seeking) return;
   if (info.brief) {
     const notice = $('dispatch');
@@ -5663,7 +5831,7 @@ if (new URLSearchParams(location.search).has('skirmish')) {
   startHistoricalBattle();
 }
 
-function startHistoricalBattle() {
+async function startHistoricalBattle() {
 bindUI();
 buildVillages();
 newSim();
@@ -5680,7 +5848,7 @@ buildMarkers();
   const q = new URLSearchParams(location.search);
   if (q.get('ratio')) { state.ratio = +q.get('ratio'); $('ratio').value = q.get('ratio'); buildArmies(); }
   if (q.get('if')) { for (const kv of q.get('if').split(',')) { const [k, v] = kv.split('='); play.opts[k] = v; } newSim(); buildMarkers(); }
-  if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); seek(hh * 3600 + (mm || 0) * 60, false); $('start').hidden = true; }
+  if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); await seek(hh * 3600 + (mm || 0) * 60, false); $('start').hidden = true; }
   const fin = () => { if (fly) { fly.k = 1; camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; controls.update(); } };
   if (q.get('view') && PRESETS[q.get('view')]) { PRESETS[q.get('view')](); fin(); }
   if (q.get('cam')) { presetFrom(...q.get('cam').split(',').map(Number)); fin(); }

@@ -161,8 +161,9 @@ export const Footsteps = (() => {
             }
           }
         }
-        const dist=Math.hypot(dx,dz);
-        if (dist<0.002) continue;
+        const square=dx*dx+dz*dz;
+        if (square<0.002*0.002) continue;
+        const dist=Math.sqrt(square);
         settled=false;
         const pace=1.08+0.32*p.seed;
         const response=seconds/(seconds+0.12+p.lag+p.seed*0.28);
@@ -173,7 +174,8 @@ export const Footsteps = (() => {
         for (;;) {
           const mx=dx*f, mz=dz*f, mid=ground(x+mx/2,z+mz/2), end=ground(x+mx,z+mz);
           const half=dist*f/2;
-          const travel=Math.hypot(half,mid-y)+Math.hypot(half,end-mid);
+          const h2=half*half, rise=mid-y, rest=end-mid;
+          const travel=Math.sqrt(h2+rise*rise)+Math.sqrt(h2+rest*rest);
           if (travel<=maxSpeed*seconds) break;
           f*=Math.min(0.95,maxSpeed*seconds/travel);
         }

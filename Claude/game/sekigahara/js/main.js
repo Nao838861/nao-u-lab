@@ -6,6 +6,7 @@ import { Cohorts } from './cohorts.js';
 import { UNITS, SIDE } from './units.js';
 import { createSim, stepSim, prepare, hhmm, koku, sideTotals, isBroken, T_START, T_END, SIM_DT } from './sim.js';
 import { createMarch, stepMarch, marchPosition } from './march.js';
+import { ReplayPoints } from './checkpoints.js';
 import { Footsteps } from './footsteps.js';
 import { startSkirmish } from './skirmishview.js';
 import { cardMaps, runCardAnim } from './maps.js';
@@ -786,6 +787,8 @@ function roofGeo(w, h, d) {
 const HALF = { hx: SX / 2, hz: SY / 2 };
 const play = { opts: { ...DEFAULT_OPTS }, speed: 60, playing: false, gameT: T_START, slowUntil: 0, holdUntil: 0, seeking: false, autoCam: true, slowEv: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
+const replayCache=ReplayPoints.cache();
+const replayFiles=[]; // build.py が現行の戦況計算に対応する記録を挿入する。
 function initialMarch(u) {
   const groups = u.originalCohorts;
   const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
@@ -793,6 +796,7 @@ function initialMarch(u) {
   return createMarch(u, width, depth);
 }
 function newSim() {
+  replayCache.configure(play.opts);
   SIM = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
   SIM.footwork=Footsteps.field(SIM.cohorts);
   SHARED.footMap.value?.dispose();
@@ -801,6 +805,7 @@ function newSim() {
   SHARED.footMap.value.needsUpdate=true;
   SIM.retarget = retarget;
   SIM.fallen=[];
+  SIM.cardHistory=[];
   const armor=new Map(SIM.units.map(u=>[u,C(u.def.armor || '#3a302a')]));
   SIM.onCohortLoss=(g,n)=>{
     const rout = g.company.unit.routView;
@@ -868,6 +873,7 @@ function simStep() {
     const [x, z] = signalSite;
     for (let i = 0; i < 4; i++) puff(x + (Math.random() - 0.5) * 2, z + (Math.random() - 0.5) * 2, SIM.t - i * 0.5, 2);
   }
+  if ((SIM.t-T_START)%ReplayPoints.interval===0 && !replayCache.has(SIM.t)) captureReplayPoint();
 }
 function drawFallen(f,i) {
   if (i % state.ratio === 0) addCorpse(f.x,f.z,f.yaw,f.color);
@@ -903,6 +909,26 @@ function updateCohortMap(a) {
   }
   tex.needsUpdate=true;uploadedSim=SIM;uploadedTick=SIM.t;
 }
+// 煙は直近に発生したものだけを記録する。樹木や人形のメッシュは再利用する。
+function captureReplayPoint() {
+  const attrs=smoke.g.attributes, smokePoints=[];
+  for (let i=0;i<SMOKE_N;i++) {
+    const born=attrs.aBirth.getX(i);
+    if (SIM.t-born<=480 && born<=SIM.t) smokePoints.push([i,attrs.position.getX(i),attrs.position.getZ(i),born,attrs.aBig.getX(i)]);
+  }
+  replayCache.save(SIM.t,ReplayPoints.pack(SIM,{anim:SHARED.uAnim.value,smokePoints,smokeIndex:smoke.i}));
+}
+function restoreReplayPoint(buffer) {
+  const visual=ReplayPoints.unpack(buffer,SIM,hex=>new THREE.Color(hex));
+  SHARED.uAnim.value=visual.anim;
+  SHARED.footMap.value.needsUpdate=true;
+  for (const [i,x,z,t,big] of visual.smokePoints) {
+    smoke.i=(i+SMOKE_N-1)%SMOKE_N; puff(x,z,t,big);
+  }
+  smoke.i=visual.smokeIndex;
+  spawnCorpses();
+  for (const [i,info] of SIM.cardHistory) addHistoryEntry(info,SIM.log[i]);
+}
 let seekVersion = 0;
 async function seek(t, interactive = true) {
   const version = ++seekVersion;
@@ -917,14 +943,34 @@ async function seek(t, interactive = true) {
   clearTalks();
   play.seeking = true;
   // 停止中の同じ場面を履歴から読み直すときは、その時点の兵と戦況を再利用する。
-  if (t < SIM.t || t === T_START) {
+  replayCache.configure(play.opts);
+  const point=replayCache.nearest(t,t<SIM.t?T_START:SIM.t);
+  let buffer;
+  const historical=play.speed===60 && Object.keys(DEFAULT_OPTS).every(k=>play.opts[k]===DEFAULT_OPTS[k]);
+  const after=point?.t ?? (t<SIM.t?T_START:SIM.t);
+  const file=historical && typeof DecompressionStream!=='undefined' &&
+    replayFiles.findLast(entry=>entry.t>after && entry.t<=t);
+  if (point || file) {
+    let loadedFile=false;
+    if (file) {
+      try {buffer=await ReplayPoints.readFile(file.path);loadedFile=true;}
+      catch { /* 同梱記録が読めないときも、手元の戦況から進める。 */ }
+    }
+    if (!buffer && point) buffer=await replayCache.read(point);
+    if (version!==seekVersion) return false;
+    if (loadedFile) replayCache.save(file.t,new Blob([buffer]));
+  }
+  if (buffer || t < SIM.t || t === T_START) {
     resetCorpses(); clearSmoke();
     newSim();
     logEl.replaceChildren();
+    if (buffer) restoreReplayPoint(buffer);
   }
   while (SIM.t < t && !SIM.over) {
     const deadline = performance.now() + 24;
-    do { simStep(); } while (SIM.t < t && !SIM.over && (!interactive || performance.now() < deadline));
+    do {
+      simStep();
+    } while (SIM.t < t && !SIM.over && (!interactive || performance.now() < deadline));
     play.gameT = SIM.t;
     if (interactive && SIM.t < t && !SIM.over) {
       await new Promise(resolve => setTimeout(resolve, 0));
@@ -961,14 +1007,18 @@ function evInfo(e) {
   return null;
 }
 let dispatchTimer;
-function onEvent(e) {
-  const info = evInfo(e);
-  if (!info) return;
+function addHistoryEntry(info,e) {
   const li = document.createElement('li');
   li.className = 'tag-' + info.tag;
   li.innerHTML = `<time>${hhmm(e.t)}</time>${info.title}`;
   li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
+}
+function onEvent(e) {
+  const info=evInfo(e);
+  if (!info) return;
+  SIM.cardHistory.push([SIM.log.length-1,info]);
+  addHistoryEntry(info,e);
   if (play.seeking) return;
   if (info.brief) {
     const notice = $('dispatch');
@@ -2083,7 +2133,7 @@ if (new URLSearchParams(location.search).has('skirmish')) {
   startHistoricalBattle();
 }
 
-function startHistoricalBattle() {
+async function startHistoricalBattle() {
 bindUI();
 buildVillages();
 newSim();
@@ -2100,7 +2150,7 @@ buildMarkers();
   const q = new URLSearchParams(location.search);
   if (q.get('ratio')) { state.ratio = +q.get('ratio'); $('ratio').value = q.get('ratio'); buildArmies(); }
   if (q.get('if')) { for (const kv of q.get('if').split(',')) { const [k, v] = kv.split('='); play.opts[k] = v; } newSim(); buildMarkers(); }
-  if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); seek(hh * 3600 + (mm || 0) * 60, false); $('start').hidden = true; }
+  if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); await seek(hh * 3600 + (mm || 0) * 60, false); $('start').hidden = true; }
   const fin = () => { if (fly) { fly.k = 1; camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; controls.update(); } };
   if (q.get('view') && PRESETS[q.get('view')]) { PRESETS[q.get('view')](); fin(); }
   if (q.get('cam')) { presetFrom(...q.get('cam').split(',').map(Number)); fin(); }

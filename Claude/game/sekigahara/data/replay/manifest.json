@@ -1,0 +1,25 @@
+{
+  "signature": "32dc05b2a21af8e08c3669807891097006eba6e69d026aac24cf973497143e70",
+  "points": [
+    {
+      "t": 32400,
+      "path": "data/replay/32400-9c595cea17c5.js"
+    },
+    {
+      "t": 37800,
+      "path": "data/replay/37800-4512a23b4e62.js"
+    },
+    {
+      "t": 43200,
+      "path": "data/replay/43200-b337b97c8f22.js"
+    },
+    {
+      "t": 48600,
+      "path": "data/replay/48600-e527b29a48bb.js"
+    },
+    {
+      "t": 54000,
+      "path": "data/replay/54000-75d8a3410824.js"
+    }
+  ]
+}
