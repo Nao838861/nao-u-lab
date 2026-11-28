@@ -10,6 +10,7 @@ import { startSkirmish } from './skirmishview.js';
 import { cardMaps, runCardAnim } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
 import { initZukan } from './zukan.js';
+import { AUDIO } from './audio.js';
 import { ZK_PEOPLE } from './episodes.js';
 import { LINES, SUPPORTING_SPEAKERS } from './lines.js';
 import { applyGroundDetail, nearbyStubble } from './terrain.js';
@@ -923,6 +924,16 @@ function evInfo(e) {
   return null;
 }
 let dispatchTimer;
+// 出来事に合わせて鳴らす効果音
+const EVENT_SFX = {
+  nukegake: 'volley', fukushima_first: 'volley', fukushima_clash: 'warcry', ishida_attack: 'warcry', otani_front: 'warcry',
+  ishida_fence: 'volley', sakon_voice: 'warcry', sakon: 'shot', taiho: 'cannon', noroshi: 'conch', noroshi_early: 'conch',
+  noroshi_open: 'conch', noroshi_early_open: 'conch', mori_descend: 'charge', shimazu_join: 'charge', ieyasu_move: 'bigTaiko',
+  toi_deppo: 'volley', kobaya_betray: 'charge', kobaya_early: 'charge', kobaya_west: 'charge', otani_push: 'warcry',
+  four_betray: 'charge', yoshitsugu: 'taiko', ukita_flee: 'taiko', mitsunari_flee: 'taiko', shimazu_shoot: 'volley',
+  breakout: 'charge', breakout_ieyasu: 'warcry', pursuit: 'warcry', sutegamari: 'volley', sute_again: 'volley',
+  ii_wound: 'shot', honda_fall: 'shot', toyohisa_stand: 'volley', east_win: 'conch', kubi: 'bigTaiko',
+};
 function onEvent(e) {
   const info = evInfo(e);
   if (!info) return;
@@ -932,6 +943,7 @@ function onEvent(e) {
   li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
   if (play.seeking) return;
+  if (EVENT_SFX[e.id]) AUDIO.sfx(EVENT_SFX[e.id]);
   if (info.brief) {
     const notice = $('dispatch');
     notice.textContent = info.title;
@@ -1116,6 +1128,7 @@ function updateTalk(alpha) {
     if (now < it.t0) { it.el.hidden = true; continue; }
     if (!it.shown) {
       it.shown = true;
+      AUDIO.sfx('bubble');
       if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
           play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
         frameBattleLine(place, SIM.byId.konishi);
@@ -1189,7 +1202,8 @@ function showCard(info, e, totals = null) {
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
     cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });
-  }
+    AUDIO.cine(cineFig.dataset.cine);
+  } else AUDIO.sfx('card');
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   cameraScene = { event: e, shot: info.shot };
@@ -1197,6 +1211,7 @@ function showCard(info, e, totals = null) {
   if (play.autoCam) focusEvent(info, e);
   const talkTime = queueTalk(info, e);
   cardEl.querySelector('.card-actions button').onclick = () => {
+    AUDIO.sfx('next');
     closeCard();
     if (totals) showSummary(totals);
     advanceAfterCard();
@@ -1226,6 +1241,7 @@ function pauseForCard() {
 }
 function closeCard() {
   clearTimeout(cardTimer);
+  AUDIO.cancelCine();
   inCardExtension = false;
   waitingForNext = false;
   cardEl.hidden = true;
@@ -1712,6 +1728,12 @@ function bindUI() {
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
+  $('sndOn').checked = !AUDIO.muted; $('sndVol').value = AUDIO.volume;
+  $('sndOn').onchange = (e) => { AUDIO.unlock(); AUDIO.setMuted(!e.target.checked); };
+  $('sndVol').oninput = (e) => { AUDIO.unlock(); AUDIO.setVolume(+e.target.value); if (!$('sndOn').checked) { $('sndOn').checked = true; AUDIO.setMuted(false); } };
+  // ブラウザは利用者の操作があるまで音を出せない。最初のクリックやキー入力で鳴らし始める
+  addEventListener('pointerdown', () => AUDIO.unlock(), true);
+  addEventListener('keydown', () => AUDIO.unlock(), true);
   $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; manualCamera = false; if (!play.autoCam) fly = null; };
   $('slowEv').onchange = (e) => { play.slowEv = e.target.checked; };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { takeCameraControl(); PRESETS[b.dataset.view](); }));
@@ -1790,6 +1812,19 @@ function renderMarkers(box, S2) {
 // ───────────────── ループ ─────────────────
 const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
+// 曲調：動く地図の場面、島津の退き口（緊迫）、合戦中（戦っている隊の数で激しさを変える）、決着後
+const CINE_MOOD = { opening: 'opening', night: 'night', fuwa: 'calm', hidetada: 'calm', otsu: 'calm', finale: 'ending' };
+function updateAudio(running) {
+  const cine = !cardEl.hidden && cardEl.querySelector('[data-cine]')?.dataset.cine;
+  const fighting = SIM.units.filter((u) => u.fighting && !u.hidden && u.status !== 'gone').length;
+  let mood;
+  if (cine) mood = CINE_MOOD[cine] ?? 'calm';
+  else if (SIM.fired.has('breakout') && !SIM.fired.has('shimazu_escape')) mood = 'tension';
+  else if (SIM.result) mood = 'after';
+  else mood = fighting ? 'battle' : 'calm';
+  AUDIO.mood(mood);
+  AUDIO.setState({ running: running && !cine, battle: cine ? 0 : Math.min(1, fighting / 14) });
+}
 function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
@@ -1847,6 +1882,7 @@ function loop() {
   renderer.render(scene, camera);
   updateLabels(a);
   updateTalk(a);
+  updateAudio(running);
   $('clock').textContent = `${hhmm(play.gameT)}`;
   $('koku').textContent = play.seeking ? '指定時刻へ移動中' : koku(play.gameT);
   if (!play.seeking && !$('seek').matches(':active')) $('seek').value = play.gameT;
