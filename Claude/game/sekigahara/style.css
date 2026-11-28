@@ -248,26 +248,23 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
   .zk-left > .portrait-pair + .ratings { grid-column: 1 / -1; }
 }
 
-/* 出来事カード：戦国マンガのコマ */
-#card h2 { font-size: 26px; letter-spacing: .04em; }
-#card .manga .narr { background: #1f1a14; color: #f3ead7; padding: 8px 12px; margin: 6px 0 10px; border-left: 4px solid #8a2a1a; line-height: 1.75; }
-#card .panel { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
-#card .panel.r { flex-direction: row-reverse; }
-#card .face { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; background: none; border: 0; cursor: pointer; color: inherit; }
-#card .face img { width: 64px; height: 80px; object-fit: cover; object-position: 50% 22%; border: 2px solid #222; border-bottom: 4px solid #888; box-shadow: 2px 2px 0 rgba(0,0,0,.35); }
-#card .face.W img { border-bottom-color: #3a6fb0; }
-#card .face.E img { border-bottom-color: #c8502a; }
-#card .face.lead img { width: 84px; height: 105px; }
-#card .face > span { font-size: 11px; line-height: 1.2; white-space: nowrap; font-weight: 700; }
-#card .face:hover img { filter: brightness(1.1); }
-#card .face.anon { cursor: default; }
-#card .face.anon i { display: grid; place-items: center; width: 56px; height: 70px; background: #3a332a; color: #d8ccb4; font: 700 26px serif; font-style: normal; border: 2px solid #222; box-shadow: 2px 2px 0 rgba(0,0,0,.35); }
-#card .bubble { position: relative; flex: 1; background: #fff; color: #111; border: 2.5px solid #111; border-radius: 18px; padding: 8px 14px; font-weight: 700; font-size: 16px; line-height: 1.6; box-shadow: 2px 2px 0 rgba(0,0,0,.25); }
-#card .bubble::before { content: ''; position: absolute; left: -13px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-right: 12px solid #111; border-left: 0; }
-#card .bubble::after { content: ''; position: absolute; left: -8px; top: 50%; margin-top: -6px; border: 6px solid transparent; border-right: 9px solid #fff; border-left: 0; }
-#card .panel.r .bubble::before { left: auto; right: -13px; border-right: 0; border-left: 12px solid #111; }
-#card .panel.r .bubble::after { left: auto; right: -8px; border-right: 0; border-left: 9px solid #fff; }
-#card .panel.think .bubble { border-style: dashed; border-radius: 26px; font-weight: 500; color: #333; background: #f7f4ee; }
-#card .panel.think .bubble::after { border-right-color: #f7f4ee; }
-#card .panel.r.think .bubble::after { border-left-color: #f7f4ee; }
-#card .who { display: flex; align-items: flex-end; gap: 8px; margin: 0 0 8px; }
+/* 出来事カード：小さなナレーション枠 */
+#card:not(.wide) { width: min(440px, calc(100vw - 600px)); padding: 10px 14px; background: rgba(31,26,20,.88); color: #f3ead7; border-top-color: #8a2a1a; }
+#card:not(.wide) h2 { font-size: 20px; margin: 0 0 2px; }
+#card:not(.wide) p { font-size: 14px; line-height: 1.7; }
+#card:not(.wide) .meta { color: #cdbf9f; }
+/* 戦場の吹き出し：武将の頭上に順番に出る */
+#talk { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+#talk .talk { position: absolute; left: 0; top: 0; display: flex; align-items: flex-end; gap: 6px; max-width: 330px; animation: talk-pop .28s cubic-bezier(.2,1.6,.5,1); transition: opacity .4s; }
+#talk .talk img, #talk .talk > i { flex: none; width: 44px; height: 55px; object-fit: cover; object-position: 50% 22%; border: 2px solid #111; border-bottom: 4px solid #888; background: #3a332a; box-shadow: 2px 2px 0 rgba(0,0,0,.4); }
+#talk .talk > i { display: grid; place-items: center; color: #d8ccb4; font: 700 20px serif; font-style: normal; }
+#talk .talk.W img { border-bottom-color: #3a6fb0; }
+#talk .talk.E img { border-bottom-color: #c8502a; }
+#talk .tb { position: relative; background: #fff; color: #111; border: 2.5px solid #111; border-radius: 16px; padding: 5px 12px 7px; font-weight: 700; font-size: 16px; line-height: 1.5; box-shadow: 3px 3px 0 rgba(0,0,0,.35); }
+#talk .tb b { display: block; font-size: 11px; color: #8a2a1a; }
+#talk .tb::after { content: ''; position: absolute; left: -11px; bottom: 10px; border: 7px solid transparent; border-right: 10px solid #111; border-left: 0; }
+#talk .think .tb { border-style: dashed; border-radius: 22px; background: #f4f1ea; font-weight: 500; color: #333; }
+#talk .talk.old { opacity: .55; }
+#talk .talk[hidden] { display: none; }
+#talk .talk.off .tb { border-style: double; border-width: 4px; }
+@keyframes talk-pop { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }

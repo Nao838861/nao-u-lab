@@ -3126,44 +3126,86 @@ function onEvent(e) {
     if (inCardExtension || info.freezeOnEvent) pauseForCard();
   }
 }
-// 出来事カードはマンガのコマのように見せる：ナレーション枠と、顔つきの吹き出し。顔を押すと図鑑が開く
+// 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す
 const CARD_FACES = Object.fromEntries(UNITS.flatMap((u) => [[u.id, u], ...(ZK_PEOPLE[u.id] ?? []).map((p) => [p.id, { ...u, ...p }])]));
-function faceHTML(id, big) {
-  const d = CARD_FACES[id];
-  if (!d) return `<span class="face anon${big ? ' lead' : ''}"><i>${id.slice(0, 1)}</i><span>${id}</span></span>`;
-  return `<button type="button" class="face ${d.side}${big ? ' lead' : ''}" data-zk="${d.id}" title="${d.name}（図鑑で読む）">
-    <img src="img/faces/${d.portrait ?? d.id + '.jpg'}" alt="${d.name}"><span>${d.name}</span></button>`;
+const PERSON_UNIT = Object.fromEntries(Object.entries(ZK_PEOPLE).flatMap(([u, ps]) => ps.map((p) => [p.id, u])));
+const talkEl = document.createElement('div');
+talkEl.id = 'talk';
+document.body.appendChild(talkEl);
+let talk = null;
+function stopTalk() { talk = null; talkEl.replaceChildren(); }
+// 台詞の長さに応じて一人ずつ出す。前の台詞は次の台詞が終わるまで薄く残し、やり取りが追えるようにする
+function startTalk(info, e) {
+  stopTalk();
+  const lines = LINES[e.id];
+  if (!lines?.length) return 0;
+  const unitOf = (who) => (CARD_FACES[who] ? PERSON_UNIT[who] ?? who : null);
+  const named = lines.map(([who]) => unitOf(who));
+  const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
+  let t = 900;
+  const items = lines.map(([who, say], i) => {
+    // 顔のない人物（使者・家臣）は、やり取りの相手の部隊のそばで話す
+    let unit = named[i];
+    for (let k = 1; !unit && k < lines.length; k++) unit = named[i - k] ?? named[i + k];
+    unit = unit ?? fallback;
+    const d = CARD_FACES[who];
+    const el = document.createElement('div');
+    el.className = `talk${say.startsWith('（') ? ' think' : ''}${d ? ' ' + d.side : ''}`;
+    el.innerHTML = (d ? `<img src="img/faces/${d.portrait ?? d.id + '.jpg'}" alt="">` : `<i>${who.slice(0, 1)}</i>`)
+      + `<div class="tb"><b>${d ? d.name : who}</b><span>${say}</span></div>`;
+    el.hidden = true;
+    talkEl.appendChild(el);
+    const dur = Math.max(3200, say.length * 160);
+    const it = { el, unit, t0: t, t1: t + dur };
+    t += dur + 350;
+    return it;
+  });
+  talk = { items, start: performance.now() };
+  return t + 1500;
 }
-function mangaHTML(info, e) {
-  const lines = LINES[e.id] ?? [];
-  const narr = `<p class="narr">${info.body}</p>`;
-  if (!lines.length) {
-    const ids = (info.who ?? []).filter((id) => CARD_FACES[id]).slice(0, 3);
-    return narr + (ids.length ? `<div class="who">${ids.map((id, i) => faceHTML(id, !i)).join('')}</div>` : '');
+function updateTalk() {
+  if (!talk) return;
+  const now = performance.now() - talk.start, placed = [];
+  // 吹き出しを置ける範囲：左の出来事一覧・右のパネル・上のカード・下の再生バーを避ける
+  const box = (id) => { const el = document.getElementById(id); if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); return r.width > 0 ? r : null; };
+  const lg = box('log'), pn = box('panel'), cd = box('card'), tl = box('timeline');
+  const x0 = (lg ? lg.right : 0) + 175, x1 = (pn ? pn.left : innerWidth) - 175;
+  const y0 = Math.max(cd ? cd.bottom + 80 : 0, 90), y1 = (tl ? tl.top : innerHeight) - 16;
+  const its = talk.items;
+  if (now > its[its.length - 1].t1 + 1800) { stopTalk(); return; }
+  for (let i = its.length - 1; i >= 0; i--) {
+    const it = its[i], next = its[i + 1];
+    const end = next ? next.t1 : it.t1 + 1800;
+    if (now < it.t0 || now > end) { it.el.hidden = true; continue; }
+    it.el.hidden = false;
+    it.el.classList.toggle('old', now > it.t1);
+    // 話し手が画面の外（カメラの後ろ）にいる時は、画面の下から声だけ届く
+    const L = labels.find((l) => l.V.id === it.unit && l.front);
+    it.el.classList.toggle('off', !L);
+    let x = L ? L.sx : (x0 + x1) / 2, y = L ? L.sy - 34 : y1 - 20;
+    x = THREE.MathUtils.clamp(x, x0, Math.max(x0, x1)); y = THREE.MathUtils.clamp(y, y0, Math.max(y0, y1));
+    // 近くに新しい吹き出しがあれば、古い方を上へずらす
+    for (const p of placed) if (Math.abs(p[0] - x) < 300 && Math.abs(p[1] - y) < 90) y = p[1] - 92;
+    placed.push([x, y]);
+    it.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   }
-  return narr + lines.map(([who, say], i) => {
-    const think = say.startsWith('（');
-    return `<div class="panel${i % 2 ? ' r' : ''}${think ? ' think' : ''}">${faceHTML(who, i === 0)}<div class="bubble">${say}</div></div>`;
-  }).join('');
 }
-const cardText = (info, e) => info.body + (LINES[e.id] ?? []).map((l) => l[1]).join('');
 function showCard(info, e, totals = null) {
   if (play.slowEv && info.slow) {
     // 寄って、しばらくゆっくり進める
     play.slowUntil = performance.now() + 9000;
   }
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
-  const manga = mangaHTML(info, e);
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
   cardEl.innerHTML = `<div class="meta"><time>${hhmm(e.t)}　${koku(e.t)}</time>${branch}</div>
-    <h2>${info.title}</h2>${info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy manga">${manga}${extra}</div></div>` : `<div class="manga">${manga}${extra}</div>`}
+    <h2>${info.title}</h2>${info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
     <div class="card-actions"><span role="status"></span><button type="button">次に進む</button></div>`;
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   if (play.autoCam) focusEvent(info, e.id);
-  cardEl.querySelectorAll('[data-zk]').forEach((b) => { b.onclick = () => zukan.open(b.dataset.zk); });
+  const talkTime = startTalk(info, e);
   cardEl.querySelector('.card-actions button').onclick = () => {
     closeCard();
     if (totals) showSummary(totals);
@@ -3175,7 +3217,7 @@ function showCard(info, e, totals = null) {
     pauseForCard();
     return;
   }
-  const readTime = Math.max(9000, cardText(info, e).length * 110);
+  const readTime = Math.max(9000, info.body.length * 110, talkTime);
   const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi' && !e.id.startsWith('epi_');
   cardTimer = setTimeout(() => {
     if (duringBattle && pendingCards.length === 0) {
@@ -3195,6 +3237,7 @@ function pauseForCard() {
 }
 function closeCard() {
   clearTimeout(cardTimer);
+  stopTalk();
   inCardExtension = false;
   waitingForNext = false;
   cardEl.hidden = true;
@@ -3293,6 +3336,8 @@ function updateLabels(a) {
     tmp.set(ax, heightAt(ax, az) + (V.label ? 40 : 12), az);
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
+    L.front = tmp.z < 1 && Math.abs(tmp.x) < 1.3 && Math.abs(tmp.y) < 1.3;
+    L.sx = (tmp.x * 0.5 + 0.5) * w; L.sy = (-tmp.y * 0.5 + 0.5) * h;
     const minor = army.n0 < 3000 && d > 3500;
     const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) || (st === 'gone' && V.vis < 0.05);
     if (hide || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) {
@@ -3567,6 +3612,7 @@ function loop() {
   if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);
   renderer.render(scene, camera);
   updateLabels(a);
+  updateTalk();
   $('clock').textContent = `${hhmm(play.gameT)}`;
   $('koku').textContent = koku(play.gameT);
   if (!$('seek').matches(':active')) $('seek').value = play.gameT;
