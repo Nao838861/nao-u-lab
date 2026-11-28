@@ -237,7 +237,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   when('breakout_ieyasu', (S) => U(S, 'shimazu').order.type === 'path' && Math.hypot(U(S, 'shimazu').x - U(S, 'ieyasu').x, U(S, 'shimazu').z - U(S, 'ieyasu').z) < 520, (S) => S.emit('breakout_ieyasu'));
   when('sakon', (S) => S.t >= H(9, 50) && U(S, 'sakon').fighting && !isBroken(U(S, 'sakon')), (S) => {
     const u = U(S, 'sakon');
-    setOrder(S, u.id, { type: 'path', pts: [S.xz(136.4597, 35.3701)], i: 0, speed: u.speed });
+    setOrder(S, u.id, { type: 'path', pts: [S.xz(136.4597, 35.3701)], i: 0, speed: 3.3, disengage: true });
     u.morale -= 0.12; u.q *= 0.6; S.emit('sakon');
   });
   when('sakon_inside', (S) => !isBroken(U(S, 'sakon')) && U(S, 'sakon').order.done,

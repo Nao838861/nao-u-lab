@@ -29,6 +29,7 @@ export function run(opts = {}, trace = false) {
   let retreatStart = null;
   let maxCampOffset = 0, atBreakout = null;
   S.listeners.push((e) => {
+    if (e.id === 'sakon') foot.woundedAt = e.t;
     if (e.id === 'ukita_flee') formation.atCollapse = {
       t: e.t, present: ukita.parts.filter(p => p.status !== 'gone').length,
     };
@@ -69,7 +70,11 @@ export function run(opts = {}, trace = false) {
     }
     if (!S.fired.has('sakon') && sakon.contacts.includes(S.byId.kuroda)) foot.sakonFoughtKuroda = true;
     if (!isBroken(gamo) && gamo.fighting) foot.gamoFought = true;
-    if (S.fired.has('sakon') && sakon.order.type === 'hold' && sakon.x < gamo.def0x()) foot.sakonFellBack = true;
+    if (S.t === foot.woundedAt + 60) {
+      const betweenPosts = (sakon.def0x() + gamo.def0x()) / 2;
+      foot.sakonFellBack = sakon.n > 0 && sakon.order.type === 'hold' && sakon.x < gamo.def0x() &&
+        sakon.cohorts.every(g => !g.n || g.x < betweenPosts);
+    }
     if (!isBroken(ishida)) maxCampOffset = Math.max(maxCampOffset, Math.hypot(ishida.x - ishida.def0x(), ishida.z - ishida.def0z()));
     if (trace && S.t - lastTrace >= 1800) {
       lastTrace = S.t;
@@ -100,7 +105,7 @@ if (!Object.keys(opt).length) {
     ['宇喜多勢の前方の備が本隊より先に交戦し、一部が潰走しても他隊は戦闘を続ける', formation.attackingFront && formation.partialRout],
     ['宇喜多隊の表示用兵数は戦場に残る備の合計で、総崩れの解説は一度だけ', formation.totalsMatch && S.log.filter(e => e.id === 'ukita_flee').length === 1 && !S.log.some(e => e.unit?.startsWith('ukita_'))],
     [`蒲生・島の両隊は戦闘から離脱まで笹尾山の麓に収まる（最高 ${foot.maxHeight.toFixed(0)} m）`, foot.gamoFought && foot.maxHeight < 175],
-    ['左近は蒲生の前で黒田隊と交戦し、負傷後は柵の内で隊を立て直す', S.byId.sakon.def0x() > S.byId.gamo.def0x() && foot.sakonFoughtKuroda && foot.sakonFellBack],
+    ['左近は黒田隊と交戦し、被弾から1分以内に前列も柵内へ戻って隊を立て直す', S.byId.sakon.def0x() > S.byId.gamo.def0x() && foot.sakonFoughtKuroda && foot.sakonFellBack],
     ['蒲生の残兵は麓を退いてから石田本隊に合流する', S.fired.has('gamo_merge') && S.fired.has('rule:gamo_joined') && S.byId.gamo.order.done && S.byId.gamo.n === 0],
     [`石田本隊は潰走まで笹尾山の本陣を維持（最大変位 ${maxCampOffset.toFixed(1)} m）`, maxCampOffset < 1],
     ['島津が動くまでに石田隊の残兵は戦場を離脱', atBreakout?.ishidaDispersed],

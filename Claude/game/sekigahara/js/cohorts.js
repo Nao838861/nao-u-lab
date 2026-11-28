@@ -331,7 +331,8 @@ export const Cohorts = (() => {
         relieve(S, g);
       }
       const withdrawing = g.phase === 'fall' || g.phase === 'rally';
-      const assigned = g.assigned === S.t && !withdrawing;
+      // 離脱命令中は接敵している前列も隊旗に続いて引き返す。
+      const assigned = g.assigned === S.t && !withdrawing && !u.order.disengage;
       const c = g.company;
       const slot = c.relief === g && c.orderAt <= S.t && c.casualty.n ? c.casualty : g;
       const column = u.order.type === 'path' && !u.contacts.length;
