@@ -271,6 +271,11 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 #talk .talk.gone { opacity: 0; transition: opacity 1.1s ease-out; }
 #talk .talk[hidden] { display: none; }
 #talk .talk.off .tb { outline: 1px solid #111; outline-offset: -5px; }
+#retreat-detail { position: fixed; pointer-events: none; margin: 0; border: 1px solid #5a4935;
+  background: #29241b; box-shadow: 0 2px 6px #0007; }
+#retreat-detail canvas { display: block; width: 100%; height: auto; }
+#retreat-detail figcaption { position: absolute; bottom: 0; left: 0; padding: 2px 8px;
+  color: #fff5e0; background: #241c15df; font: 700 13px serif; }
 #talk .guard-call { animation: none; }
 #talk .guard-pointer { position: absolute; height: 2px; background: #fff4cb; transform-origin: 0 0;
   box-shadow: 0 0 2px 1px #302618; }

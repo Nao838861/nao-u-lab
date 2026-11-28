@@ -46,8 +46,6 @@
     </label>
     <label class="chk"><input id="autoCam" type="checkbox" checked> 出来事でカメラが動く</label>
     <label class="chk"><input id="slowEv" type="checkbox" checked> 出来事で再生を遅くする</label>
-    <label class="chk"><input id="sndOn" type="checkbox" checked> 音楽と効果音</label>
-    <label>音量 <input id="sndVol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
     <label>名札
       <select id="labelsSel"><option value="all">すべて</option><option value="major">主要のみ</option><option value="none">なし</option></select>
     </label>
@@ -1538,7 +1536,7 @@ const EVENTS = {
     body: '豊久が、烏頭坂のあたりで討たれた。31歳。伯父を逃がすための、最後の盾だった。' },
   chojuin: { title: '長寿院盛淳、身代わりに', tag: '通説', slow: true, freezeOnEvent: true,
     body: '家老の長寿院盛淳は、義弘の陣羽織をまとって「我こそ島津兵庫頭」と名乗り、追手を引きつけて討死した。' },
-  shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
+  shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true, freezeOnEvent: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
   nangu_withdraw: { title: '南宮山の諸隊、戦わずに退く', tag: '史実', who: ['mori', 'kikkawa', 'chosokabe'], focus: ['mori', 'chosokabe'], cam: 'nangu', brief: true,
     body: '南宮山の毛利秀元らは、一戦も交えずに退いていく。吉川の内通で守ったはずの毛利家は、戦後、120万石から約37万石へ減らされることになる。' },
@@ -1877,6 +1875,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   when('shimazu_escape', (S) => { const o = U(S, 'shimazu').order; return o.type === 'path' && o.i >= o.pts.length; }, (S) => {
     // 義弘は逃げ切った。追手は、まだ道に踏みとどまる豊久へ向かう
     const ty = U(S, 'toyohisa'), tyAlive = S.flags.rearStand && ty.status !== 'gone';
+    S.flags.lastChasers = CHASERS.filter(id => S.flags.chasing?.[id]);
     if (S.flags.chasing) for (const id of CHASERS) { const on = S.flags.chasing[id]; S.flags.chasing[id] = false; if (isBroken(U(S, id))) continue; if (on && tyAlive) attack(S, id, 'toyohisa'); else setOrder(S, id, { type: 'hold' }); }
     const s = U(S, 'shimazu'); s.status = 'gone';
     S.flags.escapeAt = S.t;
@@ -2585,279 +2584,6 @@ function runCardAnim(root) {
   }
   requestAnimationFrame(frame);
 }
-
-// 音：曲・効果音・環境音をすべて Web Audio で合成する（音声ファイルは使わない）。
-// 曲は都節音階（主音・短2度・完全4度・完全5度・短6度）の箏・尺八・太鼓で、場面（mood）ごとに曲調を変える。
-// ブラウザは利用者の操作があるまで音を出せないので、最初のクリックやキー入力で鳴り始める。
-const AU_SCALE = [0, 1, 5, 7, 8];
-const auHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
-const AU_TEMPO = { opening: 92, night: 60, calm: 64, battle: 112, tension: 136, after: 60, ending: 66 };
-
-function createAudio() {
-  let ctx = null, master, musicBus, sfxBus, verbIn, noiseBuf, drone, amb;
-  const st = { vol: 0.7, muted: false, mood: null, moodT: 0, battle: 0, rain: 0, running: false, timers: [] };
-  try {
-    const s = JSON.parse(localStorage.getItem('sekiAudio') || '{}');
-    if (typeof s.vol === 'number') st.vol = s.vol;
-    st.muted = !!s.muted;
-  } catch { /* 保存できない環境では既定値のまま */ }
-  const save = () => { try { localStorage.setItem('sekiAudio', JSON.stringify({ vol: st.vol, muted: st.muted })); } catch { /* 無視 */ } };
-  const now = () => ctx.currentTime;
-  const gainNode = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
-  const filt = (type, f, q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
-  const rnd = (a, b) => a + Math.random() * (b - a);
-
-  function impulse(sec, decay) {
-    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
-    return b;
-  }
-  function init() {
-    if (ctx) return true;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return false;
-    ctx = new AC();
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(ctx.destination);
-    master = gainNode(0, comp);
-    musicBus = gainNode(0.5, master);
-    sfxBus = gainNode(0.85, master);
-    const verb = ctx.createConvolver();
-    verb.buffer = impulse(2.8, 2.4);
-    verbIn = gainNode(1, verb);
-    verb.connect(gainNode(0.32, master));
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const nd = noiseBuf.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    buildDrone(); buildAmbience(); applyVol();
-    setInterval(schedule, 50);
-    return true;
-  }
-  function applyVol() { if (ctx) master.gain.setTargetAtTime(st.muted ? 0 : st.vol, now(), 0.08); }
-  function noise(loop = false) { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = loop; return s; }
-  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
-  const send = (node, out, wet = 0.25) => { node.connect(out); if (wet) node.connect(gainNode(wet, verbIn)); };
-
-  // ── 楽器 ──
-  // 箏：Karplus-Strong で弦を弾いた音を作り、音高ごとに使い回す
-  const ksCache = new Map();
-  function ksBuffer(m) {
-    if (ksCache.has(m)) return ksCache.get(m);
-    const sr = ctx.sampleRate, n = Math.floor(sr * 2.6), N = Math.max(2, Math.round(sr / auHz(m)));
-    const b = ctx.createBuffer(1, n, sr), out = b.getChannelData(0), ring = new Float32Array(N);
-    for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
-    const decay = m > 80 ? 0.992 : 0.996;
-    for (let i = 0, k = 0; i < n; i++) { const c = ring[k], nx = ring[(k + 1) % N]; ring[k] = (c + nx) * 0.5 * decay; out[i] = c; k = (k + 1) % N; }
-    ksCache.set(m, b);
-    return b;
-  }
-  function koto(t, m, vel = 0.5) {
-    const s = ctx.createBufferSource(); s.buffer = ksBuffer(m);
-    const g = gainNode(vel * 0.5), f = filt('lowpass', 2600 + vel * 2500);
-    s.connect(f); f.connect(g); send(g, musicBus, 0.3);
-    s.start(t); s.stop(t + 2.6);
-  }
-  // 尺八：正弦波と息の雑音。出だしで少し下から当て、伸ばすほど揺らす
-  function shaku(t, m, dur, vel = 0.4) {
-    const f = auHz(m), o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = gainNode(0);
-    o.type = 'sine'; o2.type = 'triangle';
-    o.frequency.setValueAtTime(f * 0.94, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.18);
-    o2.frequency.setValueAtTime(f * 2 * 0.94, t); o2.frequency.exponentialRampToValueAtTime(f * 2, t + 0.18);
-    lfo.frequency.value = 5.2; lfo.connect(lg); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.012, t + dur);
-    lg.connect(o.frequency);
-    const g = gainNode(0), g2 = gainNode(0.12);
-    o.connect(g); o2.connect(g2); g2.connect(g);
-    const br = noise(true), bf = filt('bandpass', f * 2, 2.5), bg = gainNode(0.35);
-    br.connect(bf); bf.connect(bg); bg.connect(g);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vel * 0.32, t + 0.25);
-    g.gain.setValueAtTime(vel * 0.32, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.4);
-    send(g, musicBus, 0.45);
-    for (const s of [o, o2, lfo, br]) { s.start(t); s.stop(t + dur + 0.5); }
-  }
-  // 太鼓：音程の下がる低い正弦波と、皮を打つ雑音
-  function taiko(t, vel = 0.8, pitch = 1, bus = musicBus) {
-    const o = ctx.createOscillator(), g = gainNode(0);
-    o.frequency.setValueAtTime(120 * pitch, t); o.frequency.exponentialRampToValueAtTime(48 * pitch, t + 0.22);
-    o.connect(g); env(g, t, 0.004, vel, 0.7 + 0.3 * pitch);
-    const n = noise(), nf = filt('lowpass', 900 * pitch), ng = gainNode(0);
-    n.connect(nf); nf.connect(ng); env(ng, t, 0.002, vel * 0.5, 0.09);
-    send(g, bus, 0.35); send(ng, bus, 0.2);
-    o.start(t); o.stop(t + 1.2); n.start(t, rnd(0, 1.5)); n.stop(t + 0.2);
-  }
-  // 持続音（静かな場面と緊迫した場面の下地）
-  function buildDrone() {
-    drone = { g: gainNode(0, musicBus), oscs: [] };
-    const f = filt('lowpass', 500); f.connect(drone.g);
-    for (const [m, type] of [[38, 'sawtooth'], [45, 'triangle'], [39, 'sine']]) {
-      const o = ctx.createOscillator(); o.type = type; o.frequency.value = auHz(m);
-      const og = gainNode(m === 39 ? 0 : 0.25, f); o.connect(og); o.start(); drone.oscs.push({ o, og, m });
-    }
-  }
-  function setDrone(level, dissonant = false) {
-    drone.g.gain.setTargetAtTime(level, now(), 1.2);
-    drone.oscs[2].og.gain.setTargetAtTime(dissonant ? 0.2 : 0, now(), 1);
-  }
-  // 環境音：雨、戦場のどよめき、低いうなり、風
-  function buildAmbience() {
-    amb = {};
-    const mk = (type, f, q) => { const s = noise(true), fl = filt(type, f, q), g = gainNode(0, master); s.connect(fl); fl.connect(g); s.start(0, rnd(0, 2)); return g; };
-    amb.rain = mk('highpass', 1400, 0.5);
-    amb.roar = mk('bandpass', 650, 0.6);
-    amb.rumble = mk('lowpass', 220, 0.7);
-    amb.wind = mk('bandpass', 380, 0.4);
-  }
-
-  // ── 効果音 ──
-  function shot(t, dist = 0.3, vel = 0.7) {
-    const n = noise(), bp = filt('bandpass', rnd(1400, 2600), 0.8), lp = filt('lowpass', 2500 + (1 - dist) * 7000), g = gainNode(0);
-    n.connect(bp); bp.connect(lp); lp.connect(g); env(g, t, 0.002, vel * (1 - dist * 0.6), 0.12 + dist * 0.35);
-    const o = ctx.createOscillator(), og = gainNode(0); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.1);
-    o.connect(og); env(og, t, 0.002, vel * 0.6 * (1 - dist * 0.7), 0.12);
-    send(g, sfxBus, 0.3 + dist * 0.4); send(og, sfxBus, 0.2);
-    n.start(t, rnd(0, 1.5)); n.stop(t + 0.6); o.start(t); o.stop(t + 0.3);
-  }
-  function volley(count = 14, spread = 0.9, dist = 0.25) { const t = now(); for (let i = 0; i < count; i++) shot(t + Math.pow(Math.random(), 1.6) * spread, Math.min(1, dist + rnd(0, 0.35)), rnd(0.5, 0.9)); }
-  function cannon(dist = 0) {
-    const t = now(), o = ctx.createOscillator(), g = gainNode(0);
-    o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(26, t + 0.9);
-    o.connect(g); env(g, t, 0.005, 1.1 * (1 - dist * 0.5), 1.6);
-    const n = noise(), lp = filt('lowpass', 600 - dist * 300), ng = gainNode(0);
-    n.connect(lp); lp.connect(ng); env(ng, t, 0.004, 0.9 * (1 - dist * 0.5), 2.2);
-    send(g, sfxBus, 0.5); send(ng, sfxBus, 0.6);
-    o.start(t); o.stop(t + 2); n.start(t); n.stop(t + 2.4);
-  }
-  // 法螺貝：鋸歯状波を口の形のように濾し、少し上ずってから落ち着く
-  function conch(delay = 0, dur = 2.4, base = 55) {
-    const t = now() + delay, g = gainNode(0), f1 = filt('bandpass', 620, 3), f2 = filt('bandpass', 1150, 4), lp = filt('lowpass', 1800);
-    const mix = gainNode(1); f1.connect(mix); f2.connect(mix); mix.connect(lp); lp.connect(g);
-    for (const det of [0, 4, -3]) {
-      const o = ctx.createOscillator(); o.type = 'sawtooth';
-      const f = auHz(base) + det * 0.3;
-      o.frequency.setValueAtTime(f * 0.92, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.3);
-      o.frequency.setValueAtTime(f, t + dur - 0.5); o.frequency.exponentialRampToValueAtTime(f * 1.06, t + dur);
-      const lfo = ctx.createOscillator(), lg = gainNode(f * 0.01); lfo.frequency.value = 5.5; lfo.connect(lg); lg.connect(o.frequency);
-      o.connect(f1); o.connect(f2); o.start(t); o.stop(t + dur + 0.3); lfo.start(t); lfo.stop(t + dur + 0.3);
-    }
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.35);
-    g.gain.setValueAtTime(0.5, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.2);
-    send(g, sfxBus, 0.6);
-  }
-  // 鬨の声（えい・えい・おう）：大勢の声を、母音の響きに濾した鋸歯状波の束で作る
-  function warcry(delay = 0, big = 1) {
-    const t0 = now() + delay;
-    const parts = [[0, 0.42, 500, 1800], [0.62, 0.42, 500, 1800], [1.24, 1.3, 450, 800]];
-    for (const [off, dur, fa, fb] of parts) {
-      const t = t0 + off, g = gainNode(0), f1 = filt('bandpass', fa, 2), f2 = filt('bandpass', fb, 3), mix = gainNode(1);
-      f1.connect(mix); f2.connect(mix); mix.connect(g);
-      for (let i = 0; i < 16; i++) {
-        const o = ctx.createOscillator(); o.type = 'sawtooth';
-        const f = rnd(105, 190); o.frequency.setValueAtTime(f * 0.9, t); o.frequency.linearRampToValueAtTime(f, t + 0.12);
-        if (dur > 1) o.frequency.linearRampToValueAtTime(f * 0.93, t + dur);
-        o.connect(f1); o.connect(f2); const s = t + rnd(0, 0.06); o.start(s); o.stop(t + dur + 0.2);
-      }
-      const n = noise(), nf = filt('bandpass', 900, 0.8), ng = gainNode(0.4); n.connect(nf); nf.connect(ng); ng.connect(g); n.start(t, rnd(0, 1)); n.stop(t + dur + 0.2);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * big, t + 0.08);
-      g.gain.setValueAtTime(0.16 * big, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.15);
-      send(g, sfxBus, 0.5);
-    }
-  }
-  const sfx = {
-    shot: () => shot(now(), 0.15, 0.9),
-    volley: () => volley(16, 1.1, 0.2),
-    distantVolley: () => volley(10, 1.4, 0.65),
-    cannon: () => cannon(0),
-    distantCannon: () => cannon(0.6),
-    conch: () => conch(0),
-    warcry: () => warcry(0, 1),
-    charge: () => { conch(0, 1.8); warcry(1.6, 1.2); },
-    taiko: () => taiko(now(), 1, 0.9, sfxBus),
-    bigTaiko: () => { taiko(now(), 1.2, 0.7, sfxBus); taiko(now() + 0.45, 1.1, 0.7, sfxBus); },
-    stamp: () => taiko(now(), 0.9, 1.3, sfxBus),
-    card: () => { const t = now(); koto(t, 74, 0.35); koto(t + 0.07, 81, 0.3); },
-    bubble: () => koto(now(), 79 + AU_SCALE[Math.floor(Math.random() * 5)], 0.18),
-    next: () => koto(now(), 86, 0.3),
-  };
-
-  // ── 曲：16分音符ごとに先読みして鳴らす ──
-  let nextT = 0, step = 0, mel = 5;
-  const deg = (d, base) => base + 12 * Math.floor(d / 5) + AU_SCALE[((d % 5) + 5) % 5];
-  const walk = (lo, hi) => { mel = Math.max(lo, Math.min(hi, mel + [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)])); return mel; };
-  function playStep(t, s) {
-    const m = st.mood, bar = Math.floor(s / 16), b = s % 16, beat = b % 4 === 0, I = st.battle;
-    const age = (performance.now() - st.moodT) / 1000;
-    if (m === 'opening') {
-      const build = Math.min(1, age / 9);
-      if ([0, 6, 8, 11, 12, 14].includes(b) && (b === 0 || Math.random() < 0.4 + build * 0.6)) taiko(t, b === 0 ? 0.9 : 0.5 + build * 0.3, b % 4 ? 1.2 : 0.9);
-      if (b % 2 === 0) koto(t, deg([0, 2, 3, 4, 5, 4, 3, 2][b / 2], 50), 0.3 + build * 0.2);
-      if (b === 0 && bar % 2 === 0) { shaku(t, deg(walk(5, 11), 62), 1.3); shaku(t + 1.4, deg(walk(5, 11), 62), 1.8); }
-    } else if (m === 'battle') {
-      const hits = [0, 4, 8, 12, ...(I > 0.3 ? [6, 10, 14] : []), ...(I > 0.65 ? [2, 3, 15] : [])];
-      if (hits.includes(b)) taiko(t, b % 8 === 0 ? 0.85 : 0.45 + I * 0.3, b % 4 ? 1.35 : 0.9);
-      if (b % 2 === 0) koto(t, deg([0, 0, 3, 0, 4, 0, 3, 2][b / 2], 50), 0.22 + I * 0.15);
-      if (b === 0 && bar % 4 === 0) shaku(t, deg(walk(4, 10), 62), 2.6, 0.35);
-    } else if (m === 'tension') {
-      taiko(t, b % 4 === 0 ? 0.8 : 0.32, b % 4 === 0 ? 0.75 : 1.1);
-      if (b % 2 === 0) koto(t, deg(b % 4 ? 1 : 0, 50), 0.3);
-      if (b === 0 && bar % 2 === 0) shaku(t, deg(walk(6, 11), 62), 2.2, 0.38);
-    } else if (m === 'ending') {
-      if (beat) koto(t, deg([9, 7, 5, 4, 7, 5, 3, 2, 5, 4, 2, 0, 3, 2, 1, 0][(bar % 4) * 4 + b / 4], 50), 0.42);
-      if (b === 0 && bar % 2 === 1) shaku(t, deg(walk(6, 10), 62), 3.4, 0.32);
-    } else if (m === 'calm' || m === 'night' || m === 'after') {
-      if (beat && Math.random() < 0.3) koto(t, deg(walk(3, 11), 50), 0.25);
-      if (b === 0 && bar % 4 === 2 && Math.random() < 0.7) shaku(t, deg(walk(5, 9), 62), 3.6, 0.28);
-    }
-  }
-  function schedule() {
-    if (!ctx || ctx.state !== 'running' || st.muted) return;
-    const tempo = AU_TEMPO[st.mood] || 60, dt = 60 / tempo / 4;
-    if (nextT < now()) nextT = now() + 0.05;
-    while (nextT < now() + 0.25) { if (st.mood) playStep(nextT, step); step++; nextT += dt; }
-    // 合戦中は遠くの鉄砲が絶えず鳴る
-    if (st.running && st.battle > 0 && Math.random() < st.battle * 0.35) shot(now() + rnd(0, 0.05), rnd(0.45, 1), rnd(0.25, 0.55));
-  }
-  function updateAmbience() {
-    if (!ctx) return;
-    const t = now(), B = st.running ? st.battle : st.battle * 0.25;
-    amb.rain.gain.setTargetAtTime(st.rain * 0.16, t, 0.8);
-    amb.roar.gain.setTargetAtTime(B * 0.09, t, 0.8);
-    amb.rumble.gain.setTargetAtTime(B * 0.22, t, 0.8);
-    const quiet = ['calm', 'night', 'after', 'ending'].includes(st.mood);
-    amb.wind.gain.setTargetAtTime(quiet ? 0.035 : 0.01, t, 1.5);
-    setDrone({ calm: 0.05, night: 0.05, after: 0.06, tension: 0.08, battle: 0.035, ending: 0.04 }[st.mood] ?? 0, st.mood === 'tension');
-  }
-
-  return {
-    // 利用者の操作のたびに呼ぶ（最初の一回で音が使えるようになる）
-    unlock() { if (init() && ctx.state === 'suspended') ctx.resume(); },
-    get volume() { return st.vol; },
-    get muted() { return st.muted; },
-    setVolume(v) { st.vol = v; save(); applyVol(); },
-    setMuted(m) { st.muted = m; save(); applyVol(); },
-    mood(m) { if (m !== st.mood) { st.mood = m; st.moodT = performance.now(); mel = 5; updateAmbience(); } },
-    setState({ running, battle, rain }) {
-      const r = rain ?? st.rain;
-      if (running === st.running && Math.abs(battle - st.battle) < 0.03 && r === st.rain) return;
-      st.running = running; st.battle = battle; st.rain = r; updateAmbience();
-    },
-    sfx(name) { if (ctx && !st.muted && sfx[name]) sfx[name](); },
-    // 動く地図の時間に合わせて効果音を予約する
-    cine(key) {
-      this.cancelCine();
-      const at = (s, fn) => st.timers.push(setTimeout(() => { if (ctx && !st.muted) fn(); }, s * 1000));
-      const plan = {
-        opening: () => { at(0.3, sfx.bigTaiko); at(2.2, sfx.distantCannon); at(4.6, sfx.distantCannon); at(8.6, sfx.bigTaiko); at(9.4, () => conch(0, 2.2)); at(13.4, sfx.bigTaiko); at(13.9, sfx.cannon); },
-        night: () => { st.rain = 1; updateAmbience(); at(7.8, sfx.taiko); at(9.0, sfx.taiko); at(11, () => { st.rain = 0; updateAmbience(); }); at(12.4, () => conch(0, 2.8, 50)); },
-        fuwa: () => { at(8.6, sfx.stamp); at(10.6, sfx.bigTaiko); },
-        hidetada: () => { at(3.2, sfx.distantCannon); at(3.8, sfx.distantVolley); at(10.2, sfx.bigTaiko); },
-        otsu: () => { at(3.3, sfx.distantCannon); at(3.9, sfx.distantVolley); at(5, sfx.distantCannon); at(10.4, sfx.bigTaiko); },
-        finale: () => { at(0.4, () => warcry(0, 1.3)); at(12.4, sfx.stamp); for (let i = 0; i < 5; i++) at(14.75 + i * 1.3, sfx.stamp); at(29, sfx.bigTaiko); at(31.2, sfx.distantCannon); at(37.2, () => { sfx.bigTaiko(); conch(0.6, 3); }); },
-      }[key];
-      if (plan) plan();
-    },
-    cancelCine() { for (const id of st.timers) clearTimeout(id); st.timers.length = 0; if (st.rain) { st.rain = 0; updateAmbience(); } },
-  };
-}
-const AUDIO = createAudio();
 
 // 地表画像は数kmの色と区画を、写真素材は手の届く距離の藁・土・落葉を受け持つ。
 function applyGroundDetail(material, coverage, grain, sizeX, sizeZ) {
@@ -4433,6 +4159,8 @@ function drawFallen(f,i) {
 }
 function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
 
+// 離脱の刻みでは生還した兵を街道に残し、義弘の最後の声を見届ける。
+const departing = u => u.id === 'shimazu' && SIM.flags.escapeAt === SIM.t;
 let uploadedSim=null, uploadedTick=-1;
 function updateCohortMap(a) {
   SHARED.cohortAlpha.value=a;
@@ -4449,7 +4177,7 @@ function updateCohortMap(a) {
     const i=g.id*12, u=g.company.unit;
     data[i]=g.px;data[i+1]=g.pz;data[i+2]=g.x;data[i+3]=g.z;
     data[i+4]=g.prevRankYaw;data[i+5]=g.prevYaw??g.yaw;data[i+6]=g.yaw;
-    data[i+7]=u.status==='gone' && !u.routView?0:g.n/g.cap;
+    data[i+7]=u.status==='gone' && !u.routView && !departing(u)?0:g.n/g.cap;
     data[i+8]=Number(g.phase==='contact');data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
     data[i+11]=0;
     if (g.routOrigin && u.routView) {
@@ -4496,7 +4224,7 @@ async function seek(t, interactive = true) {
 // ───────────────── イベント表示 ─────────────────
 const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
 let cardTimer = 0;
-let inCardExtension = false;
+let finishAfterTalk = null;
 let waitingForNext = false;
 const pendingCards = [];
 function evInfo(e) {
@@ -4518,16 +4246,6 @@ function evInfo(e) {
   return null;
 }
 let dispatchTimer;
-// 出来事に合わせて鳴らす効果音
-const EVENT_SFX = {
-  nukegake: 'volley', fukushima_first: 'volley', fukushima_clash: 'warcry', ishida_attack: 'warcry', otani_front: 'warcry',
-  ishida_fence: 'volley', sakon_voice: 'warcry', sakon: 'shot', taiho: 'cannon', noroshi: 'conch', noroshi_early: 'conch',
-  noroshi_open: 'conch', noroshi_early_open: 'conch', mori_descend: 'charge', shimazu_join: 'charge', ieyasu_move: 'bigTaiko',
-  toi_deppo: 'volley', kobaya_betray: 'charge', kobaya_early: 'charge', kobaya_west: 'charge', otani_push: 'warcry',
-  four_betray: 'charge', yoshitsugu: 'taiko', ukita_flee: 'taiko', mitsunari_flee: 'taiko', shimazu_shoot: 'volley',
-  breakout: 'charge', breakout_ieyasu: 'warcry', pursuit: 'warcry', sutegamari: 'volley', sute_again: 'volley',
-  ii_wound: 'shot', honda_fall: 'shot', toyohisa_stand: 'volley', east_win: 'conch', kubi: 'bigTaiko',
-};
 function onEvent(e) {
   const info = evInfo(e);
   if (!info) return;
@@ -4537,7 +4255,6 @@ function onEvent(e) {
   li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
   if (play.seeking) return;
-  if (EVENT_SFX[e.id]) AUDIO.sfx(EVENT_SFX[e.id]);
   if (info.brief) {
     const notice = $('dispatch');
     notice.textContent = info.title;
@@ -4601,12 +4318,10 @@ function queueTalk(info, e) {
     t += dur + 350 * scale;
     return it;
   });
-  // 次のカードを先に開いても、前の会話がフェードを終えてから次の話者を出す。
-  const now = performance.now();
-  const start = Math.max(now, talks.at(-1)?.end ?? 0);
+  const start = performance.now();
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
-  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, freezeOnEvent: info.freezeOnEvent });
-  return fadeAt - now;
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200 });
+  return fadeAt - start;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
 // 備えに分かれた軍勢は、戦っている備え（なければ相手に近い先陣の二つ）だけを映して、ぶつかり合いを見せる
@@ -4626,7 +4341,13 @@ function talkShot(it, its) {
   };
   return [...frontOf(it.unit, partners), ...partners.flatMap((id) => frontOf(id, [it.unit]))];
 }
-const followingRetreat = () => play.autoCam && SIM?.fired.has('breakout') && !SIM.fired.has('kubi');
+function followingRetreat() {
+  if (!play.autoCam || !SIM?.flags.route) return false;
+  const scene = cameraScene?.event;
+  const t = scene?.t ?? SIM.t;
+  return t >= SIM.flags.breakoutT && scene?.id !== 'kubi' && scene?.id !== 'finale' &&
+    (SIM.flags.kubiT == null || t < SIM.flags.kubiT);
+}
 // 最後の吹き出しを出すフレームで、次の台詞を待つためのロックを解く。
 function camLocked(now = performance.now()) {
   const talk = talks[0];
@@ -4701,7 +4422,7 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
-    if (finished.freezeOnEvent && cardEl.hidden) advanceAfterCard();
+    if (finishAfterTalk) finishAfterTalk();
   }
   controls.enabled = !camLocked(time);
   const talk = talks[0];
@@ -4722,7 +4443,6 @@ function updateTalk(alpha) {
     if (now < it.t0) { it.el.hidden = true; continue; }
     if (!it.shown) {
       it.shown = true;
-      AUDIO.sfx('bubble');
       if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
           play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
         frameBattleLine(place, SIM.byId.konishi);
@@ -4796,19 +4516,25 @@ function showCard(info, e, totals = null) {
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
     cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });
-    AUDIO.cine(cineFig.dataset.cine);
-  } else AUDIO.sfx('card');
+  }
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   cameraScene = { event: e, shot: info.shot };
   manualCamera = false;
   if (play.autoCam) focusEvent(info, e);
   const talkTime = queueTalk(info, e);
-  cardEl.querySelector('.card-actions button').onclick = () => {
-    AUDIO.sfx('next');
+  const finish = () => {
     closeCard();
     if (totals) showSummary(totals);
-    advanceAfterCard();
+    const next = pendingCards.shift();
+    if (next) showCard(next.info, next.e, next.totals);
+  };
+  nextBtn.onclick = () => {
+    if (!talks.length) { finish(); return; }
+    // 先に押しても現在の札・視点を保ち、最後の台詞が消えたフレームで一度だけ送る。
+    finishAfterTalk = finish;
+    nextBtn.disabled = true;
+    pauseForCard();
   };
   // 先のカードを読み進めている間も、総崩れの瞬間を通り過ぎないようにする。
   if (info.freezeOnEvent || pendingCards.some(item => item.info.freezeOnEvent)) {
@@ -4819,7 +4545,6 @@ function showCard(info, e, totals = null) {
   const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi';
   cardTimer = setTimeout(() => {
     if (duringBattle && pendingCards.length === 0) {
-      inCardExtension = true;
       cardTimer = setTimeout(pauseForCard, 2 * readTime);
     } else {
       pauseForCard();
@@ -4828,26 +4553,16 @@ function showCard(info, e, totals = null) {
 }
 function pauseForCard() {
   clearTimeout(cardTimer);
-  inCardExtension = false;
   waitingForNext = true;
-  cardEl.querySelector('[role="status"]').textContent = '読み終わるまで一時停止';
+  cardEl.querySelector('[role="status"]').textContent = finishAfterTalk ? '台詞が終わると次へ' : '読み終わるまで一時停止';
   syncPlayButton();
 }
 function closeCard() {
   clearTimeout(cardTimer);
-  AUDIO.cancelCine();
-  inCardExtension = false;
+  finishAfterTalk = null;
   waitingForNext = false;
   cardEl.hidden = true;
   syncPlayButton();
-}
-function advanceAfterCard() {
-  // 戦況を止めて見せる場面は、カードを先に閉じても最後の台詞まで見届ける。
-  waitingForNext = talks.some(talk => talk.freezeOnEvent);
-  syncPlayButton();
-  if (waitingForNext) return;
-  const next = pendingCards.shift();
-  if (next) showCard(next.info, next.e, next.totals);
 }
 function showSummary(T) {
   const w = SIM.result?.winner;
@@ -5093,12 +4808,12 @@ function fieldFrame(eye) {
     for (const p of points) add(THREE.MathUtils.lerp(p.px, p.x, a), THREE.MathUtils.lerp(p.pz, p.z, a));
     add(u.x, u.z, 36);
   }
-  function fit(minDistance, frameY = 0.52, margin = 35) {
+  function fit(minDistance, frameY = 0.52, margin = 35, labelPadding = 0) {
     const c = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(projected);
     const left = logEl.getBoundingClientRect().right, rightEdge = $('panel').getBoundingClientRect().left || innerWidth;
     const card = cardEl.getBoundingClientRect(), above = innerWidth > 900 ? card.bottom : 0;
     const below = innerWidth <= 900 && !cardEl.hidden ? card.top : $('timeline').getBoundingClientRect().top;
-    const width = Math.max(80, rightEdge - left) / innerHeight;
+    const width = Math.max(80, rightEdge - left - 2 * labelPadding) / innerHeight;
     const height = Math.max(80, below - above) / innerHeight;
     const cx = (left + rightEdge - innerWidth) / innerHeight;
     const cy = 1 - 2 * (above + (below - above) * frameY) / innerHeight;
@@ -5238,41 +4953,108 @@ function updateRetreatGuide() {
     tag.style.transform = `translate(${(tmp.x+1)*innerWidth/2}px,${(1-tmp.y)*innerHeight/2}px) translate(-50%, -100%)`;
   }
 }
-function updateRetreatCamera(dt, a) {
-  if (!followingRetreat() || manualCamera) { trackingRetreat = false; return; }
-  const main = SIM.byId.shimazu;
-  const pursuers = Object.keys(SIM.flags.chasing ?? {}).filter(id => SIM.flags.chasing[id])
-    .map(id => SIM.byId[id]).filter(u => !isBroken(u));
-  const distance = u => Math.hypot(u.x - main.x, u.z - main.z);
-  const lead = pursuers.reduce((nearest, u) => !nearest || distance(u) < distance(nearest) ? u : nearest, null);
-  const units = new Set([main]);
-  if (lead) units.add(lead);
-  if (SIM.flags.rearStand && !isBroken(SIM.byId.toyohisa)) units.add(SIM.byId.toyohisa);
-  // 追撃を離れた隊の古い位置は追わず、いま台詞を出す殿軍・武将だけ画角に加える。
-  const talk = talks[0];
-  if (talk) {
-    for (const it of talk.items) {
-      if (it.unit === 'toyohisa' || Object.hasOwn(SIM.flags.chasing ?? {}, it.unit)) units.add(SIM.byId[it.unit]);
+// 両軍が遠いときも全景を切らず、発話中の兵を別の視点から映す。
+const detailView = document.createElement('figure');
+detailView.id = 'retreat-detail';
+detailView.hidden = true;
+detailView.innerHTML = '<canvas width="400" height="220" aria-hidden="true"></canvas><figcaption></figcaption>';
+document.body.appendChild(detailView);
+const detailCanvas = detailView.querySelector('canvas'), detailCtx = detailCanvas.getContext('2d');
+const detailCamera = new THREE.PerspectiveCamera(32, detailCanvas.width / detailCanvas.height, 2, 60000);
+let detailEvent = null, detailTick = -1, detailRefresh = 0;
+function updateRetreatDetail(talk, unit, a) {
+  const now = performance.now();
+  if (!unit || now < talk.start + talk.items[0].t0 || now >= talk.fadeAt) {
+    detailView.hidden = true;
+    detailEvent = null;
+    return;
+  }
+  // 左の履歴の下を使い、全景の中央と字幕に窓を重ねない。
+  const log = logEl.getBoundingClientRect();
+  if (log.width === 0 || log.bottom + 165 > $('timeline').getBoundingClientRect().top) {
+    detailView.hidden = true;
+    return;
+  }
+  detailView.style.left = log.left + 'px';
+  detailView.style.top = (log.bottom + 8) + 'px';
+  detailView.style.width = log.width + 'px';
+  detailView.hidden = false;
+  if (detailEvent === talk.event && (detailTick === SIM.t || now < detailRefresh)) return;
+  detailEvent = talk.event;
+  detailTick = SIM.t;
+  detailRefresh = now + 220;
+  let group = SIM.cohorts[talk.event.speakerGroup];
+  if (!group?.n) {
+    const center = Cohorts.center(unit, a) ?? unit;
+    let best = Infinity;
+    for (const g of unit.cohorts) {
+      const d = (g.x-center.x)**2 + (g.z-center.z)**2;
+      if (g.n && d < best) { group = g; best = d; }
     }
   }
-  const speakingGuard = SIM.byId[talk?.event.speakerUnit];
-  if (speakingGuard?.hidden) {
-    // 台詞の間は、本隊の旗と実際に残った兵が見分けられる距離に寄る。
-    units.clear();
-    units.add(main);
-    units.add(speakingGuard);
+  const x = group ? THREE.MathUtils.lerp(group.px, group.x, a) : unit.x;
+  const z = group ? THREE.MathUtils.lerp(group.pz, group.z, a) : unit.z;
+  detailView.lastElementChild.textContent = unit.name;
+  const target = tmp.set(x, heightAt(x,z) + 2, z);
+  detailCamera.position.copy(target).addScaledVector(retreatEye, 105);
+  detailCamera.lookAt(target);
+  // 同じ描画資源を再利用し、停止中は一枚を保持する。
+  const ratio = renderer.getPixelRatio(), width = detailCanvas.width, height = detailCanvas.height;
+  renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, width/ratio, height/ratio);
+  renderer.setViewport(0, 0, width/ratio, height/ratio);
+  renderer.render(scene, detailCamera);
+  detailCtx.drawImage(renderer.domElement, 0, renderer.domElement.height-height, width, height, 0, 0, width, height);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  renderer.setScissorTest(false);
+}
+function updateRetreatCamera(dt, a) {
+  if (!followingRetreat() || manualCamera) { trackingRetreat = false; detailView.hidden = true; return; }
+  const main = SIM.byId.shimazu;
+  const route = SIM.flags.route, toyohisa = SIM.byId.toyohisa;
+  const front = !SIM.flags.rearStand && !isBroken(toyohisa) ? toyohisa : main;
+  const escaped = SIM.fired.has('shimazu_escape'), wide = !SIM.fired.has('pursuit');
+  const chasing = SIM.flags.chasing;
+  const ids = escaped ? SIM.flags.lastChasers : chasing ? Object.keys(chasing).filter(id => chasing[id]) : ['ii', 'tadayoshi', 'honda'];
+  const pursuers = (ids ?? []).map(id => SIM.byId[id]).filter(u => !isBroken(u));
+  const distance = u => Math.hypot(u.x - main.x, u.z - main.z);
+  const lead = pursuers.reduce((nearest, u) => !nearest || distance(u) < distance(nearest) ? u : nearest, null);
+  const talk = talks[0], event = talk?.event, guard = SIM.byId[event?.speakerUnit];
+  const close = guard || ['ii_wound', 'honda_fall', 'toyohisa_stand', 'toyohisa_die', 'shimazu_escape'].includes(event?.id);
+  updateRetreatDetail(talk, close && (guard || SIM.byId[talk.items[0].unit]), a);
+  const frame = fieldFrame(retreatEye), units = new Set();
+  // 寄りでも先頭の兵と最寄りの追手を残す。全景では両軍の列の長さまで収める。
+  function addLeadingGroup(unit, x, z) {
+    let nearest, best = Infinity;
+    for (const g of unit.cohorts) {
+      const d = (g.x-x)**2 + (g.z-z)**2;
+      if (g.n && d < best) { nearest = g; best = d; }
+    }
+    if (nearest) frame.add(THREE.MathUtils.lerp(nearest.px, nearest.x, a), THREE.MathUtils.lerp(nearest.pz, nearest.z, a));
+    const { anchorL } = VIS.find(v => v.unitId === unit.id);
+    const [flagX, flagZ] = marchPosition(unit.march, ...anchorL, a);
+    frame.add(flagX, flagZ, 40);
   }
-
-  const frame = fieldFrame(retreatEye), route = SIM.flags.route;
-  const wide = !SIM.fired.has('pursuit');
-  const escaped = SIM.fired.has('shimazu_escape');
+  const nextPoint = route[Math.min(front.order.i ?? 0, route.length-1)];
+  addLeadingGroup(front, ...nextPoint);
+  if (lead) addLeadingGroup(lead, main.x, main.z);
+  if (!close) {
+    units.add(front);
+    if (lead) units.add(lead);
+    if (SIM.flags.rearStand && !isBroken(toyohisa)) units.add(toyohisa);
+  }
+  units.add(main);
+  for (const it of talk?.items ?? []) {
+    const unit = SIM.byId[it.unit];
+    if (unit) units.add(unit);
+  }
   if (wide) {
     units.add(SIM.byId.ieyasu);
     units.add(SIM.byId.toyohisa);
     frame.add(main.def0x(), main.def0z());
     // 出発点・家康本陣・伊勢街道へ曲がる地点を、一度同じ画に置く。
     for (const point of route.slice(0, 4)) frame.add(...point);
-  } else if (!speakingGuard?.hidden) {
+  } else if (!close) {
     // 進行方向の道を見せる。遠い次の経由点で隊が豆粒にならないようにする。
     let x = main.x, z = main.z, remaining = escaped ? 0 : 240;
     for (let i = main.order.i ?? route.length; i < route.length && remaining > 0; i++) {
@@ -5285,8 +5067,8 @@ function updateRetreatCamera(dt, a) {
     if (escaped) frame.add(...route[route.length - 2]);
   }
   for (const unit of units) frame.addUnit(unit, a);
-  const { target, position } = frame.fit(speakingGuard?.hidden ? 420 : wide ? 1600 : 800,
-    0.54, speakingGuard?.hidden ? 38 : 85);
+  const { target, position } = frame.fit(close ? 420 : wide ? 1600 : 900,
+    0.54, close ? 45 : 110, 60);
   // 道の向きは保ち、広い画から殿の寄りへ滑らかにつなぐ。
   const blend = trackingRetreat ? -Math.expm1(-dt * 4.5) : 1;
   controls.target.lerp(target, blend);
@@ -5322,12 +5104,6 @@ function bindUI() {
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
-  $('sndOn').checked = !AUDIO.muted; $('sndVol').value = AUDIO.volume;
-  $('sndOn').onchange = (e) => { AUDIO.unlock(); AUDIO.setMuted(!e.target.checked); };
-  $('sndVol').oninput = (e) => { AUDIO.unlock(); AUDIO.setVolume(+e.target.value); if (!$('sndOn').checked) { $('sndOn').checked = true; AUDIO.setMuted(false); } };
-  // ブラウザは利用者の操作があるまで音を出せない。最初のクリックやキー入力で鳴らし始める
-  addEventListener('pointerdown', () => AUDIO.unlock(), true);
-  addEventListener('keydown', () => AUDIO.unlock(), true);
   $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; manualCamera = false; if (!play.autoCam) fly = null; };
   $('slowEv').onchange = (e) => { play.slowEv = e.target.checked; };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { takeCameraControl(); PRESETS[b.dataset.view](); }));
@@ -5406,19 +5182,6 @@ function renderMarkers(box, S2) {
 // ───────────────── ループ ─────────────────
 const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
-// 曲調：動く地図の場面、島津の退き口（緊迫）、合戦中（戦っている隊の数で激しさを変える）、決着後
-const CINE_MOOD = { opening: 'opening', night: 'night', fuwa: 'calm', hidetada: 'calm', otsu: 'calm', finale: 'ending' };
-function updateAudio(running) {
-  const cine = !cardEl.hidden && cardEl.querySelector('[data-cine]')?.dataset.cine;
-  const fighting = SIM.units.filter((u) => u.fighting && !u.hidden && u.status !== 'gone').length;
-  let mood;
-  if (cine) mood = CINE_MOOD[cine] ?? 'calm';
-  else if (SIM.fired.has('breakout') && !SIM.fired.has('shimazu_escape')) mood = 'tension';
-  else if (SIM.result) mood = 'after';
-  else mood = fighting ? 'battle' : 'calm';
-  AUDIO.mood(mood);
-  AUDIO.setState({ running: running && !cine, battle: cine ? 0 : Math.min(1, fighting / 14) });
-}
 function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
@@ -5447,7 +5210,7 @@ function loop() {
         p.pvx + (p.vx - p.pvx) * a, p.pvz + (p.vz - p.pvz) * a);
     }
     for (let i = 0; i < 3; i++) U.uLook.value.setComponent(i, m.prevLook[i] + (m.look[i] - m.prevLook[i]) * a);
-    V.vis += ((u.status === 'gone' ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
+    V.vis += ((u.status === 'gone' && !departing(u) ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
     U.uVis.value = V.vis;
     const rout = u.routView;
     if (rout) U.uRout.value.set(rout.vx, rout.vz, Math.min(8, SHARED.uAnim.value - rout.start));
@@ -5476,7 +5239,6 @@ function loop() {
   renderer.render(scene, camera);
   updateLabels(a);
   updateTalk(a);
-  updateAudio(running);
   $('clock').textContent = `${hhmm(play.gameT)}`;
   $('koku').textContent = play.seeking ? '指定時刻へ移動中' : koku(play.gameT);
   if (!play.seeking && !$('seek').matches(':active')) $('seek').value = play.gameT;

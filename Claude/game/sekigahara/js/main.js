@@ -10,7 +10,6 @@ import { startSkirmish } from './skirmishview.js';
 import { cardMaps, runCardAnim } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
 import { initZukan } from './zukan.js';
-import { AUDIO } from './audio.js';
 import { ZK_PEOPLE } from './episodes.js';
 import { LINES, SUPPORTING_SPEAKERS } from './lines.js';
 import { applyGroundDetail, nearbyStubble } from './terrain.js';
@@ -839,6 +838,8 @@ function drawFallen(f,i) {
 }
 function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
 
+// 離脱の刻みでは生還した兵を街道に残し、義弘の最後の声を見届ける。
+const departing = u => u.id === 'shimazu' && SIM.flags.escapeAt === SIM.t;
 let uploadedSim=null, uploadedTick=-1;
 function updateCohortMap(a) {
   SHARED.cohortAlpha.value=a;
@@ -855,7 +856,7 @@ function updateCohortMap(a) {
     const i=g.id*12, u=g.company.unit;
     data[i]=g.px;data[i+1]=g.pz;data[i+2]=g.x;data[i+3]=g.z;
     data[i+4]=g.prevRankYaw;data[i+5]=g.prevYaw??g.yaw;data[i+6]=g.yaw;
-    data[i+7]=u.status==='gone' && !u.routView?0:g.n/g.cap;
+    data[i+7]=u.status==='gone' && !u.routView && !departing(u)?0:g.n/g.cap;
     data[i+8]=Number(g.phase==='contact');data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
     data[i+11]=0;
     if (g.routOrigin && u.routView) {
@@ -902,7 +903,7 @@ async function seek(t, interactive = true) {
 // ───────────────── イベント表示 ─────────────────
 const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
 let cardTimer = 0;
-let inCardExtension = false;
+let finishAfterTalk = null;
 let waitingForNext = false;
 const pendingCards = [];
 function evInfo(e) {
@@ -924,16 +925,6 @@ function evInfo(e) {
   return null;
 }
 let dispatchTimer;
-// 出来事に合わせて鳴らす効果音
-const EVENT_SFX = {
-  nukegake: 'volley', fukushima_first: 'volley', fukushima_clash: 'warcry', ishida_attack: 'warcry', otani_front: 'warcry',
-  ishida_fence: 'volley', sakon_voice: 'warcry', sakon: 'shot', taiho: 'cannon', noroshi: 'conch', noroshi_early: 'conch',
-  noroshi_open: 'conch', noroshi_early_open: 'conch', mori_descend: 'charge', shimazu_join: 'charge', ieyasu_move: 'bigTaiko',
-  toi_deppo: 'volley', kobaya_betray: 'charge', kobaya_early: 'charge', kobaya_west: 'charge', otani_push: 'warcry',
-  four_betray: 'charge', yoshitsugu: 'taiko', ukita_flee: 'taiko', mitsunari_flee: 'taiko', shimazu_shoot: 'volley',
-  breakout: 'charge', breakout_ieyasu: 'warcry', pursuit: 'warcry', sutegamari: 'volley', sute_again: 'volley',
-  ii_wound: 'shot', honda_fall: 'shot', toyohisa_stand: 'volley', east_win: 'conch', kubi: 'bigTaiko',
-};
 function onEvent(e) {
   const info = evInfo(e);
   if (!info) return;
@@ -943,7 +934,6 @@ function onEvent(e) {
   li.onclick = async () => { if (await seek(e.t)) showCard(info, e); };
   logEl.prepend(li);
   if (play.seeking) return;
-  if (EVENT_SFX[e.id]) AUDIO.sfx(EVENT_SFX[e.id]);
   if (info.brief) {
     const notice = $('dispatch');
     notice.textContent = info.title;
@@ -1007,12 +997,10 @@ function queueTalk(info, e) {
     t += dur + 350 * scale;
     return it;
   });
-  // 次のカードを先に開いても、前の会話がフェードを終えてから次の話者を出す。
-  const now = performance.now();
-  const start = Math.max(now, talks.at(-1)?.end ?? 0);
+  const start = performance.now();
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
-  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200, freezeOnEvent: info.freezeOnEvent });
-  return fadeAt - now;
+  talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200 });
+  return fadeAt - start;
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
 // 備えに分かれた軍勢は、戦っている備え（なければ相手に近い先陣の二つ）だけを映して、ぶつかり合いを見せる
@@ -1032,7 +1020,13 @@ function talkShot(it, its) {
   };
   return [...frontOf(it.unit, partners), ...partners.flatMap((id) => frontOf(id, [it.unit]))];
 }
-const followingRetreat = () => play.autoCam && SIM?.fired.has('breakout') && !SIM.fired.has('kubi');
+function followingRetreat() {
+  if (!play.autoCam || !SIM?.flags.route) return false;
+  const scene = cameraScene?.event;
+  const t = scene?.t ?? SIM.t;
+  return t >= SIM.flags.breakoutT && scene?.id !== 'kubi' && scene?.id !== 'finale' &&
+    (SIM.flags.kubiT == null || t < SIM.flags.kubiT);
+}
 // 最後の吹き出しを出すフレームで、次の台詞を待つためのロックを解く。
 function camLocked(now = performance.now()) {
   const talk = talks[0];
@@ -1107,7 +1101,7 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
-    if (finished.freezeOnEvent && cardEl.hidden) advanceAfterCard();
+    if (finishAfterTalk) finishAfterTalk();
   }
   controls.enabled = !camLocked(time);
   const talk = talks[0];
@@ -1128,7 +1122,6 @@ function updateTalk(alpha) {
     if (now < it.t0) { it.el.hidden = true; continue; }
     if (!it.shown) {
       it.shown = true;
-      AUDIO.sfx('bubble');
       if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
           play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
         frameBattleLine(place, SIM.byId.konishi);
@@ -1202,19 +1195,25 @@ function showCard(info, e, totals = null) {
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
     cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });
-    AUDIO.cine(cineFig.dataset.cine);
-  } else AUDIO.sfx('card');
+  }
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   cameraScene = { event: e, shot: info.shot };
   manualCamera = false;
   if (play.autoCam) focusEvent(info, e);
   const talkTime = queueTalk(info, e);
-  cardEl.querySelector('.card-actions button').onclick = () => {
-    AUDIO.sfx('next');
+  const finish = () => {
     closeCard();
     if (totals) showSummary(totals);
-    advanceAfterCard();
+    const next = pendingCards.shift();
+    if (next) showCard(next.info, next.e, next.totals);
+  };
+  nextBtn.onclick = () => {
+    if (!talks.length) { finish(); return; }
+    // 先に押しても現在の札・視点を保ち、最後の台詞が消えたフレームで一度だけ送る。
+    finishAfterTalk = finish;
+    nextBtn.disabled = true;
+    pauseForCard();
   };
   // 先のカードを読み進めている間も、総崩れの瞬間を通り過ぎないようにする。
   if (info.freezeOnEvent || pendingCards.some(item => item.info.freezeOnEvent)) {
@@ -1225,7 +1224,6 @@ function showCard(info, e, totals = null) {
   const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi';
   cardTimer = setTimeout(() => {
     if (duringBattle && pendingCards.length === 0) {
-      inCardExtension = true;
       cardTimer = setTimeout(pauseForCard, 2 * readTime);
     } else {
       pauseForCard();
@@ -1234,26 +1232,16 @@ function showCard(info, e, totals = null) {
 }
 function pauseForCard() {
   clearTimeout(cardTimer);
-  inCardExtension = false;
   waitingForNext = true;
-  cardEl.querySelector('[role="status"]').textContent = '読み終わるまで一時停止';
+  cardEl.querySelector('[role="status"]').textContent = finishAfterTalk ? '台詞が終わると次へ' : '読み終わるまで一時停止';
   syncPlayButton();
 }
 function closeCard() {
   clearTimeout(cardTimer);
-  AUDIO.cancelCine();
-  inCardExtension = false;
+  finishAfterTalk = null;
   waitingForNext = false;
   cardEl.hidden = true;
   syncPlayButton();
-}
-function advanceAfterCard() {
-  // 戦況を止めて見せる場面は、カードを先に閉じても最後の台詞まで見届ける。
-  waitingForNext = talks.some(talk => talk.freezeOnEvent);
-  syncPlayButton();
-  if (waitingForNext) return;
-  const next = pendingCards.shift();
-  if (next) showCard(next.info, next.e, next.totals);
 }
 function showSummary(T) {
   const w = SIM.result?.winner;
@@ -1499,12 +1487,12 @@ function fieldFrame(eye) {
     for (const p of points) add(THREE.MathUtils.lerp(p.px, p.x, a), THREE.MathUtils.lerp(p.pz, p.z, a));
     add(u.x, u.z, 36);
   }
-  function fit(minDistance, frameY = 0.52, margin = 35) {
+  function fit(minDistance, frameY = 0.52, margin = 35, labelPadding = 0) {
     const c = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(projected);
     const left = logEl.getBoundingClientRect().right, rightEdge = $('panel').getBoundingClientRect().left || innerWidth;
     const card = cardEl.getBoundingClientRect(), above = innerWidth > 900 ? card.bottom : 0;
     const below = innerWidth <= 900 && !cardEl.hidden ? card.top : $('timeline').getBoundingClientRect().top;
-    const width = Math.max(80, rightEdge - left) / innerHeight;
+    const width = Math.max(80, rightEdge - left - 2 * labelPadding) / innerHeight;
     const height = Math.max(80, below - above) / innerHeight;
     const cx = (left + rightEdge - innerWidth) / innerHeight;
     const cy = 1 - 2 * (above + (below - above) * frameY) / innerHeight;
@@ -1644,41 +1632,108 @@ function updateRetreatGuide() {
     tag.style.transform = `translate(${(tmp.x+1)*innerWidth/2}px,${(1-tmp.y)*innerHeight/2}px) translate(-50%, -100%)`;
   }
 }
-function updateRetreatCamera(dt, a) {
-  if (!followingRetreat() || manualCamera) { trackingRetreat = false; return; }
-  const main = SIM.byId.shimazu;
-  const pursuers = Object.keys(SIM.flags.chasing ?? {}).filter(id => SIM.flags.chasing[id])
-    .map(id => SIM.byId[id]).filter(u => !isBroken(u));
-  const distance = u => Math.hypot(u.x - main.x, u.z - main.z);
-  const lead = pursuers.reduce((nearest, u) => !nearest || distance(u) < distance(nearest) ? u : nearest, null);
-  const units = new Set([main]);
-  if (lead) units.add(lead);
-  if (SIM.flags.rearStand && !isBroken(SIM.byId.toyohisa)) units.add(SIM.byId.toyohisa);
-  // 追撃を離れた隊の古い位置は追わず、いま台詞を出す殿軍・武将だけ画角に加える。
-  const talk = talks[0];
-  if (talk) {
-    for (const it of talk.items) {
-      if (it.unit === 'toyohisa' || Object.hasOwn(SIM.flags.chasing ?? {}, it.unit)) units.add(SIM.byId[it.unit]);
+// 両軍が遠いときも全景を切らず、発話中の兵を別の視点から映す。
+const detailView = document.createElement('figure');
+detailView.id = 'retreat-detail';
+detailView.hidden = true;
+detailView.innerHTML = '<canvas width="400" height="220" aria-hidden="true"></canvas><figcaption></figcaption>';
+document.body.appendChild(detailView);
+const detailCanvas = detailView.querySelector('canvas'), detailCtx = detailCanvas.getContext('2d');
+const detailCamera = new THREE.PerspectiveCamera(32, detailCanvas.width / detailCanvas.height, 2, 60000);
+let detailEvent = null, detailTick = -1, detailRefresh = 0;
+function updateRetreatDetail(talk, unit, a) {
+  const now = performance.now();
+  if (!unit || now < talk.start + talk.items[0].t0 || now >= talk.fadeAt) {
+    detailView.hidden = true;
+    detailEvent = null;
+    return;
+  }
+  // 左の履歴の下を使い、全景の中央と字幕に窓を重ねない。
+  const log = logEl.getBoundingClientRect();
+  if (log.width === 0 || log.bottom + 165 > $('timeline').getBoundingClientRect().top) {
+    detailView.hidden = true;
+    return;
+  }
+  detailView.style.left = log.left + 'px';
+  detailView.style.top = (log.bottom + 8) + 'px';
+  detailView.style.width = log.width + 'px';
+  detailView.hidden = false;
+  if (detailEvent === talk.event && (detailTick === SIM.t || now < detailRefresh)) return;
+  detailEvent = talk.event;
+  detailTick = SIM.t;
+  detailRefresh = now + 220;
+  let group = SIM.cohorts[talk.event.speakerGroup];
+  if (!group?.n) {
+    const center = Cohorts.center(unit, a) ?? unit;
+    let best = Infinity;
+    for (const g of unit.cohorts) {
+      const d = (g.x-center.x)**2 + (g.z-center.z)**2;
+      if (g.n && d < best) { group = g; best = d; }
     }
   }
-  const speakingGuard = SIM.byId[talk?.event.speakerUnit];
-  if (speakingGuard?.hidden) {
-    // 台詞の間は、本隊の旗と実際に残った兵が見分けられる距離に寄る。
-    units.clear();
-    units.add(main);
-    units.add(speakingGuard);
+  const x = group ? THREE.MathUtils.lerp(group.px, group.x, a) : unit.x;
+  const z = group ? THREE.MathUtils.lerp(group.pz, group.z, a) : unit.z;
+  detailView.lastElementChild.textContent = unit.name;
+  const target = tmp.set(x, heightAt(x,z) + 2, z);
+  detailCamera.position.copy(target).addScaledVector(retreatEye, 105);
+  detailCamera.lookAt(target);
+  // 同じ描画資源を再利用し、停止中は一枚を保持する。
+  const ratio = renderer.getPixelRatio(), width = detailCanvas.width, height = detailCanvas.height;
+  renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, width/ratio, height/ratio);
+  renderer.setViewport(0, 0, width/ratio, height/ratio);
+  renderer.render(scene, detailCamera);
+  detailCtx.drawImage(renderer.domElement, 0, renderer.domElement.height-height, width, height, 0, 0, width, height);
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+  renderer.setScissorTest(false);
+}
+function updateRetreatCamera(dt, a) {
+  if (!followingRetreat() || manualCamera) { trackingRetreat = false; detailView.hidden = true; return; }
+  const main = SIM.byId.shimazu;
+  const route = SIM.flags.route, toyohisa = SIM.byId.toyohisa;
+  const front = !SIM.flags.rearStand && !isBroken(toyohisa) ? toyohisa : main;
+  const escaped = SIM.fired.has('shimazu_escape'), wide = !SIM.fired.has('pursuit');
+  const chasing = SIM.flags.chasing;
+  const ids = escaped ? SIM.flags.lastChasers : chasing ? Object.keys(chasing).filter(id => chasing[id]) : ['ii', 'tadayoshi', 'honda'];
+  const pursuers = (ids ?? []).map(id => SIM.byId[id]).filter(u => !isBroken(u));
+  const distance = u => Math.hypot(u.x - main.x, u.z - main.z);
+  const lead = pursuers.reduce((nearest, u) => !nearest || distance(u) < distance(nearest) ? u : nearest, null);
+  const talk = talks[0], event = talk?.event, guard = SIM.byId[event?.speakerUnit];
+  const close = guard || ['ii_wound', 'honda_fall', 'toyohisa_stand', 'toyohisa_die', 'shimazu_escape'].includes(event?.id);
+  updateRetreatDetail(talk, close && (guard || SIM.byId[talk.items[0].unit]), a);
+  const frame = fieldFrame(retreatEye), units = new Set();
+  // 寄りでも先頭の兵と最寄りの追手を残す。全景では両軍の列の長さまで収める。
+  function addLeadingGroup(unit, x, z) {
+    let nearest, best = Infinity;
+    for (const g of unit.cohorts) {
+      const d = (g.x-x)**2 + (g.z-z)**2;
+      if (g.n && d < best) { nearest = g; best = d; }
+    }
+    if (nearest) frame.add(THREE.MathUtils.lerp(nearest.px, nearest.x, a), THREE.MathUtils.lerp(nearest.pz, nearest.z, a));
+    const { anchorL } = VIS.find(v => v.unitId === unit.id);
+    const [flagX, flagZ] = marchPosition(unit.march, ...anchorL, a);
+    frame.add(flagX, flagZ, 40);
   }
-
-  const frame = fieldFrame(retreatEye), route = SIM.flags.route;
-  const wide = !SIM.fired.has('pursuit');
-  const escaped = SIM.fired.has('shimazu_escape');
+  const nextPoint = route[Math.min(front.order.i ?? 0, route.length-1)];
+  addLeadingGroup(front, ...nextPoint);
+  if (lead) addLeadingGroup(lead, main.x, main.z);
+  if (!close) {
+    units.add(front);
+    if (lead) units.add(lead);
+    if (SIM.flags.rearStand && !isBroken(toyohisa)) units.add(toyohisa);
+  }
+  units.add(main);
+  for (const it of talk?.items ?? []) {
+    const unit = SIM.byId[it.unit];
+    if (unit) units.add(unit);
+  }
   if (wide) {
     units.add(SIM.byId.ieyasu);
     units.add(SIM.byId.toyohisa);
     frame.add(main.def0x(), main.def0z());
     // 出発点・家康本陣・伊勢街道へ曲がる地点を、一度同じ画に置く。
     for (const point of route.slice(0, 4)) frame.add(...point);
-  } else if (!speakingGuard?.hidden) {
+  } else if (!close) {
     // 進行方向の道を見せる。遠い次の経由点で隊が豆粒にならないようにする。
     let x = main.x, z = main.z, remaining = escaped ? 0 : 240;
     for (let i = main.order.i ?? route.length; i < route.length && remaining > 0; i++) {
@@ -1691,8 +1746,8 @@ function updateRetreatCamera(dt, a) {
     if (escaped) frame.add(...route[route.length - 2]);
   }
   for (const unit of units) frame.addUnit(unit, a);
-  const { target, position } = frame.fit(speakingGuard?.hidden ? 420 : wide ? 1600 : 800,
-    0.54, speakingGuard?.hidden ? 38 : 85);
+  const { target, position } = frame.fit(close ? 420 : wide ? 1600 : 900,
+    0.54, close ? 45 : 110, 60);
   // 道の向きは保ち、広い画から殿の寄りへ滑らかにつなぐ。
   const blend = trackingRetreat ? -Math.expm1(-dt * 4.5) : 1;
   controls.target.lerp(target, blend);
@@ -1728,12 +1783,6 @@ function bindUI() {
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
-  $('sndOn').checked = !AUDIO.muted; $('sndVol').value = AUDIO.volume;
-  $('sndOn').onchange = (e) => { AUDIO.unlock(); AUDIO.setMuted(!e.target.checked); };
-  $('sndVol').oninput = (e) => { AUDIO.unlock(); AUDIO.setVolume(+e.target.value); if (!$('sndOn').checked) { $('sndOn').checked = true; AUDIO.setMuted(false); } };
-  // ブラウザは利用者の操作があるまで音を出せない。最初のクリックやキー入力で鳴らし始める
-  addEventListener('pointerdown', () => AUDIO.unlock(), true);
-  addEventListener('keydown', () => AUDIO.unlock(), true);
   $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; manualCamera = false; if (!play.autoCam) fly = null; };
   $('slowEv').onchange = (e) => { play.slowEv = e.target.checked; };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { takeCameraControl(); PRESETS[b.dataset.view](); }));
@@ -1812,19 +1861,6 @@ function renderMarkers(box, S2) {
 // ───────────────── ループ ─────────────────
 const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
-// 曲調：動く地図の場面、島津の退き口（緊迫）、合戦中（戦っている隊の数で激しさを変える）、決着後
-const CINE_MOOD = { opening: 'opening', night: 'night', fuwa: 'calm', hidetada: 'calm', otsu: 'calm', finale: 'ending' };
-function updateAudio(running) {
-  const cine = !cardEl.hidden && cardEl.querySelector('[data-cine]')?.dataset.cine;
-  const fighting = SIM.units.filter((u) => u.fighting && !u.hidden && u.status !== 'gone').length;
-  let mood;
-  if (cine) mood = CINE_MOOD[cine] ?? 'calm';
-  else if (SIM.fired.has('breakout') && !SIM.fired.has('shimazu_escape')) mood = 'tension';
-  else if (SIM.result) mood = 'after';
-  else mood = fighting ? 'battle' : 'calm';
-  AUDIO.mood(mood);
-  AUDIO.setState({ running: running && !cine, battle: cine ? 0 : Math.min(1, fighting / 14) });
-}
 function loop() {
   const dt = Math.min(0.1, clock.getDelta());
   SHARED.uTime.value += dt;
@@ -1853,7 +1889,7 @@ function loop() {
         p.pvx + (p.vx - p.pvx) * a, p.pvz + (p.vz - p.pvz) * a);
     }
     for (let i = 0; i < 3; i++) U.uLook.value.setComponent(i, m.prevLook[i] + (m.look[i] - m.prevLook[i]) * a);
-    V.vis += ((u.status === 'gone' ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
+    V.vis += ((u.status === 'gone' && !departing(u) ? 0 : 1) - V.vis) * Math.min(1, dt * 0.7);
     U.uVis.value = V.vis;
     const rout = u.routView;
     if (rout) U.uRout.value.set(rout.vx, rout.vz, Math.min(8, SHARED.uAnim.value - rout.start));
@@ -1882,7 +1918,6 @@ function loop() {
   renderer.render(scene, camera);
   updateLabels(a);
   updateTalk(a);
-  updateAudio(running);
   $('clock').textContent = `${hhmm(play.gameT)}`;
   $('koku').textContent = play.seeking ? '指定時刻へ移動中' : koku(play.gameT);
   if (!play.seeking && !$('seek').matches(':active')) $('seek').value = play.gameT;

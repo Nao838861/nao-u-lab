@@ -22,9 +22,20 @@ try {
       const tip = rect('.guard-call:not([hidden]) .guard-pointer > i');
       const bubble = rect('.guard-call:not([hidden])');
       const lord = label('shimazu'), guard = label(unit);
+      const sim = window.__sim(), main = sim.byId.shimazu;
+      const chasers = Object.keys(sim.flags.chasing).filter(id => sim.flags.chasing[id]);
+      const range = id => Math.hypot(sim.byId[id].x - main.x, sim.byId[id].z - main.z);
+      const lead = chasers.sort((a,b) => range(a) - range(b))[0];
+      const front = sim.flags.rearStand ? 'shimazu' : 'toyohisa';
+      const inField = id => {
+        const r = label(id), x = r.x + r.width/2, y = r.bottom;
+        return r.width > 0 && x > rect('#log').right && x < rect('#panel').left &&
+          y > rect('#card').bottom && y < rect('#timeline').top;
+      };
       const distance = r => Math.hypot(tip.x + tip.width/2 - (r.x + r.width/2), tip.y + tip.height/2 - r.bottom);
       return {
-        guard: distance(guard), lord: distance(lord),
+        lead, leadRect: label(lead).toJSON(), bounds: [rect('#log').right,rect('#panel').left,rect('#card').bottom,rect('#timeline').top],
+        guard: distance(guard), lord: distance(lord), frontInField: inField(front), chaserInField: inField(lead),
         coversLord: bubble.left < lord.right && bubble.right > lord.left && bubble.top < lord.bottom && bubble.bottom > lord.top,
         event: window.__sim().log.find(e => e.id === cue)?.speakerUnit,
         name: document.querySelector('.lbl[data-unit="' + unit + '"] b').textContent,
@@ -37,7 +48,7 @@ try {
     }, scene);
     assert.equal(info.event, scene.unit);
     assert.equal(info.name, scene.name);
-    assert.ok(info.visible);
+    assert.ok(info.visible && info.frontInField && info.chaserInField, JSON.stringify(info));
     assert.equal(info.otherLabelAtTip, false, JSON.stringify(info));
     assert.ok(info.guard < 60 && info.guard < info.lord / 2, JSON.stringify(info));
     assert.equal(info.coversLord, false, JSON.stringify(info));
