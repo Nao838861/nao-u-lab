@@ -918,8 +918,9 @@ function onEvent(e) {
   const totals = ['east_win', 'west_win', 'draw'].includes(e.id) ? sideTotals(SIM) : null;
   if (cardEl.hidden) showCard(info, e, totals);
   else {
+    // 前のカードを読み終える前に次の出来事が起きたら、時間を止めて待つ（カードと戦況をずらさない）
     pendingCards.push({ info, e, totals });
-    if (inCardExtension || info.freezeOnEvent) pauseForCard();
+    pauseForCard();
   }
 }
 // 出来事カードは短いナレーションだけ。台詞は戦場の武将の頭上に、吹き出しで順番に出す
