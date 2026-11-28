@@ -8,6 +8,8 @@ import { createMarch, stepMarch, marchPosition } from './march.js';
 import { cardMaps } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
 import { initZukan } from './zukan.js';
+import { ZK_PEOPLE } from './episodes.js';
+import { LINES } from './lines.js';
 import { applyGroundDetail, nearbyStubble } from './terrain.js';
 import { PARAMS, makeBrain, retarget, EVENTS, DEFAULT_OPTS, OPTIONS, ROUT_EVENTS, routText } from './scenario.js';
 
@@ -909,26 +911,51 @@ function onEvent(e) {
     if (inCardExtension) pauseForCard();
   }
 }
+// 出来事カードはマンガのコマのように見せる：ナレーション枠と、顔つきの吹き出し。顔を押すと図鑑が開く
+const CARD_FACES = Object.fromEntries(UNITS.flatMap((u) => [[u.id, u], ...(ZK_PEOPLE[u.id] ?? []).map((p) => [p.id, { ...u, ...p }])]));
+function faceHTML(id, big) {
+  const d = CARD_FACES[id];
+  if (!d) return `<span class="face anon${big ? ' lead' : ''}"><i>${id.slice(0, 1)}</i><span>${id}</span></span>`;
+  return `<button type="button" class="face ${d.side}${big ? ' lead' : ''}" data-zk="${d.id}" title="${d.name}（図鑑で読む）">
+    <img src="img/faces/${d.portrait ?? d.id + '.jpg'}" alt="${d.name}"><span>${d.name}</span></button>`;
+}
+function mangaHTML(info, e) {
+  const lines = LINES[e.id] ?? [];
+  const narr = `<p class="narr">${info.body}</p>`;
+  if (!lines.length) {
+    const ids = (info.who ?? []).filter((id) => CARD_FACES[id]).slice(0, 3);
+    return narr + (ids.length ? `<div class="who">${ids.map((id, i) => faceHTML(id, !i)).join('')}</div>` : '');
+  }
+  return narr + lines.map(([who, say], i) => {
+    const think = say.startsWith('（');
+    return `<div class="panel${i % 2 ? ' r' : ''}${think ? ' think' : ''}">${faceHTML(who, i === 0)}<div class="bubble">${say}</div></div>`;
+  }).join('');
+}
+const cardText = (info, e) => info.body + (LINES[e.id] ?? []).map((l) => l[1]).join('');
 function showCard(info, e, totals = null) {
   if (play.slowEv && info.slow) {
     // 寄って、しばらくゆっくり進める
     play.slowUntil = performance.now() + 9000;
   }
   if (play.autoCam) focusEvent(info);
-  const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人（この再現での値）</p>` : '';
-  cardEl.innerHTML = `<div class="meta"><time>${hhmm(e.t)}　${koku(e.t)}</time><i class="tag tag-${info.tag}">${info.tag}</i></div>
-    <h2>${info.title}</h2>${info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
+  const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
+  const manga = mangaHTML(info, e);
+  // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
+  const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
+  cardEl.innerHTML = `<div class="meta"><time>${hhmm(e.t)}　${koku(e.t)}</time>${branch}</div>
+    <h2>${info.title}</h2>${info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy manga">${manga}${extra}</div></div>` : `<div class="manga">${manga}${extra}</div>`}
     <div class="card-actions"><span role="status"></span><button type="button">次に進む</button></div>`;
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
+  cardEl.querySelectorAll('[data-zk]').forEach((b) => { b.onclick = () => zukan.open(b.dataset.zk); });
   cardEl.querySelector('button').onclick = () => {
     closeCard();
     if (totals) showSummary(totals);
     const next = pendingCards.shift();
     if (next) showCard(next.info, next.e, next.totals);
   };
-  const readTime = Math.max(9000, info.body.length * 110);
+  const readTime = Math.max(9000, cardText(info, e).length * 110);
   const duringBattle = e.t >= 8 * 3600 && e.id !== 'kubi' && !e.id.startsWith('epi_');
   cardTimer = setTimeout(() => {
     if (duringBattle && pendingCards.length === 0) {
