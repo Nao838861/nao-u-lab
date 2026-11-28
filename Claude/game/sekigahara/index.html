@@ -1545,11 +1545,13 @@ const EVENTS = {
   shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
   nangu_withdraw: { title: '南宮山の諸隊、戦わずに退く', tag: '史実', who: ['mori', 'kikkawa', 'chosokabe'], focus: ['mori', 'chosokabe'], cam: 'nangu',
-    body: '南宮山の毛利秀元らは、一戦も交えずに退いていく。吉川の内通で守ったはずの毛利家は、戦後、120万石から約30万石へ減らされることになる。' },
+    body: '南宮山の毛利秀元らは、一戦も交えずに退いていく。吉川の内通で守ったはずの毛利家は、戦後、120万石から約37万石へ減らされることになる。' },
   east_win: { title: '東軍の勝利', tag: '史実', who: ['ieyasu'], cam: 'overview', slow: true,
     body: '西軍の主力が崩れ、天下分け目の戦いは東軍の勝利に終わった。勝負は、わずか半日で決した。' },
   west_win: { title: '西軍の勝利', tag: 'もしも', who: ['ishida'], cam: 'overview', slow: true, body: '東軍が崩れた。歴史は別の道を歩みはじめる。' },
   draw: { title: '日没——決着つかず', tag: 'もしも', who: [], cam: 'overview', slow: true, body: '日が暮れ、両軍は兵を収めた。勝敗は翌日以降に持ち越される。' },
+  finale: { map: 'finale', cine: true, title: '天下分け目、その後', tag: 'うんちく', who: ['ieyasu', 'ishida'],
+    body: '関ヶ原の戦いは、わずか半日で東軍の勝利に終わった。3年後、家康は征夷大将軍となって江戸に幕府を開く。15年後には大坂の陣で豊臣家が滅び、260年余りの泰平の世が始まる。' },
   kubi: { title: '勝って兜の緒を締めよ', tag: '逸話', who: ['ieyasu'], focus: ['ieyasu'], slow: true,
     body: '戦いのあと、首実検の場。それまで兜をかぶらずに采配を振るっていた家康が、初めて兜をかぶり、緒をきつく締める。' },
 };
@@ -1905,8 +1907,11 @@ function makeBrain(opts = DEFAULT_OPTS) {
     S.emit('kubi'); S.flags.kubiT = S.t;
   });
   // その後（三成の最期まで）
-  ['epi_capture', 'epi_gate', 'epi_kaki', 'epi_execution'].forEach((id, i) => {
-    when(id, (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180 * (i + 1), (S) => { S.emit(id); if (id === 'epi_execution') S.flags.overAt = S.t + 120; });
+  ['epi_capture', 'epi_gate', 'epi_kaki', 'epi_execution'].forEach((id) => {
+    when(id, (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180, (S) => {
+      S.emit(id);
+      if (id === 'epi_execution') { S.emit('finale'); S.flags.overAt = S.t + 120; }
+    });
   });
   when('over', (S) => S.flags.overAt && S.t >= S.flags.overAt, (S) => { S.over = true; });
   when('end_w', (S) => S.result && S.result.winner === 'W' && S.t >= S.result.t + 2400, (S) => { S.over = true; });
@@ -2480,6 +2485,46 @@ const CINE = {
       <div class="cine-cap" data-t="3.4 6.4">立花宗茂ら西軍の精鋭1万5千が、城を取り囲む</div>
       <div class="cine-head top" data-t="10.4"><small>城は落ちた。だが、その日</small>精鋭は、関ヶ原に来られない</div>`;
     return cineFigure('otsu', vbs, g, ov, '大津城は琵琶湖の南端にあり、関ヶ原は湖の北東。京極高次が大津城に籠城し、立花宗茂ら西軍は関ヶ原に間に合わなかった。', 11.6);
+  },
+  // エンディング：夕暮れの関ヶ原から、武将たちの行く末、そして江戸の世へ
+  finale() {
+    const { P } = cineBase();
+    const vbs = [cineVB(P, 0, 136.484, 35.362, 0.17), cineVB(P, 5.6, 136.484, 35.362, 0.15), cineVB(P, 15.2, 136.484, 35.362, 0.15),
+      cineVB(P, 18.2, 137.88, 35.5, 4.7), cineVB(P, 40, 137.86, 35.5, 4.62)];
+    let g = cineImg(P, 'hidetada') + cineImg(P, 'otsu') + cineImg(P, 'region') + cineImg(P, 'local');
+    // 西軍の印が一つずつ色を失う。寝返った隊は東軍の色に変わる
+    const units = UNITS.filter((u) => !u.hidden);
+    let k = 0;
+    for (const u of units) {
+      const r = Math.max(3.5, Math.sqrt(u.n) / 9).toFixed(1), ll = [u.lon, u.lat];
+      if (u.side === 'E') { g += cinePin(P, ll, `<circle r="${r}" fill="#c4511c" fill-opacity=".9" stroke="#fff" stroke-width="1.4"/>`, '0.2 15'); continue; }
+      const t = (1.6 + k++ * 0.12).toFixed(2);
+      g += cinePin(P, ll, `<circle r="${r}" fill="#2f55b4" fill-opacity=".9" stroke="#fff" stroke-width="1.4"/>`, `0.2 ${t}`);
+      g += cinePin(P, ll, u.betray ? `<circle r="${r}" fill="#c4511c" fill-opacity=".9" stroke="#fff" stroke-width="1.4" class="pop"/>`
+        : `<circle r="${r}" fill="#8b8478" fill-opacity=".55" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>`, `${t} 15`);
+    }
+    const edoRoute = [SEKI, AKASAKA, [136.76, 35.41], [136.91, 35.12], [137.32, 34.84], [137.85, 34.71], [138.38, 34.98], [138.86, 35.13], [139.30, 35.33], EDO];
+    g += `<path d="${cinePath(P, edoRoute)}" fill="none" stroke="#d2a21e" data-sw="6" stroke-linecap="round" stroke-linejoin="round" data-draw="18.4 21"/>`;
+    g += cinePin(P, EDO, '<circle r="16" class="target"/>' + cineDot('#d2a21e', 7) + cineTxt(12, 22, '江戸', { anchor: 'start', size: 18, color: '#6b4c08' }), '20.6');
+    g += cinePin(P, OSAKA, '<circle r="14" class="burst"/>' + cineDot('#5a5246', 6) + cineTxt(14, -8, '大坂城', { anchor: 'start', size: 16 }), '22.8');
+    g += cinePin(P, SEKI, cineDot('#a3261c', 6) + cineTxt(0, -14, '関ヶ原', { size: 16, color: '#7d1d15' }), '17.6');
+    // 武将の行く末（肖像に判を押すように）
+    const fates = [['ishida', '石田三成', '六条河原で斬首', 'f0'], ['konishi', '小西行長', '斬首', 'f0'], ['ukita', '宇喜多秀家', '八丈島へ流罪\n84歳まで生きる', 'f2'],
+      ['shimazu', '島津義弘', '領地を守り抜く', 'f5'], ['mori', '毛利秀元', '毛利家 120万石→37万石', 'f4'], ['kobayakawa', '小早川秀秋', '2年後、21歳で急死', 'f1']];
+    const cards = fates.map(([id, name, fate, cls], i) => {
+      const t = (6 + i * 1.05).toFixed(2);
+      return `<div class="fate" data-t="${t}"><img src="${faceSrc(id)}" alt=""><b>${name}</b><i class="stamp ${cls}">${fate.replace('\n', '<br>')}</i></div>`;
+    }).join('');
+    const ov = `<div class="cine-dusk" data-t="0 15.6"></div>
+      <div class="cine-date" data-t="0.2 5.6">慶長5年9月15日　夕刻</div>
+      <div class="cine-cap" data-t="1.4 5.4">西軍、総崩れ。勝敗は、わずか半日で決した</div>
+      <div class="cine-tally" data-t="2.4 5.6"><span class="W">西軍の死傷 約8千</span><span class="E">東軍の死傷 約4千</span></div>
+      <div class="cine-fates" data-t="5.8 15.2"><h3>それぞれの行く末</h3><div>${cards}</div></div>
+      <div class="cine-date" data-t="18.6 22.6">1603年　家康、征夷大将軍に。江戸に幕府を開く</div>
+      <div class="cine-date" data-t="22.6 25.4">1615年　大坂の陣。豊臣家、滅ぶ</div>
+      <div class="cine-head" data-t="25.4 28.6"><small>天下は、ひとつになった</small>そして、260年の泰平へ</div>
+      <div class="cine-end" data-t="28.8"><small>慶長5年9月15日</small>関ヶ原<span>天下分け目の一日</span></div>`;
+    return cineFigure('finale', vbs, g, ov, '関ヶ原の戦いは半日で東軍の勝利に終わった。三成らは斬首、宇喜多秀家は八丈島へ流され、家康は1603年に江戸幕府を開いた。', 30);
   },
 };
 
@@ -4382,6 +4427,7 @@ function showCard(info, e, totals = null) {
   // 動く地図の間は控えめな「スキップ」。終わったら押したくなる「次へ」に変える
   const nextBtn = cardEl.querySelector('.card-actions button'), cineFig = cardEl.querySelector('[data-cine]');
   if (cineFig) {
+    clearTalks(); // 動く地図の上に、前の場面の台詞を残さない
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
     cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });

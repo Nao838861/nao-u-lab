@@ -365,6 +365,46 @@ const CINE = {
       <div class="cine-head top" data-t="10.4"><small>城は落ちた。だが、その日</small>精鋭は、関ヶ原に来られない</div>`;
     return cineFigure('otsu', vbs, g, ov, '大津城は琵琶湖の南端にあり、関ヶ原は湖の北東。京極高次が大津城に籠城し、立花宗茂ら西軍は関ヶ原に間に合わなかった。', 11.6);
   },
+  // エンディング：夕暮れの関ヶ原から、武将たちの行く末、そして江戸の世へ
+  finale() {
+    const { P } = cineBase();
+    const vbs = [cineVB(P, 0, 136.484, 35.362, 0.17), cineVB(P, 5.6, 136.484, 35.362, 0.15), cineVB(P, 15.2, 136.484, 35.362, 0.15),
+      cineVB(P, 18.2, 137.88, 35.5, 4.7), cineVB(P, 40, 137.86, 35.5, 4.62)];
+    let g = cineImg(P, 'hidetada') + cineImg(P, 'otsu') + cineImg(P, 'region') + cineImg(P, 'local');
+    // 西軍の印が一つずつ色を失う。寝返った隊は東軍の色に変わる
+    const units = UNITS.filter((u) => !u.hidden);
+    let k = 0;
+    for (const u of units) {
+      const r = Math.max(3.5, Math.sqrt(u.n) / 9).toFixed(1), ll = [u.lon, u.lat];
+      if (u.side === 'E') { g += cinePin(P, ll, `<circle r="${r}" fill="#c4511c" fill-opacity=".9" stroke="#fff" stroke-width="1.4"/>`, '0.2 15'); continue; }
+      const t = (1.6 + k++ * 0.12).toFixed(2);
+      g += cinePin(P, ll, `<circle r="${r}" fill="#2f55b4" fill-opacity=".9" stroke="#fff" stroke-width="1.4"/>`, `0.2 ${t}`);
+      g += cinePin(P, ll, u.betray ? `<circle r="${r}" fill="#c4511c" fill-opacity=".9" stroke="#fff" stroke-width="1.4" class="pop"/>`
+        : `<circle r="${r}" fill="#8b8478" fill-opacity=".55" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>`, `${t} 15`);
+    }
+    const edoRoute = [SEKI, AKASAKA, [136.76, 35.41], [136.91, 35.12], [137.32, 34.84], [137.85, 34.71], [138.38, 34.98], [138.86, 35.13], [139.30, 35.33], EDO];
+    g += `<path d="${cinePath(P, edoRoute)}" fill="none" stroke="#d2a21e" data-sw="6" stroke-linecap="round" stroke-linejoin="round" data-draw="18.4 21"/>`;
+    g += cinePin(P, EDO, '<circle r="16" class="target"/>' + cineDot('#d2a21e', 7) + cineTxt(12, 22, '江戸', { anchor: 'start', size: 18, color: '#6b4c08' }), '20.6');
+    g += cinePin(P, OSAKA, '<circle r="14" class="burst"/>' + cineDot('#5a5246', 6) + cineTxt(14, -8, '大坂城', { anchor: 'start', size: 16 }), '22.8');
+    g += cinePin(P, SEKI, cineDot('#a3261c', 6) + cineTxt(0, -14, '関ヶ原', { size: 16, color: '#7d1d15' }), '17.6');
+    // 武将の行く末（肖像に判を押すように）
+    const fates = [['ishida', '石田三成', '六条河原で斬首', 'f0'], ['konishi', '小西行長', '斬首', 'f0'], ['ukita', '宇喜多秀家', '八丈島へ流罪\n84歳まで生きる', 'f2'],
+      ['shimazu', '島津義弘', '領地を守り抜く', 'f5'], ['mori', '毛利秀元', '毛利家 120万石→37万石', 'f4'], ['kobayakawa', '小早川秀秋', '2年後、21歳で急死', 'f1']];
+    const cards = fates.map(([id, name, fate, cls], i) => {
+      const t = (6 + i * 1.05).toFixed(2);
+      return `<div class="fate" data-t="${t}"><img src="${faceSrc(id)}" alt=""><b>${name}</b><i class="stamp ${cls}">${fate.replace('\n', '<br>')}</i></div>`;
+    }).join('');
+    const ov = `<div class="cine-dusk" data-t="0 15.6"></div>
+      <div class="cine-date" data-t="0.2 5.6">慶長5年9月15日　夕刻</div>
+      <div class="cine-cap" data-t="1.4 5.4">西軍、総崩れ。勝敗は、わずか半日で決した</div>
+      <div class="cine-tally" data-t="2.4 5.6"><span class="W">西軍の死傷 約8千</span><span class="E">東軍の死傷 約4千</span></div>
+      <div class="cine-fates" data-t="5.8 15.2"><h3>それぞれの行く末</h3><div>${cards}</div></div>
+      <div class="cine-date" data-t="18.6 22.6">1603年　家康、征夷大将軍に。江戸に幕府を開く</div>
+      <div class="cine-date" data-t="22.6 25.4">1615年　大坂の陣。豊臣家、滅ぶ</div>
+      <div class="cine-head" data-t="25.4 28.6"><small>天下は、ひとつになった</small>そして、260年の泰平へ</div>
+      <div class="cine-end" data-t="28.8"><small>慶長5年9月15日</small>関ヶ原<span>天下分け目の一日</span></div>`;
+    return cineFigure('finale', vbs, g, ov, '関ヶ原の戦いは半日で東軍の勝利に終わった。三成らは斬首、宇喜多秀家は八丈島へ流され、家康は1603年に江戸幕府を開いた。', 30);
+  },
 };
 
 // カードに入れた動く地図を動かす。カードが消えたら止まる

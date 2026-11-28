@@ -1115,6 +1115,7 @@ function showCard(info, e, totals = null) {
   // 動く地図の間は控えめな「スキップ」。終わったら押したくなる「次へ」に変える
   const nextBtn = cardEl.querySelector('.card-actions button'), cineFig = cardEl.querySelector('[data-cine]');
   if (cineFig) {
+    clearTalks(); // 動く地図の上に、前の場面の台詞を残さない
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
     cineFig.addEventListener('cine-end', () => { nextBtn.textContent = '次へ'; nextBtn.className = 'next'; });

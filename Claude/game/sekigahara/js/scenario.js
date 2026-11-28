@@ -166,11 +166,13 @@ export const EVENTS = {
   shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
   nangu_withdraw: { title: '南宮山の諸隊、戦わずに退く', tag: '史実', who: ['mori', 'kikkawa', 'chosokabe'], focus: ['mori', 'chosokabe'], cam: 'nangu',
-    body: '南宮山の毛利秀元らは、一戦も交えずに退いていく。吉川の内通で守ったはずの毛利家は、戦後、120万石から約30万石へ減らされることになる。' },
+    body: '南宮山の毛利秀元らは、一戦も交えずに退いていく。吉川の内通で守ったはずの毛利家は、戦後、120万石から約37万石へ減らされることになる。' },
   east_win: { title: '東軍の勝利', tag: '史実', who: ['ieyasu'], cam: 'overview', slow: true,
     body: '西軍の主力が崩れ、天下分け目の戦いは東軍の勝利に終わった。勝負は、わずか半日で決した。' },
   west_win: { title: '西軍の勝利', tag: 'もしも', who: ['ishida'], cam: 'overview', slow: true, body: '東軍が崩れた。歴史は別の道を歩みはじめる。' },
   draw: { title: '日没——決着つかず', tag: 'もしも', who: [], cam: 'overview', slow: true, body: '日が暮れ、両軍は兵を収めた。勝敗は翌日以降に持ち越される。' },
+  finale: { map: 'finale', cine: true, title: '天下分け目、その後', tag: 'うんちく', who: ['ieyasu', 'ishida'],
+    body: '関ヶ原の戦いは、わずか半日で東軍の勝利に終わった。3年後、家康は征夷大将軍となって江戸に幕府を開く。15年後には大坂の陣で豊臣家が滅び、260年余りの泰平の世が始まる。' },
   kubi: { title: '勝って兜の緒を締めよ', tag: '逸話', who: ['ieyasu'], focus: ['ieyasu'], slow: true,
     body: '戦いのあと、首実検の場。それまで兜をかぶらずに采配を振るっていた家康が、初めて兜をかぶり、緒をきつく締める。' },
 };
@@ -526,8 +528,11 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     S.emit('kubi'); S.flags.kubiT = S.t;
   });
   // その後（三成の最期まで）
-  ['epi_capture', 'epi_gate', 'epi_kaki', 'epi_execution'].forEach((id, i) => {
-    when(id, (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180 * (i + 1), (S) => { S.emit(id); if (id === 'epi_execution') S.flags.overAt = S.t + 120; });
+  ['epi_capture', 'epi_gate', 'epi_kaki', 'epi_execution'].forEach((id) => {
+    when(id, (S) => S.flags.kubiT && S.t >= S.flags.kubiT + 180, (S) => {
+      S.emit(id);
+      if (id === 'epi_execution') { S.emit('finale'); S.flags.overAt = S.t + 120; }
+    });
   });
   when('over', (S) => S.flags.overAt && S.t >= S.flags.overAt, (S) => { S.over = true; });
   when('end_w', (S) => S.result && S.result.winner === 'W' && S.t >= S.result.t + 2400, (S) => { S.over = true; });
