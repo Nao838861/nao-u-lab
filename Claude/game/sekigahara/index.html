@@ -5199,18 +5199,20 @@ function updateDescentShot() {
   }
 }
 
-// 街道を横から見る固定の向きで、義弘の列と追手の先頭を同じ画面に追い続ける。
-const retreatEye = new THREE.Vector3(-0.72, 0.78, 0.45).normalize();
+// 退き口も合戦中と同じ向き（東南東から）で追う。視点の向きが急に変わると、どちらへ逃げているのか分からなくなるため。
+// 義弘の列と追手の先頭を同じ画面に追い続ける。
+const retreatEye = battleEye;
 let trackingRetreat = false;
 let routeGuide, guideRoute;
 function updateRetreatGuide() {
   const route = SIM.flags.route, tag = $('retreat-road');
-  const visible = followingRetreat() && !manualCamera && !SIM.fired.has('pursuit');
+  // 逃げ道の点線は、逃げ切るまで出しておく（追撃の間も、どこへ向かっているかを見失わない）
+  const visible = followingRetreat() && !manualCamera && !SIM.fired.has('shimazu_escape');
   if (visible && guideRoute !== route) {
     const main = SIM.byId.shimazu, points = [];
     let x = main.def0x(), z = main.def0z();
     points.push(new THREE.Vector3(x, heightAt(x, z) + 3, z));
-    for (const [tx, tz] of route.slice(0, 4)) {
+    for (const [tx, tz] of route) {
       const count = Math.ceil(Math.hypot(tx - x, tz - z) / 12);
       for (let j = 1; j <= count; j++) {
         const px = x + (tx - x) * j / count, pz = z + (tz - z) * j / count;
@@ -5228,8 +5230,10 @@ function updateRetreatGuide() {
     guideRoute = route;
   }
   if (routeGuide) routeGuide.visible = visible;
-  tag.hidden = !visible;
-  if (visible) {
+  // 「伊勢街道へ」の札は曲がり角を示すので、追撃が始まって角を過ぎたら消す
+  const showTag = visible && !SIM.fired.has('pursuit');
+  tag.hidden = !showTag;
+  if (showTag) {
     const [x,z] = route[3];
     tmp.set(x, heightAt(x,z) + 5, z).project(camera);
     tag.hidden = Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1 || Math.abs(tmp.z) > 1;

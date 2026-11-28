@@ -6,6 +6,7 @@ const browser = await puppeteer.launch({ headless: true,
   args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage(), errors = [];
+  page.setDefaultNavigationTimeout(120000);
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewport({ width: 1360, height: 1120 });
   const url = new URL('../index.html', import.meta.url);
