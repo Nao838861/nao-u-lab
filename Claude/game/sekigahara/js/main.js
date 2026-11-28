@@ -1354,7 +1354,7 @@ function updateTalk(alpha) {
     for (const it of finished.items) it.el.remove();
     if (finished.event.id === 'ukita_flee' && cameraScene?.event === finished.event &&
         play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
-      const column = SIM.byId[SIM.flags.sasaoAdvance?.id];
+      const column = advancingOnSasao(SIM.flags.sasaoAdvance?.id);
       if (column?.order.target === 'ishida') {
         cardEl.hidden = true;
         cameraScene.shot = 'sasao';
@@ -1847,6 +1847,14 @@ function frameSouthernFront(from, to) {
   flyCam(position, target, 1.5);
 }
 // 笹尾山の馬印を奥に残し、転進した隊が進んだ分だけ画角を詰める。
+function advancingOnSasao(preferredId) {
+  const hq = SIM.byId.ishida, first = SIM.byId[preferredId];
+  const approaching = u => u?.side === 'E' && u.order.target === hq.id && !isBroken(u) &&
+    Math.hypot(u.x - hq.x, u.z - hq.z) > u.r + hq.r + 100 && u.z > hq.z;
+  if (approaching(first)) return first;
+  // 高速再生で先陣がすでに麓に着いたときは、まだ南から進んでいる後続を映す。
+  return SIM.units.filter(approaching).sort((a, b) => b.z - a.z)[0] ?? first;
+}
 function frameSasao(column) {
   const frame = fieldFrame(southernEye);
   frame.addUnit(SIM.byId.ishida);
@@ -1967,7 +1975,7 @@ function focusEvent(info, e) {
   } else if (e.id === 'yoshitsugu' && e.place) {
     frameSouthernFront(e.place);
   } else if (info.shot === 'sasao') {
-    frameSasao(SIM.byId[e.column]);
+    frameSasao(advancingOnSasao(e.column));
   } else if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
   } else if (info.shot === 'fence') {

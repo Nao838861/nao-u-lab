@@ -38,8 +38,11 @@ try {
       if (card.hidden || card.querySelector('h2')?.textContent !== '孤立する笹尾山') return false;
       const sim = window.__sim(), event = sim.log.find(e => e.id === 'ishida_isolated');
       if (!event?.column || sim.byId[event.column].order.target !== 'ishida') return false;
-      const rect = id => document.querySelector('.lbl[data-unit="' + id + '"]')?.getBoundingClientRect();
-      const hq = rect('ishida'), front = rect(event.column);
+      const labels = [...document.querySelectorAll('.lbl[data-unit]')].filter(el => el.getBoundingClientRect().width);
+      const frontLabel = labels.find(el => sim.byId[el.dataset.unit]?.order.target === 'ishida');
+      if (!frontLabel) return false;
+      const hq = labels.find(el => el.dataset.unit === 'ishida')?.getBoundingClientRect();
+      const front = frontLabel.getBoundingClientRect();
       const left = document.querySelector('#log').getBoundingClientRect().right;
       const right = document.querySelector('#panel').getBoundingClientRect().left;
       return [hq, front].every(r => r?.width && r.left > left && r.right < right &&
@@ -48,7 +51,7 @@ try {
     }, { timeout: 100000 });
   }
   const url = new URL('../index.html', import.meta.url);
-  url.search = '?t=13:02&speed=16&ratio=2&play=1';
+  url.search = '?t=13:02&ratio=2&play=1';
   await page.goto(url.href, { timeout: 150000 });
   for (const scene of scenes) {
     await check(scene);
@@ -56,6 +59,17 @@ try {
   }
   await check(scenes[1], '殿、なりませぬ');
   await checkSasao();
+  const approach = await page.evaluate(() => {
+    const s = window.__sim(), hq = s.byId.ishida;
+    const unit = [...document.querySelectorAll('.lbl[data-unit]')].filter(el => el.getBoundingClientRect().width)
+      .map(el => s.byId[el.dataset.unit]).find(u => u.order.target === hq.id);
+    return { id: unit.id, range: Math.hypot(unit.x - hq.x, unit.z - hq.z) };
+  });
+  await page.waitForFunction(({ id, range }) => {
+    const s = window.__sim(), u = s.byId[id], hq = s.byId.ishida;
+    return range - Math.hypot(u.x - hq.x, u.z - hq.z) > 35 &&
+      document.querySelector('#card h2')?.textContent === '孤立する笹尾山';
+  }, { timeout: 10000 }, approach);
   if (process.argv[2]) await page.screenshot({ path: path.join(process.argv[2], 'sasao-advance.png') });
   url.search = '?t=13:31&ratio=2';
   await page.goto(url.href, { timeout: 150000 });

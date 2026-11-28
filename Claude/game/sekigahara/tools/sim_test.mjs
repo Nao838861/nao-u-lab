@@ -138,9 +138,9 @@ if (!Object.keys(opt).length) {
     ['小早川寝返り 12:00±30分', Math.abs(t('kobaya_betray') - 12.1) <= 0.5],
     ['大谷吉継の自害 12:40〜13:50', t('yoshitsugu') >= 12.66 && t('yoshitsugu') <= 13.84],
     ['東軍勝利 13:00〜14:45', t('east_win') >= 13 && t('east_win') <= 14.75],
-    ['小西が先に退き、宇喜多の備の後退を挟んで3分以上後に総崩れになる',
+    ['小西が先に退き、宇喜多の備の後退を挟んで15分以上後に総崩れになる',
       t('konishi_flee') < t('ukita_pressure') && t('ukita_pressure') < t('ukita_flee') &&
-      t('ukita_flee') - t('konishi_flee') >= 3 / 60],
+      t('ukita_flee') - t('konishi_flee') >= 15 / 60],
     ['宇喜多の総崩れの後、映す東軍が笹尾山への距離を実際に詰める',
       t('ishida_isolated') > t('ukita_flee') && formation.advance?.to === 'ishida' && formation.advance.closed > 50],
     ['石田隊は正午まで持ちこたえる', t('mitsunari_flee') >= 12.5],

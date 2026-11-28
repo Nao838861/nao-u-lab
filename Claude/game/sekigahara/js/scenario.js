@@ -620,7 +620,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   });
   when('ukita_flank', S => {
     const start = S.flags.konishiRoutStart, u = U(S, 'konishi');
-    return S.fired.has('rule:flank') && start && (u.status === 'gone' || Math.hypot(u.x - start.x, u.z - start.z) >= 350);
+    return S.fired.has('rule:flank') && start && (u.status === 'gone' || Math.hypot(u.x - start.x, u.z - start.z) >= 1600);
   }, S => {
     for (const part of U(S, 'ukita').parts) if (!isBroken(part)) part.morale -= 0.15;
   });

@@ -2389,7 +2389,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   });
   when('ukita_flank', S => {
     const start = S.flags.konishiRoutStart, u = U(S, 'konishi');
-    return S.fired.has('rule:flank') && start && (u.status === 'gone' || Math.hypot(u.x - start.x, u.z - start.z) >= 350);
+    return S.fired.has('rule:flank') && start && (u.status === 'gone' || Math.hypot(u.x - start.x, u.z - start.z) >= 1600);
   }, S => {
     for (const part of U(S, 'ukita').parts) if (!isBroken(part)) part.morale -= 0.15;
   });
@@ -4661,7 +4661,7 @@ const STANDARD_SPEED = 60;
 const play = { opts: { ...DEFAULT_OPTS }, speed: STANDARD_SPEED, playing: false, gameT: T_START, seeking: false, autoCam: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 const replayCache=ReplayPoints.cache();
-const replayFiles=[{"t": 32400, "path": "data/replay/32400-cf99d9480fcd.js"}, {"t": 37800, "path": "data/replay/37800-91eb59a0a861.js"}, {"t": 43200, "path": "data/replay/43200-80025a8a478c.js"}, {"t": 48600, "path": "data/replay/48600-877ab65b1cc2.js"}, {"t": 54000, "path": "data/replay/54000-21576e9c7924.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
+const replayFiles=[{"t": 32400, "path": "data/replay/32400-e3d6c7478213.js"}, {"t": 37800, "path": "data/replay/37800-4547d8868ee7.js"}, {"t": 43200, "path": "data/replay/43200-4a2607f0b494.js"}, {"t": 48600, "path": "data/replay/48600-568256e998f6.js"}, {"t": 54000, "path": "data/replay/54000-d090fbd2becf.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
 function initialMarch(u) {
   const groups = u.originalCohorts;
   const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
@@ -5162,7 +5162,7 @@ function updateTalk(alpha) {
     for (const it of finished.items) it.el.remove();
     if (finished.event.id === 'ukita_flee' && cameraScene?.event === finished.event &&
         play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
-      const column = SIM.byId[SIM.flags.sasaoAdvance?.id];
+      const column = advancingOnSasao(SIM.flags.sasaoAdvance?.id);
       if (column?.order.target === 'ishida') {
         cardEl.hidden = true;
         cameraScene.shot = 'sasao';
@@ -5655,6 +5655,14 @@ function frameSouthernFront(from, to) {
   flyCam(position, target, 1.5);
 }
 // 笹尾山の馬印を奥に残し、転進した隊が進んだ分だけ画角を詰める。
+function advancingOnSasao(preferredId) {
+  const hq = SIM.byId.ishida, first = SIM.byId[preferredId];
+  const approaching = u => u?.side === 'E' && u.order.target === hq.id && !isBroken(u) &&
+    Math.hypot(u.x - hq.x, u.z - hq.z) > u.r + hq.r + 100 && u.z > hq.z;
+  if (approaching(first)) return first;
+  // 高速再生で先陣がすでに麓に着いたときは、まだ南から進んでいる後続を映す。
+  return SIM.units.filter(approaching).sort((a, b) => b.z - a.z)[0] ?? first;
+}
 function frameSasao(column) {
   const frame = fieldFrame(southernEye);
   frame.addUnit(SIM.byId.ishida);
@@ -5775,7 +5783,7 @@ function focusEvent(info, e) {
   } else if (e.id === 'yoshitsugu' && e.place) {
     frameSouthernFront(e.place);
   } else if (info.shot === 'sasao') {
-    frameSasao(SIM.byId[e.column]);
+    frameSasao(advancingOnSasao(e.column));
   } else if (e.place) {
     focusGround(e.place.x, e.place.z, 380, 0.62, 1.6);
   } else if (info.shot === 'fence') {
