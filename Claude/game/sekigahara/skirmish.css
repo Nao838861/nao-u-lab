@@ -68,3 +68,20 @@
   .sk-time { left:10px; right:10px; bottom:8px; gap:6px; padding:5px; }
   .sk-time button,.sk-time select { font-size:12px!important; padding:4px!important; }
 }
+
+@media(max-width:700px), (pointer:coarse) and (max-height:600px) {
+  .sk-head { padding: var(--ui-top) var(--ui-end) 14px var(--ui-start); }
+  .sk-head h1 { font-size: 15px; } .sk-strength { gap: 4px; font-size: 10px; }
+  .sk-head a { font-size: 11px; }
+  .sk-time { left: var(--ui-start); right: var(--ui-end); bottom: var(--ui-bottom); gap: 4px; padding: 2px 4px; }
+  .sk-time button, .sk-time select { min-height: 34px; }
+  .sk-time output { font-size: 13px; }
+  .sk-orders { left: auto; right: var(--ui-end); bottom: calc(var(--ui-bottom) + 42px);
+    max-width: min(245px, 80vw); width: auto; top: auto; gap: 3px; padding: 4px 6px; font-size: 11px; }
+  .sk-inspect { left: var(--ui-start); bottom: calc(var(--ui-bottom) + 42px); padding: 3px 5px; }
+  .sk-inspect:not([hidden]) ~ .sk-time { z-index: 1; }
+  .sk-options button { min-height: 32px; }
+  .sk-pin { font-size: 9px; padding: 1px 3px; }
+  .sk-result { min-width: 0; width: min(260px, 86vw); padding: 6px 10px; }
+  .sk-result h2 { font-size: 17px; }
+}

@@ -405,3 +405,96 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
 .cine-mitsu .mt p.poem small { display: block; font-size: 12px; color: #d6b77a; letter-spacing: .2em; }
 .cine-mitsu .mt p.note { font-size: 13px; color: #cdbf9f; }
 @media (max-width: 900px) { .cine-mitsu .ms { gap: 10px; } .cine-mitsu img { width: 70px; height: 88px; } .cine-mitsu .mf.three img { width: 46px; height: 58px; } .cine-mitsu .mt h5 { font-size: 16px; } .cine-mitsu .mt p { font-size: 11px; } .cine-mitsu .mt p.say.big, .cine-mitsu .mt p.poem { font-size: 13px; } }
+
+/* Mobile spectator layout. Keep the map open by default; only the drawer scrolls. */
+#panelToggle { display: none; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 600px) {
+  :root { --ui-start: max(6px, env(safe-area-inset-left)); --ui-end: max(6px, env(safe-area-inset-right));
+    --ui-top: max(4px, env(safe-area-inset-top)); --ui-bottom: max(5px, env(safe-area-inset-bottom)); }
+  #panelToggle { position: fixed; z-index: 11; right: var(--ui-end); top: var(--ui-top); display: block;
+    min-width: 44px; min-height: 44px; padding: 0 7px; font: 600 12px system-ui,sans-serif;
+    color: #241b11; background: var(--paper); border-radius: 4px; }
+  .skirmish-mode > #panelToggle { display: none; }
+  #panel { display: none; z-index: 10; right: var(--ui-end); top: calc(var(--ui-top) + 48px);
+    width: min(250px, 76vw); max-height: calc(100dvh - var(--ui-top) - var(--ui-bottom) - 101px);
+    padding: 7px 9px; font-size: 12px; overscroll-behavior: contain; }
+  .panel-open #panel { display: block; }
+  #panel section + section { margin-top: 6px; padding-top: 5px; }
+  #panel .camera-help { display: none; }
+  #panel :is(button, select, .sk-entry) { min-height: 32px; }
+  #title { left: var(--ui-start); top: var(--ui-top); }
+  #title h1 { font-size: 15px; letter-spacing: .03em; }
+  #title h1 small, #title p { display: none; }
+  #credit { display: none; }
+  #timeline { z-index: 4; left: var(--ui-start); right: var(--ui-end); bottom: var(--ui-bottom);
+    min-height: 44px; padding: 0 5px; gap: 5px; border-radius: 4px; }
+  #playBtn { width: 40px; height: 44px; padding: 0; font-size: 13px; }
+  #timeline .tm { min-width: 0; flex: none; }
+  #timeline .tm b { font-size: 14px; }
+  #timeline .tm small { display: none; }
+  #timeline .track { min-width: 32px; padding-top: 7px; }
+  #timeline #seek { display: block; height: 25px; }
+  #timeline #speed { max-width: 76px; min-height: 36px; font-size: 11px; }
+  #marks i { height: 8px; width: 7px; }
+  #start { width: min(80vw, 216px); top: 48%; }
+  #startBtn { font-size: 16px; padding: 0 17px; min-height: 44px; }
+  #start .sk-entry, #start .zk-open { min-height: 36px; font-size: 12px; margin-top: 5px; padding: 7px 9px; }
+  #start .sk-entry small { font-size: 9px; }
+  #start p { display: none; }
+  #labels .lbl { font-size: 10px; line-height: 1.13; padding: 2px 3px; border-left-width: 2px; }
+  #labels .lbl b { margin-right: 0; }
+  #labels .lbl span:not(.sd), #labels .lbl em { display: none; }
+  #labels .lbl::after { height: 12px; }
+  #labels .sd { width: 12px; height: 12px; line-height: 12px; font-size: 8px; margin: 0 3px 0 0; }
+  #labels .formation-banner { scale: .72; }
+  .battle-guide, #retreat-road, #dispatch { font-size: 10px; padding: 2px 4px; }
+  #dispatch { left: var(--ui-start); bottom: calc(var(--ui-bottom) + 49px); max-width: min(280px, 83vw); }
+  #card, #card:not(.wide), #card.wide, #card.cine {
+    top: auto; bottom: calc(var(--ui-bottom) + 49px); width: min(360px, 88vw); min-width: 0;
+    max-height: 30dvh; margin: 0; padding: 4px 7px 0; border-top-width: 2px;
+    font-size: 12px; line-height: 1.35; overscroll-behavior: contain;
+  }
+  #card.wide, #card.cine { max-height: 39dvh; }
+  #card h2, #card:not(.wide) h2 { font-size: 15px; line-height: 1.2; margin: 2px 0 3px; }
+  #card p, #card:not(.wide) p, #card .cine-copy { font-size: 12px; line-height: 1.38; }
+  #card .meta, #card .tag, #card .card-actions span, #card .relief-credit, #card figcaption { font-size: 10px; }
+  #card .meta { gap: 4px; }
+  #card .withmap, #card .withmap:has(.region) { gap: 3px; }
+  #card .region { width: min(65%, 180px); }
+  #card .cine-wrap { gap: 4px; }
+  #card .cine-fig { max-height: 24dvh; }
+  #card .card-actions { position: sticky; bottom: 0; margin: 3px -7px 0; padding: 2px 6px; gap: 5px;
+    background: #f6f1e6; z-index: 1; }
+  #card:not(.wide) .card-actions { background: #2b241a; }
+  #card .card-actions :is(button, button.next, button.skip) { min-height: 35px; padding: 2px 9px; font-size: 12px; letter-spacing: normal; }
+  #card:not(.wide) .card-actions button.skip { color: #f3ead7; }
+  .cine-date, .cine-cap, .cine-tally, .cine-vs em { padding: 2px 4px; font-size: 10px; }
+  .cine-date, .cine-tally { top: 4px; }
+  .cine-date { left: 4px; } .cine-tally { right: 4px; gap: 3px; }
+  .cine-tally span { padding: 2px 4px; }
+  .cine-tally em, .cine-head small, .cine-vs b, .cine-vs span { font-size: 10px; }
+  .cine-head, .cine-head.big { font-size: 17px; padding: 13px 0 4%; }
+  .cine-vs > div:not(.vsmark) { padding: 4px 6px; }
+  .cine-vs img { width: clamp(28px, 12dvh, 56px); height: clamp(35px, 15dvh, 70px); }
+  .cine-vs .vsmark { font-size: 26px; }
+  #talk .talk { max-width: min(230px, 68vw); gap: 3px; }
+  #talk .talk img, #talk .talk > i { width: 39px; height: 49px; }
+  #talk .tb, #talk .tb b { font-size: 12px; line-height: 1.35; }
+  #talk .tb { padding: 3px 6px; border-width: 2px; border-radius: 8px; }
+  #talk .tb::after { left: -8px; bottom: 9px; border-width: 4px 7px 4px 0; }
+  #retreat-detail figcaption { font-size: 10px; padding: 1px 4px; }
+  #info { left: var(--ui-start); bottom: calc(var(--ui-bottom) + 49px); max-height: 38dvh; z-index: 5;
+    width: min(280px, 85vw); padding: 5px 8px; font-size: 12px; line-height: 1.35; }
+  #info h2, #summary h2 { font-size: 18px; }
+  #info dl, #info .ratings { font-size: 11px; }
+  #info .officer-profile { grid-template-columns: 48px minmax(0, 1fr); gap: 6px; margin: 2px 0; }
+  #info .portrait-slot { width: 48px; height: 60px; }
+  #info .officer-profile:has(.portrait-pair) { grid-template-columns: 1fr; }
+  #info .portrait-slot:has(.portrait-pair) { width: min(100%, 100px); height: auto; }
+  #summary { width: min(410px, 88vw); max-height: 56dvh; padding: 8px 10px; font-size: 12px; line-height: 1.35; }
+  #summary .sm-people { gap: 4px; }
+  #summary .sm-face img { width: 42px; height: 53px; }
+  #summary .sm-face b, #summary .sm-face small { font-size: 10px; }
+  #summary .sm-actions { margin-top: 6px; gap: 4px; }
+  #summary .sm-actions button { font-size: 12px; padding: 5px 8px; min-height: 35px; }
+}
