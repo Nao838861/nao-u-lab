@@ -8,7 +8,6 @@ import { createSim, stepSim, prepare, hhmm, koku, sideTotals, isBroken, T_START,
 import { createMarch, stepMarch, marchPosition } from './march.js';
 import { ReplayPoints } from './checkpoints.js';
 import { Footsteps } from './footsteps.js';
-import { startSkirmish } from './skirmishview.js';
 import { cardMaps, runCardAnim } from './maps.js';
 import { officerProfile, loadOfficerPortrait } from './officers.js';
 import { initZukan } from './zukan.js';
@@ -507,7 +506,7 @@ function unitMaterials() {
 // ───────────────── 部隊の隊形 ─────────────────
 function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const compactScreen = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 600px)').matches;
-const state = { ratio: 1, scale: 1.6, labels: compactScreen ? 'major' : 'all' };
+const state = { scale: 1.6, labels: compactScreen ? 'major' : 'all' };
 const armyGroup = new THREE.Group();
 scene.add(armyGroup);
 let VIS = []; // 部隊ごとの描画データ
@@ -517,7 +516,7 @@ const fallenGeo = (() => { const g = footman('none'); g.rotateX(-Math.PI / 2); g
 let corpses = null, corpseN = 0;
 function resetCorpses() {
   if (corpses) { scene.remove(corpses); corpses.dispose(); }
-  const max = Math.ceil(UNITS.reduce((s, u) => s + u.n, 0) / state.ratio * 0.45) + 200;
+  const max = Math.ceil(UNITS.reduce((s, u) => s + u.n, 0) * 0.45) + 200;
   corpses = new THREE.InstancedMesh(fallenGeo, MAT.body, max);
   corpses.count = 0; corpseN = 0; corpses.frustumCulled = false;
   corpses.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -552,8 +551,8 @@ function buildArmies() {
   armyGroup.clear();
   VIS = [];
   const jm = [];
-  let total = 0, drawn = 0;
-  const r = state.ratio, sp = Math.sqrt(r), S = state.scale;
+  let total = 0;
+  const S = state.scale;
   const dummy = new THREE.Object3D();
   for (const unit of SIM.units) {
     const u = unit.def;
@@ -570,12 +569,11 @@ function buildArmies() {
     const guard=guards.reduce((best,g)=>!best || Math.hypot(g.lx,g.lz)<Math.hypot(best.lx,best.lz)?g:best,null);
     const honjinAt = [unit.fixedHQ ? 0 : guard?.lx ?? 0, unit.fixedHQ ? 0 : guard?.lz ?? -depth, 10, 9];
     for (const group of base) {
-      const count = Math.ceil(group.cap / r), files = Math.ceil(Math.sqrt(count * 1.5));
-      for (let i=0;i<count;i++) {
-        const row=Math.floor(i/files), inRow=Math.min(files,count-row*files);
-        const x=(i%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35*sp;
-        const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8*sp;
-        const person=Math.min(i*r+Math.floor(r/2),group.cap-1);
+      const count = group.cap, files = Math.ceil(Math.sqrt(count * 1.5));
+      for (let person=0;person<count;person++) {
+        const row=Math.floor(person/files), inRow=Math.min(files,count-row*files);
+        const x=(person%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35;
+        const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8;
         const foot=group.firstFoot===undefined?-1:group.firstFoot+person;
         const seat=group.formation ? Footsteps.seat(group,person) : {x,z};
         lists[group.role].push([seat.x,seat.z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
@@ -613,14 +611,12 @@ function buildArmies() {
       armyGroup.add(mesh);
     };
     const vary = (base, amt) => (c) => { const t = 1 + (rnd() - 0.5) * amt; c.copy(base).multiplyScalar(t); };
-    let n = 0;
     const rankLists = {};
     const soldierTypes = ['yari', 'teppo', 'yumi', 'nimotsu', 'kiba'];
     for (const t of soldierTypes) {
       const rk = new Float32Array(lists[t].map((p) => p[4]));
       rankLists[t] = rk;
       add(t, lists[t], rk, vary(armorCol, 0.35), S, false);
-      n += lists[t].length;
     }
     const foot = [...lists.yari, ...lists.teppo, ...lists.yumi];
     const footRk = new Float32Array([...rankLists.yari, ...rankLists.teppo, ...rankLists.yumi]);
@@ -629,7 +625,7 @@ function buildArmies() {
     const nobRk = new Float32Array(lists.nob.map((p) => p[4]));
     add('nobPole', lists.nob, nobRk, (c) => c.set(1, 1, 1), 1 + (S - 1) * 0.5, false);
     add('nobFlag', lists.nob, nobRk, vary(flagCol, 0.08), 1 + (S - 1) * 0.5, true);
-    if (!u.hidden) { total += strength; drawn += n; }
+    if (!u.hidden) total += strength;
     // 本陣（大将と馬印）: 部隊とともに動く。陣幕は陣所に残る
     let anchorL = [0, 0];
     if (!u.hidden) {
@@ -671,7 +667,7 @@ function buildArmies() {
   jg.setAttribute('color', new THREE.Float32BufferAttribute(CC, 3));
   jg.computeVertexNormals();
   armyGroup.add(new THREE.Mesh(jg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-  document.getElementById('count').textContent = `兵 ${total.toLocaleString()} 人 ／ ${SIM.companies.filter(c=>!c.unit.hidden).length} 隊・${SIM.cohorts.filter(g=>!g.company.unit.hidden).length.toLocaleString()} 組 → 描画 ${drawn.toLocaleString()} 体（1体 = ${r}人）`;
+  document.getElementById('count').textContent = `兵 ${total.toLocaleString()} 人 ／ ${SIM.companies.filter(c=>!c.unit.hidden).length} 隊・${SIM.cohorts.filter(g=>!g.company.unit.hidden).length.toLocaleString()} 組`;
   resetCorpses();
   buildLabels();
 }
@@ -995,8 +991,8 @@ function simStep() {
   }
   if ((SIM.t-T_START)%ReplayPoints.interval===0 && !replayCache.has(SIM.t)) captureReplayPoint();
 }
-function drawFallen(f,i) {
-  if (i % state.ratio === 0) addCorpse(f.x,f.z,f.yaw,f.color);
+function drawFallen(f) {
+  addCorpse(f.x,f.z,f.yaw,f.color);
 }
 function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
 
@@ -1631,6 +1627,8 @@ const SUMMARY_KEY = [
   ['ishida', { E: '西軍を率い、敗れて斬首', W: '西軍を勝利に導いた', D: '笹尾山を守り抜いた' }],
 ];
 function showSummary(T) {
+  showVariants();
+  try { localStorage.setItem(clearKey, '1'); } catch { /* 今回の解放状態は画面に残る。 */ }
   const w = SIM.result?.winner, key = w === 'E' ? 'E' : w === 'W' ? 'W' : 'D';
   const head = w === 'E' ? '東軍の勝利' : w === 'W' ? '西軍の勝利' : '決着つかず';
   const span = SIM.result ? Math.round((SIM.result.t - 8 * 3600) / 360) / 10 : null;
@@ -1665,9 +1663,14 @@ function showSummary(T) {
   el.querySelector('.sm-zukan').onclick = () => zukan.open();
   el.querySelector('.sm-again').onclick = () => {
     el.hidden = true;
-    const box = $('ifs').closest('section');
-    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    box.classList.remove('sm-flash'); void box.offsetWidth; box.classList.add('sm-flash');
+    requestAnimationFrame(() => {
+      const toggle = $('panelToggle');
+      if (toggle.offsetWidth && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+      const box = $('variants');
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      box.querySelector('select').focus({ preventScroll: true });
+      box.classList.remove('sm-flash'); void box.offsetWidth; box.classList.add('sm-flash');
+    });
   };
 }
 
@@ -2396,7 +2399,6 @@ function updateEnvironment(t) {
 // ───────────────── UI ─────────────────
 const $ = (id) => document.getElementById(id);
 function bindUI() {
-  $('ratio').onchange = (e) => { state.ratio = +e.target.value; buildArmies(); spawnCorpses(); };
   $('scale').oninput = (e) => { $('scaleV').textContent = (+e.target.value).toFixed(1) + '倍'; };
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
@@ -2411,7 +2413,14 @@ function bindUI() {
   $('seek').oninput = (e) => { $('clock').textContent = hhmm(+e.target.value); };
   $('seek').onchange = (e) => { seek(+e.target.value); };
   $('seek').min = T_START; $('seek').max = T_END;
-  // もしも
+  let cleared = false;
+  try { cleared = localStorage.getItem(clearKey) === '1'; } catch { /* 保存できない場合は今回のクリアのみ有効。 */ }
+  if (cleared) showVariants();
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); togglePlay(); } });
+}
+const clearKey = 'sekigahara.battleCleared';
+function showVariants() {
+  if (!$('variants').hidden) return;
   const box = $('ifs');
   for (const o of OPTIONS) {
     const l = document.createElement('label');
@@ -2426,7 +2435,7 @@ function bindUI() {
     $('summary').hidden = true;
     seek(T_START); buildMarkers(); setPlaying(true);
   };
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); togglePlay(); } });
+  $('variants').hidden = false;
 }
 // 武将図鑑：開くと再生を止める。「戦場でこの隊を見る」で解説パネルを開いてカメラを寄せる
 const zukan = initZukan({
@@ -2647,22 +2656,18 @@ addEventListener('resize', () => {
 });
 
 // ───────────────── 起動 ─────────────────
-if (new URLSearchParams(location.search).has('skirmish')) {
-  updateEnvironment(10 * 3600);
-  startSkirmish({ THREE, scene, renderer, camera, controls, GEO, bodyMaterial, ll2xz, heightAt,
-    renderField(dt) {
-      moveCamera(dt); controls.update();
-      camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 4);
-      scene.userData.sky.position.copy(camera.position);
-      if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);
-      renderer.render(scene, camera);
-    } });
-} else {
-  startHistoricalBattle();
-}
-
-async function startHistoricalBattle() {
 bindUI();
+const queryOptions = new URLSearchParams(location.search).get('if');
+if (queryOptions && !$('variants').hidden) {
+  const requested = new URLSearchParams(queryOptions.replaceAll(',', '&'));
+  for (const select of $('ifs').querySelectorAll('select')) {
+    const id = select.dataset.opt, value = requested.get(id);
+    if (Array.from(select.options).some(option => option.value === value)) {
+      select.value = value;
+      play.opts[id] = value;
+    }
+  }
+}
 buildVillages();
 newSim();
 buildArmies();
@@ -2673,11 +2678,9 @@ buildMarkers();
   controls.target.set(lx, heightAt(lx, lz), lz);
   controls.update();
 }
-// 検証用 URL パラメータ: t=秒 or hh:mm, play=1, view=, cam=lon,lat,h,lookLon,lookLat, ratio=, sel=
+// 検証用 URL パラメータ: t=秒 or hh:mm, play=1, view=, cam=lon,lat,h,lookLon,lookLat, sel=
 {
   const q = new URLSearchParams(location.search);
-  if (q.get('ratio')) { state.ratio = +q.get('ratio'); $('ratio').value = q.get('ratio'); buildArmies(); }
-  if (q.get('if')) { for (const kv of q.get('if').split(',')) { const [k, v] = kv.split('='); play.opts[k] = v; } newSim(); buildMarkers(); }
   if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); await seek(hh * 3600 + (mm || 0) * 60, false); $('start').hidden = true; }
   const fin = () => { if (fly) { fly.k = 1; camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; controls.update(); } };
   if (q.get('view') && PRESETS[q.get('view')]) { PRESETS[q.get('view')](); fin(); }
@@ -2696,4 +2699,3 @@ buildMarkers();
 window.__ready = true;
 window.__sim = () => SIM;
 loop();
-}

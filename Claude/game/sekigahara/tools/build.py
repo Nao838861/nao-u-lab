@@ -6,7 +6,7 @@ rd = lambda p: open(os.path.join(R, p), encoding='utf-8').read()
 def strip(src):
     src = re.sub(r"^import \{[^}]*\} from '\./[a-z]+\.js';\n", '', src, flags=re.M)
     return re.sub(r'^export ', '', src, flags=re.M)
-units = '\n'.join(strip(rd('js/' + f)) for f in ['units.js', 'checkpoints.js', 'footsteps.js', 'skirmish.js', 'cohorts.js', 'sim.js', 'march.js', 'skirmishview.js', 'scenario.js', 'lines.js', 'maps.js', 'terrain.js', 'officers.js', 'episodes.js', 'zukan.js'])
+units = '\n'.join(strip(rd('js/' + f)) for f in ['units.js', 'checkpoints.js', 'footsteps.js', 'skirmish.js', 'cohorts.js', 'sim.js', 'march.js', 'scenario.js', 'lines.js', 'maps.js', 'terrain.js', 'officers.js', 'episodes.js', 'zukan.js'])
 main = strip(rd('js/main.js'))
 # 戦況・地形・足運び・途中記録の形式が変わったら、古い出荷用の記録を使わない。
 digest = hashlib.sha256()

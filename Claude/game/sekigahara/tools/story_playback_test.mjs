@@ -23,9 +23,11 @@ try {
       for (const callback of batch) callback(now);
     };
   });
-  const url = new URL('../index.html?ratio=10', import.meta.url);
+  const url = new URL('../index.html?skirmish=1&ratio=10&if=open=fukushima', import.meta.url);
   await page.goto(url.href, { timeout: 120000 });
   await page.waitForFunction(() => window.__ready, { polling: 100, timeout: 120000 });
+  assert.equal(await page.$('#ratio, .sk-entry, #skirmish, #ifs select'), null);
+  assert.ok(await page.$eval('#variants', el => el.hidden));
   const result = await page.evaluate(async () => {
     const sim = window.__sim(), k = sim.byId.kobayakawa;
     const seats = k.cohorts.map(g => [g.x,g.z]);
@@ -38,6 +40,9 @@ try {
     for (let frame = 0; frame < 10000; frame++) {
       window.advanceFrame();
       if (frame % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+      if (document.querySelector('#summary').hidden && !document.querySelector('#variants').hidden) {
+        throw Error('戦果一覧に着く前に分岐設定が開いた');
+      }
       const card = document.querySelector('#card');
       const title = card.hidden ? null : card.querySelector('h2')?.textContent;
       if (title && title !== lastTitle) {
@@ -81,6 +86,21 @@ try {
   assert.ok(result.shown.includes('finale') && result.finished, '戦後の終幕を経て戦果一覧に着く');
   assert.deepEqual(result.late, [], '各カードの最初の画を出来事の発生時刻に合わせる');
   assert.deepEqual(result.shown, result.expected, 'すべての本編カードを順番通りに映す');
+  assert.ok(result.shown.includes('nukegake') && !result.shown.includes('fukushima_first'));
+  await page.setViewport({width:390,height:844});
+  const open = await page.evaluate(() => {
+    document.querySelector('.sm-again').click();
+    window.advanceFrame();
+    return document.querySelector('#panelToggle').getAttribute('aria-expanded') === 'true' &&
+      document.activeElement.matches('#variants select') && !document.querySelector('#variants').hidden;
+  });
+  assert.ok(open, 'スマートフォンの戦果一覧から分岐を選べる');
+  url.search = '?if=open=fukushima&t=8:02';
+  await page.goto(url.href, {timeout:120000});
+  await page.waitForFunction(() => window.__ready, {polling:100,timeout:120000});
+  assert.ok(await page.evaluate(() => !document.querySelector('#variants').hidden &&
+    document.querySelector('[data-opt="open"]').value === 'fukushima' &&
+    window.__sim().log.some(e => e.id === 'fukushima_first')), 'クリア後は再訪しても分岐で再生できる');
   assert.deepEqual(errors, []);
   console.log(`7時30分から終幕まで${result.shown.length}場面。井伊の先陣前の交戦なし、寝返り前の小早川の変位0 m。`);
 } finally {
