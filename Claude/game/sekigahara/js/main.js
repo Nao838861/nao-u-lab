@@ -2361,7 +2361,13 @@ function updateRetreatCamera(dt, a) {
   const main = SIM.byId.shimazu;
   const route = SIM.flags.route, toyohisa = SIM.byId.toyohisa;
   const front = !SIM.flags.rearStand && !isBroken(toyohisa) ? toyohisa : main;
-  const escaped = SIM.fired.has('shimazu_escape'), wide = !SIM.fired.has('pursuit');
+  const escaped = SIM.fired.has('shimazu_escape');
+  // 家康陣と追撃は同じ戦況刻で起きることがある。再生中のカードを優先して中景を飛ばさない。
+  const passingCamp = cue?.id === 'breakout_ieyasu' ||
+    (SIM.fired.has('breakout_ieyasu') && !SIM.fired.has('pursuit'));
+  const pursuing = !passingCamp && SIM.fired.has('pursuit');
+  const departure = !pursuing && !passingCamp;
+  const pursuitOpening = pursuing && !escaped && (main.order.i ?? 0) < 3;
   const chasing = SIM.flags.chasing;
   const ids = escaped ? SIM.flags.lastChasers : chasing ? Object.keys(chasing).filter(id => chasing[id]) : ['ii', 'tadayoshi', 'honda'];
   const pursuers = (ids ?? []).map(id => SIM.byId[id]).filter(u => !isBroken(u));
@@ -2370,7 +2376,7 @@ function updateRetreatCamera(dt, a) {
   const talk = talks[0], event = talk?.event, guard = SIM.byId[event?.speakerUnit];
   const close = guard || ['ii_wound', 'honda_fall', 'toyohisa_stand', 'toyohisa_die', 'shimazu_escape'].includes(event?.id);
   updateRetreatDetail(talk, close && (guard || SIM.byId[talk.items[0].unit]), a);
-  const frame = fieldFrame(retreatEye), units = new Set();
+  const frame = fieldFrame(departure ? shimazuCouncilEye : retreatEye), units = new Set();
   // 寄りでも先頭の兵と最寄りの追手を残す。全景では両軍の列の長さまで収める。
   function addLeadingGroup(unit, x, z) {
     let nearest, best = Infinity;
@@ -2385,10 +2391,10 @@ function updateRetreatCamera(dt, a) {
   }
   const nextPoint = route[Math.min(front.order.i ?? 0, route.length-1)];
   addLeadingGroup(front, ...nextPoint);
-  if (lead) addLeadingGroup(lead, main.x, main.z);
+  if (pursuing && lead) addLeadingGroup(lead, main.x, main.z);
   if (!close) {
     units.add(front);
-    if (lead) units.add(lead);
+    if (pursuing && lead) units.add(lead);
     if (SIM.flags.rearStand && !isBroken(toyohisa)) units.add(toyohisa);
   }
   units.add(main);
@@ -2396,12 +2402,15 @@ function updateRetreatCamera(dt, a) {
     const unit = SIM.byId[it.unit];
     if (unit) units.add(unit);
   }
-  if (wide) {
-    units.add(SIM.byId.ieyasu);
-    units.add(SIM.byId.toyohisa);
-    frame.add(main.def0x(), main.def0z());
-    // 出発点・家康本陣・伊勢街道へ曲がる地点を、一度同じ画に置く。
-    for (const point of route.slice(0, 4)) frame.add(...point);
+  if (departure) {
+    // 豊久の返答からつなぎ、出発の瞬間は二人の旗と先頭だけを追う。
+    addLeadingGroup(main, ...nextPoint);
+    if (front !== toyohisa) addLeadingGroup(toyohisa, ...nextPoint);
+  } else if (passingCamp) {
+    // 家康の陣と島津の列の位置関係を見せる。出発地点や遠い追手は画角に入れない。
+    units.delete(SIM.byId.ieyasu);
+    addLeadingGroup(SIM.byId.ieyasu, main.x, main.z);
+    units.add(toyohisa);
   } else if (!close) {
     // 進行方向の道を見せる。遠い次の経由点で隊が豆粒にならないようにする。
     let x = main.x, z = main.z, remaining = escaped ? 0 : 240;
@@ -2414,11 +2423,13 @@ function updateRetreatCamera(dt, a) {
     }
     if (escaped) frame.add(...route[route.length - 2]);
   }
-  for (const unit of units) frame.addUnit(unit, a);
-  const { target, position } = frame.fit(close ? 300 : wide ? 1100 : 560,
-    0.54, close ? 45 : 110, 60);
-  // 道の向きは保ち、広い画から殿の寄りへ滑らかにつなぐ。
-  const blend = trackingRetreat ? -Math.expm1(-dt * 4.5) : 1;
+  if (!departure) for (const unit of units) frame.addUnit(unit, a);
+  const shotDistance = close ? 300 : departure ? 360 : passingCamp ? 760 : pursuitOpening ? 1280 : 720;
+  const { target, position } = frame.fit(shotDistance,
+    departure ? 0.57 : 0.54, close || departure ? 45 : passingCamp ? 65 : 110, 60);
+  // 返答の寄り→家康陣→追撃の全景を同じ動きでつなぎ、手動視点は上書きしない。
+  const blend = trackingRetreat || (departure && cue?.id === 'breakout')
+    ? -Math.expm1(-dt * (close ? 4.5 : 2.5)) : 1;
   controls.target.lerp(target, blend);
   camera.position.lerp(position, blend);
   trackingRetreat = true;
