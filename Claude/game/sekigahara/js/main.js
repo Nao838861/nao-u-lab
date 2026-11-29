@@ -727,6 +727,7 @@ function clearSmoke() { smoke.g.attributes.aBirth.array.fill(-1e9); smoke.dirty 
 
 
 // ───────────────── 樹木と集落 ─────────────────
+const treeObstacles = [];
 function buildTrees(img, grain) {
   const cv = document.createElement('canvas');
   cv.width = img.width; cv.height = img.height;
@@ -807,6 +808,7 @@ function buildTrees(img, grain) {
       dummy.rotation.set(0, rnd() * 6.28, 0);
       const s = 0.7 + rnd() * 0.8;
       dummy.scale.set(s, s * (0.8 + rnd() * 0.5), s);
+      treeObstacles.push({ x, z, base: dummy.position.y, top: dummy.position.y + 10.5 * dummy.scale.y, r: 3.9 * s });
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
       col.setRGB((R + 21) / 255, (G + 26) / 255, (B + 13) / 255, THREE.SRGBColorSpace);
@@ -1437,6 +1439,11 @@ function updateTalk(alpha) {
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
+    if (finished.event.id === 'yoshitsugu' && cameraScene?.event === finished.event &&
+        play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
+      frameAfterYoshitsugu();
+      if (activeScene) activeScene.closingFlight = fly;
+    }
     if (finished.event.id === 'ukita_flee' && cameraScene?.event === finished.event &&
         play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
       const column = advancingOnSasao(SIM.flags.sasaoAdvance?.id);
@@ -1480,9 +1487,9 @@ function updateTalk(alpha) {
     }
     if (!it.shown) {
       it.shown = true;
-      if (talk.event.id === 'yoshitsugu' && i === its.length - 1 && cameraScene?.event === talk.event &&
-          play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
-        frameSouthernFront(place, SIM.byId.konishi);
+      if (talk.event.id === 'shimazu_alone' && it.unit === 'toyohisa' &&
+          cameraScene?.event === talk.event && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
+        frameShimazuCouncil();
       }
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
@@ -1955,12 +1962,18 @@ function focusGround(cx, cz, d, frameY, dur) {
 }
 // 吉継の最期から笹尾山まで北を画面の上に保ち、視線は平行移動と寄り引きでつなぐ。
 const southernEye = new THREE.Vector3(0, 1.45, 1).normalize();
-function frameSouthernFront(from, to) {
+function frameSouthernFront(from) {
   const frame = fieldFrame(southernEye);
   frame.add(from.x, from.z, 22);
-  if (to) frame.addUnit(to);
   const { position, target } = frame.fit(380, 0.60, 35, 65);
   flyCam(position, target, 1.5);
+}
+function frameAfterYoshitsugu() {
+  const frame = fieldFrame(southernEye);
+  frame.addUnit(SIM.byId.ishida);
+  frame.addUnit(SIM.byId.shimazu);
+  const { position, target } = frame.fit(680, 0.54, 40, 72);
+  flyCam(position, target, 1.15);
 }
 // 笹尾山の馬印を奥に残し、転進した隊が進んだ分だけ画角を詰める。
 function advancingOnSasao(preferredId) {
@@ -2088,6 +2101,16 @@ function focusMountain(ids) {
   const { target, position } = frame.fit(1500, 0.58, 35, 90);
   flyCam(position, target, 1.8);
 }
+const shimazuCouncilEye = new THREE.Vector3(0.48, 0.42, 0.85).normalize();
+function frameShimazuCouncil() {
+  const { shimazu, toyohisa } = SIM.byId;
+  const frame = fieldFrame(shimazuCouncilEye);
+  frame.addUnit(shimazu);
+  frame.addUnit(toyohisa);
+  const { position, target } = frame.fit(450, 0.60, 45, 72);
+  flyCam(position, target, 1.25);
+}
+
 function focusEvent(info, e) {
   if (movementKeys.size || draggingMap || followingRetreat()) return;
   if (info.shot === 'signal') {
@@ -2238,6 +2261,27 @@ function updateRetreatDetail(talk, unit, a) {
 }
 // 発生地点の騎馬を一騎だけ近景用に描く。通常の兵と同じ形・鎧色を使い、馬と騎手は別々に動かす。
 let impactActor;
+function clearImpactEye(px, pz, yaw, scale) {
+  // 一度だけ、落馬する馬と騎手の上・下に向けて手前の樹冠を避ける。
+  const along = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const near = treeObstacles.filter(t => Math.abs(t.x - px) < 45 && Math.abs(t.z - pz) < 45);
+  const height = heightAt(px, pz) + 1.2 * scale;
+  const choices = [[1,.24,.85],[1,-.40,.9],[-1,.24,.85],[-1,-.40,.9],[.65,.68,1.45],[-.65,.68,1.45],[0,.12,1.8]];
+  const eyes = choices.map(([x,z,y]) => side.clone().multiplyScalar(x).addScaledVector(along,z).setY(y).normalize());
+  function blocked(eye) {
+    const q = eye.x * eye.x + eye.z * eye.z;
+    return near.some(t => {
+      const dx = t.x - px, dz = t.z - pz;
+      const d = (dx * eye.x + dz * eye.z) / q;
+      const y = height + eye.y * d;
+      const r = t.r + 2.3 + 0.035 * d;
+      return d > -2 && d < 29 * scale && y + 3.1 >= t.base && y - 3.1 <= t.top &&
+        (dx - eye.x * d)**2 + (dz - eye.z * d)**2 < r * r;
+    });
+  }
+  return eyes.find(eye => !blocked(eye)) ?? eyes.at(-1);
+}
 function showImpact(event, age) {
   if (!impactActor) {
     const parts = horseman(true), root = new THREE.Group();
@@ -2253,6 +2297,7 @@ function showImpact(event, age) {
   const hitHorse = event.id === 'honda_fall';
   if (impactActor.event !== event) {
     impactActor.event = event;
+    impactActor.eye = null;
     const color = C(SIM.byId[hitHorse ? 'honda' : 'ii'].def.armor ?? '#653329');
     const { armor, color:colors } = rider.geometry.attributes;
     for (let i=0;i<armor.count;i++) if (armor.getX(i)) colors.setXYZ(i,color.r,color.g,color.b);
@@ -2276,7 +2321,9 @@ function showImpact(event, age) {
   // 忠勝は馬の前へ投げ出され、直政は鞍の手前側へ崩れる。馬体の陰で動作を隠さない。
   rider.position.set(1.5*fall,1.7-1.35*fall+0.55*Math.sin(fall*Math.PI),(hitHorse?2.3:-1.3)*fall);
   rider.rotation.set(hitHorse ? 1.28*fall : -0.4*strike,0,hitHorse ? -0.55*fall : -1.42*fall);
-  const eye = new THREE.Vector3(Math.cos(yaw)+0.24*Math.sin(yaw),0.55,-Math.sin(yaw)+0.24*Math.cos(yaw)).normalize();
+  const eye = hitHorse
+    ? new THREE.Vector3(Math.cos(yaw)+0.24*Math.sin(yaw),0.55,-Math.sin(yaw)+0.24*Math.cos(yaw)).normalize()
+    : (impactActor.eye ??= clearImpactEye(px, pz, yaw, scale));
   const frame = fieldFrame(eye);
   frame.add(px,pz,scale*1.3);
   const landing = root.localToWorld(rider.position.clone());
