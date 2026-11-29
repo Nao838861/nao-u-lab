@@ -5028,6 +5028,7 @@ function restoreReplayPoint(buffer) {
 let seekVersion = 0;
 async function seek(t, interactive = true) {
   const version = ++seekVersion;
+  openingSkips = 0;
   cameraScene = null;
   manualCamera = false;
   trackingRetreat = false;
@@ -5097,6 +5098,8 @@ const retreatMessages = new Set(['breakout', 'breakout_ieyasu', 'pursuit', 'sute
   'ii_wound', 'honda_fall', 'chojuin', 'toyohisa_stand', 'toyohisa_die', 'shimazu_escape']);
 let highlightLeft = 0;
 const pendingCards = [];
+const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
+let openingSkips = 0;
 function evInfo(e) {
   if (EVENTS[e.id]) return EVENTS[e.id];
   if (e.id.startsWith('gone:')) {
@@ -5120,7 +5123,7 @@ function addHistoryEntry(info,e) {
   li.onclick = async () => {
     const replayEnding = SIM.over;
     if (await seek(e.t)) {
-      showCard(info, e);
+      showCard(info, e, null, true);
       if (replayEnding) setPlaying(true);
     }
   };
@@ -5131,7 +5134,7 @@ function onEvent(e) {
   if (!info) return;
   SIM.cardHistory.push([SIM.log.length-1,info]);
   addHistoryEntry(info,e);
-  if (play.seeking) return;
+  if (play.seeking || (e.id === 'otsu' && openingSkips === 4)) return;
   const highlight = highlightEvents.has(e.id);
   if (highlight) {
     highlightLeft = 3;
@@ -5431,7 +5434,7 @@ function updateTalk(alpha) {
     it.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
   }
 }
-function showCard(info, e, totals = null) {
+function showCard(info, e, totals = null, fromHistory = false) {
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
@@ -5440,6 +5443,7 @@ function showCard(info, e, totals = null) {
     <div class="card-actions"><span role="status"></span><button type="button">次に進む</button></div>`;
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.classList.toggle('cine', !!info.cine);
+  cardEl.classList.toggle('opening-map', openingOrder.includes(e.id));
   runCardAnim(cardEl);
   // 動く地図の間は控えめな「スキップ」。終わったら押したくなる「次へ」に変える
   const nextBtn = cardEl.querySelector('.card-actions button'), cineFig = cardEl.querySelector('[data-cine]');
@@ -5472,6 +5476,16 @@ function showCard(info, e, totals = null) {
     scene.readyAt = performance.now() + 2500;
   }, { once: true });
   nextBtn.onclick = () => {
+    if (!fromHistory && cardEl.classList.contains('opening-map') && nextBtn.classList.contains('skip')) {
+      if (e.id === 'intro') openingSkips = 0;
+      openingSkips = openingOrder[openingSkips] === e.id ? openingSkips + 1 : 0;
+      clearTalks();
+      finish();
+      // 空白の時間だけ通常のシミュレーションで送る。出来事の時刻・戦況・履歴は通常再生と共通。
+      while (!activeScene && !SIM.over) simStep();
+      play.gameT = SIM.t;
+      return;
+    }
     // 解説はすぐに閉じる。発話中なら最後のフェードで updateTalk が次の場面へ送る。
     cardEl.hidden = true;
     if (!talks.length) finish();
