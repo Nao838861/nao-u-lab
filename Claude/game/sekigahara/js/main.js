@@ -1221,6 +1221,10 @@ const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
 let openingSkips = 0;
 function evInfo(e) {
   if (e.id === 'west_win' && e.withdrawal) return EVENTS.west_win_withdrawal;
+  if (e.id === 'ieyasu_withdraw' && e.fallBackMeters) {
+    const info = EVENTS[e.id], meters = Math.round(e.fallBackMeters / 10) * 10;
+    return { ...info, body: '本陣を約' + meters + 'm下げても小早川と毛利が追いすがり、立て直せない。家康は残る兵をまとめて戦場から退く。' };
+  }
   if (e.id === 'kobaya_west' && e.pincer) return EVENTS.kobaya_west_pincer;
   if (e.displaced && (e.id === 'kobaya_breakthrough' || e.id === 'east_line_crack')) {
     const info = EVENTS[e.id], ids = ['kobayakawa',...e.displaced];
