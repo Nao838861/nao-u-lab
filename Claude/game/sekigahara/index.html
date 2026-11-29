@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>関ヶ原 1600</title>
-<link rel="stylesheet" href="style.css?v=troops-20261129">
-<link rel="stylesheet" href="skirmish.css?v=mobile-20261129">
+<link rel="stylesheet" href="style.css?v=whatif-20261129">
 </head>
 <body>
 <div id="view"></div>
@@ -20,7 +19,6 @@
 
 <button id="panelToggle" type="button" aria-expanded="false" aria-controls="panel">設定</button>
 <aside id="panel" aria-label="表示と合戦の設定">
-  <a class="sk-entry" href="?skirmish=1">小合戦を指揮する <small>400人対400人</small></a>
   <button id="zukanBtn" class="zk-open">武将図鑑 <small>顔・能力・逸話</small></button>
   <section>
     <h3>視点</h3>
@@ -38,9 +36,6 @@
     <p class="camera-help">WASDで前後左右に移動。ドラッグで地図を移動、Shift＋ドラッグで回転・傾斜。ホイールでズーム、地面をダブルクリックでその地点に接近。</p>
   </section>
   <section>
-    <label>1体あたりの人数
-      <select id="ratio"><option value="1">1人（全員）</option><option value="4">4人</option><option value="10">10人</option></select>
-    </label>
     <label>兵の大きさ <span id="scaleV">1.6倍</span>
       <input id="scale" type="range" min="1" max="4" step="0.2" value="1.6">
     </label>
@@ -52,15 +47,17 @@
       <select id="labelsSel"><option value="all">すべて</option><option value="major">主要のみ</option><option value="none">なし</option></select>
     </label>
   </section>
-  <section>
-    <h3>異説・もしも</h3>
-    <div id="ifs"></div>
-    <button id="ifRun">この条件で最初から</button>
-  </section>
   <section class="stats"><div id="count"></div><div id="trees"></div><div id="fps"></div></section>
   <section class="legend">
     <span class="lg"><i class="sd W">西</i>西軍</span><span class="lg"><i class="sd E">東</i>東軍</span><span class="lg"><i class="sd E turn">東</i>寝返り</span>
   </section>
+  <details id="variantToggle">
+    <summary aria-controls="variants">異説・もしも<span class="variant-switch" aria-hidden="true"></span></summary>
+    <section id="variants">
+      <div id="ifs"></div>
+      <button id="ifRun" type="button">この条件で最初から</button>
+    </section>
+  </details>
 </aside>
 
 <article id="info" hidden></article>
@@ -69,7 +66,7 @@
 <article id="summary" hidden></article>
 <ol id="log"></ol>
 <output id="dispatch" role="status" hidden></output>
-<div id="start"><button id="startBtn">▶ 合戦を見る</button><br><a class="sk-entry" href="?skirmish=1">小合戦を指揮する <small>400人対400人</small></a><button id="zukanStart" class="zk-open">先に武将図鑑を見る</button><p>午前7時30分から。出来事ごとに解説が出ます（スペースキーで一時停止）</p></div>
+<div id="start"><button id="startBtn">▶ 合戦を見る</button><br><button id="zukanStart" class="zk-open">先に武将図鑑を見る</button><p>午前7時30分から。出来事ごとに解説が出ます（スペースキーで一時停止）</p></div>
 <nav id="timeline">
   <button id="playBtn">▶</button>
   <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
@@ -1540,257 +1537,6 @@ function marchPosition(m, lx, lz, a) {
     z += w * (p.pz + (p.z - p.pz) * a);
   }
   return [x, z];
-}
-
-
-function startSkirmish({ THREE, scene, renderer, camera, controls, GEO, bodyMaterial, ll2xz, heightAt, renderField }) {
-  document.body.classList.add('skirmish-mode');
-  const ui = document.createElement('main');
-  ui.id = 'skirmish';
-  ui.innerHTML = `
-    <header class="sk-head"><div><small>関ヶ原 1600　／　小合戦</small><h1>左翼の持ち場</h1>
-      <div class="sk-strength"><b>西軍 <span id="sk-w">400</span></b><b>東軍 <span id="sk-e">400</span></b></div></div>
-      <a href="./index.html">本編に戻る ↗</a></header>
-    <section class="sk-orders"><small>西軍の采配</small><h2>控え槍をどうするか</h2>
-      <p id="sk-brief">印の持ち場を、相手より長く確保せよ。</p>
-      <div class="sk-options"><button id="sk-send">控えを出す</button><button id="sk-hold">温存する</button></div>
-      <div class="sk-score"><span>持ち場の単独保持</span><b id="sk-score"></b></div>
-      <details><summary>戦況記録</summary><ol id="sk-events"></ol></details></section>
-    <section class="sk-inspect"><label for="sk-group">組の様子</label><select id="sk-group"></select>
-      <div id="sk-state"></div><div id="sk-health"></div></section>
-    <div class="sk-pin" id="sk-pin" aria-hidden="true"></div>
-    <div class="sk-pin sk-site" id="sk-site" aria-hidden="true">持ち場</div>
-    <section class="sk-result" hidden><small>小合戦 終了</small><h2 id="sk-winner"></h2><p id="sk-outcome"></p>
-      <p id="sk-comparison"></p><button id="sk-compare">反対の采配で比較</button></section>
-    <nav class="sk-time"><button id="sk-play">開戦</button><output id="sk-clock">0:00</output>
-      <input id="sk-seek" aria-label="経過時間" type="range" min="0" max="${Skirmish.end}" step="2" value="0">
-      <select aria-label="再生速度" id="sk-speed"><option value="1" selected>等速</option><option value="2">2倍</option><option value="6">6倍</option><option value="12">12倍</option><option value="24">24倍</option></select>
-      <button id="sk-reset">最初から</button></nav>`;
-  document.body.appendChild(ui);
-  const el = id => ui.querySelector('#sk-'+id);
-  const side = { W: '西軍', E: '東軍' }, flags = { W: '#a83122', E: '#264c76' };
-  const stateName = { hold:'持ち場', march:'前進', contact:'交戦', fall:'後退', rally:'再集合', return:'再前進', rout:'潰走', away:'離脱' };
-  const eventName = { ...stateName, order:'出動を発令', received:'命令が到着' };
-  const weapon = { yari:'槍', yumi:'弓', teppo:'鉄砲', kiba:'騎馬', nimotsu:'小荷駄' };
-  const stamp = t => Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-  const [ox, oz] = ll2xz(136.4666,35.36445);
-  const ground = (x,z) => heightAt(ox+x,oz+z);
-  let s = Skirmish.create(), selected = 0, running = false, acc = 0, speed = 1;
-  let decisionAt = null, sendAt = null, asked = false, previous = null, snapPose = true;
-  let people = Footsteps.create(s.groups);
-  const result = ui.querySelector('.sk-result');
-  for (const c of s.companies) {
-    const optgroup = document.createElement('optgroup'); optgroup.label = side[c.side];
-    for (const g of c.groups) optgroup.appendChild(new Option(side[g.side]+'・'+g.name,g.id));
-    el('group').appendChild(optgroup);
-  }
-  const batches = [];
-
-  function batch(g, capacity, flag) {
-    const geom = g.clone();
-    const strides = new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
-    strides.setUsage(THREE.DynamicDrawUsage); geom.setAttribute('skPace',strides);
-    const phases = new THREE.InstancedBufferAttribute(new Float32Array(capacity),1);
-    phases.setUsage(THREE.DynamicDrawUsage); geom.setAttribute('skGait',phases);
-    const mat = flag ? new THREE.MeshLambertMaterial({side:THREE.DoubleSide}) : bodyMaterial();
-    const old = mat.onBeforeCompile;
-    mat.onBeforeCompile = shader => {
-      old.call(mat,shader);
-      shader.vertexShader = shader.vertexShader.replace('#include <common>',
-        '#include <common>\nattribute float skGait; attribute float skPace; '+(flag ? '' : 'attribute float stride;'));
-      if (!flag) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
-        'vec3 transformed = position; float gait = skGait; transformed.z += stride*sin(gait)*0.31*skPace; transformed.y += max(0.0,stride*cos(gait))*0.10*skPace;');
-    };
-    mat.customProgramCacheKey = () => flag ? 'skirmish-flag' : 'skirmish-body';
-    const mesh = new THREE.InstancedMesh(geom,mat,capacity);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.frustumCulled = false;
-    mesh.position.set(ox,0,oz); scene.add(mesh);
-    const b = { mesh, strides, phases, count:0 }; batches.push(b); return b;
-  }
-  const bodies = {};
-  for (const type of Object.keys(weapon)) {
-    const n = s.groups.filter(g=>g.type===type).length*40;
-    bodies[type] = batch(GEO[type],n,false);
-  }
-  const footFlags = batch(GEO.footFlag,800,true);
-  const horseFlags = batch(GEO.horseFlag,80,true);
-  const standards = batch(GEO.nobFlag,20,true);
-  const poles = batch(GEO.nobPole,20,false);
-  const dummy = new THREE.Object3D(), col = new THREE.Color(), white = new THREE.Color(0xd5c39a);
-  const phaseColor = {W:new THREE.Color(flags.W), E:new THREE.Color(flags.E)};
-  const armor = {W:new THREE.Color('#995740'), E:new THREE.Color('#546781')};
-  const jitter = Array.from({length:800},(_,i) => {
-    const wave = n => { const v = Math.sin(n*17.171+19.34)*13277.53; return v-Math.floor(v)-0.5; };
-    return [wave(i+1),wave(i+871),wave(i+1919)];
-  });
-  function put(b, color, stride, gait=0) {
-    b.mesh.setMatrixAt(b.count,dummy.matrix); b.mesh.setColorAt(b.count,color);
-    b.phases.setX(b.count,gait); b.strides.setX(b.count++,stride);
-  }
-  function soldiers(a) {
-    for (const b of batches) b.count = 0;
-    for (const g of s.groups) {
-      if (!g.n || g.phase==='away') continue;
-      const frame=Math.min(Footsteps.frames-1,Math.floor(a*Footsteps.frames));
-      const blend=a*Footsteps.frames-frame, k=2*frame;
-      const yaw=g.prevYaw+(g.yaw-g.prevYaw)*a;
-      for (let j=0;j<g.n;j++) {
-        const p=people[g.id][j], i=p.slot, [jx,,turn]=jitter[p.id], trail=p.trail;
-        const dx=trail[k+2]-trail[k], dz=trail[k+3]-trail[k+1];
-        const x=trail[k]+dx*blend, z=trail[k+1]+dz*blend;
-        const pace=Math.hypot(dx,dz)/Footsteps.interval;
-        const stride=Math.min(1,pace/1.2);
-        const facing=p.turn[frame]+(p.turn[frame+1]-p.turn[frame])*blend;
-        const gait=p.gait[frame]+(p.gait[frame+1]-p.gait[frame])*blend;
-        dummy.position.set(x,ground(x,z),z); dummy.rotation.set(0,facing+turn*0.15,0);
-        dummy.scale.setScalar(1.12); dummy.updateMatrix();
-        col.copy(armor[g.side]).multiplyScalar(1+jx*0.22); put(bodies[g.type],col,stride,gait);
-        if (i%3===0) put(g.type==='kiba'?horseFlags:footFlags,phaseColor[g.side],stride);
-      }
-      // 幟を持つ兵と同じ足場。組ごとに旗を中央へ立てる規則的な模様を避ける。
-      if (g.slot===8 || g.slot===7) {
-        const bearer=people[g.id][0].trail, x=bearer[k]+blend*(bearer[k+2]-bearer[k]), z=bearer[k+1]+blend*(bearer[k+3]-bearer[k+1]);
-        dummy.position.set(x,ground(x,z),z); dummy.rotation.set(0,yaw,0); dummy.scale.setScalar(1.3); dummy.updateMatrix();
-        put(poles,white,0); put(standards,phaseColor[g.side],0);
-      }
-    }
-    for (const b of batches) {
-      b.mesh.count=b.count; b.mesh.instanceMatrix.needsUpdate=true;
-      if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate=true;
-      b.strides.needsUpdate=true; b.phases.needsUpdate=true;
-    }
-  }
-  function ring(radius,color) {
-    const points = new Float32Array(48*3);
-    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position',new THREE.BufferAttribute(points,3));
-    const line = new THREE.LineLoop(geometry,new THREE.LineBasicMaterial({color,depthTest:false}));
-    line.renderOrder=3; line.frustumCulled=false; scene.add(line);
-    return (x,z) => {
-      for (let i=0;i<48;i++) {
-        const angle=i*Math.PI/24, px=x+radius*Math.cos(angle), pz=z+radius*Math.sin(angle);
-        geometry.attributes.position.setXYZ(i,ox+px,ground(px,pz)+0.14,oz+pz);
-      }
-      geometry.attributes.position.needsUpdate=true;
-    };
-  }
-  const mark = Skirmish.mark;
-  ring(9,0xe5c47d)(mark.x,mark.z);
-  const selectedRing = ring(6.5,0xffedd5);
-  const point = new THREE.Vector3();
-  function project(x,z,h) {
-    point.set(ox+x,ground(x,z)+h,oz+z).project(camera);
-    return [(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2,point.z];
-  }
-  function pin(node,x,z,h) {
-    const [sx,sy,depth]=project(x,z,h); node.hidden=depth>1 || depth< -1;
-    node.style.left=sx+'px'; node.style.top=sy+'px';
-  }
-  const y = ground(0,0);
-  function frameCamera() {
-    const dist = Math.max(1,0.87/camera.aspect);
-    camera.position.set(ox+4,y+124*dist,oz+101*dist);
-    controls.target.set(ox,y,oz+3); controls.update();
-  }
-  frameCamera();
-  let down=null;
-  renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
-  renderer.domElement.addEventListener('pointerup',e=>{
-    if (!down || Math.hypot(e.clientX-down[0],e.clientY-down[1])>5) return;
-    let nearest=null,best=28;
-    for (const g of s.groups) {
-      if (g.phase==='away') continue;
-      const [x,y,d]=project(g.x,g.z,2); const distance=Math.hypot(x-e.clientX,y-e.clientY);
-      if (d<1 && distance<best) {best=distance;nearest=g;}
-    }
-    if (nearest) {selected=nearest.id;el('group').value=String(selected);updateUI();}
-  });
-  el('group').onchange=e=>{selected=+e.target.value;updateUI();};
-  function totals(c) {return c.groups.reduce((n,g)=>n+(g.phase==='away'?0:g.n),0);}
-  function updateUI() {
-    const g=s.groups[selected], t=s.t;
-    el('clock').textContent=stamp(t); el('seek').value=t;
-    el('w').textContent=totals(s.companies[0]); el('e').textContent=totals(s.companies[1]);
-    el('play').textContent=s.finished?'再演':running?'一時停止':t?'再開':'開戦';
-    el('pin').textContent=g.name+'・'+stateName[g.phase]; el('state').textContent=weapon[g.type]+'　'+g.n+'人　／　'+stateName[g.phase];
-    el('health').textContent='まとまり '+Math.round(g.cohesion*100)+'　疲労 '+Math.round(g.fatigue*100)+'　士気 '+Math.round(g.morale*100);
-    el('score').textContent='西 '+s.held.W+'秒　東 '+s.held.E+'秒';
-    const decided = decisionAt!==null && decisionAt<=t;
-    el('send').disabled=!!s.orders.length || s.finished; el('hold').disabled=el('send').disabled || decided;
-    el('brief').textContent=s.orders.length?(s.companies[0].command==='hold'?'命令を伝達中。':'控え槍に、左の持ち場への出動を命じた。'):
-      asked && decisionAt===null?'左先手が後退。控えを出しますか？':decided?'控え槍は待機中。必要なら出動を命じられる。':
-      sendAt!==null?'再生中の命令　'+stamp(sendAt)+'に控え出動。':'印の持ち場を、相手より長く確保せよ。';
-    el('events').replaceChildren(...s.events.slice(-18).reverse().map(e=>{
-      const li=document.createElement('li'), u=s.groups[e.group]; li.textContent=stamp(e.t)+'　'+side[u.side]+' '+u.name+'・'+eventName[e.what];return li;
-    }));
-    result.hidden=!s.finished;
-    if (s.finished) {
-      el('winner').textContent=s.held.W===s.held.E?'持ち場は互角':s.held.W>s.held.E?'西軍が持ち場を守った':'東軍が持ち場を奪った';
-      el('outcome').textContent='単独保持　西軍 '+s.held.W+'秒 ／ 東軍 '+s.held.E+'秒。控え槍の損耗 '+s.companies[0].groups[7].lost+'人。';
-      el('comparison').textContent=previous?'前回（'+previous.order+'）　西 '+previous.W+'秒 ／ 東 '+previous.E+'秒':'';
-    }
-  }
-  function advance(prompt) {
-    if (s.t===sendAt && !s.orders.length) Skirmish.reserve(s);
-    Skirmish.step(s);
-    Footsteps.advance(people,s.groups,ground);
-    snapPose=false;
-    if (prompt && !asked && decisionAt===null && s.groups[0].phase==='fall' && !s.orders.length) {
-      asked=true;
-    }
-
-  }
-  function reset() {
-    s=Skirmish.create();people=Footsteps.create(s.groups);running=false;acc=0;asked=false;decisionAt=null;sendAt=null;previous=null;snapPose=true;updateUI();
-  }
-  function toggle() {
-    if (s.finished) reset();
-    if (!running && asked && decisionAt===null) decisionAt=s.t;
-    running=!running;updateUI();
-  }
-  el('play').onclick=toggle; el('reset').onclick=()=>{reset();frameCamera();};
-  el('speed').onchange=e=>{speed=+e.target.value;};
-  el('send').onclick=()=>{if(Skirmish.reserve(s)){sendAt=s.t;decisionAt=s.t;asked=true;running=true;updateUI();}};
-  el('hold').onclick=()=>{sendAt=null;decisionAt=s.t;asked=true;running=true;updateUI();};
-  el('seek').oninput=e=>{
-    const target=+e.target.value;s=Skirmish.create();people=Footsteps.create(s.groups);running=false;acc=0;
-    while(s.t<target) advance(false);
-    if(s.t===sendAt && !s.finished && !s.orders.length) Skirmish.reserve(s);
-    snapPose=true;asked=decisionAt!==null || s.events.some(e=>e.group===0&&e.what==='fall');updateUI();
-  };
-  el('compare').onclick=()=>{
-    const last={...s.held,order:sendAt===null?'温存':'控え出動'};
-    const at=sendAt??decisionAt??s.events.find(e=>e.group===0&&e.what==='fall')?.t??0;
-    const alternative=sendAt===null?at:null;reset();previous=last;decisionAt=at;sendAt=alternative;asked=true;running=true;updateUI();
-  };
-  addEventListener('keydown',e=>{
-    if(e.code==='Space' && !/INPUT|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)){e.preventDefault();toggle();}
-  });
-  updateUI();
-  let last=performance.now(), lastState=null, lastTick=-1, lastAlpha=-1;
-  function frame(now) {
-    const realDt=Math.min(0.15,(now-last)/1000);last=now;
-    if (running) {
-      if (snapPose && !s.finished) { acc=0; advance(true); }
-      acc+=realDt*speed;
-      while (running && acc>=Skirmish.dt) {
-        acc-=Skirmish.dt;
-        if (s.finished || (asked && decisionAt===null && !s.orders.length)) {
-          acc=0; snapPose=true; running=false;
-        } else advance(true);
-        updateUI();
-      }
-    }
-    const a=snapPose?1:Math.min(1,acc/Skirmish.dt);
-
-    if (s!==lastState || s.t!==lastTick || a!==lastAlpha) {
-      soldiers(a);lastState=s;lastTick=s.t;lastAlpha=a;
-    }
-    const g=s.groups[selected],gx=g.px+(g.x-g.px)*a,gz=g.pz+(g.z-g.pz)*a;
-    selectedRing(gx,gz);renderField(realDt);
-    pin(el('pin'),gx,gz,9);pin(el('site'),mark.x-9,mark.z+5,0.4);
-    requestAnimationFrame(frame);
-  }
-  window.__sim=()=>s;window.__ready=true;requestAnimationFrame(frame);
 }
 
 // 史実シナリオ：武将の判断ルール＋イベント（解説カード）＋もしも（if）
@@ -4510,7 +4256,7 @@ function unitMaterials() {
 // ───────────────── 部隊の隊形 ─────────────────
 function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const compactScreen = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 600px)').matches;
-const state = { ratio: 1, scale: 1.6, labels: compactScreen ? 'major' : 'all' };
+const state = { scale: 1.6, labels: compactScreen ? 'major' : 'all' };
 const armyGroup = new THREE.Group();
 scene.add(armyGroup);
 let VIS = []; // 部隊ごとの描画データ
@@ -4520,7 +4266,7 @@ const fallenGeo = (() => { const g = footman('none'); g.rotateX(-Math.PI / 2); g
 let corpses = null, corpseN = 0;
 function resetCorpses() {
   if (corpses) { scene.remove(corpses); corpses.dispose(); }
-  const max = Math.ceil(UNITS.reduce((s, u) => s + u.n, 0) / state.ratio * 0.45) + 200;
+  const max = Math.ceil(UNITS.reduce((s, u) => s + u.n, 0) * 0.45) + 200;
   corpses = new THREE.InstancedMesh(fallenGeo, MAT.body, max);
   corpses.count = 0; corpseN = 0; corpses.frustumCulled = false;
   corpses.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -4555,8 +4301,8 @@ function buildArmies() {
   armyGroup.clear();
   VIS = [];
   const jm = [];
-  let total = 0, drawn = 0;
-  const r = state.ratio, sp = Math.sqrt(r), S = state.scale;
+  let total = 0;
+  const S = state.scale;
   const dummy = new THREE.Object3D();
   for (const unit of SIM.units) {
     const u = unit.def;
@@ -4573,12 +4319,11 @@ function buildArmies() {
     const guard=guards.reduce((best,g)=>!best || Math.hypot(g.lx,g.lz)<Math.hypot(best.lx,best.lz)?g:best,null);
     const honjinAt = [unit.fixedHQ ? 0 : guard?.lx ?? 0, unit.fixedHQ ? 0 : guard?.lz ?? -depth, 10, 9];
     for (const group of base) {
-      const count = Math.ceil(group.cap / r), files = Math.ceil(Math.sqrt(count * 1.5));
-      for (let i=0;i<count;i++) {
-        const row=Math.floor(i/files), inRow=Math.min(files,count-row*files);
-        const x=(i%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35*sp;
-        const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8*sp;
-        const person=Math.min(i*r+Math.floor(r/2),group.cap-1);
+      const count = group.cap, files = Math.ceil(Math.sqrt(count * 1.5));
+      for (let person=0;person<count;person++) {
+        const row=Math.floor(person/files), inRow=Math.min(files,count-row*files);
+        const x=(person%files-(inRow-1)/2+(rnd()-0.5)*0.28)*1.35;
+        const z=((Math.ceil(count/files)-1)/2-row+(rnd()-0.5)*0.24)*1.8;
         const foot=group.firstFoot===undefined?-1:group.firstFoot+person;
         const seat=group.formation ? Footsteps.seat(group,person) : {x,z};
         lists[group.role].push([seat.x,seat.z,(rnd()-0.5)*0.32,group.id,(person+0.5)/group.cap,foot]);
@@ -4616,14 +4361,12 @@ function buildArmies() {
       armyGroup.add(mesh);
     };
     const vary = (base, amt) => (c) => { const t = 1 + (rnd() - 0.5) * amt; c.copy(base).multiplyScalar(t); };
-    let n = 0;
     const rankLists = {};
     const soldierTypes = ['yari', 'teppo', 'yumi', 'nimotsu', 'kiba'];
     for (const t of soldierTypes) {
       const rk = new Float32Array(lists[t].map((p) => p[4]));
       rankLists[t] = rk;
       add(t, lists[t], rk, vary(armorCol, 0.35), S, false);
-      n += lists[t].length;
     }
     const foot = [...lists.yari, ...lists.teppo, ...lists.yumi];
     const footRk = new Float32Array([...rankLists.yari, ...rankLists.teppo, ...rankLists.yumi]);
@@ -4632,7 +4375,7 @@ function buildArmies() {
     const nobRk = new Float32Array(lists.nob.map((p) => p[4]));
     add('nobPole', lists.nob, nobRk, (c) => c.set(1, 1, 1), 1 + (S - 1) * 0.5, false);
     add('nobFlag', lists.nob, nobRk, vary(flagCol, 0.08), 1 + (S - 1) * 0.5, true);
-    if (!u.hidden) { total += strength; drawn += n; }
+    if (!u.hidden) total += strength;
     // 本陣（大将と馬印）: 部隊とともに動く。陣幕は陣所に残る
     let anchorL = [0, 0];
     if (!u.hidden) {
@@ -4674,7 +4417,7 @@ function buildArmies() {
   jg.setAttribute('color', new THREE.Float32BufferAttribute(CC, 3));
   jg.computeVertexNormals();
   armyGroup.add(new THREE.Mesh(jg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
-  document.getElementById('count').textContent = `兵 ${total.toLocaleString()} 人 ／ ${SIM.companies.filter(c=>!c.unit.hidden).length} 隊・${SIM.cohorts.filter(g=>!g.company.unit.hidden).length.toLocaleString()} 組 → 描画 ${drawn.toLocaleString()} 体（1体 = ${r}人）`;
+  document.getElementById('count').textContent = `兵 ${total.toLocaleString()} 人 ／ ${SIM.companies.filter(c=>!c.unit.hidden).length} 隊・${SIM.cohorts.filter(g=>!g.company.unit.hidden).length.toLocaleString()} 組`;
   resetCorpses();
   buildLabels();
 }
@@ -4998,8 +4741,8 @@ function simStep() {
   }
   if ((SIM.t-T_START)%ReplayPoints.interval===0 && !replayCache.has(SIM.t)) captureReplayPoint();
 }
-function drawFallen(f,i) {
-  if (i % state.ratio === 0) addCorpse(f.x,f.z,f.yaw,f.color);
+function drawFallen(f) {
+  addCorpse(f.x,f.z,f.yaw,f.color);
 }
 function spawnCorpses() { SIM.fallen.forEach(drawFallen); }
 
@@ -5634,6 +5377,8 @@ const SUMMARY_KEY = [
   ['ishida', { E: '西軍を率い、敗れて斬首', W: '西軍を勝利に導いた', D: '笹尾山を守り抜いた' }],
 ];
 function showSummary(T) {
+  showVariants();
+  try { localStorage.setItem(clearKey, '1'); } catch { /* 今回の解放状態は画面に残る。 */ }
   const w = SIM.result?.winner, key = w === 'E' ? 'E' : w === 'W' ? 'W' : 'D';
   const head = w === 'E' ? '東軍の勝利' : w === 'W' ? '西軍の勝利' : '決着つかず';
   const span = SIM.result ? Math.round((SIM.result.t - 8 * 3600) / 360) / 10 : null;
@@ -5668,9 +5413,15 @@ function showSummary(T) {
   el.querySelector('.sm-zukan').onclick = () => zukan.open();
   el.querySelector('.sm-again').onclick = () => {
     el.hidden = true;
-    const box = $('ifs').closest('section');
-    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    box.classList.remove('sm-flash'); void box.offsetWidth; box.classList.add('sm-flash');
+    requestAnimationFrame(() => {
+      const toggle = $('panelToggle');
+      if (toggle.offsetWidth && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+      $('variantToggle').open = true;
+      const box = $('variants');
+      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      box.querySelector('select').focus({ preventScroll: true });
+      box.classList.remove('sm-flash'); void box.offsetWidth; box.classList.add('sm-flash');
+    });
   };
 }
 
@@ -6399,7 +6150,6 @@ function updateEnvironment(t) {
 // ───────────────── UI ─────────────────
 const $ = (id) => document.getElementById(id);
 function bindUI() {
-  $('ratio').onchange = (e) => { state.ratio = +e.target.value; buildArmies(); spawnCorpses(); };
   $('scale').oninput = (e) => { $('scaleV').textContent = (+e.target.value).toFixed(1) + '倍'; };
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
@@ -6414,8 +6164,16 @@ function bindUI() {
   $('seek').oninput = (e) => { $('clock').textContent = hhmm(+e.target.value); };
   $('seek').onchange = (e) => { seek(+e.target.value); };
   $('seek').min = T_START; $('seek').max = T_END;
-  // もしも
+  let cleared = false;
+  try { cleared = localStorage.getItem(clearKey) === '1'; } catch { /* 保存できない場合は今回のクリアのみ有効。 */ }
+  if (cleared) showVariants();
+  $('variantToggle').addEventListener('toggle', () => { if ($('variantToggle').open) showVariants(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); togglePlay(); } });
+}
+const clearKey = 'sekigahara.battleCleared';
+function showVariants() {
   const box = $('ifs');
+  if (box.firstElementChild) return;
   for (const o of OPTIONS) {
     const l = document.createElement('label');
     // 通説／異説（史料の読み方の違い）／もしも（起きたことを変える）を分けて並べる
@@ -6429,7 +6187,6 @@ function bindUI() {
     $('summary').hidden = true;
     seek(T_START); buildMarkers(); setPlaying(true);
   };
-  addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); togglePlay(); } });
 }
 // 武将図鑑：開くと再生を止める。「戦場でこの隊を見る」で解説パネルを開いてカメラを寄せる
 const zukan = initZukan({
@@ -6650,22 +6407,19 @@ addEventListener('resize', () => {
 });
 
 // ───────────────── 起動 ─────────────────
-if (new URLSearchParams(location.search).has('skirmish')) {
-  updateEnvironment(10 * 3600);
-  startSkirmish({ THREE, scene, renderer, camera, controls, GEO, bodyMaterial, ll2xz, heightAt,
-    renderField(dt) {
-      moveCamera(dt); controls.update();
-      camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 4);
-      scene.userData.sky.position.copy(camera.position);
-      if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);
-      renderer.render(scene, camera);
-    } });
-} else {
-  startHistoricalBattle();
-}
-
-async function startHistoricalBattle() {
 bindUI();
+const queryOptions = new URLSearchParams(location.search).get('if');
+if (queryOptions && $('ifs').firstElementChild) {
+  $('variantToggle').open = true;
+  const requested = new URLSearchParams(queryOptions.replaceAll(',', '&'));
+  for (const select of $('ifs').querySelectorAll('select')) {
+    const id = select.dataset.opt, value = requested.get(id);
+    if (Array.from(select.options).some(option => option.value === value)) {
+      select.value = value;
+      play.opts[id] = value;
+    }
+  }
+}
 buildVillages();
 newSim();
 buildArmies();
@@ -6676,11 +6430,9 @@ buildMarkers();
   controls.target.set(lx, heightAt(lx, lz), lz);
   controls.update();
 }
-// 検証用 URL パラメータ: t=秒 or hh:mm, play=1, view=, cam=lon,lat,h,lookLon,lookLat, ratio=, sel=
+// 検証用 URL パラメータ: t=秒 or hh:mm, play=1, view=, cam=lon,lat,h,lookLon,lookLat, sel=
 {
   const q = new URLSearchParams(location.search);
-  if (q.get('ratio')) { state.ratio = +q.get('ratio'); $('ratio').value = q.get('ratio'); buildArmies(); }
-  if (q.get('if')) { for (const kv of q.get('if').split(',')) { const [k, v] = kv.split('='); play.opts[k] = v; } newSim(); buildMarkers(); }
   if (q.get('t')) { const [hh, mm] = q.get('t').split(':').map(Number); await seek(hh * 3600 + (mm || 0) * 60, false); $('start').hidden = true; }
   const fin = () => { if (fly) { fly.k = 1; camera.position.copy(fly.p1); controls.target.copy(fly.t1); fly = null; controls.update(); } };
   if (q.get('view') && PRESETS[q.get('view')]) { PRESETS[q.get('view')](); fin(); }
@@ -6699,7 +6451,6 @@ buildMarkers();
 window.__ready = true;
 window.__sim = () => SIM;
 loop();
-}
 
 </script>
 </body>
