@@ -2720,7 +2720,8 @@ addEventListener('resize', () => {
 // ───────────────── 起動 ─────────────────
 bindUI();
 const queryOptions = new URLSearchParams(location.search).get('if');
-if (queryOptions && $('ifs').firstElementChild) {
+if (queryOptions) {
+  showVariants();
   $('variantToggle').open = true;
   const requested = new URLSearchParams(queryOptions.replaceAll(',', '&'));
   for (const select of $('ifs').querySelectorAll('select')) {
