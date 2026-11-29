@@ -2267,7 +2267,9 @@ function clearImpactEye(px, pz, yaw, scale) {
   const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const near = treeObstacles.filter(t => Math.abs(t.x - px) < 45 && Math.abs(t.z - pz) < 45);
   const height = heightAt(px, pz) + 1.2 * scale;
-  const choices = [[1,.24,.85],[1,-.40,.9],[-1,.24,.85],[-1,-.40,.9],[.65,.68,1.45],[-.65,.68,1.45],[0,.12,1.8]];
+  // 馬の進行方向が画面左になる側だけで、前景の木を避ける。
+  const choices = [[1,.24,.85],[1,-.40,.9],[.84,.65,1.2],[.84,-.65,1.2],
+    [.65,.68,1.45],[.65,-.68,1.45],[.56,.28,1.75],[.55,-.24,2.15]];
   const eyes = choices.map(([x,z,y]) => side.clone().multiplyScalar(x).addScaledVector(along,z).setY(y).normalize());
   function blocked(eye) {
     const q = eye.x * eye.x + eye.z * eye.z;
