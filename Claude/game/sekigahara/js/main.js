@@ -1220,6 +1220,7 @@ const pendingCards = [];
 const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
 let openingSkips = 0;
 function evInfo(e) {
+  if (e.id === 'west_win' && e.withdrawal) return EVENTS.west_win_withdrawal;
   if (EVENTS[e.id]) return EVENTS[e.id];
   if (e.id.startsWith('gone:')) {
     // 潰走を経ずに消えた（全滅した）部隊

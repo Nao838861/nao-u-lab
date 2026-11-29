@@ -1,6 +1,6 @@
 import { Cohorts } from './cohorts.js';
 // 史実シナリオ：武将の判断ルール＋イベント（解説カード）＋もしも（if）
-import { setOrder, rout, isBroken } from './sim.js';
+import { SIM_DT, setOrder, rout, isBroken } from './sim.js';
 
 const H = (h, m = 0) => h * 3600 + m * 60;
 
@@ -169,7 +169,13 @@ export const EVENTS = {
     body: '東軍の勝利を受け、南宮山から参戦した諸隊も戦場を離れる。' },
   east_win: { title: '東軍の勝利', tag: '史実', who: ['ieyasu'], cam: 'overview', slow: true,
     body: '西軍の主力が崩れ、天下分け目の戦いは東軍の勝利に終わった。勝負は、わずか半日で決した。' },
+  rear_reserve: { title: '東軍、背後へ兵を回す', tag: 'もしも', who: ['ieyasu', 'honda', 'tadayoshi'], focus: ['ieyasu', 'mori', 'tadayoshi', 'honda'], slow: true,
+    body: '正面では西軍が持ちこたえ、松尾山から下った小早川も戦い始めた。家康は背後の毛利を食い止めるため、本多忠勝と松平忠吉を本陣の後ろへ回す。忠吉が離れた分、正面の押さえが薄くなった。' },
+  ieyasu_withdraw: { title: '家康、本陣を引く', tag: 'もしも', who: ['ieyasu', 'mori'], focus: ['ieyasu', 'mori'], slow: true,
+    body: '背後に回した兵でも毛利を押し返せず、正面の西軍も崩れない。これ以上は本陣を保てないと見た家康は、兵をまとめて戦場から退く。' },
   west_win: { title: '西軍の勝利', tag: 'もしも', who: ['ishida'], cam: 'overview', slow: true, body: '東軍が崩れた。歴史は別の道を歩みはじめる。' },
+  west_win_withdrawal: { title: '西軍の勝利', tag: 'もしも', who: ['ishida', 'mori', 'ieyasu'], cam: 'overview', slow: true,
+    body: '家康の撤退を受け、東軍は各隊を戦線から引き揚げる。西軍が関ヶ原の戦場を押さえた。' },
   draw: { title: '日没——決着つかず', tag: 'もしも', who: [], cam: 'overview', slow: true, body: '日が暮れ、両軍は兵を収めた。勝敗は翌日以降に持ち越される。' },
   finale: { map: 'finale', cine: true, title: '天下分け目、その後', tag: 'うんちく', who: ['ieyasu', 'ishida'],
     body: '関ヶ原の戦いは、わずか半日で東軍の勝利に終わった。3年後、家康は征夷大将軍となって江戸に幕府を開く。15年後には大坂の陣で豊臣家が滅び、260年余りの泰平の世が始まる。' },
@@ -180,6 +186,7 @@ export const EVENTS = {
 // 敗走メッセージ（固有イベントのない部隊用）
 export function routText(S, e) {
   const u = S.byId[e.unit];
+  if (e.why === 'withdraw') return null; // 固有カードで説明済み。
   const by = (e.by || []).slice(0, 4).join('・');
   const cause = e.why === 'loss' ? '兵の多くを失い' : e.why === 'collapse' ? '味方の総崩れに巻き込まれ' : '士気が持たずに';
   const dir = ['sakon', 'gamo'].includes(u.id) ? '笹尾山の麓の陣へ' : u.origSide === 'W' ? (u.retreat ? '後方の山へ' : '西へ') : '東へ';
@@ -231,7 +238,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
   at(H(8, 35), 'ishida_fence', (S) => S.emit('ishida_fence'));
   when('sakon_voice', (S) => S.t >= H(9, 15) && !isBroken(U(S, 'sakon')) && U(S, 'sakon').fighting, (S) => S.emit('sakon_voice'));
   at(H(10, 25), 'ishida_hold', (S) => { if (!isBroken(U(S, 'ishida'))) S.emit(O.kobaya === 'early' ? 'ishida_hold_early' : 'ishida_hold'); });
-  when('ieyasu_reserve', (S) => S.t >= H(12, 50) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
+  when('ieyasu_reserve', (S) => S.t >= H(12, 50) && (O.kikkawa !== 'open' || O.kobaya !== 'west' || !S.fired.has('mori_rear')) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
   const southOpen = S => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida'));
   when('ishida_flank', southOpen, S => {
     // 両隣の戦線がなくなれば、正面を固めた陣の防御補正を解く。
@@ -609,13 +616,60 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const elapsed = S.t - S.flags.escapeAt;
     return elapsed >= 60 && (!S.flags.rearStand || S.fired.has('toyohisa_die') || elapsed >= 600);
   }, S => { S.flags.legacyAt = S.t; S.emit('shimazu_legacy'); });
+  // 毛利・小早川が揃って参戦する仮想分岐のみ。本陣の向きは交戦中に変わるため、
+  // 背後からの接敵は mori_rear で認定し、その後は同じ相手との実際の交戦を追う。
+  if (O.kikkawa === 'open' && O.kobaya === 'west') {
+    const live = u => !isBroken(u) && u.side === 'W';
+    const allies = ['ishida', 'ukita', 'konishi', 'otani'];
+    const guards = ['honda', 'tadayoshi'];
+    const engaged = (u, side) => (u.parts ?? [u]).some(p => !isBroken(p) &&
+      p.contacts.some(v => v.side === side && !isBroken(v)));
+    const rearContact = S => {
+      const m = U(S, 'mori'), h = U(S, 'ieyasu');
+      return S.fired.has('mori_rear') && live(m) && !isBroken(h) &&
+        m.order.target === 'ieyasu' && h.contacts.includes(m);
+    };
+    const fronts = S => allies.map(id => U(S, id)).filter(u => live(u) && engaged(u, 'E'));
+    const pincered = S => rearContact(S) && live(U(S, 'kobayakawa')) &&
+      engaged(U(S, 'kobayakawa'), 'E') && fronts(S).length >= 2;
+    when('rear_reserve', S => !S.result && pincered(S) && guards.every(id => !isBroken(U(S,id))), S => {
+      for (const id of guards) setOrder(S, id, { type: 'attack', target: 'mori', targets: ['mori'] });
+      S.flags.rearStrain = 0;
+      S.emit('rear_reserve');
+    });
+    rules.push({ id: 'pincer_strain', repeat: true, when: S => !S.result && S.fired.has('rear_reserve'), fn: S => {
+      // 正面と背後の交戦が重なっている間にだけ負担が積もり、片側が離れると回復する。
+      const h = U(S, 'ieyasu'), m = U(S, 'mori');
+      const screen = guards.map(id => U(S,id)).filter(g => !isBroken(g) && g.contacts.includes(m))
+        .reduce((sum,g) => sum + g.n * g.morale, 0);
+      const rear = Math.max(0, m.n * m.morale - 2 * screen) / m.n0;
+      const frontsInContact = fronts(S).length;
+      const pressure = rearContact(S) && live(U(S, 'kobayakawa')) &&
+        engaged(U(S, 'kobayakawa'), 'E') && frontsInContact >= 2;
+      const rate = pressure ? Math.min(1, rear * frontsInContact / 3) / 4200 : -1 / 2400;
+      S.flags.rearStrain = Math.max(0, S.flags.rearStrain + rate * SIM_DT);
+      if (pressure && S.t < H(16, 58) && h.morale - S.flags.rearStrain <= 0.30) {
+        S.flags.ieyasuWithdrew = S.t;
+        S.emit('ieyasu_withdraw');
+        rout(S, h, 'withdraw');
+      }
+    } });
+  }
   // 勝敗
-  when('east_win', (S) => !S.result && broken(S, 'ishida', 'ukita', 'konishi', 'otani') &&
+  when('east_win', (S) => !S.result && !S.flags.ieyasuWithdrew && broken(S, 'ishida', 'ukita', 'konishi', 'otani') &&
     (O.kobaya !== 'west' || isBroken(U(S, 'kobayakawa'))), (S) => {
     S.result = { winner: 'E', t: S.t }; S.emit('east_win');
   });
-  when('west_win', (S) => !S.result && (isBroken(U(S, 'ieyasu')) || eastFrontBroken(S)), (S) => {
-    S.result = { winner: 'W', t: S.t }; S.emit('west_win');
+  when('west_win', (S) => !S.result && (isBroken(U(S, 'ieyasu')) || eastFrontBroken(S)) &&
+    (!S.flags.ieyasuWithdrew || S.t >= S.flags.ieyasuWithdrew + 120), (S) => {
+    S.result = { winner: 'W', t: S.t }; S.emit('west_win', S.flags.ieyasuWithdrew ? { withdrawal: true } : undefined);
+    if (S.flags.ieyasuWithdrew) {
+      for (const u of S.units) if (u.side === 'E' && !isBroken(u) && u.order.type !== 'aloof') {
+        const [x, z] = u.retreat ?? S.xz(136.545, 35.370);
+        setOrder(S, u.id, { type: 'path', pts: [[x, z]], i: 0, speed: 1.25 });
+      }
+      return;
+    }
     for (const u of S.units) if (u.side === 'E' && !isBroken(u) && u.id !== 'ieyasu') rout(S, u, 'collapse');
   });
   // 動かなかった南宮山勢は、西軍主力が崩れ、笹尾山も持ちこたえられなくなる段階で引く。
