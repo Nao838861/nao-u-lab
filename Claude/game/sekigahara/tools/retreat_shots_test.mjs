@@ -13,7 +13,13 @@ try {
   await page.goto(url.href,{timeout:150000});
   await page.waitForFunction(()=>window.__ready,{timeout:180000});
   const titles = {honda_fall:'本多忠勝、落馬', ii_wound:'井伊直政、撃たれる', toyohisa_stand:'豊久、踏みとどまる'};
-  const events = await page.evaluate(ids=>window.__sim().log.filter(e=>ids.includes(e.id)),Object.keys(titles));
+  const events = await page.evaluate(ids=>{
+    const sim=window.__sim();
+    const cards=sim.cardHistory.filter(([,info])=>!info.brief).map(([index])=>sim.log[index]);
+    return cards.filter(e=>ids.includes(e.id)).map(e=>({
+      ...e, nextTime:cards.find(next=>next.t>e.t)?.t,
+    }));
+  },Object.keys(titles));
   assert.equal(events.length,3);
   await page.evaluate(async () => {
     const {Scene} = await import('three');
@@ -39,9 +45,12 @@ try {
     const sample = await page.evaluate(async () => {
       const t=window.__sim().t, start=performance.now();
       await new Promise(resolve=>setTimeout(resolve,1800));
-      return { advance:window.__sim().t-t, elapsed:(performance.now()-start)/1000, shot:window.lastFall };
+      return { t, advance:window.__sim().t-t, elapsed:(performance.now()-start)/1000, shot:window.lastFall };
     });
-    assert.ok(Math.abs(sample.advance-sample.elapsed*5)<3,JSON.stringify(sample));
+    // 落馬の8秒後には次の捨て奸が発生する。解説待ちは、その一刻み手前でのみ許す。
+    const boundary=(e.nextTime ?? Infinity)-2;
+    const expected=Math.min(sample.elapsed*5,boundary-sample.t);
+    assert.ok(Math.abs(sample.advance-expected)<3 && sample.t+sample.advance<=boundary,JSON.stringify(sample));
     if (e.impact) {
       assert.ok(sample.shot.distance<40 && sample.shot.riderTilt>0.8,JSON.stringify(sample));
       assert.equal(sample.shot.horseRoll>0.5,e.id==='honda_fall');
@@ -50,7 +59,10 @@ try {
       assert.ok(await page.$eval('#front-guide',el=>!el.hidden && el.textContent.includes('先手')));
       assert.ok(await page.$eval('#exit-guide',el=>!el.hidden && el.textContent==='豊久隊の最後尾'));
     }
-    await page.waitForFunction(()=>document.querySelector('#speed').selectedOptions[0].label.includes('1秒＝1分'),{timeout:6000});
+    await page.waitForFunction(boundary=>{
+      const label=document.querySelector('#speed').selectedOptions[0].label;
+      return label.includes('1秒＝1分') || (label.includes('解説中') && window.__sim().t===boundary);
+    },{timeout:6000},boundary);
     await page.click('#playBtn');
     console.log(titles[e.id],sample);
   }

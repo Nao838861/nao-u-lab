@@ -387,7 +387,7 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   if (spread<0.99) {
     vec4 formation=delayedPose(id,0.0);
     vec2 gap=past.xy-formation.xy;
-    float limit=12.0*spread/(1.0-spread);
+    float limit=mix(4.0,19.0,reaction)*spread/(1.0-spread);
     past.xy=formation.xy+gap*min(1.0,limit/max(0.001,length(gap)));
     past.z=formation.z+wrapA(past.z-formation.z)*spread;
   }
@@ -1107,7 +1107,7 @@ function updateCohortMap(a, rate) {
     data[i+7]=u.status==='gone' && !u.routView && !departing(u)?0:g.n/g.cap;
     // 接敵・後退した組だけ列をほどく。街道では接敵した先頭にも後続の列を残す。
     const engaged=g.phase==='contact' || g.phase==='fall';
-    const spread=u.routView?1:followsRoadColumn(u)?(engaged?0.46:0.085):(engaged?1:0.22);
+    const spread=u.routView?1:followsRoadColumn(u)?(engaged?0.60:0.22):(engaged?1:0.35);
     const previous=data[i+8];
     data[i+8]=reset || previous<0 || Math.abs(spread-previous)<0.01 ? spread : previous+(spread-previous)*blend;
     data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
