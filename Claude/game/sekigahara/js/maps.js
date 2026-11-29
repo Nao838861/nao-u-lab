@@ -199,13 +199,20 @@ function cinePin(P, ll, body, t = '0') {
 const cineTxt = (x, y, text, o = {}) => `<text x="${x}" y="${y}" font-size="${o.size || 14}" text-anchor="${o.anchor || 'middle'}" fill="${o.color || '#1d1a16'}" font-weight="700" paint-order="stroke" stroke="rgba(250,245,232,.92)" stroke-width="4" stroke-linejoin="round">${esc(text)}</text>`;
 const cineDot = (color, r = 5) => `<circle r="${r}" fill="${color}" stroke="#fff" stroke-width="1.6"/>`;
 // 軍勢の行進：太い帯（軍の色）を描き進め、先頭に札をつける
-function cineArmy(P, id, pts, color, t0, t1, tag, w = 7) {
+function cineArmy(P, id, pts, color, t0, t1, tag, w = 7, tagWidth = 60) {
   const d = cinePath(P, pts);
   return `<path id="${id}" d="${d}" fill="none" stroke="rgba(255,250,235,.9)" data-sw="${w + 4}" stroke-linecap="round" stroke-linejoin="round" data-draw="${t0} ${t1}"/>
     <path d="${d}" fill="none" stroke="${color}" data-sw="${w}" stroke-linecap="round" stroke-linejoin="round" data-draw="${t0} ${t1}"/>
     <g class="pin army" data-move="${id} ${t0} ${t1}" data-t="${t0} ${t1 + 1.4}"><circle r="9" fill="${color}" stroke="#fff" stroke-width="2.5"/>
-      <g transform="translate(0,-17)"><rect x="-30" y="-17" width="60" height="24" rx="4" fill="${color}" stroke="#fff" stroke-width="1.5"/>
+      <g transform="translate(0,-17)"><rect x="${-tagWidth / 2}" y="-17" width="${tagWidth}" height="24" rx="4" fill="${color}" stroke="#fff" stroke-width="1.5"/>
       <text y="1" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">${esc(tag)}</text></g></g>`;
+}
+// Shared stop marker: coloured bar at the historical location with a compact status label.
+function cineHalt(P, ll, troops, place, color, t, dx, dy) {
+  return cinePin(P, ll, `<rect x="-10" y="-4" width="20" height="8" rx="2" fill="${color}" stroke="#fff" stroke-width="2"/>
+    <path d="M0 ${dy < 0 ? -4 : 4} L${dx / 2} ${dy < 0 ? dy + 26 : dy - 13}" fill="none" stroke="${color}" stroke-width="2"/>`
+    + cineTxt(dx, dy, troops, { size: troops.length > 15 ? 15 : 17, color })
+    + cineTxt(dx, dy + 18, place, { size: 13, color }), t);
 }
 function cineFigure(key, vbs, svgBody, overlays, label, end) {
   const [, x, y, w] = vbs[0], h = w / CINE_ASPECT;
@@ -230,6 +237,8 @@ const CINE = {
     let g = cineImg(P, 'hidetada') + cineImg(P, 'otsu') + cineImg(P, 'region') + cineImg(P, 'local');
     g += cineArmy(P, 'opE', east, '#c4511c', 1.4, 6.6, '東軍');
     g += cineArmy(P, 'opW', west, '#2f55b4', 1.4, 6.2, '西軍');
+    g += cineHalt(P, [138.25, 36.4], '秀忠軍 38,000', '上田城で足止め', '#7a2219', '4.3 8.1', 0, 25);
+    g += cineHalt(P, [135.864, 35.012], '西軍の精鋭 10,000人超', '大津城で足止め', '#253f76', '4.3 8.1', 88, -24);
     g += cinePin(P, EDO, cineDot('#c4511c', 6) + cineTxt(10, 5, '江戸', { anchor: 'start', size: 17 }), '0.4');
     g += cinePin(P, OSAKA, cineDot('#2f55b4', 6) + cineTxt(10, 20, '大坂', { anchor: 'start', size: 17 }), '0.4');
     g += cinePin(P, FUSHIMI, '<circle r="12" class="burst"/>' + cineTxt(14, -6, '伏見城 落城', { anchor: 'start', size: 13, color: '#24478a' }), '2.2 9');
@@ -241,14 +250,15 @@ const CINE = {
       <div class="cine-date" data-t="2.1 4.5">8月1日　西軍、伏見城を落とす</div>
       <div class="cine-date" data-t="4.5 6.6">8月23日　東軍、岐阜城を落とす</div>
       <div class="cine-date" data-t="6.6 12">9月14日　家康、赤坂に着陣</div>
-      <div class="cine-head" data-t="0.3 6.8"><small>豊臣秀吉の死から2年</small>天下は、二つに割れた</div>
+      <div class="cine-head" data-t="0.3 4.0"><small>豊臣秀吉の死から2年</small>天下は、二つに割れた</div>
+      <div class="cine-cap" data-t="4.5 7.5">上田でも大津でも足止め。どちらも関ヶ原に間に合わず</div>
       <div class="cine-vs" data-t="8.6 12.4">
         <div class="vsW"><img src="${faceSrc('ishida')}" alt=""><b>西軍</b><span>石田三成</span><em data-count="8.8 10.6 0 ${W}">0</em></div>
         <div class="vsmark">対</div>
         <div class="vsE"><img src="${faceSrc('ieyasu')}" alt=""><b>東軍</b><span>徳川家康</span><em data-count="8.8 10.6 0 ${E}">0</em></div>
       </div>
       <div class="cine-head big" data-t="13.4"><small>慶長5年9月15日</small>決戦の地、関ヶ原</div>`;
-    return cineFigure('opening', vbs, g, ov, '大坂から西軍、江戸から東軍が美濃へ進み、関ヶ原で向かい合う。', 15);
+    return cineFigure('opening', vbs, g, ov, '大坂から西軍、江戸から東軍が美濃へ進む。秀忠軍38,000は上田城で、西軍の精鋭10,000人超は大津城で足止めされ、どちらも関ヶ原に間に合わない。', 15);
   },
   // 2ページ目：雨の夜、両軍が関ヶ原へ入り、夜が明ける
   night() {
@@ -324,12 +334,13 @@ const CINE = {
     const kiso = [ueda, komoro, [138.46, 36.18], [138.20, 36.15], [138.02, 36.12], [137.82, 36.0], [137.70, 35.88], [137.61, 35.6], [137.5, 35.49]];
     let g = cineImg(P, 'hidetada');
     g += cineArmy(P, 'hdE', coast, '#a8661c', 0.8, 5.2, '家康', 6);
-    g += cineArmy(P, 'hdH', inland, '#9a3529', 0.8, 3.2, '秀忠', 6);
-    g += cineArmy(P, 'hdK', kiso, '#9a3529', 6.6, 10, '秀忠', 4);
+    g += cineArmy(P, 'hdH', inland, '#9a3529', 0.8, 3.2, '秀忠軍 38,000', 6, 118);
+    g += cineArmy(P, 'hdK', kiso, '#9a3529', 6.6, 10, '秀忠軍 38,000', 4, 118);
     g += cinePin(P, edo, cineDot('#a8661c', 5) + cineTxt(10, 16, '江戸', { anchor: 'start', size: 15 }), '0.2');
     g += cinePin(P, utsunomiya, cineDot('#9a3529', 5) + cineTxt(-10, -6, '宇都宮', { anchor: 'end', size: 15 }), '0.2');
     g += cinePin(P, ueda, '<circle r="14" class="burst"/>' + cineDot('#9a3529', 6) + cineTxt(-12, -8, '上田城', { anchor: 'end', size: 17, color: '#7a2219' }), '3.2');
     g += cinePin(P, ueda, cineTxt(-12, 14, '真田昌幸 わずか2千余', { anchor: 'end', size: 13, color: '#3a2a1a' }), '3.6');
+    g += cineHalt(P, ueda, '秀忠軍 38,000', '上田城で足止め', '#7a2219', '4.65 6.6', 34, 23);
     g += cinePin(P, SEKI, '<circle r="14" class="target"/>' + cineDot('#a3261c', 6) + cineTxt(0, -18, '関ヶ原', { size: 18, color: '#7d1d15' }), '5');
     const ov = `<div class="cine-date" data-t="0.2 3.2">9月1日　家康、江戸を発つ</div>
       <div class="cine-date" data-t="3.2 6.4">9月6日　秀忠、上田城を攻める</div>
@@ -358,10 +369,11 @@ const CINE = {
     }
     g += `<path id="otR" d="${cinePath(P, road)}" fill="none" stroke="#795837" data-sw="4" stroke-dasharray="1 0" stroke-linecap="round" data-draw="8.4 10.4"/>`;
     g += cinePin(P, SEKI, '<circle r="14" class="target"/>' + cineDot('#a3261c', 6) + cineTxt(10, -12, '関ヶ原', { anchor: 'start', size: 18, color: '#7d1d15' }), '0.4');
+    g += cineHalt(P, OTSU, '西軍の精鋭 10,000人超', '大津城で足止め', '#253f76', '3.6', 34, 28);
     g += cinePin(P, [136.18, 35.12], cineTxt(0, 0, '関ヶ原まで およそ80km', { size: 15, color: '#5a3c1e' }), '9.4');
     const ov = `<div class="cine-date" data-t="0.2 6.4">9月7日〜　大津城の攻防</div>
       <div class="cine-date" data-t="6.4 9.8">9月15日　大津城、開城</div>
-      <div class="cine-cap" data-t="3.4 6.4">立花宗茂ら西軍の精鋭1万5千が、城を取り囲む</div>
+      <div class="cine-cap" data-t="3.4 6.4">立花宗茂らが大津城を包囲。西軍は総勢約1万5千</div>
       <div class="cine-head top" data-t="10.4"><small>城は落ちた。だが、その日</small>精鋭は、関ヶ原に来られない</div>`;
     return cineFigure('otsu', vbs, g, ov, '大津城は琵琶湖の南端にあり、関ヶ原は湖の北東。京極高次が大津城に籠城し、立花宗茂ら西軍は関ヶ原に間に合わなかった。', 11.6);
   },
