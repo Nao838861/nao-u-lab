@@ -506,7 +506,8 @@ function unitMaterials() {
 
 // ───────────────── 部隊の隊形 ─────────────────
 function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-const state = { ratio: 1, scale: 1.6, labels: 'all' };
+const compactScreen = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 600px)').matches;
+const state = { ratio: 1, scale: 1.6, labels: compactScreen ? 'major' : 'all' };
 const armyGroup = new THREE.Group();
 scene.add(armyGroup);
 let VIS = []; // 部隊ごとの描画データ
@@ -2399,6 +2400,7 @@ function bindUI() {
   $('scale').oninput = (e) => { $('scaleV').textContent = (+e.target.value).toFixed(1) + '倍'; };
   $('scale').onchange = (e) => { state.scale = +e.target.value; buildArmies(); spawnCorpses(); };
   $('fog').onchange = (e) => { play.weather = e.target.value; };
+  $('labelsSel').value = state.labels;
   $('labelsSel').onchange = (e) => { state.labels = e.target.value; };
   $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; manualCamera = false; if (!play.autoCam) fly = null; };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { takeCameraControl(); PRESETS[b.dataset.view](); }));

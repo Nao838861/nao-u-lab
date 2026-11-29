@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>関ヶ原 1600</title>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="skirmish.css">
+<link rel="stylesheet" href="style.css?v=mobile-20261129">
+<link rel="stylesheet" href="skirmish.css?v=mobile-20261129">
 </head>
 <body>
 <div id="view"></div>
@@ -18,7 +18,8 @@
   <h1>関ヶ原 <small>慶長5年9月15日（1600年10月21日）</small></h1>
 </header>
 
-<aside id="panel">
+<button id="panelToggle" type="button" aria-expanded="false" aria-controls="panel">設定</button>
+<aside id="panel" aria-label="表示と合戦の設定">
   <a class="sk-entry" href="?skirmish=1">小合戦を指揮する <small>400人対400人</small></a>
   <button id="zukanBtn" class="zk-open">武将図鑑 <small>顔・能力・逸話</small></button>
   <section>
@@ -78,6 +79,29 @@
 
 <footer id="credit">地形：国土地理院 標高タイル（DEM10B）を加工 ／ 布陣・兵数・推移：通説に基づく簡易モデル ／ 武将名にカーソルで能力、クリックで解説 ／ 右上の「武将図鑑」で全武将の逸話</footer>
 
+<script>
+(() => {
+  const toggle = document.getElementById('panelToggle');
+  const panel = document.getElementById('panel');
+  const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 600px)');
+  function setOpen(open, returnFocus = false) {
+    document.body.classList.toggle('panel-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '閉じる' : '設定';
+    if (returnFocus) toggle.focus();
+  }
+  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('click', e => {
+    if (toggle.getAttribute('aria-expanded') !== 'true') return;
+    const action = e.target.closest('[data-view], #zukanBtn, #ifRun');
+    if (action || (!panel.contains(e.target) && !toggle.contains(e.target))) setOpen(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') setOpen(false, true);
+  });
+  compact.addEventListener('change', () => setOpen(false));
+})();
+</script>
 <script src="data/dem.js"></script>
 <script src="data/ground.js"></script>
 <script src="data/ground_detail.js"></script>
