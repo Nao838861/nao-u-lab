@@ -1666,6 +1666,7 @@ function showSummary(T) {
     requestAnimationFrame(() => {
       const toggle = $('panelToggle');
       if (toggle.offsetWidth && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+      $('variantToggle').open = true;
       const box = $('variants');
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
       box.querySelector('select').focus({ preventScroll: true });
@@ -2416,12 +2417,13 @@ function bindUI() {
   let cleared = false;
   try { cleared = localStorage.getItem(clearKey) === '1'; } catch { /* 保存できない場合は今回のクリアのみ有効。 */ }
   if (cleared) showVariants();
+  $('variantToggle').addEventListener('toggle', () => { if ($('variantToggle').open) showVariants(); });
   addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); togglePlay(); } });
 }
 const clearKey = 'sekigahara.battleCleared';
 function showVariants() {
-  if (!$('variants').hidden) return;
   const box = $('ifs');
+  if (box.firstElementChild) return;
   for (const o of OPTIONS) {
     const l = document.createElement('label');
     // 通説／異説（史料の読み方の違い）／もしも（起きたことを変える）を分けて並べる
@@ -2435,7 +2437,6 @@ function showVariants() {
     $('summary').hidden = true;
     seek(T_START); buildMarkers(); setPlaying(true);
   };
-  $('variants').hidden = false;
 }
 // 武将図鑑：開くと再生を止める。「戦場でこの隊を見る」で解説パネルを開いてカメラを寄せる
 const zukan = initZukan({
@@ -2658,7 +2659,8 @@ addEventListener('resize', () => {
 // ───────────────── 起動 ─────────────────
 bindUI();
 const queryOptions = new URLSearchParams(location.search).get('if');
-if (queryOptions && !$('variants').hidden) {
+if (queryOptions && $('ifs').firstElementChild) {
+  $('variantToggle').open = true;
   const requested = new URLSearchParams(queryOptions.replaceAll(',', '&'));
   for (const select of $('ifs').querySelectorAll('select')) {
     const id = select.dataset.opt, value = requested.get(id);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>関ヶ原 1600</title>
-<link rel="stylesheet" href="style.css?v=troops-20261129">
+<link rel="stylesheet" href="style.css?v=whatif-20261129">
 </head>
 <body>
 <div id="view"></div>
@@ -47,15 +47,17 @@
       <select id="labelsSel"><option value="all">すべて</option><option value="major">主要のみ</option><option value="none">なし</option></select>
     </label>
   </section>
-  <section id="variants" hidden>
-    <h3>異説・もしも</h3>
-    <div id="ifs"></div>
-    <button id="ifRun">この条件で最初から</button>
-  </section>
   <section class="stats"><div id="count"></div><div id="trees"></div><div id="fps"></div></section>
   <section class="legend">
     <span class="lg"><i class="sd W">西</i>西軍</span><span class="lg"><i class="sd E">東</i>東軍</span><span class="lg"><i class="sd E turn">東</i>寝返り</span>
   </section>
+  <details id="variantToggle">
+    <summary aria-controls="variants">異説・もしも<span class="variant-switch" aria-hidden="true"></span></summary>
+    <section id="variants">
+      <div id="ifs"></div>
+      <button id="ifRun" type="button">この条件で最初から</button>
+    </section>
+  </details>
 </aside>
 
 <article id="info" hidden></article>

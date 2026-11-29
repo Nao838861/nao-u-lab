@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>関ヶ原 1600</title>
-<link rel="stylesheet" href="style.css?v=troops-20261129">
+<link rel="stylesheet" href="style.css?v=whatif-20261129">
 </head>
 <body>
 <div id="view"></div>
@@ -47,15 +47,17 @@
       <select id="labelsSel"><option value="all">すべて</option><option value="major">主要のみ</option><option value="none">なし</option></select>
     </label>
   </section>
-  <section id="variants" hidden>
-    <h3>異説・もしも</h3>
-    <div id="ifs"></div>
-    <button id="ifRun">この条件で最初から</button>
-  </section>
   <section class="stats"><div id="count"></div><div id="trees"></div><div id="fps"></div></section>
   <section class="legend">
     <span class="lg"><i class="sd W">西</i>西軍</span><span class="lg"><i class="sd E">東</i>東軍</span><span class="lg"><i class="sd E turn">東</i>寝返り</span>
   </section>
+  <details id="variantToggle">
+    <summary aria-controls="variants">異説・もしも<span class="variant-switch" aria-hidden="true"></span></summary>
+    <section id="variants">
+      <div id="ifs"></div>
+      <button id="ifRun" type="button">この条件で最初から</button>
+    </section>
+  </details>
 </aside>
 
 <article id="info" hidden></article>
@@ -5414,6 +5416,7 @@ function showSummary(T) {
     requestAnimationFrame(() => {
       const toggle = $('panelToggle');
       if (toggle.offsetWidth && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+      $('variantToggle').open = true;
       const box = $('variants');
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
       box.querySelector('select').focus({ preventScroll: true });
@@ -6164,12 +6167,13 @@ function bindUI() {
   let cleared = false;
   try { cleared = localStorage.getItem(clearKey) === '1'; } catch { /* 保存できない場合は今回のクリアのみ有効。 */ }
   if (cleared) showVariants();
+  $('variantToggle').addEventListener('toggle', () => { if ($('variantToggle').open) showVariants(); });
   addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); togglePlay(); } });
 }
 const clearKey = 'sekigahara.battleCleared';
 function showVariants() {
-  if (!$('variants').hidden) return;
   const box = $('ifs');
+  if (box.firstElementChild) return;
   for (const o of OPTIONS) {
     const l = document.createElement('label');
     // 通説／異説（史料の読み方の違い）／もしも（起きたことを変える）を分けて並べる
@@ -6183,7 +6187,6 @@ function showVariants() {
     $('summary').hidden = true;
     seek(T_START); buildMarkers(); setPlaying(true);
   };
-  $('variants').hidden = false;
 }
 // 武将図鑑：開くと再生を止める。「戦場でこの隊を見る」で解説パネルを開いてカメラを寄せる
 const zukan = initZukan({
@@ -6406,7 +6409,8 @@ addEventListener('resize', () => {
 // ───────────────── 起動 ─────────────────
 bindUI();
 const queryOptions = new URLSearchParams(location.search).get('if');
-if (queryOptions && !$('variants').hidden) {
+if (queryOptions && $('ifs').firstElementChild) {
+  $('variantToggle').open = true;
   const requested = new URLSearchParams(queryOptions.replaceAll(',', '&'));
   for (const select of $('ifs').querySelectorAll('select')) {
     const id = select.dataset.opt, value = requested.get(id);

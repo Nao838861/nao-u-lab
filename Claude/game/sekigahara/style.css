@@ -507,3 +507,16 @@ img[src$="/hosokawa.jpg"] { object-view-box: inset(23% 17% 11% 17%); }
   #summary .sm-actions { margin-top: 6px; gap: 4px; }
   #summary .sm-actions button { font-size: 12px; padding: 5px 8px; min-height: 35px; }
 }
+
+#variantToggle { margin-top: 10px; padding-top: 6px; border-top: 1px solid rgba(0,0,0,.16); }
+#variantToggle > summary { display: flex; min-height: 32px; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 0 4px; font-weight: 700; cursor: pointer; list-style: none; }
+#variantToggle > summary::-webkit-details-marker { display: none; }
+#variantToggle > summary:focus-visible { outline: 2px solid #93643c; outline-offset: 2px; border-radius: 4px; }
+.variant-switch { display: inline-flex; align-items: center; flex: 0 0 28px; height: 16px; padding: 2px;
+  box-sizing: border-box; background: #776c5c; border-radius: 12px; }
+.variant-switch::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #fff5e2; }
+#variantToggle[open] .variant-switch { background: #744025; }
+#variantToggle[open] .variant-switch::before { transform: translateX(12px); }
+#variantToggle #variants { margin-top: 4px; }
+#variantToggle #ifRun { margin-top: 5px; }
