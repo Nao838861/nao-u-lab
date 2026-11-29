@@ -1632,7 +1632,9 @@ const EVENTS = {
   bento: { title: '宰相殿の空弁当', tag: '逸話', who: ['mori', 'kikkawa'], focus: ['mori', 'kikkawa'], shot: 'nangu', slow: true,
     body: '南宮山の毛利秀元は、山を下りられない。前に陣取る吉川広家が、道をふさいで動かないのだ。吉川はひそかに東軍と通じている。そこへ、三成からの催促の使者が駆けつける。世にいう「宰相殿の空弁当」である。' },
   mori_descend: { title: '毛利勢、下山', tag: 'もしも', who: ['mori', 'chosokabe', 'ikeda'], focus: ['mori', 'kikkawa', 'ikeda', 'asano'], slow: true,
-    body: '吉川広家が道を開けた。南宮山の毛利秀元・長宗我部盛親ら2万8千が山を下り、家康の背後を押さえる池田輝政・浅野幸長らに襲いかかる。' },
+    body: '吉川広家が道を開けた。吉川・長宗我部らが池田輝政・浅野幸長らと交戦する間に、毛利秀元の本隊は南宮山の麓を回り、家康本陣の背後へ向かう。' },
+  mori_rear: { title: '毛利勢、家康本陣の背後へ', tag: 'もしも', who: ['mori', 'ieyasu'], focus: ['mori', 'ieyasu'], slow: true,
+    body: '後方の押さえを回り込んだ毛利秀元の本隊が、家康本陣の背後から攻めかかる。東軍は正面だけを向いて戦ってはいられなくなった。' },
   shimazu_envoy: { title: '島津の陣に援軍の使い', tag: '逸話', who: ['toyohisa', 'shimazu'], focus: ['toyohisa'], slow: true,
     body: '薩摩から西軍に加わった島津義弘と甥の豊久は、合わせて約千五百の兵で自陣を守っていた。そこへ三成の使者が来る。馬上から加勢を求めた使者を、豊久が無礼だと追い返したという。' },
   mitsunari_visit: { title: '三成みずから島津陣へ', tag: '逸話', who: ['ishida', 'shimazu'], focus: ['shimazu'],
@@ -1801,11 +1803,27 @@ function makeBrain(opts = DEFAULT_OPTS) {
     if (O.kikkawa === 'history') S.emit('bento');
     else {
       for (const id of ['kikkawa', 'mori', 'ankokuji', 'natsuka', 'chosokabe']) setOrder(S, id, { type: 'hold' });
-      attack(S, 'kikkawa', 'yamauchi'); attack(S, 'mori', 'ikeda'); attack(S, 'ankokuji', 'asano');
+      // 道を開ける隊と、押さえの外側から本陣へ向かう毛利本隊を分ける。
+      attack(S, 'kikkawa', 'yamauchi'); attack(S, 'ankokuji', 'ikeda');
       attack(S, 'natsuka', 'asano'); attack(S, 'chosokabe', 'asano');
-      attack(S, 'ikeda', 'mori'); attack(S, 'asano', 'ankokuji'); attack(S, 'yamauchi', 'kikkawa'); attack(S, 'arima', 'kikkawa');
+      attack(S, 'ikeda', 'ankokuji'); attack(S, 'asano', 'chosokabe'); attack(S, 'yamauchi', 'kikkawa'); attack(S, 'arima', 'kikkawa');
+      setOrder(S, 'mori', { type: 'path', pts: [[136.4952,35.3515], [136.4880,35.3562], [136.4858,35.3635]].map(p => S.xz(...p)),
+        i: 0, speed: 1.35 });
       S.emit('mori_descend');
     }
+  });
+  const atIeyasuRear = S => {
+    const m = U(S,'mori'), h = U(S,'ieyasu'), x = m.x - h.x, z = m.z - h.z;
+    const a = h.face * Math.PI / 180;
+    return -x * Math.sin(a) + z * Math.cos(a) > 0.5 * Math.hypot(x,z);
+  };
+  when('mori_turn_on_hq', S => O.kikkawa === 'open' && !S.result && !isBroken(U(S,'mori')) &&
+    U(S,'mori').order.type === 'path' && U(S,'mori').order.done && atIeyasuRear(S), S => {
+    setOrder(S, 'mori', { type: 'attack', target: 'ieyasu', closeBy: 45 });
+  });
+  when('mori_rear', S => O.kikkawa === 'open' && !S.result && !isBroken(U(S,'mori')) &&
+    U(S,'mori').order.target === 'ieyasu' && U(S,'mori').contacts.includes(U(S,'ieyasu')) && atIeyasuRear(S), S => {
+    S.emit('mori_rear');
   });
   at(H(11, 15), 'envoy', (S) => {
     if (O.shimazu === 'history') S.emit('shimazu_envoy');
