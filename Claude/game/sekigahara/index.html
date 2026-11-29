@@ -2065,7 +2065,8 @@ function makeBrain(opts = DEFAULT_OPTS) {
     S.emit('honda_fall', impactSite(h));
   });
   // 豊久は先頭から歩を緩めて本隊を先へ通す。殿を引き受ける台詞は実際の接近まで待つ。
-  when('toyohisa_rear', S => S.flags.chasing && U(S,'shimazu').order.i >= 12 && U(S,'toyohisa').order.type === 'path', S => {
+  // 川へ下りる最後の区間まで本隊と進み、離脱まで追手を引き受ける。
+  when('toyohisa_rear', S => S.flags.chasing && U(S,'shimazu').order.i >= 14 && U(S,'toyohisa').order.type === 'path', S => {
     U(S,'toyohisa').order.speed = 0.65;
   });
   rules.push({ id: 'toyohisa_contact', repeat: true, when: S => !S.flags.rearStand && S.fired.has('rule:toyohisa_rear') &&
