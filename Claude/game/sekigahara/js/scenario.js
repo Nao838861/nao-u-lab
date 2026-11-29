@@ -169,10 +169,16 @@ export const EVENTS = {
     body: '東軍の勝利を受け、南宮山から参戦した諸隊も戦場を離れる。' },
   east_win: { title: '東軍の勝利', tag: '史実', who: ['ieyasu'], cam: 'overview', slow: true,
     body: '西軍の主力が崩れ、天下分け目の戦いは東軍の勝利に終わった。勝負は、わずか半日で決した。' },
+  kobaya_west_pincer: { title: '小早川、松尾山を下る', tag: 'もしも', who: ['kobayakawa', 'ukita', 'fukushima'], focus: ['kobayakawa', 'fukushima'], slow: true, cam: 'matsuo',
+    body: '秀秋は西軍として参戦する。松尾山の1万5千余りが、宇喜多勢と向き合う東軍の南の戦線へ向かう。' },
+  kobaya_breakthrough: { title: '小早川、東軍の南の戦線を破る', tag: 'もしも', who: ['kobayakawa', 'fukushima', 'ukita'], focus: ['kobayakawa', 'fukushima', 'ukita'], slow: true,
+    body: '松尾山から下った小早川隊が、宇喜多勢と交戦中の東軍を横から突く。最初の隊が退き、小早川隊はその空いた持ち場を越えて隣の隊へ向かう。' },
+  east_line_crack: { title: '東軍の崩れ、隣の隊へ', tag: 'もしも', who: ['kobayakawa', 'ieyasu'], focus: ['kobayakawa', 'ieyasu'], slow: true,
+    body: '南の戦線で複数の隊が持ち場を離れ、崩れが広がる。背後の毛利に兵を割いた家康は、空いた戦線を埋められない。' },
   rear_reserve: { title: '東軍、背後へ兵を回す', tag: 'もしも', who: ['ieyasu', 'honda', 'tadayoshi'], focus: ['ieyasu', 'mori', 'tadayoshi', 'honda'], slow: true,
     body: '正面では西軍が持ちこたえ、松尾山から下った小早川も戦い始めた。家康は背後の毛利を食い止めるため、本多忠勝と松平忠吉を本陣の後ろへ回す。忠吉が離れた分、正面の押さえが薄くなった。' },
   ieyasu_withdraw: { title: '家康、本陣を引く', tag: 'もしも', who: ['ieyasu', 'mori'], focus: ['ieyasu', 'mori'], slow: true,
-    body: '背後に回した兵でも毛利を押し返せず、正面の西軍も崩れない。これ以上は本陣を保てないと見た家康は、兵をまとめて戦場から退く。' },
+    body: '小早川が南の戦線を崩し、背後では毛利が本陣に食い下がる。正面を立て直す余裕もなくなり、家康は残る兵をまとめて戦場から退く。' },
   west_win: { title: '西軍の勝利', tag: 'もしも', who: ['ishida'], cam: 'overview', slow: true, body: '東軍が崩れた。歴史は別の道を歩みはじめる。' },
   west_win_withdrawal: { title: '西軍の勝利', tag: 'もしも', who: ['ishida', 'mori', 'ieyasu'], cam: 'overview', slow: true,
     body: '家康の撤退を受け、東軍は各隊を戦線から引き揚げる。西軍が関ヶ原の戦場を押さえた。' },
@@ -322,7 +328,7 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     at(H(12, 0), 'toi', (S) => S.emit('toi_deppo'));
     at(H(12, 6), 'kneutral', (S) => S.emit('kobaya_neutral'));
   } else if (O.kobaya === 'west') {
-    at(H(12, 0), 'kwest', (S) => { U(S, 'kobayakawa').q = 0.9; U(S, 'kobayakawa').speed = 1.1; attack(S, 'kobayakawa', 'todo'); S.emit('kobaya_west'); });
+    at(H(12, 0), 'kwest', (S) => { U(S, 'kobayakawa').q = 0.9; U(S, 'kobayakawa').speed = 1.1; attack(S, 'kobayakawa', 'todo'); S.emit('kobaya_west', O.kikkawa === 'open' ? { pincer: true } : undefined); });
   }
   // 本隊の手前で迎え撃つ。交戦と実際の後退を確かめてから解説する。
   const otaniClash = (S) => S.flags.betrayT && !isBroken(U(S, 'otani')) && !isBroken(U(S, 'kobayakawa'));
@@ -622,6 +628,37 @@ export function makeBrain(opts = DEFAULT_OPTS) {
     const live = u => !isBroken(u) && u.side === 'W';
     const allies = ['ishida', 'ukita', 'konishi', 'otani'];
     const guards = ['honda', 'tadayoshi'];
+    const southLine = ['fukushima', 'todo', 'kyogoku', 'ii', 'terazawa', 'tsutsui'];
+    // 最初の目標が退いていれば、まだ西軍と交戦している南の隊を選ぶ。
+    // 抜いた後も敵本陣に直行せず、隣の隊へ崩れを広げる。
+    when('kobaya_south_order', S => S.fired.has('kobaya_west'), S => {
+      const target = southLine.find(id => !isBroken(U(S,id)));
+      if (target) setOrder(S,'kobayakawa',{type:'attack',target,targets:southLine});
+    });
+    const lostSouth = S => (S.flags.kobayaLine ?? []).filter(id => isBroken(U(S,id)));
+    const lineLosses = S => lostSouth(S).length;
+    rules.push({id:'kobaya_flank_pressure',repeat:true,when:S=> !S.result && S.fired.has('kobaya_west') && live(U(S,'kobayakawa')),fn:S=>{
+      const k=U(S,'kobayakawa'), struck=S.flags.kobayaLine ??= [];
+      for(const e of k.contacts) {
+        if(!southLine.includes(e.id) || e.side!=='E' || isBroken(e)) continue;
+        const brg = Math.atan2(k.x-e.x, -(k.z-e.z))*180/Math.PI;
+        const angle = Math.abs(((brg-e.face+540)%360)-180);
+        // 方向は接敵中に向き直るため、同時に別の正面を支えているかも見る。
+        const held = e.contacts.some(c=>c!==k && live(c));
+        if(!held && angle < 65 && !lineLosses(S)) continue;
+        if(!struck.includes(e.id)) struck.push(e.id);
+        const ratio = Math.min(2.6, k.n * k.morale / Math.max(1,e.n0));
+        const stress = held ? 1 : angle >= 65 ? .68 : .38;
+        e.morale -= ratio * stress * SIM_DT / 4700;
+      }
+    }});
+    when('kobaya_breakthrough', S=>!S.result && lineLosses(S)>=1, S=>S.emit('kobaya_breakthrough', { displaced: lostSouth(S) }));
+    when('east_line_crack', S=>!S.result && lineLosses(S)>=2 && S.fired.has('rear_reserve'), S=>{
+      S.flags.eastLineCrack = S.t;
+      S.emit('east_line_crack', { displaced: lostSouth(S) });
+      setOrder(S,'kobayakawa',{type:'attack',target:'ieyasu',targets:['ieyasu']});
+    });
+
     const engaged = (u, side) => (u.parts ?? [u]).some(p => !isBroken(p) &&
       p.contacts.some(v => v.side === side && !isBroken(v)));
     const rearContact = S => {
@@ -644,11 +681,13 @@ export function makeBrain(opts = DEFAULT_OPTS) {
         .reduce((sum,g) => sum + g.n * g.morale, 0);
       const rear = Math.max(0, m.n * m.morale - 2 * screen) / m.n0;
       const frontsInContact = fronts(S).length;
+      const lineOpen = S.flags.eastLineCrack && near(S,'kobayakawa','ieyasu',850);
       const pressure = rearContact(S) && live(U(S, 'kobayakawa')) &&
-        engaged(U(S, 'kobayakawa'), 'E') && frontsInContact >= 2;
-      const rate = pressure ? Math.min(1, rear * frontsInContact / 3) / 4200 : -1 / 2400;
+        (lineOpen ? frontsInContact >= 1 : engaged(U(S, 'kobayakawa'), 'E') && frontsInContact >= 2);
+      const rate = pressure ? Math.min(1, rear * (lineOpen ? Math.max(2,frontsInContact) : frontsInContact) / 3) /
+        (lineOpen ? 2200 : 4200) : -1 / 2400;
       S.flags.rearStrain = Math.max(0, S.flags.rearStrain + rate * SIM_DT);
-      if (pressure && S.t < H(16, 58) && h.morale - S.flags.rearStrain <= 0.30) {
+      if (pressure && lineOpen && S.t - S.flags.eastLineCrack >= 480 && S.t < H(16, 58) && h.morale - S.flags.rearStrain <= 0.39) {
         S.flags.ieyasuWithdrew = S.t;
         S.emit('ieyasu_withdraw');
         rout(S, h, 'withdraw');

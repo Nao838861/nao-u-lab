@@ -1221,6 +1221,12 @@ const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
 let openingSkips = 0;
 function evInfo(e) {
   if (e.id === 'west_win' && e.withdrawal) return EVENTS.west_win_withdrawal;
+  if (e.id === 'kobaya_west' && e.pincer) return EVENTS.kobaya_west_pincer;
+  if (e.displaced && (e.id === 'kobaya_breakthrough' || e.id === 'east_line_crack')) {
+    const info = EVENTS[e.id], ids = ['kobayakawa',...e.displaced];
+    const names = e.displaced.map(id=>SIM.byId[id].name+'隊').join('・');
+    return { ...info, focus: ids, who: ids, body: names + 'が持ち場を離れた。' + info.body };
+  }
   if (EVENTS[e.id]) return EVENTS[e.id];
   if (e.id.startsWith('gone:')) {
     // 潰走を経ずに消えた（全滅した）部隊
