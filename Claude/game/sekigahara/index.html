@@ -1716,8 +1716,11 @@ const EVENTS = {
     body: '南の戦線で複数の隊が持ち場を離れ、崩れが広がる。背後の毛利に兵を割いた家康は、空いた戦線を埋められない。' },
   rear_reserve: { title: '東軍、背後へ兵を回す', tag: 'もしも', who: ['ieyasu', 'honda', 'tadayoshi'], focus: ['ieyasu', 'mori', 'tadayoshi', 'honda'], slow: true,
     body: '正面では西軍が持ちこたえ、松尾山から下った小早川も戦い始めた。家康は背後の毛利を食い止めるため、本多忠勝と松平忠吉を本陣の後ろへ回す。忠吉が離れた分、正面の押さえが薄くなった。' },
+  ieyasu_gives_ground: { title: '挟撃を受け、家康本陣が後退', tag: 'もしも',
+    who: ['ieyasu', 'mori', 'kobayakawa'], focus: ['ieyasu', 'mori', 'kobayakawa'], slow: true,
+    body: '小早川が南の戦線を抜け、本陣まで届いた。背後の毛利と同時に攻められた家康は陣を保てず、隊列を残したまま北へ押し戻される。まだ戦場からは退かない。' },
   ieyasu_withdraw: { title: '家康、本陣を引く', tag: 'もしも', who: ['ieyasu', 'mori'], focus: ['ieyasu', 'mori'], slow: true,
-    body: '小早川が南の戦線を崩し、背後では毛利が本陣に食い下がる。正面を立て直す余裕もなくなり、家康は残る兵をまとめて戦場から退く。' },
+    body: '本陣を下げても小早川と毛利が追いすがり、立て直せない。家康は残る兵をまとめて、今度は戦場そのものから退く。' },
   west_win: { title: '西軍の勝利', tag: 'もしも', who: ['ishida'], cam: 'overview', slow: true, body: '東軍が崩れた。歴史は別の道を歩みはじめる。' },
   west_win_withdrawal: { title: '西軍の勝利', tag: 'もしも', who: ['ishida', 'mori', 'ieyasu'], cam: 'overview', slow: true,
     body: '家康の撤退を受け、東軍は各隊を戦線から引き揚げる。西軍が関ヶ原の戦場を押さえた。' },
@@ -2210,26 +2213,32 @@ function makeBrain(opts = DEFAULT_OPTS) {
       engaged(U(S, 'kobayakawa'), 'E') && fronts(S).length >= 2;
     when('rear_reserve', S => !S.result && pincered(S) && guards.every(id => !isBroken(U(S,id))), S => {
       for (const id of guards) setOrder(S, id, { type: 'attack', target: 'mori', targets: ['mori'] });
-      S.flags.rearStrain = 0;
       S.emit('rear_reserve');
     });
-    rules.push({ id: 'pincer_strain', repeat: true, when: S => !S.result && S.fired.has('rear_reserve'), fn: S => {
-      // 正面と背後の交戦が重なっている間にだけ負担が積もり、片側が離れると回復する。
-      const h = U(S, 'ieyasu'), m = U(S, 'mori');
-      const screen = guards.map(id => U(S,id)).filter(g => !isBroken(g) && g.contacts.includes(m))
-        .reduce((sum,g) => sum + g.n * g.morale, 0);
-      const rear = Math.max(0, m.n * m.morale - 2 * screen) / m.n0;
-      const frontsInContact = fronts(S).length;
-      const lineOpen = S.flags.eastLineCrack && near(S,'kobayakawa','ieyasu',850);
-      const pressure = rearContact(S) && live(U(S, 'kobayakawa')) &&
-        (lineOpen ? frontsInContact >= 1 : engaged(U(S, 'kobayakawa'), 'E') && frontsInContact >= 2);
-      const rate = pressure ? Math.min(1, rear * (lineOpen ? Math.max(2,frontsInContact) : frontsInContact) / 3) /
-        (lineOpen ? 2200 : 4200) : -1 / 2400;
-      S.flags.rearStrain = Math.max(0, S.flags.rearStrain + rate * SIM_DT);
-      if (pressure && lineOpen && S.t - S.flags.eastLineCrack >= 480 && S.t < H(16, 58) && h.morale - S.flags.rearStrain <= 0.39) {
+    // 前線の突破だけでは本陣は退かない。二隊が実際に本陣と接敵してから
+    // 北への陣替えを試み、その間も追撃が続いて士気を失った場合にだけ撤収する。
+    const hqUnderPincer = S => S.flags.eastLineCrack && rearContact(S) &&
+      live(U(S,'kobayakawa')) && U(S,'ieyasu').contacts.includes(U(S,'kobayakawa'));
+    when('ieyasu_gives_ground', S => !S.result && S.fired.has('rear_reserve') && hqUnderPincer(S), S => {
+      const h = U(S,'ieyasu');
+      S.flags.hqFallBack = { x: h.x, z: h.z, t: S.t };
+      h.speed = 0.32;
+      setOrder(S,'ieyasu',{type:'move',x:h.x+95,z:h.z-245});
+      S.emit('ieyasu_gives_ground');
+    });
+    rules.push({ id: 'pincer_strain', repeat: true,
+      when: S => !S.result && !S.flags.ieyasuWithdrew && S.flags.hqFallBack, fn: S => {
+      const h = U(S, 'ieyasu'), m = U(S, 'mori'), k = U(S,'kobayakawa'), start = S.flags.hqFallBack;
+      const both = hqUnderPincer(S);
+      const screen = guards.map(id => U(S,id)).filter(g => !isBroken(g) &&
+        g.contacts.some(c=>c===m || c===k)).reduce((sum,g) => sum + g.n * g.morale, 0);
+      const relative = Math.max(0,m.n*m.morale+k.n*k.morale-2*screen) / h.n;
+      if (both) h.morale = Math.max(0.24, h.morale - Math.min(1,relative) * SIM_DT / 2400);
+      const moved = Math.hypot(h.x-start.x,h.z-start.z);
+      if (both && moved >= 160 && S.t-start.t >= 600 && S.t < H(16,58) && h.morale <= 0.52) {
         S.flags.ieyasuWithdrew = S.t;
-        S.emit('ieyasu_withdraw');
-        rout(S, h, 'withdraw');
+        S.emit('ieyasu_withdraw',{ fallBackMeters: Math.round(moved) });
+        rout(S,h,'withdraw');
       }
     } });
   }
@@ -5083,6 +5092,10 @@ const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
 let openingSkips = 0;
 function evInfo(e) {
   if (e.id === 'west_win' && e.withdrawal) return EVENTS.west_win_withdrawal;
+  if (e.id === 'ieyasu_withdraw' && e.fallBackMeters) {
+    const info = EVENTS[e.id], meters = Math.round(e.fallBackMeters / 10) * 10;
+    return { ...info, body: '本陣を約' + meters + 'm下げても小早川と毛利が追いすがり、立て直せない。家康は残る兵をまとめて戦場から退く。' };
+  }
   if (e.id === 'kobaya_west' && e.pincer) return EVENTS.kobaya_west_pincer;
   if (e.displaced && (e.id === 'kobaya_breakthrough' || e.id === 'east_line_crack')) {
     const info = EVENTS[e.id], ids = ['kobayakawa',...e.displaced];
