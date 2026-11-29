@@ -101,9 +101,11 @@ let updateStubble, terrain;
   const cover = loader.load(window.GROUND_MASK, stubbleReady);
   const levee = loader.load(window.GROUND_LEVEE, stubbleReady);
   levee.anisotropy = tex.anisotropy;
+  const water = loader.load(window.GROUND_WATER);
+  water.anisotropy = tex.anisotropy;
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
   grain.anisotropy = tex.anisotropy;
-  applyGroundDetail(mat, cover, grain, SX, SY, levee);
+  applyGroundDetail(mat, cover, grain, SX, SY, levee, water);
   terrain = new THREE.Mesh(geo, mat);
   scene.add(terrain);
   // 外周の地面（地図の外を霧に溶かす）
@@ -1583,7 +1585,12 @@ function showCard(info, e, totals = null, fromHistory = false) {
   };
   // 戦場では、台詞とその余韻が終わればクリックを待たず次の出来事へ進む。
   const readTime = talkTime || Math.max(9000, info.body.length * 110);
-  const scene = { info, eventTime: e.t, finish, readyAt: cineFig ? Infinity : performance.now() + readTime };
+  const now = performance.now();
+  const readUntil = now + readTime;
+  const closingShot = e.id === 'bento' ? 2.2 : e.id === 'ukita_flee' ? 1.8 : 0;
+  const scene = { info, eventTime: e.t, finish, readyAt: cineFig ? Infinity : readUntil,
+    paceUntil: Math.max(readUntil, cineFig ? now + Number(cineFig.dataset.end) * 1000 + 2500 : 0),
+    closingShot };
   activeScene = scene;
   scene.retreatLead = retreatMessages.has(e.id) ? 3 : 0;
   // 履歴から開き直すときも、動き出す時刻にだけ減速を合わせる。
@@ -1592,6 +1599,7 @@ function showCard(info, e, totals = null, fromHistory = false) {
     nextBtn.textContent = '次へ';
     nextBtn.className = 'next';
     scene.readyAt = performance.now() + 2500;
+    scene.paceUntil = Math.max(readUntil, scene.readyAt);
   }, { once: true });
   nextBtn.onclick = () => {
     if (!fromHistory && cardEl.classList.contains('opening-map') && nextBtn.classList.contains('skip')) {
@@ -2432,21 +2440,64 @@ function togglePlay() { setPlaying(!play.playing); }
 // 先に最後まで計算して、年表に主な出来事の印をつける
 let markerJob = 0;
 let forecast;
-function sceneClockLimit() {
-  if (!activeScene) return Infinity;
+// 通常速度で次の出来事に間に合わないときだけ、まだ表示していない時間を一度だけ詰める。
+function trimSceneReading(scene, talk, now, shortage) {
+  if (scene.trimmed || shortage <= 0 || !Number.isFinite(scene.readyAt) || now >= scene.readyAt ||
+      scene.info.cine || scene.info.lineTrimMs) return;
+  scene.trimmed = true;
+  let cut = Math.min(shortage, (scene.readyAt - now) * 0.18);
+  if (talk) {
+    const at = now - talk.start, last = talk.items.at(-1);
+    const tail = Math.max(0, talk.fadeAt - talk.start - Math.max(at, last.t1));
+    const tailCut = Math.min(shortage, tail * 0.7);
+    const unread = Math.max(0, last.t1 - at);
+    const lineCut = Math.min(shortage - tailCut, unread * 0.18);
+    const fraction = unread > 0 ? lineCut / unread : 0;
+    for (const item of talk.items) {
+      item.t0 -= Math.max(0, item.t0 - at) * fraction;
+      item.t1 -= Math.max(0, item.t1 - at) * fraction;
+    }
+    cut = tailCut + lineCut;
+    talk.fadeAt -= cut;
+    talk.end -= cut;
+  }
+  scene.readyAt -= cut;
+  scene.paceUntil -= cut;
+}
+function sceneClockTarget(elapsed, advance) {
+  const from = play.gameT, requested = from + advance;
+  // 高速再生で年表のバックグラウンド計算を追い越しても、次の描画分は先に確認する。
+  // 会話中はさらに合戦2分を見通し、次の出来事に近づいてからも配分する時間を残す。
+  const horizon = requested + (activeScene ? 120 : 0);
+  if (forecast.through < horizon) forecast.advanceTo(horizon);
+  if (!activeScene) return requested;
   const talk = talks[0];
   if (talk && !talk.items[0].shown && (activeScene.info.shot === 'descent' ||
-      ['nukegake','fukushima_first','kobaya_west'].includes(talk.event.id))) return SIM.t;
+      ['nukegake','fukushima_first','kobaya_west'].includes(talk.event.id))) return Math.min(requested, SIM.t);
   // 同時刻の札（冒頭の二枚など）は同じ戦況で順に読む。
-  if (pendingCards.length) return SIM.t;
+  if (pendingCards.length) return Math.min(requested, SIM.t);
   const next = forecast.log.find(e => {
     if (e.t <= activeScene.eventTime) return false;
     const info = evInfo(e);
     return info && !info.brief;
   });
-  // 次の命令を実行する一刻み手前まで、通常の速さで戦場を動かす。
-  // 分岐変更直後などで先読みが途中なら、確認済みの範囲だけ使う。
-  return Math.max(SIM.t, next ? next.t - SIM_DT : forecast.through);
+  if (!next) return Math.min(requested, Math.max(SIM.t, forecast.through));
+  // 台詞の途中で次の命令の直前に着き、そのまま止まるのを防ぐ。
+  // 残りの合戦時間を、最後の台詞の余韻・カメラ移動まで含めた上映時間に配る。
+  const limit = Math.max(SIM.t, next.t - SIM_DT);
+  const now = performance.now();
+  const closing = play.autoCam && !manualCamera ? activeScene.closingShot : 0;
+  // 見せ場の冒頭や下山の号令に合わせた減速だけで収まる間は、台詞を詰めない。
+  const timeAtSpeed = advance > 0 ? (limit - from) * elapsed / advance : Infinity;
+  trimSceneReading(activeScene, talk, now, activeScene.paceUntil - now + (closing - timeAtSpeed) * 1000);
+  let remaining = Math.max(0, (activeScene.paceUntil - now) / 1000);
+  if (fly && fly === activeScene.closingFlight) {
+    remaining = fly.dur * (1 - fly.k);
+  } else {
+    remaining += closing;
+  }
+  const share = elapsed > 0 ? elapsed / (remaining + elapsed) : 0;
+  return Math.min(requested, from + (limit - from) * share);
 }
 function buildMarkers(seed) {
   const job = ++markerJob;
@@ -2457,17 +2508,20 @@ function buildMarkers(seed) {
     S2.footwork = Footsteps.field(S2.cohorts);
     ReplayPoints.unpack(seed, S2, hex => hex);
   }
-  forecast = { log: S2.log, through: S2.t };
+  forecast = { log: S2.log, through: S2.t, advanceTo };
   S2.retarget = retarget;
   const br = makeBrain(play.opts);
   // 日没近くに決着する分岐は、戦後の解説が終わるまで進める。
   const lastTime = T_END + 7200;
+  function advanceTo(target, deadline = Infinity) {
+    const until = Math.min(lastTime, target);
+    while (!S2.over && S2.t < until && performance.now() < deadline) stepSim(S2, br);
+    forecast.through = S2.over || S2.t >= lastTime ? Infinity : S2.t;
+  }
   function advance() {
     if (job !== markerJob) return;
-    const until = performance.now() + 6;
-    do { stepSim(S2, br); } while (!S2.over && S2.t < lastTime && performance.now() < until);
-    forecast.through = S2.over || S2.t >= lastTime ? Infinity : S2.t;
-    if (!S2.over && S2.t < lastTime) { setTimeout(advance, 12); return; }
+    advanceTo(lastTime, performance.now() + 6);
+    if (forecast.through < Infinity) { setTimeout(advance, 12); return; }
     renderMarkers(box, S2);
   }
   setTimeout(advance, 0);
@@ -2508,14 +2562,15 @@ function loop() {
     const descentCall = activeScene?.info.shot === 'descent' && talks[0]?.items[1] && !talks[0].items[1].shown;
     const advance = descentCall ? Math.min(play.speed, 12) * elapsed :
       play.speed * (elapsed - (retreatSlow ? retreatTime * 11 / 12 : slow ? highlightTime * 0.25 : 0));
-    renderRate = elapsed > 0 ? advance / elapsed : play.speed;
+    const previous = play.gameT;
+    let target = sceneClockTarget(elapsed, advance);
+    renderRate = elapsed > 0 ? (target - previous) / elapsed : 0;
     const option = $('speed').selectedOptions[0];
-    if (descentCall && play.speed > 12) option.label = '松尾山の下山（1秒＝12秒）';
+    if (target < previous + advance && activeScene) option.label = '解説中・場面に合わせて進行';
+    else if (descentCall && play.speed > 12) option.label = '松尾山の下山（1秒＝12秒）';
     else if (retreatSlow) option.label = '退き口（1秒＝5秒）';
     else if (slow) option.label = '見せ場（1秒＝45秒）';
     else if (option.hasAttribute('label')) option.removeAttribute('label');
-    const previous = play.gameT;
-    let target = Math.min(previous + advance, sceneClockLimit());
     let guard = 0;
     while (SIM.t < target && !SIM.over && guard++ < 400) {
       const scene = activeScene;

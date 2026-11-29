@@ -31,6 +31,9 @@ try {
     const seats = k.cohorts.map(g => [g.x,g.z]);
     const shown = [], late = [];
     let lastTitle, earlyCombat = false, earlyDescent = 0, descended = false;
+    let previousTick, movingAt = 0;
+    const openingHolds = {}, openingRuns = {};
+    let openedAt, openedTick;
     document.querySelector('#startBtn').click();
     for (let frame = 0; frame < 10000; frame++) {
       window.advanceFrame();
@@ -43,6 +46,15 @@ try {
         shown.push(event.id);
         if (sim.t !== event.t) late.push({ id:event.id, time:event.t, shown:sim.t });
       }
+      const now = performance.now();
+      if (title !== lastTitle || sim.t !== previousTick) movingAt = now;
+      if (title && sim.t >= 8*3600 && sim.t < 9*3600) {
+        const id = shown.at(-1);
+        openingHolds[id] = Math.max(openingHolds[id] ?? 0, (now-movingAt)/1000);
+        if (title !== lastTitle) { openedAt = now; openedTick = sim.t; }
+        if (now > openedAt) openingRuns[id] = Math.round((sim.t-openedTick)*1000/(now-openedAt));
+      }
+      previousTick = sim.t;
       lastTitle = title;
       if (!shown.includes('nukegake')) earlyCombat ||= !!sim.contacts.length || sim.units.some(u => u.killed > 0);
       if (!shown.includes('kobaya_betray')) {
@@ -53,9 +65,16 @@ try {
       if (earlyCombat || earlyDescent || (sim.over && !document.querySelector('#summary').hidden)) break;
     }
     const expected = sim.cardHistory.filter(([,info]) => !info.brief).map(([i]) => sim.log[i].id);
-    return { shown, expected, late, earlyCombat, earlyDescent, descended,
+    return { shown, expected, late, earlyCombat, earlyDescent, descended, openingHolds, openingRuns,
       finished: sim.over && !document.querySelector('#summary').hidden };
   });
+  console.log('開戦後1時間の場面ごとの最長連続停止（実秒）', result.openingHolds);
+  console.log('各場面の平均進行速度（合戦秒/実秒）', result.openingRuns);
+  assert.ok(Math.abs(result.openingRuns.ishida_fence - 60) < 4, '次の出来事まで余裕があれば会話中も等速');
+  for (const id of ['nukegake','fukushima_clash','ishida_attack','otani_front','ishida_fence']) {
+    // 井伊の第一声はカードの約0.9秒後に出る。ほかの場面では会話の途中も進み続ける。
+    assert.ok(result.openingHolds[id] < (id === 'nukegake' ? 2 : 1), id+'の会話中に時計が止まった');
+  }
   assert.equal(result.earlyCombat, false, '井伊の先陣を映す前に交戦した');
   assert.equal(result.earlyDescent, 0, '寝返りを映す前に小早川の組が持ち場を離れた');
   assert.ok(result.descended, '号令を出した小早川の軍勢が実際に下山する');

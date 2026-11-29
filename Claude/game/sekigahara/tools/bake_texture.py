@@ -189,7 +189,8 @@ gr *= (0.89 + 0.15 * n2 + 0.08 * n3)[..., None]
 # 森
 mixA = np.clip((n2 - 0.35) * 3, 0, 1)[..., None]
 fo = cedar * (1 - mixA) + broad * mixA
-aut = np.clip((n3 - 0.78) * 6, 0, 1)[..., None] * np.clip((n1 - 0.3) * 3, 0, 1)[..., None]
+# 紅葉は描画側で木冠ごとに散らす。地表画像には淡いむらだけを残す。
+aut = 0.35 * np.clip((n3 - 0.82) * 6, 0, 1)[..., None] * np.clip((n1 - 0.3) * 3, 0, 1)[..., None]
 fo = fo * (1 - aut) + (autumn * (n2[..., None] > 0.5) + autumn2 * (n2[..., None] <= 0.5)) * aut
 fo = fo * (0.7 + 0.5 * n3[..., None])
 
@@ -225,11 +226,43 @@ bank_gravel = (1 - shore) * np.clip((n1 - .28) * 2, 0, 1)
 gr = gr * (1 - bank_gravel[..., None]) + rgb((156, 144, 116)) * bank_gravel[..., None]
 img = pf * w_field[..., None] + fo * w_forest[..., None] + gr * np.clip(w_grass, 0, 1)[..., None]
 
-# 川
-riv = up(river.astype(np.float32)) > 0.5
-riv = np.array(Image.fromarray(riv.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))) > 0
-bank = np.array(Image.fromarray(riv.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(7))) > 0
-img[bank & ~riv] = img[bank & ~riv] * 0.6 + rgb((90, 100, 60)) * 0.4
+# 川：DEM の格子(約8m)を伝う流路を線につなぎ、階段状の折れを均して曲線にする。
+# 川幅は上流域の広さから半幅1.5〜5m。岸までの符号付き距離を焼き、描画側で水面と岸を鋭く描く。
+dy_m = m['meters_y'] / H
+ry, rx = np.nonzero(river)
+rid = -np.ones(H * W, np.int64); rid[ry * W + rx] = np.arange(len(ry))
+pts = np.column_stack(((rx + 0.5) * cell, (ry + 0.5) * dy_m))
+down = bf[ry * W + rx]
+dn = np.where(down >= 0, rid[np.maximum(down, 0)], -1)
+upc = np.bincount(dn[dn >= 0], minlength=len(ry))
+up1 = -np.ones(len(ry), np.int64); up1[dn[dn >= 0]] = np.nonzero(dn >= 0)[0]
+for _ in range(10):  # 合流点と源頭は動かさず、一本道の点だけ前後の点へ寄せる
+    ok = (dn >= 0) & (upc == 1)
+    nxt = pts.copy()
+    nxt[ok] = 0.5 * pts[ok] + 0.25 * (pts[dn[ok]] + pts[up1[ok]])
+    pts = nxt
+half_w = np.clip(1.5 + 1.2 * np.log2(acc[ry, rx] / 14000), 1.5, 5.0)
+seg_p, seg_w = [], []
+for i in np.nonzero(dn >= 0)[0]:
+    a, b = pts[i], pts[dn[i]]
+    n = max(2, int(np.hypot(*(b - a)) / 0.5) + 1)
+    t = np.linspace(0, 1, n, endpoint=False)[:, None]
+    seg_p.append(a + (b - a) * t); seg_w.append(half_w[i] + (half_w[dn[i]] - half_w[i]) * t[:, 0])
+seg_p = np.concatenate(seg_p); seg_w = np.concatenate(seg_w)
+rtree = cKDTree(seg_p)
+water_sd = np.full((OH, OW), 12.0, np.float32)
+txs = (np.arange(OW) + 0.5) * cell / S
+for y0 in range(0, OH, 128):
+    tys = (np.arange(y0, min(y0 + 128, OH)) + 0.5) * dy_m / S
+    q = np.stack(np.meshgrid(txs, tys), axis=-1).reshape(-1, 2)
+    d, k = rtree.query(q, distance_upper_bound=20)
+    hit = np.isfinite(d)
+    sd = np.full(len(q), 12.0, np.float32)
+    sd[hit] = d[hit] - seg_w[k[hit]]
+    water_sd[y0:y0 + 128] = np.clip(sd, -12, 12).reshape(-1, OW)
+riv = water_sd < 0
+bank = water_sd < 3.0
+img[bank & ~riv] = img[bank & ~riv] * 0.7 + rgb((90, 100, 60)) * 0.3
 img[riv] = water
 
 # 陰影(細部)
@@ -261,8 +294,9 @@ road_color = rgb((151, 127, 91)) * (0.92 + 0.14 * n2 + 0.05 * n3)[..., None]
 img = img * (1 - road_cover) + road_color * road_cover
 field_cover = w_field * kind_detail
 field_cover[riv] = 0
-# R=水面(0) / 陸(0.15)〜田(1)、G=田の向き、B=道の縁からの距離(-4〜10m)
-mask = np.stack((np.where(riv, 0, 0.15 + 0.85 * field_cover), angle, (road_edge + 4) / 14), axis=2)
+# R=水面(0) / 陸(0.15)〜田(1)、G=田では田の向き・田でなければ森の濃さ、B=道の縁からの距離(-4〜10m)
+mask = np.stack((np.where(riv, 0, 0.15 + 0.85 * field_cover), np.where(field_cover > 0.05, angle, w_forest),
+                 (road_edge + 4) / 14), axis=2)
 
 def encoded_image(image, fmt, **options):
     buf = io.BytesIO()
@@ -281,6 +315,9 @@ with open(os.path.join(D, 'ground.js'), 'w', encoding='utf-8') as f:
     f.write('window.GROUND_JPG=' + json.dumps(encoded_image(pil, 'JPEG', quality=85)) + ';\n')
     f.write('window.GROUND_MASK=' + json.dumps(encoded_image(mask_img, 'PNG')) + ';\n')
     f.write('window.GROUND_LEVEE=' + json.dumps(encoded_image(levee_img, 'PNG', optimize=True)) + ';\n')
+    # 川岸までの符号付き距離(±12m、水中が負)
+    water_img = Image.fromarray(np.round((water_sd + 12) / 24 * 255).astype(np.uint8), mode='L')
+    f.write('window.GROUND_WATER=' + json.dumps(encoded_image(water_img, 'PNG', optimize=True)) + ';\n')
 with open(os.path.join(D, 'geo.js'), 'w', encoding='utf-8') as f:
     f.write('window.GEO=' + json.dumps(geo, ensure_ascii=False) + ';\n')
 print(OW, OH)

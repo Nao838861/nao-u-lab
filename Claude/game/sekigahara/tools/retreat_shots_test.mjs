@@ -40,17 +40,19 @@ try {
     await page.$eval('#seek',(el,t)=>{el.value=t;el.dispatchEvent(new Event('change'));},from);
     await page.waitForFunction(t=>window.__sim().t===t,{timeout:180000},from);
     await page.click('#playBtn');
-    await page.waitForFunction(title=>document.querySelector('#card h2')?.textContent===title &&
-      document.querySelector('#speed').selectedOptions[0].label==='退き口（1秒＝5秒）',{timeout:60000},titles[e.id]);
+    await page.waitForFunction(title=>!document.querySelector('#card').hidden &&
+      document.querySelector('#card h2')?.textContent===title,{timeout:60000},titles[e.id]);
     const sample = await page.evaluate(async () => {
-      const t=window.__sim().t, start=performance.now();
+      const track=document.querySelector('#seek');
+      track.step='any'; // 2秒刻みの途中も描画で補間される時計を読む。
+      await new Promise(requestAnimationFrame);
+      const t=track.valueAsNumber, start=performance.now();
       await new Promise(resolve=>setTimeout(resolve,1800));
-      return { t, advance:window.__sim().t-t, elapsed:(performance.now()-start)/1000, shot:window.lastFall };
+      return { t, advance:track.valueAsNumber-t, elapsed:(performance.now()-start)/1000, shot:window.lastFall };
     });
-    // 落馬の8秒後には次の捨て奸が発生する。解説待ちは、その一刻み手前でのみ許す。
+    // 落馬から次の捨て奸までわずか8秒でも、その時間を台詞の途中で使い切らない。
     const boundary=(e.nextTime ?? Infinity)-2;
-    const expected=Math.min(sample.elapsed*5,boundary-sample.t);
-    assert.ok(Math.abs(sample.advance-expected)<3 && sample.t+sample.advance<=boundary,JSON.stringify(sample));
+    assert.ok(sample.advance>0 && sample.advance<=sample.elapsed*5+1 && sample.t+sample.advance<boundary,JSON.stringify(sample));
     if (e.impact) {
       assert.ok(sample.shot.distance<40 && sample.shot.riderTilt>0.8,JSON.stringify(sample));
       assert.equal(sample.shot.horseRoll>0.5,e.id==='honda_fall');
@@ -59,10 +61,8 @@ try {
       assert.ok(await page.$eval('#front-guide',el=>!el.hidden && el.textContent.includes('先手')));
       assert.ok(await page.$eval('#exit-guide',el=>!el.hidden && el.textContent==='豊久隊の最後尾'));
     }
-    await page.waitForFunction(boundary=>{
-      const label=document.querySelector('#speed').selectedOptions[0].label;
-      return label.includes('1秒＝1分') || (label.includes('解説中') && window.__sim().t===boundary);
-    },{timeout:6000},boundary);
+    await page.waitForFunction(t=>document.querySelector('#seek').valueAsNumber>t,
+      {timeout:6000},sample.t+sample.advance);
     await page.click('#playBtn');
     console.log(titles[e.id],sample);
   }
