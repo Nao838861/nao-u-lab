@@ -12,6 +12,8 @@ import argparse, json, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from band_objects import M, R0, R1, band_masks, pack
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
 PUB = ROOT / 'public'
@@ -38,6 +40,12 @@ def horizon(a):
         if not sky[y, 0] and not sky[y, 255]:
             return y
     return 200
+
+
+def sky_base(a):
+    # one below the lowest row that still shows sky: stable even when objects touch the screen edges
+    ys = np.nonzero(is_col(a, SKY).sum(1) >= 8)[0]
+    return int(ys.max()) + 1 if len(ys) else 200
 
 
 def ff(args, inp_fmt, size, rate, out, vf=None, audio=None, crf=16, extra=()):
@@ -71,17 +79,34 @@ def main():
         blank = np.zeros((240, 256, 3), np.uint8); blank[:] = DARK
         for i in range(1, s0 + 1):
             for p in ps.values(): p.stdin.write(blank.tobytes())
-        for i in range(s0 + 1, min(n, s0 + L) + 1):
+        idx = list(range(s0 + 1, min(n, s0 + L) + 1))
+        # distant-scenery band: objects = pixels that differ from the scrolling scenery (tools/band_objects.py)
+        hzs = [sky_base(load(a.nospr, i)) for i in idx]
+        wins = np.stack([pack(np.pad(load(a.nospr, i), ((32, 32), (0, 0), (0, 0)))[32 + h + R0 - M:32 + h + R1 + M]) for i, h in zip(idx, hzs)])
+        bmask, dy = band_masks(wins, pack(np.array(SKY, np.uint8)))
+        hzs = [h + int(d) for h, d in zip(hzs, dy)]
+        for k, i in enumerate(idx):
             A = load(a.rec, i); B = load(a.nospr, i)
             spr = np.any(A != B, axis=2)
-            hz = horizon(B)
+            hz = hzs[k]
             sky = is_col(B, SKY)
             gnd = np.zeros_like(sky)
             for g in GROUND: gnd |= is_col(B, g)
             rows = np.arange(240)[:, None]
-            # above the distant-scenery band: anything that is not sky; below the horizon: anything not a ground color
-            obj = ((rows < hz - 18) & ~sky) | ((rows >= hz + 2) & ~gnd)
-            out = {k: np.empty_like(A) for k in ps}
+            # above the band: anything that is not sky; below it: anything not a ground color; in it: differs from the scenery
+            obj = ((rows < hz + R0) & ~sky) | ((rows >= hz + R1) & ~gnd)
+            for r in range(R1 - R0):
+                y = hz + R0 + r
+                if 0 <= y < 240: obj[y] = bmask[k, r]
+            # leftover grass specks: drop small pieces that stay inside the band
+            lab, nl = ndimage.label(obj, np.ones((3, 3)))
+            if nl:
+                ys = np.arange(240)[:, None].repeat(256, 1)
+                size = ndimage.sum(np.ones_like(lab), lab, range(1, nl + 1))
+                top = ndimage.minimum(ys, lab, range(1, nl + 1)); bot = ndimage.maximum(ys, lab, range(1, nl + 1))
+                drop = (size < 12) & (top >= hz + R0) & (bot < hz + R1)
+                obj &= ~np.r_[False, drop][lab]
+            out ={k: np.empty_like(A) for k in ps}
             out['spr'][:] = DARK; out['spr'][spr] = A[spr]
             out['fx'][:] = DARK; out['fx'][obj] = B[obj]
             out['ground'][:] = B; out['ground'][obj] = DARK

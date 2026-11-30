@@ -1,6 +1,6 @@
 import React from 'react';
 import {AbsoluteFill, Img, OffthreadVideo, interpolate, staticFile, useCurrentFrame} from 'remotion';
-import {Bg, C, FONT, SceneTitle, cueOf, sceneFrames} from './common';
+import {Bg, C, FONT, SceneTitle, cueEnd, cueOf, sceneFrames} from './common';
 import {Bar, CLIP, Card, Clip, Label, win} from './parts';
 import meters from './meters.json';
 
@@ -106,6 +106,47 @@ const TwoLanes: React.FC<{f: number; at: number; parallel: boolean}> = ({f, at, 
   );
 };
 
+/** 1フレーム遅らせた並列：6502がフレームNで準備したコマNを、SuperFXがフレームN+1で描く（3フレーム分） */
+const Pipeline: React.FC<{f: number; at: number; step: number}> = ({f, at, step}) => {
+  const S = 30, X0 = 330, FW = 16.6 * S, Y6 = 300, YS = 520, BH = 74;
+  const COL = [C.green, C.amber, C.violet];
+  const show = (n: number) => win(f, at + n * step);  // n番目のフレームが出るタイミング
+  return (
+    <>
+      <Label x={80} y={Y6 + 18} size={34} color={C.text}>6502</Label>
+      <Label x={80} y={YS + 18} size={34} color={C.text}>SuperFX</Label>
+      {[0, 1, 2].map((n) => (
+        <React.Fragment key={n}>
+          <div style={{position: 'absolute', left: X0 + n * FW, top: 200, width: 3, height: 450, background: C.line, opacity: show(n)}} />
+          <Label x={X0 + n * FW} y={210} size={30} color={C.sub} w={FW} align="center" o={show(n)}>{`${n + 1}フレーム目（16.6ms）`}</Label>
+          {/* 6502：このフレームでコマn+1を準備 */}
+          <div style={{position: 'absolute', left: X0 + n * FW + 8, top: Y6, width: 11.4 * S, height: BH, borderRadius: 10, background: COL[n], opacity: show(n), display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 900, fontSize: 30, color: '#0b1020'}}>{`コマ${n + 1}を準備`}</div>
+          {/* SuperFX：前のフレームで準備されたコマnを描く */}
+          {n === 0
+            ? <div style={{position: 'absolute', left: X0 + 8, top: YS, width: 11.3 * S, height: BH, borderRadius: 10, border: `3px dashed ${C.line}`, opacity: show(0) * 0.7, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 800, fontSize: 28, color: C.sub}}>前のコマを描く</div>
+            : <div style={{position: 'absolute', left: X0 + n * FW + 8, top: YS, width: 11.3 * S, height: BH, borderRadius: 10, background: COL[n - 1], opacity: win(f, at + n * step + 30), display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: FONT, fontWeight: 900, fontSize: 30, color: '#0b1020'}}>{`コマ${n}を描く`}</div>}
+        </React.Fragment>
+      ))}
+      <div style={{position: 'absolute', left: X0 + 3 * FW, top: 200, width: 3, height: 450, background: C.line, opacity: show(2)}} />
+      <svg style={{position: 'absolute', left: 0, top: 0}} width={1920} height={1080}>
+        <defs>
+          {COL.map((c, i) => <marker key={i} id={`ah${i}`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill={c} /></marker>)}
+        </defs>
+        {[0, 1].map((n) => {
+          const x1 = X0 + n * FW + 8 + 11.4 * S - 30, y1 = Y6 + BH + 4;
+          const x2 = X0 + (n + 1) * FW + 8 + 40, y2 = YS - 6;
+          const len = 420, p = interpolate(f, [at + (n + 1) * step, at + (n + 1) * step + 30], [0, 1], clamp);
+          return <path key={n} d={`M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}`} fill="none" stroke={COL[n]} strokeWidth={7} strokeDasharray={len} strokeDashoffset={len * (1 - p)} markerEnd={p > 0.95 ? `url(#ah${n})` : undefined} />;
+        })}
+      </svg>
+      {/* 同じフレームの中で、2つが同時に動いていることを示す枠 */}
+      <div style={{position: 'absolute', left: X0 + FW - 6, top: Y6 - 16, width: FW + 12, height: YS + BH - Y6 + 32, borderRadius: 16, border: `4px solid ${C.cyan}`, boxShadow: `0 0 20px ${C.cyan}66`, opacity: win(f, at + 2 * step + 60)}} />
+      <Label x={X0 + FW} y={YS + BH + 26} size={28} color={C.cyan} w={FW} align="center" o={win(f, at + 2 * step + 60)}>同じ時間に、別のコマを処理</Label>
+      <Label x={X0} y={760} size={30} color={C.sub} o={win(f, at + 2 * step + 60)} w={1500}>6502が準備したコマは、次のフレームでSuperFXが描く（描画は1フレーム遅れて出る）</Label>
+    </>
+  );
+};
+
 export const S07: React.FC = () => {
   const f = useCurrentFrame();
   const c = Array.from({length: 5}, (_, i) => cueOf('S07', i));
@@ -121,7 +162,7 @@ export const S07: React.FC = () => {
         </AbsoluteFill>
       )}
       {ph === 1 && <div style={{opacity: win(f, c[1] - 8)}}><Label x={80} y={130} size={36}>最初の版：準備が終わってから描き始める（直列）</Label><TwoLanes f={f} at={c[1] + 60} parallel={false} /></div>}
-      {ph === 2 && <div style={{opacity: win(f, c[2] - 8)}}><Label x={80} y={130} size={36}>描画を1フレーム遅らせて、並べて走らせる</Label><TwoLanes f={f} at={c[2] + 40} parallel /></div>}
+      {ph === 2 && <div style={{opacity: win(f, c[2] - 8)}}><Label x={80} y={130} size={36}>描画を1フレーム遅らせて、並べて走らせる</Label><Pipeline f={f} at={c[2] + 20} step={Math.round((cueEnd('S07', 2) - c[2] - 140) / 2)} /></div>}
       {ph === 3 && (
         <div style={{opacity: win(f, c[3] - 8)}}>
           <Label x={80} y={130} size={36}>ロジック60Hz化のあと、敵が多い場面（専用Mesenで計測）</Label>
