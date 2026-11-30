@@ -2547,6 +2547,13 @@ function trimSceneReading(scene, talk, now, shortage) {
   scene.readyAt -= cut;
   scene.paceUntil -= cut;
 }
+// 家康の台詞が始まれば、同じ刻に並んだ追撃の札を待つ間も兵を動かす。
+function campReplyReleasesClock(now = performance.now()) {
+  const talk = talks[0], reply = talk?.items[1];
+  return activeScene?.info === EVENTS.breakout_ieyasu && talk?.event.id === 'breakout_ieyasu' &&
+    !!reply && now >= talk.start + reply.t0 &&
+    pendingCards.every(({ e }) => e.id === 'pursuit' && e.t === activeScene.eventTime);
+}
 function sceneClockTarget(elapsed, advance) {
   const from = play.gameT, requested = from + advance;
   // 高速再生で年表のバックグラウンド計算を追い越しても、次の描画分は先に確認する。
@@ -2558,7 +2565,7 @@ function sceneClockTarget(elapsed, advance) {
   if (talk && !talk.items[0].shown && (activeScene.info.shot === 'descent' ||
       ['nukegake','fukushima_first','kobaya_west'].includes(talk.event.id))) return Math.min(requested, SIM.t);
   // 同時刻の札（冒頭の二枚など）は同じ戦況で順に読む。
-  if (pendingCards.length) return Math.min(requested, SIM.t);
+  if (pendingCards.length && !campReplyReleasesClock()) return Math.min(requested, SIM.t);
   const next = forecast.log.find(e => {
     if (e.t <= activeScene.eventTime) return false;
     const info = evInfo(e);
@@ -2659,7 +2666,7 @@ function loop() {
       const scene = activeScene;
       simStep();
       // 早送りで一描画が複数刻みを含んでも、新しい札の最初の画は発生時刻で描く。
-      if (activeScene !== scene || pendingCards.length) target = Math.min(target, SIM.t);
+      if (activeScene !== scene || (pendingCards.length && !campReplyReleasesClock())) target = Math.min(target, SIM.t);
     }
     play.gameT = target;
     if (renderRate > 0) SHARED.uAnim.value += (target - previous) / renderRate;
