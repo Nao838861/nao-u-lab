@@ -73,6 +73,11 @@ def main():
         t = c[4:68]  # the enemy only (screen rows y0+4 .. y0+68), for the large before/after panels
         Image.fromarray(t).resize((w * z, 64 * z), Image.NEAREST).save(PUB / f'img/edget_{name}.png')
 
+    # the same frame of the normal recording (with sprites), for the freeze-and-zoom cut
+    rec = a.nospr.parent / a.nospr.name.removesuffix('_ns')
+    full = Image.open(rec / 'png' / f'{a.frame:05d}.png').convert('RGB')
+    full.resize((1024, 960), Image.NEAREST).save(PUB / f'img/game_f{a.frame}.png')
+
     # one real 8x1 span on an object edge in the sky: purple + the dark that wanted to be black + gray
     best = None
     for y in range(y0, y0 + h):

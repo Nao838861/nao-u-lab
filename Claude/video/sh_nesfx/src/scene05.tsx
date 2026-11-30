@@ -1,5 +1,5 @@
 import React from 'react';
-import {interpolate, useCurrentFrame} from 'remotion';
+import {Img, Sequence, interpolate, staticFile, useCurrentFrame} from 'remotion';
 import {Bg, C, FONT, SceneTitle, cueEnd, cueOf} from './common';
 import {Card, Clip, Label, Pic, win} from './parts';
 import SPAN from './palspan.json';
@@ -57,10 +57,10 @@ const ZS = 6;  // edge_*.png（画面の4倍）を 1.5 倍で表示 ＝ 画面1�
 
 export const S05: React.FC = () => {
   const f = useCurrentFrame();
-  const c = Array.from({length: 14}, (_, i) => cueOf('S05', i));
+  const c = Array.from({length: 15}, (_, i) => cueOf('S05', i));
   const mid9 = Math.round((c[9] + cueEnd('S05', 9)) / 2);
-  const ph = f < c[1] - 8 ? 0 : f < c[3] - 8 ? 1 : f < c[4] - 8 ? 2 : f < c[5] - 8 ? 3 : f < c[7] - 8 ? 4 : f < c[9] - 8 ? 5 : f < c[10] - 8 ? 6 : f < c[13] - 8 ? 7 : 8;
-  const title = ['4本のパレットで描く', '4本のパレットで描く', '背景には透明がない', '4本の中身', '8×1ごとの選び方', '輪郭の黒が出せない', '暗い緑のジレンマ', f >= c[12] - 8 ? '0番に灰色を置く' : '0番は4本で共通', '輪郭の色の変化を目立たなくする'][ph];
+  const ph = f < c[1] - 8 ? 0 : f < c[3] - 8 ? 1 : f < c[4] - 8 ? 2 : f < c[5] - 8 ? 3 : f < c[7] - 8 ? 4 : f < c[9] - 8 ? 5 : f < c[10] - 8 ? 6 : f < c[13] - 8 ? 7 : f < c[14] - 8 ? 8 : 9;
+  const title = ['4本のパレットで描く', '4本のパレットで描く', '背景には透明がない', '4本の中身', '8×1ごとの選び方', '輪郭の黒が出せない', '暗い緑のジレンマ', f >= c[12] - 8 ? '0番に灰色を置く' : '0番は4本で共通', '輪郭の色の変化を目立たなくする', '実際のゲーム画面では'][ph];
   const ramp = (a: number, d = 40) => interpolate(f, [a, a + d], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return (
     <Bg>
@@ -157,7 +157,37 @@ export const S05: React.FC = () => {
           <div style={{opacity: win(f, c[13] + 120)}}><Card x={60} y={730} w={1800} color={C.green} title="テレビでは暗すぎた $09 も、空との境目なら黒の代わりにちょうどいい" sub="輪郭の色が変わっても、ほとんど気づかない" fs={38} /></div>
         </div>
       )}
+      {ph === 9 && <RealGame c14={c[14]} />}
     </Bg>
+  );
+};
+
+/** 実際のゲーム画面：流す → 止めて拡大（輪郭の一部が暗い緑）→ また流す（動いていると気づかない） */
+const GX = 60, GY = 150, GW = 747, GH = 700, PRE = 150, FREEZE = SPAN.frame - 1;  // main.mp4 の画面番号 = 録画PNG番号 - 1
+const RealGame: React.FC<{c14: number}> = ({c14}) => {
+  const f = useCurrentFrame();
+  const t0 = c14 - 8, stop = t0 + PRE;
+  const go = Math.round(c14 + 0.66 * (cueEnd('S05', 14) - c14));
+  const k = GW / 256, [cx, cy, cw, ch] = SPAN.crop;
+  return (
+    <div style={{opacity: win(f, t0)}}>
+      <div style={{position: 'absolute', left: GX, top: GY, width: GW, height: GH, borderRadius: 10, overflow: 'hidden', border: `3px solid ${C.violet}`, background: '#000'}}>
+        {f < stop && <Sequence from={t0} layout="none"><Clip src="video/main.mp4" from={FREEZE - PRE} x={0} y={0} w={GW - 6} h={GH - 6} color="transparent" style={{border: 'none', borderRadius: 0}} /></Sequence>}
+        {f >= stop && f < go && <Img src={staticFile(`img/game_f${SPAN.frame}.png`)} style={{width: '100%', height: '100%', imageRendering: 'pixelated'}} />}
+        {f >= go && <Sequence from={go} layout="none"><Clip src="video/main.mp4" from={FREEZE - PRE} x={0} y={0} w={GW - 6} h={GH - 6} color="transparent" style={{border: 'none', borderRadius: 0}} /></Sequence>}
+      </div>
+      <Label x={GX} y={GY + GH + 14} size={26} color={C.sub}>{f >= stop && f < go ? '一時停止中' : f >= go ? 'もう一度、実際の速さで' : '実際の速さ'}</Label>
+      {f >= stop && f < go && (
+        <>
+          <div style={{position: 'absolute', left: GX + cx * k, top: GY + (cy + 4) * k, width: cw * k, height: 64 * k, border: `4px solid ${C.amber}`, boxShadow: `0 0 18px ${C.amber}`, opacity: win(f, stop + 10)}} />
+          <div style={{opacity: win(f, stop + 30)}}>
+            <Pic src="img/edget_final.png" x={860} y={GY} w={1000} h={500} color={C.amber} label="止めて拡大" />
+            <Card x={860} y={GY + 530} w={1000} color={C.amber} title="輪郭の一部が、黒ではなく暗い緑" sub="空と接する8ドットでは、空パレットの $09 で描かれている" fs={34} />
+          </div>
+        </>
+      )}
+      {f >= go && <div style={{opacity: win(f, go + 20)}}><Card x={860} y={GY + 200} w={1000} color={C.green} title="動いている画面では、ほとんど気づかない" sub="輪郭の緑は、黒に近い $09" fs={38} /></div>}
+    </div>
   );
 };
 
