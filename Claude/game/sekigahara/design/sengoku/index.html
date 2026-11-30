@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>国を見渡し、城下を育てる｜戦国シミュレーション画面設計</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f4e9;color:#282720;font:17px/1.85 "Yu Mincho","Hiragino Mincho ProN",serif}
+main{max-width:1140px;padding:clamp(20px,5vw,64px);margin:auto}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(28px,5vw,52px);line-height:1.25}
+h2{font-size:clamp(24px,3.5vw,35px);line-height:1.4;margin:44px 0 14px;border-top:2px solid #6b382b;padding-top:18px}h3{color:#803928;font-size:21px;margin:12px 0 4px}
+p+p{margin-top:.8em}header p{margin:14px 0 22px}img{width:100%;height:auto;display:block}figcaption,footer{font-size:14px;color:#555044}figcaption{padding:8px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}a{color:#793926}table{width:100%;border-collapse:collapse;margin:16px 0}
+td,th{text-align:left;vertical-align:top;border-bottom:1px solid #c4bba7;padding:8px}tbody th{white-space:nowrap}footer{margin-top:32px;border-top:1px solid #bfb6a1;padding-top:12px}
+@media(max-width:680px){.pair{display:block}body{font-size:16px}td,th{padding:6px 4px}}
+</style><main><header><h1>国を見渡し、城下を育てる</h1>
+<p>全国図で隣国の動きを読み、自国の手番が来たら城下へ降りる。前に自分が通した用水や、賑わい始めた河岸を眺めながら、今月は誰に何を任せるかを決める。</p></header>
+<figure><a href="screens.png"><img src="screens.png" alt="左上は全国図、右上は清洲城下の評定、左下は郊外の野戦、右下は清洲城門に寄った籠城。"></a>
+<figcaption>清洲城を題材にした四画面の構想。各図はクリックで拡大できる。国境・年代・旗の配置と建築は構図検討用の仮置き。</figcaption></figure>
+<h2>全国図から、一国の評定へ</h2><div class="pair">
+<section><h3>全国図で待つ</h3><p>北を上に固定し、領国を色と家紋で示す。手番の国が縁取りされ、下辺に国名・本城・城主が出る。進軍があれば、軍旗の出発地と行き先を街道で結ぶ。</p></section>
+<section><h3>本城の旗から城下へ入る</h3><p>各国が一度ずつ行動すると一か月が過ぎる。自領の手番は本城へ自動で寄り、他家の手番もその城下で一手を見せる。「他家を早送り」を選ぶと他家の結果を全国図でまとめて読める。領国が増えたら城主に方針を委任できる。</p></section></div>
+<h2>城下の絵を操作盤にする</h2>
+<figure><a href="town.png"><img src="town.png" alt="同じ城下の春と翌春。城と橋は同じ位置にあり、左の荒れ地には水田と用水、右の街道には町家と荷船が増えた。"></a>
+<figcaption>同じ季節と視点で見る二つの春。左手の田と右手の河岸を見比べると、一年の投資先が分かる。</figcaption></figure>
+<p>田を選ぶと「開墾」、河岸を選ぶと「商業」、門を選ぶと「普請」が開く。下端の文字ボタンからも同じ命令に入れる。右の帳面に担当武将、費用、完成月、収入見込みを並べ、選ぶ前に効果を読めるようにする。上部には年月と国名を残す。</p>
+<table><thead><tr><th>評定の一手</th><th>命じた月</th><th>完成後の景色と効果</th></tr></thead><tbody>
+<tr><th>開墾</th><td>荒れ地に杭が立ち、用水を掘り始める。</td><td>水が通り、新しい田に苗が並ぶ。石高が上がり、秋に年貢米が蔵へ入る。</td></tr>
+<tr><th>商業</th><td>街道沿いに材木と仮店が出る。</td><td>町家の軒が連なり、河岸に荷と人が増える。翌月から月々の銭収入が増す。</td></tr>
+<tr><th>普請</th><td>門に足場が組まれる。</td><td>門扉と塀が改修され、籠城画面にも同じ門と耐久が引き継がれる。</td></tr></tbody></table>
+<p>春、手の空いた奉行が一人なら、秋の兵糧を見込んで田を広げるか、来月の資金を得るために市を開くかを選ぶ。武将一人が受け持てる仕事は同時に一つ。決定直後は着工した場所を短く映し、次の手番はいつもの構図から始める。変わった区画だけ一度淡く光り、選ぶと増減の内訳が出る。</p>
+<h2>合戦も、育てた国の続きとして映す</h2><div class="pair">
+<section><h3>野戦は街道から平野へ</h3><p>守り手が迎撃を選ぶと、全国図の軍旗から、川と進入路が見える斜め俯瞰へ移る。関ケ原の「武将の軍勢 → 約400人の隊 → 約40人の組」を引き継ぎ、崩れた組の後退と再集合まで見せる。武将の旗を選ぶと下端に命令と士気が出る。通常は両軍の前列を一緒に収め、接触した隊に寄った後も同じ方角へ引く。</p></section>
+<section><h3>籠城は、評定で見ていた門へ</h3><p>籠城を選ぶと、城下の橋を右手に残し、その奥の門と曲輪へ寄る。野戦後に城へ退いた場合もこの構図につなぐ。下端には門の耐久、兵糧の残り日数、守備隊の士気。援軍を待って持ちこたえるか、城を明け渡して武将と兵を帰すかを決める。</p></section></div>
+<p>戦後は同じ城下に帰還兵が入り、減った米蔵や修理の要る門が見える。その後に全国図へ引き、城主の旗と領国色を更新する。城を得たときも失ったときも、その土地に何が残ったかを見届けてから次の国へ進む。</p>
+<h2>最初に通して確かめる一巡</h2>
+<p>試作は尾張と隣国一国から始める。尾張で開墾を命じ、隣国の手番を経て、翌月同じ場所の田が変わり、秋に蔵が満ちるまでを通す。同じ侵攻直前の状態から野戦と籠城の両方を選び、帰還兵数・残りの米・城主が全国図に戻るかを確かめる。</p>
+<p>各国には城・区画・事業の進捗と兵力を保存する。評定ではその国の地形の上に、田、家列、船、足場を重ねる。季節と開発段階を別々に持てば、冬になっても夏に開いた田の畦は残る。関ケ原の詳細な部隊計算を使うのは、表示中の合戦に限る。</p>
+<footer>『信長の野望・武将風雲録』の国取りと武将・文化・技術の扱いを着想元とした。月ごとの評定、区画の発展、収入時期は今回の設計案。<a href="https://www.gamecity.ne.jp/shibusawa-kou/archives.html">コーエーテクモ公式作品紹介</a></footer>
+</main></html>
