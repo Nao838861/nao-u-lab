@@ -106,6 +106,11 @@ def main():
                 top = ndimage.minimum(ys, lab, range(1, nl + 1)); bot = ndimage.maximum(ys, lab, range(1, nl + 1))
                 drop = (size < 12) & (top >= hz + R0) & (bot < hz + R1)
                 obj &= ~np.r_[False, drop][lab]
+            # below the band, tree leaves and bushes share the ground greens: close the gaps between their
+            # dark / gray pixels and take the enclosed greens too (the pale ground green $39 never belongs to them)
+            below = rows >= hz + R1
+            body = ndimage.binary_fill_holes(ndimage.binary_closing(obj & below, np.ones((5, 5)), iterations=1))
+            obj |= body & below & ~is_col(B, GROUND[2])
             out ={k: np.empty_like(A) for k in ps}
             out['spr'][:] = DARK; out['spr'][spr] = A[spr]
             out['fx'][:] = DARK; out['fx'][obj] = B[obj]

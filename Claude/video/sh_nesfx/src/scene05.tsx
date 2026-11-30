@@ -57,10 +57,10 @@ const ZS = 6;  // edge_*.png（画面の4倍）を 1.5 倍で表示 ＝ 画面1�
 
 export const S05: React.FC = () => {
   const f = useCurrentFrame();
-  const c = Array.from({length: 15}, (_, i) => cueOf('S05', i));
+  const c = Array.from({length: 16}, (_, i) => cueOf('S05', i));
   const mid9 = Math.round((c[9] + cueEnd('S05', 9)) / 2);
   const ph = f < c[1] - 8 ? 0 : f < c[3] - 8 ? 1 : f < c[4] - 8 ? 2 : f < c[5] - 8 ? 3 : f < c[7] - 8 ? 4 : f < c[9] - 8 ? 5 : f < c[10] - 8 ? 6 : f < c[13] - 8 ? 7 : f < c[14] - 8 ? 8 : 9;
-  const title = ['4本のパレットで描く', '4本のパレットで描く', '背景には透明がない', '4本の中身', '8×1ごとの選び方', '輪郭の黒が出せない', '暗い緑のジレンマ', f >= c[12] - 8 ? '0番に灰色を置く' : '0番は4本で共通', '輪郭の色の変化を目立たなくする', '実際のゲーム画面では'][ph];
+  const title = ['4本のパレットで描く', '4本のパレットで描く', '端の抜き色でパレットが化ける', '4本の中身', '8×1ごとの選び方', '輪郭の黒が出せない', '暗い緑のジレンマ', f >= c[12] - 8 ? '0番に灰色を置く' : '0番は4本で共通', '輪郭の色の変化を目立たなくする', '実際のゲーム画面では'][ph];
   const ramp = (a: number, d = 40) => interpolate(f, [a, a + d], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return (
     <Bg>
@@ -77,7 +77,7 @@ export const S05: React.FC = () => {
           <Pic src="img/attr16.png" x={60} y={150} w={1100} h={500} color={C.violet} />
           <div style={{position: 'absolute', left: 60 + 568, top: 150 + 20, width: 560, height: 470, background: 'rgba(10,15,30,.85)', opacity: 1 - win(f, c[2] - 6)}} />
           <Card x={1200} y={150} w={660} color={C.amber} title="背景パレットは4本" sub="普通は 16×16ドットごとにしか切り替えられない" on={f < c[2] - 6 ? 1 : 0.5} fs={32} />
-          <div style={{opacity: win(f, c[2])}}><Card x={1200} y={400} w={660} color={C.cyan} title="今回の回路：8×1ドットごと" sub="横8ドット × 縦1ライン。32倍細かい" on={1} fs={36} /></div>
+          <div style={{opacity: win(f, c[2])}}><Card x={1200} y={400} w={660} color={C.cyan} title="今回の回路：8×1ドットごと" sub="横8ドット × 縦1ライン。PPUの仕様の限界（16×16の32倍細かい）" on={1} fs={36} /></div>
         </div>
       )}
       {ph === 2 && <SkyInSpan c3={c[3]} />}
@@ -157,26 +157,31 @@ export const S05: React.FC = () => {
           <div style={{opacity: win(f, c[13] + 120)}}><Card x={60} y={730} w={1800} color={C.green} title="テレビでは暗すぎた $09 も、空との境目なら黒の代わりにちょうどいい" sub="輪郭の色が変わっても、ほとんど気づかない" fs={38} /></div>
         </div>
       )}
-      {ph === 9 && <RealGame c14={c[14]} />}
+      {ph === 9 && <RealGame c14={c[14]} c15={c[15]} />}
     </Bg>
   );
 };
 
 /** 実際のゲーム画面：流す → 止めて拡大（輪郭の一部が暗い緑）→ また流す（動いていると気づかない） */
+const MIX = [1600, 1830, 5150, 8150];  // main.mp4 の画面番号：岩とUFO／爆発と木／竜／骸骨のUFOと木
 const GX = 60, GY = 150, GW = 747, GH = 700, PRE = 150, FREEZE = SPAN.frame - 1;  // main.mp4 の画面番号 = 録画PNG番号 - 1
-const RealGame: React.FC<{c14: number}> = ({c14}) => {
+const RealGame: React.FC<{c14: number; c15: number}> = ({c14, c15}) => {
   const f = useCurrentFrame();
   const t0 = c14 - 8, stop = t0 + PRE;
   const go = Math.round(c14 + 0.66 * (cueEnd('S05', 14) - c14));
+  // 最後の1文：枠はそのまま、中身をいろいろな敵が出る場面に順に切り替える
+  const t1 = c15 - 8, segLen = Math.round((cueEnd('S05', 15) + 60 - t1) / MIX.length);
+  const seg = Math.min(MIX.length - 1, Math.max(0, Math.floor((f - t1) / segLen)));
   const k = GW / 256, [cx, cy, cw, ch] = SPAN.crop;
   return (
     <div style={{opacity: win(f, t0)}}>
       <div style={{position: 'absolute', left: GX, top: GY, width: GW, height: GH, borderRadius: 10, overflow: 'hidden', border: `3px solid ${C.violet}`, background: '#000'}}>
         {f < stop && <Sequence from={t0} layout="none"><Clip src="video/main.mp4" from={FREEZE - PRE} x={0} y={0} w={GW - 6} h={GH - 6} color="transparent" style={{border: 'none', borderRadius: 0}} /></Sequence>}
         {f >= stop && f < go && <Img src={staticFile(`img/game_f${SPAN.frame}.png`)} style={{width: '100%', height: '100%', imageRendering: 'pixelated'}} />}
-        {f >= go && <Sequence from={go} layout="none"><Clip src="video/main.mp4" from={FREEZE - PRE} x={0} y={0} w={GW - 6} h={GH - 6} color="transparent" style={{border: 'none', borderRadius: 0}} /></Sequence>}
+        {f >= t1 && <Sequence key={seg} from={t1 + seg * segLen} layout="none"><Clip src="video/main.mp4" from={MIX[seg]} x={0} y={0} w={GW - 6} h={GH - 6} color="transparent" style={{border: 'none', borderRadius: 0}} /></Sequence>}
+        {f >= go && f < t1 && <Sequence from={go} layout="none"><Clip src="video/main.mp4" from={FREEZE - PRE} x={0} y={0} w={GW - 6} h={GH - 6} color="transparent" style={{border: 'none', borderRadius: 0}} /></Sequence>}
       </div>
-      <Label x={GX} y={GY + GH + 14} size={26} color={C.sub}>{f >= stop && f < go ? '一時停止中' : f >= go ? 'もう一度、実際の速さで' : '実際の速さ'}</Label>
+      <Label x={GX} y={GY + GH + 14} size={26} color={C.sub}>{f >= t1 ? 'いろいろな場面で' : f >= stop && f < go ? '一時停止中' : f >= go ? 'もう一度、実際の速さで' : '実際の速さ'}</Label>
       {f >= stop && f < go && (
         <>
           <div style={{position: 'absolute', left: GX + cx * k, top: GY + (cy + 4) * k, width: cw * k, height: 64 * k, border: `4px solid ${C.amber}`, boxShadow: `0 0 18px ${C.amber}`, opacity: win(f, stop + 10)}} />
@@ -186,7 +191,8 @@ const RealGame: React.FC<{c14: number}> = ({c14}) => {
           </div>
         </>
       )}
-      {f >= go && <div style={{opacity: win(f, go + 20)}}><Card x={860} y={GY + 200} w={1000} color={C.green} title="動いている画面では、ほとんど気づかない" sub="輪郭の緑は、黒に近い $09" fs={38} /></div>}
+      {f >= go && f < t1 && <div style={{opacity: win(f, go + 20)}}><Card x={860} y={GY + 200} w={1000} color={C.green} title="動いている画面では、ほとんど気づかない" sub="輪郭の緑は、黒に近い $09" fs={38} /></div>}
+      {f >= t1 && <div style={{opacity: win(f, t1)}}><Card x={860} y={GY + 200} w={1000} color={C.green} title="パレットの制約を、違和感が少なくなるように回避" sub="化ける所には、化けても目立たない色を置く" fs={38} /></div>}
     </div>
   );
 };
@@ -228,7 +234,7 @@ const SkyInSpan: React.FC<{c3: number}> = ({c3}) => {
     <div style={{opacity: win(f, c3 - 8)}}>
       <Pic src="img/edge_final.png" x={60} y={150} w={768} h={576} color={C.violet} label="実際の画面" />
       <div style={{position: 'absolute', left: 60 + sx - 5, top: 150 + sy - 5, width: 8 * ZS + 10, height: ZS + 10, border: `4px solid ${C.amber}`, boxShadow: `0 0 18px ${C.amber}`, opacity: win(f, c3 + 30)}} />
-      <Card x={860} y={160} w={1000} color={C.violet} title="敵は背景に描き込む → 透明がない" sub="すき間からのぞく空も、敵と同じパレットの色で塗る" fs={36} />
+      <Card x={860} y={160} w={1000} color={C.violet} title="キャラの端の抜き色は、パレットが化ける" sub="抜き色の隙間には、空の紫や地面の黄緑など背景の色が要る" fs={36} />
       <div style={{position: 'absolute', left: 860, top: 420, opacity: win(f, c3 + 30), fontFamily: FONT}}>
         <div style={{fontSize: 28, fontWeight: 800, color: C.text, marginBottom: 10}}>枠の中の8ドット（横8×縦1）</div>
         <div style={{display: 'flex', gap: 6}}>

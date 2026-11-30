@@ -1,5 +1,5 @@
 import React from 'react';
-import {AbsoluteFill, Img, OffthreadVideo, interpolate, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame} from 'remotion';
 import {Bg, C, FONT, SceneTitle, cueEnd, cueOf, sceneFrames} from './common';
 import {Bar, CLIP, Card, Clip, Label, win} from './parts';
 import meters from './meters.json';
@@ -181,7 +181,7 @@ export const S07: React.FC = () => {
       {ph === 4 && f < hwAt && <FpsChart start={c[4]} />}
       {ph === 4 && f >= hwAt && (
         <AbsoluteFill style={{opacity: win(f, hwAt)}}>
-          <OffthreadVideo src={staticFile('video/hw.mp4')} trimBefore={CLIP.hwEnd} volume={0.4} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+          <Sequence from={hwAt} layout="none"><OffthreadVideo src={staticFile('video/hw.mp4')} trimBefore={CLIP.hwEnd} volume={0.4} style={{width: '100%', height: '100%', objectFit: 'cover'}} /></Sequence>
           <div style={{position: 'absolute', left: 50, top: 40, padding: '10px 26px', borderRadius: 12, background: 'rgba(0,0,0,.7)', fontFamily: FONT, fontWeight: 900, fontSize: 48, color: C.green, border: `3px solid ${C.green}`}}>実機 60fps</div>
         </AbsoluteFill>
       )}
@@ -232,16 +232,16 @@ const M = meters as unknown as Record<string, number[]>;
 
 export const S08: React.FC = () => {
   const f = useCurrentFrame();
-  const c = Array.from({length: 4}, (_, i) => cueOf('S08', i));
+  const c = Array.from({length: 3}, (_, i) => cueOf('S08', i));
   const end = sceneFrames('S08');
-  const focus = f < c[1] ? 0 : f < c[2] ? 1 : f < c[3] ? 2 : 3;
+  const focus = f < c[1] ? 0 : f < c[2] ? 1 : 2;
   return (
     <Bg>
       <SceneTitle label="音：本体の音源 ＋ MMC5" color={C.violet} />
       <Clip src="video/main.mp4" from={CLIP.sound} {...GAME} color={C.violet} volume={(fr) => interpolate(fr, [0, 20, end - 40, end], [0, 0.6, 0.6, 0], clamp)} />
       {CH.map((ch, i) => {
         const v = (M[ch.k] ?? [])[f] ?? 0;
-        const hi = focus === 0 || ch.cue === focus || (focus === 1 && ch.cue !== 3 && ch.k !== 'p1' && ch.k !== 'p2');
+        const hi = focus === 0 || ch.cue === focus || (focus === 1 && ch.k !== 'p1' && ch.k !== 'p2');
         return (
           <div key={ch.k} style={{position: 'absolute', left: 990, top: 140 + i * 128, width: 870, height: 110, opacity: hi ? 1 : 0.35, fontFamily: FONT}}>
             <div style={{fontSize: 30, fontWeight: 900, color: C.text}}>{ch.name}<span style={{fontSize: 24, color: ch.color, marginLeft: 16}}>{ch.role}</span></div>
@@ -263,7 +263,7 @@ export const S09: React.FC = () => {
   const end = sceneFrames('S09');
   return (
     <AbsoluteFill style={{background: '#000'}}>
-      <OffthreadVideo src={staticFile('video/hw.mp4')} trimBefore={CLIP.hwEnd + 600} volume={(fr) => interpolate(fr, [0, 30, end - 90, end], [0, 0.45, 0.45, 0], clamp)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+      <OffthreadVideo src={staticFile('video/hw.mp4')} trimBefore={CLIP.hwS09} volume={(fr) => interpolate(fr, [0, 30, end - 90, end], [0, 0.45, 0.45, 0], clamp)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
       <div style={{position: 'absolute', left: 0, right: 0, top: 60, display: 'flex', justifyContent: 'center', gap: 30, opacity: win(f, c[0], c[3] - 20)}}>
         {[['ゲーム', '6502', C.red], ['地面', 'Mode7', C.green], ['敵や木', 'SuperFX', C.cyan]].map(([a, b, col]) => (
           <div key={a} style={{padding: '14px 34px', borderRadius: 14, background: 'rgba(5,8,18,.85)', border: `3px solid ${col}`, fontFamily: FONT, fontWeight: 900, fontSize: 42, color: '#fff'}}>{a}<span style={{color: col, marginLeft: 16}}>{b}</span></div>
