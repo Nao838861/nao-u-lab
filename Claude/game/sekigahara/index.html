@@ -1634,7 +1634,7 @@ const EVENTS = {
   ieyasu_commits: { title: '家康、直属の備を前線へ', tag: 'もしも', who: ['ieyasu'], focus: ['ieyasu', 'ishida', 'ukita'], slow: true,
     body: '家康は本陣を残し、直属の北の備を石田勢へ、南の備を宇喜多勢へ向ける。後ろの備はまだ本陣のそばにいる。' },
   ieyasu_screen: { title: '徳川の後備、毛利を迎え撃つ', tag: 'もしも', who: ['ieyasu', 'mori'], focus: ['ieyasu', 'mori'], slow: true,
-    body: '南宮山を下りた毛利勢が迫る。家康は本陣ごと向き直るのではなく、背後の備を迎撃に出す。' },
+    body: '南宮山を下りた毛利勢が徳川の陣に食い込んだ。家康は本陣をその場に留め、後ろの備を迎撃に出す。' },
   ieyasu_reserve: { title: '家康本陣は戦わない', tag: '通説', who: ['ieyasu', 'fukushima', 'kuroda'], focus: ['ieyasu'],
     body: '家康直属の3万は、ほとんど動かない。血を流しているのは福島・黒田ら豊臣恩顧の大名たちだ。徳川の兵は温存し、彼らに手柄を立てさせて、天下取りの味方に縛りつける。' },
   ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], shot: 'sasao', slow: true,
@@ -1784,12 +1784,13 @@ function makeBrain(opts = DEFAULT_OPTS) {
   const contact = (u, v) => parts(u).some(p => !isBroken(p) &&
     p.contacts.some(c => faction(c) === v && !isBroken(c)));
   // 「本隊だけ進んで脇の備が元の場所に戻る」を避ける。合流先でも出発時の間隔を保つ。
-  const marchArmy = (S, id, order, speed, spacing = 1) => {
+  const marchArmy = (S, id, order, speed, spacing = 1, keep = () => false) => {
     const army = U(S,id);
     if (!army.parts) { army.speed = speed; setOrder(S,id,order); return; }
     army.speed = speed;
     const base = army.flag;
     for (const p of army.parts) {
+      if (keep(p)) continue;
       const f = p.def.formations.find(f => p.id === id + '_' + f.key);
       const dx = f.east * spacing, dz = f.south * spacing;
       p.speed = speed;
@@ -1883,7 +1884,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
     return -x * Math.sin(a) + z * Math.cos(a) > 0.5 * Math.hypot(x,z);
   };
   when('mori_turn_on_hq', S => O.kikkawa === 'open' && !S.result && !isBroken(U(S,'mori')) &&
-    U(S,'mori').order.type === 'path' && U(S,'mori').order.done && atIeyasuRear(S), S => {
+    U(S,'mori').order.type === 'path' && U(S,'mori').order.done && (atIeyasuRear(S) || S.flags.moriReachedCamp), S => {
     const m = U(S,'mori'), h = U(S,'ieyasu');
     for (const p of parts(m)) {
       const target = h.parts && p.id.endsWith('_wing') ? 'ieyasu_north'
@@ -1893,11 +1894,19 @@ function makeBrain(opts = DEFAULT_OPTS) {
     if (m.flag) m.order = m.flag.order;
   });
   when('mori_rear', S => O.kikkawa === 'open' && !S.result && !isBroken(U(S,'mori')) &&
-    U(S,'mori').order.target === 'ieyasu' && contact(U(S,'mori'), U(S,'ieyasu')) && atIeyasuRear(S), S => {
+    U(S,'mori').order.target === 'ieyasu' && contact(U(S,'mori'), U(S,'ieyasu')) &&
+    (atIeyasuRear(S) || S.flags.moriReachedCamp), S => {
     S.emit('mori_rear');
   });
-  when('ieyasu_screen', S => O.kikkawa === 'open' && !S.result && S.fired.has('mori_rear') &&
-    !!U(S,'ieyasu_rear') && !isBroken(U(S,'ieyasu_rear')), S => {
+  // 本隊が行軍路を抜けきる前にも、毛利の先着した備が家康本陣に当たる。
+  const moriAtCamp = S => [U(S,'ieyasu_hq'),U(S,'ieyasu_rear')].some(p =>
+    p && !isBroken(p) && p.contacts.some(c => faction(c).id === 'mori' && !isBroken(c)));
+  when('ieyasu_screen', S => O.kikkawa === 'open' && !S.result &&
+    (moriAtCamp(S) || S.fired.has('mori_rear')), S => {
+    if (moriAtCamp(S)) S.flags.moriReachedCamp = true;
+    const h = U(S,'ieyasu'), hq = U(S,'ieyasu_hq');
+    setOrder(S,hq.id,{type:'hold'});
+    h.order = hq.order;
     setOrder(S,'ieyasu_rear',{type:'attack',target:'mori',closeBy:25});
     S.emit('ieyasu_screen');
   });
@@ -1908,8 +1917,12 @@ function makeBrain(opts = DEFAULT_OPTS) {
   at(H(11, 30), 'ieyasu_move', (S) => {
     // 床几場（最後陣跡 136.465098, 35.365809）を隊の前面に置き、3万の兵はその後ろ（東）に広がるよう中心を東北東へずらす
     const [x, z] = S.xz(136.4690, 35.3668);
-    marchArmy(S, 'ieyasu', { type: 'move', x, z }, .7);
-    S.emit('ieyasu_move');
+    const pinned = S.fired.has('ieyasu_screen');
+    // 接敵が先なら本陣の前進を再発令しない。前線投入の指示は北・南の備だけに出す。
+    if (pinned && O.ieyasu !== 'fight') return;
+    marchArmy(S, 'ieyasu', { type: 'move', x, z }, .7, 1,
+      p => pinned && (p.id === 'ieyasu_hq' || p.id === 'ieyasu_rear'));
+    if (!pinned) S.emit('ieyasu_move');
   });
   when('ieyasu_commits', S => O.ieyasu === 'fight' && !S.result && !!U(S,'ieyasu_north') &&
     S.fired.has('rule:ieyasu_move') && U(S,'ieyasu_hq').order.type === 'hold', S => {
