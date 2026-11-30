@@ -1568,12 +1568,35 @@ const PARAMS = {
 // 分類なし（通説以外）＝もしも（起きたことそのものを変える）。画面ではこの2つを分けて並べる
 const OPTIONS = [
   { id: 'kobaya', label: '小早川秀秋', choices: [['history', '正午、問鉄砲を受けて寝返る'], ['early', '開戦まもなく寝返る（白峰旬らの説）', 'alt'], ['neutral', '最後まで松尾山で傍観'], ['west', '西軍として東軍に攻めかかる']] },
-  { id: 'four', label: '脇坂ら4隊', choices: [['history', '小早川に続いて寝返る'], ['loyal', '西軍に留まり大谷隊を助ける']] },
+  { id: 'four', label: '脇坂ら4隊', choices: [['history', '小早川に続いて寝返る'], ['loyal', '4隊とも西軍として参戦']] },
+  { id: 'ieyasu', label: '徳川家康', choices: [['history', '本陣を予備に回す（毛利が来た場合は迎撃）'], ['fight', '直属の兵を分けて前線に投入する']] },
   { id: 'kikkawa', label: '吉川広家', choices: [['history', '道を塞ぎ、南宮山の毛利勢は動かず'], ['open', '道を開け、毛利勢が家康の背後を突く']] },
   { id: 'shimazu', label: '島津義弘', choices: [['history', '自陣を守り、西軍の敗走後に敵中突破'], ['fight', '三成の要請に応じ、援軍を出す']] },
   { id: 'open', label: '開戦', choices: [['history', '井伊直政・松平忠吉の抜け駆け'], ['fukushima', '先鋒・福島正則が一番に攻める']] },
 ];
 const DEFAULT_OPTS = Object.fromEntries(OPTIONS.map((o) => [o.id, 'history']));
+// 備の兵力・間隔は「もしも」用。通説や不参加時の部隊データは置き換えない。
+const IF_FORMATIONS = {
+  mori: [
+    { key: 'front', n: 4000, east: -144, south: -115 },
+    { key: 'wing', n: 3500, east: 105, south: -103 },
+    { key: 'reserve', n: 3500, east: 122, south: 115 },
+    { key: 'hq', n: 5000, east: 0, south: 0, command: true },
+  ],
+  ieyasu: [
+    { key: 'north', n: 6800, east: -153, south: -165 },
+    { key: 'south', n: 6800, east: -156, south: 165 },
+    { key: 'rear', n: 6400, east: 205, south: 103 },
+    { key: 'hq', n: 10000, east: 0, south: 0, command: true },
+  ],
+};
+function scenarioUnits(units, opts) {
+  const rearAttack = opts.kikkawa === 'open';
+  if (!rearAttack && opts.ieyasu !== 'fight') return units;
+  return units.map(u => (u.id === 'mori' && rearAttack) ||
+    (u.id === 'ieyasu' && (rearAttack || opts.ieyasu === 'fight'))
+    ? { ...u, armyLabel: u.name + '隊', alternateFormation: true, formations: IF_FORMATIONS[u.id] } : u);
+}
 
 // ── イベント（解説カード）。tag: 史実＝諸史料が一致 / 通説＝広く流布するが史料的検討の余地 / 逸話＝後世の軍記・伝承 / 異説 / うんちく / もしも
 const EVENTS = {
@@ -1608,6 +1631,10 @@ const EVENTS = {
     body: '東軍の攻撃が集中しても、石田隊は崩れない。正面が持ちこたえるうちに、松尾山と南宮山の味方が敵の側面と背後を突けば勝てる。午前の戦いは、むしろ西軍が押していた。' },
   ishida_hold_early: { title: '持ちこたえる石田隊', tag: '異説', who: ['ishida', 'mori', 'shimazu'], focus: ['ishida'],
     body: '石田隊はまだ持ちこたえている。だが朝のうちに小早川が寝返り、南西の大谷隊はすでに崩れた。三成に残る望みは、南宮山の毛利勢と島津だけだ。' },
+  ieyasu_commits: { title: '家康、直属の備を前線へ', tag: 'もしも', who: ['ieyasu'], focus: ['ieyasu', 'ishida', 'ukita'], slow: true,
+    body: '家康は本陣を残し、直属の北の備を石田勢へ、南の備を宇喜多勢へ向ける。後ろの備はまだ本陣のそばにいる。' },
+  ieyasu_screen: { title: '徳川の後備、毛利を迎え撃つ', tag: 'もしも', who: ['ieyasu', 'mori'], focus: ['ieyasu', 'mori'], slow: true,
+    body: '南宮山を下りた毛利勢が迫る。家康は本陣ごと向き直るのではなく、背後の備を迎撃に出す。' },
   ieyasu_reserve: { title: '家康本陣は戦わない', tag: '通説', who: ['ieyasu', 'fukushima', 'kuroda'], focus: ['ieyasu'],
     body: '家康直属の3万は、ほとんど動かない。血を流しているのは福島・黒田ら豊臣恩顧の大名たちだ。徳川の兵は温存し、彼らに手柄を立てさせて、天下取りの味方に縛りつける。' },
   ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], shot: 'sasao', slow: true,
@@ -1660,6 +1687,8 @@ const EVENTS = {
   four_betray: { title: '脇坂・朽木・小川・赤座も寝返る', tag: '通説', who: ['wakisaka', 'kutsuki', 'otani'], focus: ['wakisaka', 'ogawa', 'otani'], slow: true,
     body: '大谷隊の脇を固めていた脇坂・朽木・小川・赤座の4隊までが寝返り、大谷隊に襲いかかる。挟まれた大谷隊は、もう支えきれない。' },
   four_loyal: { title: '4隊は踏みとどまる', tag: 'もしも', who: ['wakisaka', 'otani'], focus: ['wakisaka', 'otani'], body: '脇坂ら4隊は寝返らず、大谷隊とともに小早川勢を迎え撃つ。' },
+  four_west_field: { title: '脇坂ら四将、大谷勢の加勢に出る', tag: 'もしも', who: ['wakisaka','ogawa'], focus: ['wakisaka','ogawa','todo','kyogoku'],
+    body: '松尾山の麓から四隊が動く。脇坂・朽木は藤堂隊へ、小川・赤座は京極隊へ。大谷勢が戦ってきた藤古川の戦線に、南から味方が加わる。' },
   hiratsuka_die: { title: '平塚為広・戸田勝成、討死', tag: '通説', who: ['tamehiro', 'toda'], focus: ['hiratsuka'],
     body: '大谷隊の脇を支えていた平塚為広と戸田勝成も、最後まで踏みとどまる。二人はこの戦場で討ち死にした。' },
   yoshitsugu: { title: '大谷吉継、自害', tag: '通説', who: ['otani'], focus: ['otani'], realtimeTalk: true, talkTimeScale: 1, lineTrimMs: 3000,
@@ -1750,6 +1779,26 @@ function makeBrain(opts = DEFAULT_OPTS) {
   const when = (id, cond, fn) => rules.push({ id, when: cond, fn });
   const attack = (S, id, target) => setOrder(S, id, { type: 'attack', target });
   const U = (S, id) => S.byId[id];
+  const parts = u => u.parts ?? [u];
+  const faction = u => u.group ?? u;
+  const contact = (u, v) => parts(u).some(p => !isBroken(p) &&
+    p.contacts.some(c => faction(c) === v && !isBroken(c)));
+  // 「本隊だけ進んで脇の備が元の場所に戻る」を避ける。合流先でも出発時の間隔を保つ。
+  const marchArmy = (S, id, order, speed, spacing = 1) => {
+    const army = U(S,id);
+    if (!army.parts) { army.speed = speed; setOrder(S,id,order); return; }
+    army.speed = speed;
+    const base = army.flag;
+    for (const p of army.parts) {
+      const f = p.def.formations.find(f => p.id === id + '_' + f.key);
+      const dx = f.east * spacing, dz = f.south * spacing;
+      p.speed = speed;
+      const own = order.type === 'path' ? { ...order, pts: order.pts.map(([x,z]) => [x+dx,z+dz]) }
+        : { ...order, x: order.x+dx, z: order.z+dz };
+      setOrder(S,p.id,own);
+    }
+    army.order = base.order;
+  };
   const broken = (S, ...ids) => ids.every((id) => isBroken(S.byId[id]));
   const near = (S, a, b, d) => Math.hypot(U(S, a).x - U(S, b).x, U(S, a).z - U(S, b).z) < d;
 
@@ -1786,7 +1835,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   at(H(8, 35), 'ishida_fence', (S) => S.emit('ishida_fence'));
   when('sakon_voice', (S) => S.t >= H(9, 15) && !isBroken(U(S, 'sakon')) && U(S, 'sakon').fighting, (S) => S.emit('sakon_voice'));
   at(H(10, 25), 'ishida_hold', (S) => { if (!isBroken(U(S, 'ishida'))) S.emit(O.kobaya === 'early' ? 'ishida_hold_early' : 'ishida_hold'); });
-  when('ieyasu_reserve', (S) => S.t >= H(12, 50) && (O.kikkawa !== 'open' || O.kobaya !== 'west' || !S.fired.has('mori_rear')) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
+  when('ieyasu_reserve', (S) => S.t >= H(12, 50) && !U(S,'ieyasu').parts && (O.kikkawa !== 'open' || O.kobaya !== 'west' || !S.fired.has('mori_rear')) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
   const southOpen = S => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida'));
   when('ishida_flank', southOpen, S => {
     // 両隣の戦線がなくなれば、正面を固めた陣の防御補正を解く。
@@ -1823,8 +1872,8 @@ function makeBrain(opts = DEFAULT_OPTS) {
       attack(S, 'kikkawa', 'yamauchi'); attack(S, 'ankokuji', 'ikeda');
       attack(S, 'natsuka', 'asano'); attack(S, 'chosokabe', 'asano');
       attack(S, 'ikeda', 'ankokuji'); attack(S, 'asano', 'chosokabe'); attack(S, 'yamauchi', 'kikkawa'); attack(S, 'arima', 'kikkawa');
-      setOrder(S, 'mori', { type: 'path', pts: [[136.4952,35.3515], [136.4880,35.3562], [136.4858,35.3635]].map(p => S.xz(...p)),
-        i: 0, speed: 1.35 });
+      marchArmy(S, 'mori', { type: 'path', pts: [[136.4952,35.3515], [136.4880,35.3562], [136.4858,35.3635]].map(p => S.xz(...p)),
+        i: 0, speed: 1.35 }, 1.35, .67);
       S.emit('mori_descend');
     }
   });
@@ -1835,11 +1884,22 @@ function makeBrain(opts = DEFAULT_OPTS) {
   };
   when('mori_turn_on_hq', S => O.kikkawa === 'open' && !S.result && !isBroken(U(S,'mori')) &&
     U(S,'mori').order.type === 'path' && U(S,'mori').order.done && atIeyasuRear(S), S => {
-    setOrder(S, 'mori', { type: 'attack', target: 'ieyasu', closeBy: 45 });
+    const m = U(S,'mori'), h = U(S,'ieyasu');
+    for (const p of parts(m)) {
+      const target = h.parts && p.id.endsWith('_wing') ? 'ieyasu_north'
+        : h.parts && p.id.endsWith('_reserve') ? 'ieyasu_south' : 'ieyasu';
+      setOrder(S,p.id,{type:'attack',target,closeBy:38});
+    }
+    if (m.flag) m.order = m.flag.order;
   });
   when('mori_rear', S => O.kikkawa === 'open' && !S.result && !isBroken(U(S,'mori')) &&
-    U(S,'mori').order.target === 'ieyasu' && U(S,'mori').contacts.includes(U(S,'ieyasu')) && atIeyasuRear(S), S => {
+    U(S,'mori').order.target === 'ieyasu' && contact(U(S,'mori'), U(S,'ieyasu')) && atIeyasuRear(S), S => {
     S.emit('mori_rear');
+  });
+  when('ieyasu_screen', S => O.kikkawa === 'open' && !S.result && S.fired.has('mori_rear') &&
+    !!U(S,'ieyasu_rear') && !isBroken(U(S,'ieyasu_rear')), S => {
+    setOrder(S,'ieyasu_rear',{type:'attack',target:'mori',closeBy:25});
+    S.emit('ieyasu_screen');
   });
   at(H(11, 15), 'envoy', (S) => {
     if (O.shimazu === 'history') S.emit('shimazu_envoy');
@@ -1848,7 +1908,16 @@ function makeBrain(opts = DEFAULT_OPTS) {
   at(H(11, 30), 'ieyasu_move', (S) => {
     // 床几場（最後陣跡 136.465098, 35.365809）を隊の前面に置き、3万の兵はその後ろ（東）に広がるよう中心を東北東へずらす
     const [x, z] = S.xz(136.4690, 35.3668);
-    setOrder(S, 'ieyasu', { type: 'move', x, z }); U(S, 'ieyasu').speed = 0.7; S.emit('ieyasu_move');
+    marchArmy(S, 'ieyasu', { type: 'move', x, z }, .7);
+    S.emit('ieyasu_move');
+  });
+  when('ieyasu_commits', S => O.ieyasu === 'fight' && !S.result && !!U(S,'ieyasu_north') &&
+    S.fired.has('rule:ieyasu_move') && U(S,'ieyasu_hq').order.type === 'hold', S => {
+    const north = ['ishida','konishi','ukita'].find(id=>!isBroken(U(S,id)));
+    const south = ['ukita','otani2','otani','konishi'].find(id=>!isBroken(U(S,id)));
+    if(north) setOrder(S,'ieyasu_north',{type:'attack',target:north,closeBy:28});
+    if(south) setOrder(S,'ieyasu_south',{type:'attack',target:south,closeBy:30});
+    if(north || south) S.emit('ieyasu_commits');
   });
   at(H(11, 37), 'mitsunari_visit', (S) => { if (O.shimazu === 'history') S.emit('mitsunari_visit'); });
   at(H(11, 48), 'tsume', (S) => { if (O.kobaya === 'history' || O.kobaya === 'neutral') S.emit('tsume'); });
@@ -1915,6 +1984,14 @@ function makeBrain(opts = DEFAULT_OPTS) {
       S.emit('four_loyal');
     }
   });
+  // 裏切りが起きない組合せでも、四将は山麓で待機し続けない。
+  if (O.four === 'loyal' && (O.kobaya === 'neutral' || O.kobaya === 'west')) {
+    at(H(12, 12), 'four_west_field', S => {
+      for (const [id, enemy] of [['wakisaka','todo'], ['kutsuki','todo'], ['ogawa','kyogoku'], ['akaza','kyogoku']])
+        attack(S, id, enemy);
+      S.emit('four_west_field');
+    });
+  }
   // ───── 島津の退き口 ─────
   // 西軍が崩れると、島津は敵中に取り残される。前へ（家康本陣の前→関ヶ原宿→伊勢街道）突き抜けて逃げる。
   // 追手（井伊・松平忠吉・本多）は騎馬で島津より少し速く、放っておけば追いつく。
@@ -2206,7 +2283,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
     const rearContact = S => {
       const m = U(S, 'mori'), h = U(S, 'ieyasu');
       return S.fired.has('mori_rear') && live(m) && !isBroken(h) &&
-        m.order.target === 'ieyasu' && h.contacts.includes(m);
+        m.order.target === 'ieyasu' && contact(m,h);
     };
     const fronts = S => allies.map(id => U(S, id)).filter(u => live(u) && engaged(u, 'E'));
     const pincered = S => rearContact(S) && live(U(S, 'kobayakawa')) &&
@@ -2218,12 +2295,12 @@ function makeBrain(opts = DEFAULT_OPTS) {
     // 前線の突破だけでは本陣は退かない。二隊が実際に本陣と接敵してから
     // 北への陣替えを試み、その間も追撃が続いて士気を失った場合にだけ撤収する。
     const hqUnderPincer = S => S.flags.eastLineCrack && rearContact(S) &&
-      live(U(S,'kobayakawa')) && U(S,'ieyasu').contacts.includes(U(S,'kobayakawa'));
+      live(U(S,'kobayakawa')) && contact(U(S,'ieyasu'),U(S,'kobayakawa'));
     when('ieyasu_gives_ground', S => !S.result && S.fired.has('rear_reserve') && hqUnderPincer(S), S => {
       const h = U(S,'ieyasu');
       S.flags.hqFallBack = { x: h.x, z: h.z, t: S.t };
       h.speed = 0.32;
-      setOrder(S,'ieyasu',{type:'move',x:h.x+95,z:h.z-245});
+      marchArmy(S,'ieyasu',{type:'move',x:h.x+95,z:h.z-245},.32,.77);
       S.emit('ieyasu_gives_ground');
     });
     rules.push({ id: 'pincer_strain', repeat: true,
@@ -2231,13 +2308,18 @@ function makeBrain(opts = DEFAULT_OPTS) {
       const h = U(S, 'ieyasu'), m = U(S, 'mori'), k = U(S,'kobayakawa'), start = S.flags.hqFallBack;
       const both = hqUnderPincer(S);
       const screen = guards.map(id => U(S,id)).filter(g => !isBroken(g) &&
-        g.contacts.some(c=>c===m || c===k)).reduce((sum,g) => sum + g.n * g.morale, 0);
+        g.contacts.some(c=>faction(c)===m || faction(c)===k)).reduce((sum,g) => sum + g.n * g.morale, 0);
       const relative = Math.max(0,m.n*m.morale+k.n*k.morale-2*screen) / h.n;
-      if (both) h.morale = Math.max(0.24, h.morale - Math.min(1,relative) * SIM_DT / 2400);
+      if (both) {
+        const loss = Math.min(1,relative) * SIM_DT / 2400;
+        h.morale = Math.max(.24,h.morale-loss);
+        for (const p of h.parts ?? []) if (!isBroken(p)) p.morale = Math.max(.24,p.morale-loss);
+      }
       const moved = Math.hypot(h.x-start.x,h.z-start.z);
       if (both && moved >= 160 && S.t-start.t >= 600 && S.t < H(16,58) && h.morale <= 0.52) {
         S.flags.ieyasuWithdrew = S.t;
         S.emit('ieyasu_withdraw',{ fallBackMeters: Math.round(moved) });
+        if(h.parts) for (const p of h.parts) rout(S,p,'withdraw');
         rout(S,h,'withdraw');
       }
     } });
@@ -2257,7 +2339,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
       }
       return;
     }
-    for (const u of S.units) if (u.side === 'E' && !isBroken(u) && u.id !== 'ieyasu') rout(S, u, 'collapse');
+    for (const u of S.units) if (u.side === 'E' && !isBroken(u) && (u.group ?? u).id !== 'ieyasu') rout(S, u, 'collapse');
   });
   // 動かなかった南宮山勢は、西軍主力が崩れ、笹尾山も持ちこたえられなくなる段階で引く。
   // 下山して戦った分岐は、東軍の勝敗が決まってから撤収する。
@@ -2267,12 +2349,16 @@ function makeBrain(opts = DEFAULT_OPTS) {
     for (const id of ['mori', 'kikkawa', 'ankokuji', 'natsuka', 'chosokabe']) {
       const u = U(S, id); if (isBroken(u)) continue;
       const to = u.retreat; u.status = 'rout'; u.order = { type: 'flee', x: to[0], z: to[1] }; u.speed = 0.9;
+      if (u.parts) for (const p of u.parts) {
+        if (isBroken(p)) continue;
+        p.status = 'rout'; p.order = { ...u.order }; p.speed = u.speed;
+      }
     }
     S.emit(O.kikkawa === 'history' ? 'nangu_withdraw' : 'nangu_return');
   });
   when('mop', (S) => S.result && S.result.winner === 'E', (S) => {
     // 残る西軍への掃討
-    for (const u of S.units) if (u.side === 'E' && u.order.type === 'hold' && !['ieyasu', 'ikeda', 'asano', 'yamauchi', 'arima', 'ii', 'tadayoshi', 'honda', 'kobayakawa'].includes(u.id)) {
+    for (const u of S.units) if (u.side === 'E' && u.order.type === 'hold' && !['ieyasu', 'ikeda', 'asano', 'yamauchi', 'arima', 'ii', 'tadayoshi', 'honda', 'kobayakawa'].includes((u.group ?? u).id)) {
       const e = S.units.find((w) => w.side === 'W' && !isBroken(w) && w.order.type !== 'aloof' && w.order.type !== 'idle' && w.order.type !== 'path' && Math.hypot(w.x - u.x, w.z - u.z) < 1500);
       if (e) setOrder(S, u.id, { type: 'attack', target: e.id });
     }
@@ -2460,6 +2546,8 @@ const LINES = {
     ['wakisaka', '大谷を討て！'],
     ['otani', '脇坂までもか……！'],
   ],
+  four_west_field: [['wakisaka', '藤堂勢が大谷殿と戦っている。朽木殿、わしらも加勢に行こう。'],
+    ['ogawa', 'では、こちらは京極勢を引き受けよう。赤座殿、ご一緒願う。']],
   four_loyal: [['wakisaka', '我らは寝返らぬ！　大谷殿とともに、小早川を迎え撃て！']],
   yoshitsugu: [
     ['yuasa_gosuke', '殿、平塚殿からの歌にございます。「名のために　捨つる命は　惜しからじ　つひにとまらぬ　浮世と思へば」'],
@@ -4499,7 +4587,7 @@ function buildArmies() {
     if (!u.hidden) total += strength;
     // 本陣（大将と馬印）: 部隊とともに動く。陣幕は陣所に残る
     let anchorL = [0, 0];
-    if (!u.hidden) {
+    if (!u.hidden && (!u.alternateFormation || unit.command)) {
       const [hu, hv, hw, hd] = honjinAt;
       const corners = [[hu - hw, hv + hd], [hu + hw, hv + hd], [hu + hw, hv - hd], [hu - hw, hv - hd], [hu - hw, hv + hd]];
       for (let e = 0; e < 4; e++) {
@@ -4778,7 +4866,7 @@ function initialMarch(u) {
 }
 function newSim() {
   replayCache.configure(play.opts);
-  SIM = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
+  SIM = prepare(createSim(scenarioUnits(UNITS,play.opts), ll2xz, PARAMS, HALF));
   SIM.footwork=Footsteps.field(SIM.cohorts);
   SHARED.footMap.value?.dispose();
   const paths=SIM.footwork.paths;
@@ -5051,7 +5139,13 @@ async function seek(t, interactive = true) {
   let restoredTime;
   if (buffer || t < SIM.t || t === T_START) {
     resetCorpses(); clearSmoke();
+    const oldShape = SIM.units.map(u => u.id).join(',');
     newSim();
+    if (SIM.units.map(u => u.id).join(',') !== oldShape) {
+      selectedArmy = null;
+      $('info').hidden = true;
+      buildArmies();
+    }
     logEl.replaceChildren();
     if (buffer) { restoreReplayPoint(buffer); restoredTime = SIM.t; }
   }
@@ -5794,6 +5888,10 @@ function fieldFrame(eye) {
     bounds.expandByPoint(projected.set(tmp.dot(right), tmp.dot(up), tmp.dot(eye)));
   }
   function addUnit(u, a = 1) {
+    if (u.parts && u.def.alternateFormation) {
+      for (const p of u.parts) if (p.status !== 'gone') addUnit(p, a);
+      return;
+    }
     const points = u.hidden ? u.cohorts.filter(g => g.n) : u.march.points;
     for (const p of points) add(THREE.MathUtils.lerp(p.px, p.x, a), THREE.MathUtils.lerp(p.pz, p.z, a));
     add(u.x, u.z, 36);
@@ -6293,7 +6391,7 @@ function updateRetreatCamera(dt, a) {
   } else if (passingCamp) {
     // 家康の陣と島津の列の位置関係を見せる。出発地点や遠い追手は画角に入れない。
     units.delete(SIM.byId.ieyasu);
-    addLeadingGroup(SIM.byId.ieyasu, main.x, main.z);
+    addLeadingGroup(SIM.byId.ieyasu.flag ?? SIM.byId.ieyasu, main.x, main.z);
     units.add(toyohisa);
   } else if (!close) {
     // 進行方向の道を見せる。遠い次の経由点で隊が豆粒にならないようにする。
@@ -6464,7 +6562,7 @@ function buildMarkers(seed) {
   const job = ++markerJob;
   const box = $('marks'); box.replaceChildren();
   $('seek').max = T_END;
-  const S2 = prepare(createSim(UNITS, ll2xz, PARAMS, HALF));
+  const S2 = prepare(createSim(scenarioUnits(UNITS,play.opts), ll2xz, PARAMS, HALF));
   if (seed) {
     S2.footwork = Footsteps.field(S2.cohorts);
     ReplayPoints.unpack(seed, S2, hex => hex);
