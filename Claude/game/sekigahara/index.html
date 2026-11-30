@@ -5668,7 +5668,7 @@ function updateLabels(a) {
       continue;
     }
     L.el.style.display = '';
-    const sc = THREE.MathUtils.clamp(2600 / d, 0.6, 1.15);
+    const sc = THREE.MathUtils.clamp(2600 / d, 0.6, 1.15) * (V.label ? 0.8 : 1);
     L.el.style.transform = `translate(${(tmp.x * 0.5 + 0.5) * w}px, ${(-tmp.y * 0.5 + 0.5) * h}px) translate(-50%, -100%) scale(${sc})`;
     L.el.style.zIndex = String(100000 - Math.round(d));
   }
