@@ -36,7 +36,7 @@ const STEPS = [
   {label: 'ファミコン 白黒版', sub: '6502だけで描画・30fps', color: '#d8d8d8'},
   {label: 'スーパーファミコン版', sub: 'SuperFXで敵や木を描画', color: C.violet},
   {label: '前回 FX Racing 3D', sub: 'FPGAカートリッジに SuperFX＋Mode7', color: C.amber},
-  {label: '今回', sub: 'ファミコンでカラー・60fps', color: C.green},
+  {label: '今回', sub: 'SFC版をファミコンへ逆移植', color: C.green},
 ];
 export const S02: React.FC = () => {
   const f = useCurrentFrame();
