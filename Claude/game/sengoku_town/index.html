@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>城下町 試作</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="view"></div>
+<div id="tags"></div>
+
+<header id="bar">
+  <span class="mon" aria-hidden="true">織</span>
+  <b class="kuni">尾張国 清洲</b>
+  <span id="season">永禄三年 春</span>
+  <span class="st">石高 <b id="sKoku"></b></span>
+  <span class="st">商業 <b id="sShogyo"></b></span>
+  <span class="st">治水 <b id="sChisui"></b></span>
+  <span class="st">民忠 <b id="sMinchu"></b></span>
+  <span class="st">城 <b id="sCastle"></b></span>
+  <span class="st">金 <b id="sGold"></b></span>
+  <span class="grow"></span>
+  <button id="mapBtn" type="button">天下図へ</button>
+</header>
+
+<aside id="cmd" aria-label="命令">
+  <div class="tabs"><button type="button" class="on" data-tab="naisei">内政</button><button type="button" data-tab="ikusa">合戦</button><button type="button" data-tab="mihon">見本</button></div>
+  <div data-pane="naisei">
+    <button type="button" class="c" data-cmd="kaikon"><span>開墾</span><small>石高 ・ 原野を田に</small></button>
+    <button type="button" class="c" data-cmd="shogyo"><span>商業</span><small>町家・市・舟着場</small></button>
+    <button type="button" class="c" data-cmd="chisui"><span>治水</span><small>堤・用水</small></button>
+    <button type="button" class="c" data-cmd="hodokoshi"><span>施し</span><small>民忠 ・ 寺社と人出</small></button>
+    <button type="button" class="c" data-cmd="chikujo"><span>築城</span><small>砦 → 平城 → 天守</small></button>
+    <div class="turn"><span>この手番の命令 <b id="left">0 / 3</b></span><button type="button" id="endTurn">手番を終える</button></div>
+  </div>
+  <div data-pane="ikusa" hidden>
+    <p class="note">敵が城下へ攻め寄せた場面を見る。城の段階と石高が、門の数と兵糧の日数に効く。</p>
+    <button type="button" class="c" id="siegeBtn"><span>籠城を見る</span><small>城のクローズアップ</small></button>
+    <a class="c" id="fieldLink" href="../sekigahara/index.html"><span>野戦を見る</span><small>関ヶ原の合戦画面</small></a>
+  </div>
+  <div data-pane="mihon" hidden>
+    <p class="note">内政を重ねた後の姿を一度に見る。</p>
+    <button type="button" class="c" data-preset="0"><span>創業期</span><small>砦と村</small></button>
+    <button type="button" class="c" data-preset="1"><span>発展期</span><small>平城と町</small></button>
+    <button type="button" class="c" data-preset="2"><span>最盛期</span><small>天守のある城下町</small></button>
+  </div>
+</aside>
+
+<aside id="siege" hidden aria-label="籠城">
+  <h2>清洲城 籠城 <small id="siegeDay">包囲 6日目</small></h2>
+  <div class="bars" id="gates"></div>
+  <div class="nums"><div>城兵<b id="gHei"></b></div><div>兵糧<b id="gKome"></b></div><div>士気<b id="gShiki"></b></div></div>
+  <div class="sb"><button type="button" id="assault">力攻めを受ける</button><button type="button" id="leaveSiege">城下へ戻る</button></div>
+</aside>
+
+<ol id="log" aria-live="polite"></ol>
+
+<div id="map" hidden>
+  <svg viewBox="0 0 960 680" role="img" aria-label="天下図">
+    <defs><pattern id="wave" width="28" height="14" patternUnits="userSpaceOnUse"><path d="M0 10 Q7 4 14 10 T28 10" fill="none" stroke="#9cb1b2"/></pattern></defs>
+    <rect width="960" height="680" fill="#a9bcbd"/><rect width="960" height="680" fill="url(#wave)"/>
+    <g fill="#e9e0c8" stroke="#8d7f63" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M233 488 L259 463 L296 432 L324 399 L358 392 L405 392 L436 384 L457 376 L478 391 L501 382 L496 362 L519 334 L537 296 L566 266 L550 299 L561 315 L595 296 L615 287 L657 239 L678 224 L699 176 L691 113 L706 94 L704 69 L725 32 L745 57 L753 16 L782 22 L784 79 L808 132 L805 158 L790 180 L784 217 L758 220 L756 249 L753 299 L740 324 L751 380 L727 413 L699 430 L696 406 L688 397 L688 416 L662 410 L647 450 L647 419 L623 428 L613 450 L587 447 L550 450 L543 422 L524 444 L543 469 L509 485 L485 523 L454 476 L467 447 L446 447 L431 439 L389 450 L361 460 L314 466 L301 479 L280 488 L251 491 Z"/>
+      <path d="M329 498 L342 483 L397 466 L426 476 L423 485 L433 498 L402 536 L371 520 L342 569 L327 558 L319 539 L293 529 L314 523 Z"/>
+      <path d="M236 491 L225 495 L207 513 L184 523 L163 529 L171 542 L179 567 L197 589 L207 602 L197 627 L197 658 L218 665 L220 677 L244 649 L262 621 L275 576 L285 554 L270 536 L275 513 L238 507 Z"/>
+      <path d="M696 0 L712 21 L738 2 L769 -3 L805 -9 L821 -35 L696 -35 Z"/>
+    </g>
+    <g font-size="12" text-anchor="middle">
+      <circle cx="543" cy="386" r="10" fill="#5b7f3a" stroke="#fff" stroke-width="2"/><text x="543" y="372">美濃</text><circle cx="566" cy="428" r="10" fill="#7a3a8a" stroke="#fff" stroke-width="2"/><text x="566" y="414">三河</text><circle cx="592" cy="435" r="10" fill="#7a3a8a" stroke="#fff" stroke-width="2"/><text x="592" y="421">遠江</text><circle cx="623" cy="413" r="10" fill="#7a3a8a" stroke="#fff" stroke-width="2"/><text x="623" y="399">駿河</text><circle cx="634" cy="384" r="10" fill="#2b2620" stroke="#fff" stroke-width="2"/><text x="634" y="370">甲斐</text><circle cx="608" cy="350" r="10" fill="#2b2620" stroke="#fff" stroke-width="2"/><text x="608" y="336">信濃</text><circle cx="649" cy="271" r="10" fill="#2f55b4" stroke="#fff" stroke-width="2"/><text x="649" y="257">越後</text><circle cx="509" cy="365" r="10" fill="#3f7f86" stroke="#fff" stroke-width="2"/><text x="509" y="351">越前</text><circle cx="488" cy="394" r="10" fill="#3f7f86" stroke="#fff" stroke-width="2"/><text x="488" y="380">若狭</text><circle cx="504" cy="413" r="10" fill="#6b4a2a" stroke="#fff" stroke-width="2"/><text x="504" y="399">近江</text><circle cx="485" cy="428" r="10" fill="#c97b8f" stroke="#fff" stroke-width="2"/><text x="485" y="414">山城</text><circle cx="467" cy="441" r="10" fill="#c97b8f" stroke="#fff" stroke-width="2"/><text x="467" y="427">摂津</text><circle cx="491" cy="460" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="491" y="449">大和</text><circle cx="519" cy="444" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="519" y="433">伊勢</text><circle cx="472" cy="491" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="472" y="480">紀伊</text><circle cx="433" cy="428" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="433" y="417">播磨</text><circle cx="394" cy="441" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="394" y="430">備前</text><circle cx="329" cy="406" r="10" fill="#8a4a3a" stroke="#fff" stroke-width="2"/><text x="329" y="392">出雲</text><circle cx="368" cy="403" r="10" fill="#8a4a3a" stroke="#fff" stroke-width="2"/><text x="368" y="389">伯耆</text><circle cx="301" cy="435" r="10" fill="#2f6a3a" stroke="#fff" stroke-width="2"/><text x="301" y="421">石見</text><circle cx="319" cy="457" r="10" fill="#2f6a3a" stroke="#fff" stroke-width="2"/><text x="319" y="443">安芸</text><circle cx="275" cy="482" r="10" fill="#2f6a3a" stroke="#fff" stroke-width="2"/><text x="275" y="468">周防</text><circle cx="368" cy="517" r="10" fill="#b07a3a" stroke="#fff" stroke-width="2"/><text x="368" y="503">土佐</text><circle cx="332" cy="507" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="332" y="496">伊予</text><circle cx="394" cy="472" r="10" fill="#c97b8f" stroke="#fff" stroke-width="2"/><text x="394" y="458">讃岐</text><circle cx="410" cy="491" r="10" fill="#c97b8f" stroke="#fff" stroke-width="2"/><text x="410" y="477">阿波</text><circle cx="262" cy="542" r="10" fill="#5a6aa0" stroke="#fff" stroke-width="2"/><text x="262" y="528">豊後</text><circle cx="215" cy="517" r="10" fill="#5a6aa0" stroke="#fff" stroke-width="2"/><text x="215" y="503">筑前</text><circle cx="228" cy="570" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="228" y="559">肥後</text><circle cx="254" cy="602" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="254" y="591">日向</text><circle cx="207" cy="639" r="10" fill="#3a3a6a" stroke="#fff" stroke-width="2"/><text x="207" y="625">薩摩</text><circle cx="680" cy="369" r="10" fill="#d6a12a" stroke="#fff" stroke-width="2"/><text x="680" y="355">武蔵</text><circle cx="667" cy="399" r="10" fill="#d6a12a" stroke="#fff" stroke-width="2"/><text x="667" y="385">相模</text><circle cx="654" cy="334" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="654" y="323">上野</text><circle cx="696" cy="321" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="696" y="310">下野</text><circle cx="722" cy="340" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="722" y="329">常陸</text><circle cx="561" cy="324" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="561" y="313">越中</text><circle cx="530" cy="337" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="530" y="326">加賀</text><circle cx="561" cy="356" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="561" y="345">飛騨</text><circle cx="717" cy="173" r="7" fill="#9a9080" stroke="#fff" stroke-width="2"/><text x="717" y="162">出羽</text><circle cx="764" cy="154" r="10" fill="#2a7a9a" stroke="#fff" stroke-width="2"/><text x="764" y="140">陸奥</text>
+      <a href="#" id="owari"><circle cx="543" cy="413" r="15" fill="#b3261c" stroke="#fff" stroke-width="3"/><circle cx="543" cy="413" r="22" fill="none" stroke="#b3261c" stroke-width="2"><animate attributeName="r" values="18;30;18" dur="1.8s" repeatCount="indefinite"/></circle><text x="543" y="447" font-weight="700" font-size="15">尾張</text></a>
+    </g>
+    <g font-size="12"><g transform="translate(24 40)"><circle r="7" cx="7" cy="-4" fill="#b3261c" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">織田</text></g><g transform="translate(24 62)"><circle r="7" cx="7" cy="-4" fill="#5b7f3a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">斎藤</text></g><g transform="translate(24 84)"><circle r="7" cx="7" cy="-4" fill="#7a3a8a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">今川</text></g><g transform="translate(24 106)"><circle r="7" cx="7" cy="-4" fill="#2b2620" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">武田</text></g><g transform="translate(24 128)"><circle r="7" cx="7" cy="-4" fill="#2f55b4" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">上杉</text></g><g transform="translate(24 150)"><circle r="7" cx="7" cy="-4" fill="#d6a12a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">北条</text></g><g transform="translate(24 172)"><circle r="7" cx="7" cy="-4" fill="#3f7f86" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">朝倉</text></g><g transform="translate(24 194)"><circle r="7" cx="7" cy="-4" fill="#6b4a2a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">浅井</text></g><g transform="translate(24 216)"><circle r="7" cx="7" cy="-4" fill="#c97b8f" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">三好</text></g><g transform="translate(24 238)"><circle r="7" cx="7" cy="-4" fill="#2f6a3a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">毛利</text></g><g transform="translate(24 260)"><circle r="7" cx="7" cy="-4" fill="#8a4a3a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">尼子</text></g><g transform="translate(24 282)"><circle r="7" cx="7" cy="-4" fill="#b07a3a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">長宗我部</text></g><g transform="translate(24 304)"><circle r="7" cx="7" cy="-4" fill="#5a6aa0" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">大友</text></g><g transform="translate(24 326)"><circle r="7" cx="7" cy="-4" fill="#3a3a6a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">島津</text></g><g transform="translate(24 348)"><circle r="7" cx="7" cy="-4" fill="#2a7a9a" stroke="#fff" stroke-width="1.5"/><text x="20" y="0" text-anchor="start">伊達</text></g></g>
+  </svg>
+  <div class="mapcard">
+    <b>尾張国の手番</b>
+    <p>織田家 ・ 清洲城。国の丸を押すと城下へ降りる。</p>
+    <button type="button" id="enter">城下へ</button>
+  </div>
+</div>
+
+<div id="loading">地形を読み込み中…</div>
+
+<script src="../sekigahara/data/dem.js"></script>
+<script src="../sekigahara/data/ground.js"></script>
+<script src="../sekigahara/data/ground_detail.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="js/town.js"></script>
+</body>
+</html>
