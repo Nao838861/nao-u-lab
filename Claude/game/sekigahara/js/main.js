@@ -2048,6 +2048,46 @@ function updateSouthernShot() {
     if (column.order.target === 'ishida' && Math.hypot(column.x - at.x, column.z - at.z) > 100) frameSasao(column);
   }
 }
+// 大谷・宇喜多の戦線が消えた後、出来事の合間は笹尾山へ迫る東軍を少し引いて映し続ける。
+let sasaoWatch = false;
+function sasaoWatchFrame() {
+  const hq = SIM.byId.ishida;
+  const camp = new Set(['ishida', 'sakon', 'gamo']);
+  const own = u => camp.has(u.id) || camp.has(u.group?.id);
+  const attackers = SIM.units.filter(u => u.side === 'E' && !u.hidden && u.status !== 'gone' && !isBroken(u) &&
+    (camp.has(u.order.target) || u.contacts.some(own)) && Math.hypot(u.x - hq.x, u.z - hq.z) < 1600);
+  if (!attackers.length) return null;
+  let cx = 0, cz = 0;
+  for (const u of attackers) { cx += u.x / attackers.length; cz += u.z / attackers.length; }
+  // 寄せ手の背後やや斜め上から、笹尾山を奥に見る。
+  const a = Math.atan2(cz - hq.z, cx - hq.x) + 0.45;
+  const frame = fieldFrame(new THREE.Vector3(Math.cos(a), 1.05, Math.sin(a)).normalize());
+  // 行軍路の先の点は入れず、いま兵がいる場所だけで画角を決める。
+  for (const u of [hq, ...attackers]) {
+    frame.add(u.x, u.z, 36);
+    for (const g of u.cohorts) if (g.n) frame.add(g.x, g.z);
+  }
+  return frame.fit(720, 0.5, 50, 60);
+}
+function updateSasaoWatch(dt) {
+  const idle = !activeScene && !talks.length && play.autoCam && !manualCamera && !draggingMap &&
+    !movementKeys.size && !trackingRetreat && SIM.fired.has('rule:ishida_flank') && !SIM.result &&
+    !isBroken(SIM.byId.ishida);
+  if (!idle) { if (activeScene) sasaoWatch = false; return; }
+  if (fly) return;
+  const shot = sasaoWatchFrame();
+  if (!shot) return;
+  if (!sasaoWatch) {
+    // 出来事の後に残った視点から、ゆっくり笹尾山の包囲へ移る。
+    flyCam(shot.position, shot.target, 3.2);
+    sasaoWatch = true;
+    return;
+  }
+  // 以後は寄せ手の動きに合わせて、止まらずに少しずつ追う。
+  const k = 1 - Math.exp(-dt * 0.35);
+  camera.position.lerp(shot.position, k);
+  controls.target.lerp(shot.target, k);
+}
 function updateFrontGuide() {
   const guide = activeScene && !manualCamera && play.autoCam && !fly && state.labels !== 'none' && cameraScene?.guide;
   for (const [key, id] of [['front', 'front-guide'], ['exit', 'exit-guide']]) {
@@ -2699,6 +2739,7 @@ function loop() {
   moveCamera(dt);
   updateDescentShot();
   updateSouthernShot();
+  updateSasaoWatch(dt);
   updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);
