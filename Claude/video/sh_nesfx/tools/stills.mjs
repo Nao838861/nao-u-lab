@@ -11,7 +11,7 @@ const COMP = 'ShMain';
 T.order = T.videos[V];
 // src/common.tsx の EXTRA_LEAD / EXTRA_TAIL と同じ値
 const LEAD = {S01: 2.5, S09: 0.5};
-const TAIL = {S01: 1, S02: 0.5, S03: 1, S05: 1, S06: 0.5, S07: 1.5, S08: 3, S09: 5};
+const TAIL = {S01: 1, S02: 0.5, S03: 1, S05: 1, S06: 0.5, S07: 1.5, S08: 3, S09: 1.5, S10: 5};
 const lead = (id) => T.leadSeconds + (LEAD[id] ?? 0);
 const only = process.argv.slice(2).filter((a) => /^[SD]\d\d[a-z]?$/.test(a));
 const delay = Number(process.argv.find((a) => a.startsWith('--delay='))?.slice(8) ?? 70);

@@ -259,17 +259,39 @@ export const S08: React.FC = () => {
 // ───────────────── S09 まとめ
 export const S09: React.FC = () => {
   const f = useCurrentFrame();
-  const c = [0, 1, 2, 3].map((i) => cueOf('S09', i));
+  const c = [0, 1, 2].map((i) => cueOf('S09', i));
   const end = sceneFrames('S09');
   return (
     <AbsoluteFill style={{background: '#000'}}>
-      <OffthreadVideo src={staticFile('video/hw.mp4')} trimBefore={CLIP.hwS09} volume={(fr) => interpolate(fr, [0, 30, end - 90, end], [0, 0.45, 0.45, 0], clamp)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
-      <div style={{position: 'absolute', left: 0, right: 0, top: 60, display: 'flex', justifyContent: 'center', gap: 30, opacity: win(f, c[0], c[3] - 20)}}>
+      <OffthreadVideo src={staticFile('video/hw.mp4')} trimBefore={CLIP.hwS09} volume={(fr) => interpolate(fr, [0, 30, end - 30, end], [0, 0.45, 0.45, 0], clamp)} style={{width: '100%', height: '100%', objectFit: 'cover', opacity: interpolate(f, [end - 20, end], [1, 0], clamp)}} />
+      <div style={{position: 'absolute', left: 0, right: 0, top: 60, display: 'flex', justifyContent: 'center', gap: 30, opacity: win(f, c[0], end - 20)}}>
         {[['ゲーム', '6502', C.red], ['地面', 'Mode7', C.green], ['敵や木', 'SuperFX', C.cyan]].map(([a, b, col]) => (
           <div key={a} style={{padding: '14px 34px', borderRadius: 14, background: 'rgba(5,8,18,.85)', border: `3px solid ${col}`, fontFamily: FONT, fontWeight: 900, fontSize: 42, color: '#fff'}}>{a}<span style={{color: col, marginLeft: 16}}>{b}</span></div>
         ))}
       </div>
-      <AbsoluteFill style={{display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: interpolate(f, [c[3] - 10, c[3] + 20, end - 20, end], [0, 1, 1, 0], clamp), background: 'rgba(0,0,0,.55)'}}>
+    </AbsoluteFill>
+  );
+};
+
+// ───────────────── S10 パワーグローブ（おまけ）
+const Tag: React.FC<{o: number; col: string; children: React.ReactNode; sub?: string; style?: React.CSSProperties}> = ({o, col, children, sub, style}) => (
+  <div style={{position: 'absolute', opacity: o, transform: `translateY(${(1 - o) * 16}px)`, padding: '16px 30px', borderRadius: 14, background: 'rgba(5,8,18,.82)', border: `3px solid ${col}`, fontFamily: FONT, color: '#fff', ...style}}>
+    <div style={{fontWeight: 900, fontSize: 44}}>{children}</div>
+    {sub && <div style={{fontWeight: 700, fontSize: 30, color: col, marginTop: 6}}>{sub}</div>}
+  </div>
+);
+
+export const S10: React.FC = () => {
+  const f = useCurrentFrame();
+  const c = [0, 1, 2, 3, 4, 5, 6].map((i) => cueOf('S10', i));
+  const end = sceneFrames('S10');
+  return (
+    <AbsoluteFill style={{background: '#000'}}>
+      <OffthreadVideo src={staticFile('video/glove.mp4')} trimBefore={CLIP.glove} volume={(fr) => interpolate(fr, [0, 30, end - 60, end], [0, 0.8, 0.8, 0], clamp)} style={{width: '100%', height: '100%', objectFit: 'cover', opacity: interpolate(f, [0, 20], [0, 1], clamp)}} />
+      <Tag o={win(f, c[0] - 10, c[2] - 10)} col={C.amber} style={{left: 60, top: 56}}>おまけ：パワーグローブ</Tag>
+      <Tag o={win(f, c[1] + 10, c[2] - 10)} col={C.cyan} sub="超音波で手の位置、センサーで指の曲がり" style={{left: 60, top: 190}}>本当は、手の動きを読み取れる</Tag>
+      <Tag o={win(f, c[2] + 10, c[3] - 10)} col={C.cyan} sub="デモ：ゆのみファクトリー（@yunomifactory）" style={{left: 60, top: 56}}>手の位置 → そのまま自機の位置</Tag>
+      <AbsoluteFill style={{display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: interpolate(f, [c[6] - 10, c[6] + 20, end - 20, end], [0, 1, 1, 0], clamp), background: 'rgba(0,0,0,.55)'}}>
         <div style={{fontFamily: FONT, fontWeight: 900, fontSize: 84, color: '#fff', textShadow: '0 4px 18px #000'}}>ファミコンで スペースハリアー</div>
       </AbsoluteFill>
     </AbsoluteFill>

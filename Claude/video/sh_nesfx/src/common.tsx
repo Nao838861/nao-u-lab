@@ -27,7 +27,7 @@ const T = timing as unknown as {order: string[]; leadSeconds: number; tailSecond
 
 /** 場面ごとに足す前置き・後ろの余白（秒）。ナレーションの前に映像だけを見せる、締めで余韻を残す、など */
 export const EXTRA_LEAD: Record<string, number> = {S01: 2.5, S09: 0.5};
-export const EXTRA_TAIL: Record<string, number> = {S01: 1, S02: 0.5, S03: 1, S05: 1, S06: 0.5, S07: 1.5, S08: 3, S09: 5};
+export const EXTRA_TAIL: Record<string, number> = {S01: 1, S02: 0.5, S03: 1, S05: 1, S06: 0.5, S07: 1.5, S08: 3, S09: 1.5, S10: 5};
 export const leadOf = (id: string) => T.leadSeconds + (EXTRA_LEAD[id] ?? 0);
 export const sceneFrames = (id: string) => Math.ceil((leadOf(id) + T.scenes[id].audioSeconds + T.tailSeconds + (EXTRA_TAIL[id] ?? 0)) * FPS);
 export const sceneOrder = T.order;
