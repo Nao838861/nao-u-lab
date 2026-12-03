@@ -375,6 +375,7 @@ function unitAt(cx, cy) {
   }
   return best;
 }
+const impactTags = [];
 let drag = null, stormMode = false, prevT = 0, boxEl = null;
 function setupInput() {
   const view = $('view'), el = W.renderer.domElement;
@@ -444,6 +445,7 @@ function setupInput() {
     if (e.key === 'Escape') { stormMode = false; hideMenu(); clearPreview(); setSel([]); }
     if (e.key === 's' || e.key === 'S') { for (const u of sel) army.orderStop(u); note2('停止：その場で陣形を保つ'); }
     if (e.key === 'h' || e.key === 'H') toggleHold();
+    if (e.key === 'b' || e.key === 'B') for (const u of sel) army.orderBrace(u);
     if (e.key === ' ') { paused = !paused; renderBar(); e.preventDefault(); }
   });
 }
@@ -536,6 +538,7 @@ function showMenu(u, x, y) {
     ${item('teppo', '鉄砲を分離', `${c.teppo}人を別の隊に（その場に留まる）`, why('teppo'))}
     ${item('kiba', '騎馬を分離', `${c.kiba}人を別の隊に（開けた所で速い）`, why('kiba'))}
     ${item('storm', '強襲…', '越える堀・土塁を右クリックで指定', army.body(u) !== 'foot' ? '歩兵が本隊の隊だけ' : '')}
+    ${item('brace', '構える', '足を止めて槍を揃える。騎馬の突撃を受け止めやすい（B）', '')}
     ${item('hold', u.holdGround ? '持ち場維持を解く' : '持ち場維持', '敵を追わず、その場で迎え撃つ（H）', '')}
     ${item('stop', '停止', 'その場で陣形を保つ（S）', '')}`;
   document.body.appendChild(el);
@@ -546,6 +549,7 @@ function showMenu(u, x, y) {
     if (k === 'teppo' || k === 'kiba') { const v = army.split(u, k); if (v) { ensureLabels(); setSel([u, v]); } }
     if (k === 'storm') { stormMode = true; document.body.classList.add('storming'); note2('強襲：越える堀・土塁を右クリック（Escでやめる）'); }
     if (k === 'hold') toggleHold();
+    if (k === 'brace') for (const q of sel) army.orderBrace(q);
     if (k === 'stop') for (const q of sel) army.orderStop(q);
   });
 }
@@ -621,11 +625,19 @@ function tick(dt) {
     const c = u.center;
     L.p.set(c.x, W.heightAt(c.x, c.z) + 14, c.z);
     L.visible = u.alive > 0 && u.state !== 'safe';
-    const html = `${u.name}<small>${u.alive}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}</small><span class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, u.morale)) * 100)}%"></i></span>`;
+    const html = `${u.name}<small>${Math.round(u.alive * (1 - (u.routShare || 0)))}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}</small><span class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, u.morale)) * 100)}%"></i></span>`;
     if (L.html !== html) { L.el.innerHTML = html; L.html = html; }
   });
   if (sel.some((u) => !u.alive || u.state === 'safe')) setSel(sel.filter((u) => u.alive && u.state !== 'safe'));
   updateRings();
+  // 突撃の衝撃：受け止めた／列が乱れた
+  const now2 = performance.now() / 1000;
+  while (army.impacts.length) {
+    const h = army.impacts.shift();
+    const L = W.addLabel(h.buckles ? '列が乱れた' : '受け止めた', 'impact' + (h.buckles ? ' bad' : ''), h.x, W.heightAt(h.x, h.z) + 5, h.z, { group: 'unit' });
+    impactTags.push({ L, end: now2 + 2.2 });
+  }
+  for (let i = impactTags.length - 1; i >= 0; i--) if (impactTags[i].end < now2) { W.removeLabel(impactTags[i].L); impactTags.splice(i, 1); }
   while (lastEv < army.events.length) {
     const e = army.events[lastEv++];
     PV.note(e.text);
@@ -656,7 +668,7 @@ function renderUnits() {
   const el = $('war-units');
   if (!el || !army) return;
   const B = { foot: '歩', kiba: '騎', teppo: '鉄' };
-  el.innerHTML = army.units.map((u, i) => `<tr data-u="${i}" class="${u.ctrl === 'player' ? 'mine' : ''} ${sel.includes(u) ? 'sel' : ''}"><td><span class="chip" style="background:${u.color}"></span> ${u.name}${u.ctrl === 'player' ? ` <span class="body">${B[army.body(u)]}</span>` : ''}</td><td class="n">${u.alive}/${u.n0}</td><td class="st">${army.stateName(u)}${u.holdGround ? '・持' : ''}</td></tr>`).join('');
+  el.innerHTML = army.units.map((u, i) => `<tr data-u="${i}" class="${u.ctrl === 'player' ? 'mine' : ''} ${sel.includes(u) ? 'sel' : ''}"><td><span class="chip" style="background:${u.color}"></span> ${u.name}${u.ctrl === 'player' ? ` <span class="body">${B[army.body(u)]}</span>` : ''}</td><td class="n" title="討死${u.dead || 0}・負傷${u.wounded || 0}">${u.alive}/${u.n0}${u.routShare > 0.02 ? `<small class="rt">逃${Math.round(u.routShare * u.alive)}</small>` : ''}</td><td class="st">${army.stateName(u)}${u.holdGround ? '・持' : ''}</td></tr>`).join('');
   el.querySelectorAll('tr.mine').forEach((tr) => tr.onclick = (e) => { const u = army.units[+tr.dataset.u]; setSel(e.shiftKey ? [...sel, u] : [u]); });
   el.querySelectorAll('tr').forEach((tr) => tr.ondblclick = () => followUnit(army.units[+tr.dataset.u]));
   const log = $('war-log');
@@ -682,8 +694,9 @@ function render() {
       <tr><td>右ドラッグ</td><td>線を引いた幅と向きで布陣</td></tr>
       <tr><td>右クリック（敵）</td><td>その隊を攻める</td></tr>
       <tr><td>右クリック（味方）</td><td>鉄砲・騎馬の分離、強襲、持ち場維持、停止</td></tr>
-      <tr><td>S / H / Space</td><td>停止 / 持ち場維持 / 一時停止</td></tr></table>
+      <tr><td>S / H / B / Space</td><td>停止 / 持ち場維持 / 構える / 一時停止</td></tr></table>
       <p class="note">選んでいる間は右ドラッグが命令になる（視点の回転は中ボタンドラッグ）。命令の前に予定の道と「ここで列が細る」所を地図に出す。</p>` : ''}
+    <p class="note">兵は一人ずつ体力・士気・スタミナ・踏ん張りを持つ（戦線実験室 v3 の作り）。前列が倒れたり逃げたりすると同じ列の後ろが詰め、疲れた前列は後ろの元気な兵と入れ替わる。士気は周りの味方に伝わり、踏ん張りが尽きた兵から一人ずつ逃げ出す。攻める側の、戦っていない後列は厚みを保ったまま横へ広がって回り込む。騎馬の突撃は、構えた槍の列なら受け止め、崩れかけた列は乱れる。</p>
     <p class="note">兵は一人ずつ動くが、選ぶのも命じるのも隊単位。兵科は槍足軽・鉄砲・騎馬（弓は保留）。鉄砲は止まって向いてから撃つ。堀・土塁は普通の移動では越えず、「強襲」を命じた歩兵だけが前から少しずつ越える。本丸に寄せ手が入り城方がいなくなると城の支配が移る。</p>
     <p class="note">未決のため作り込んでいないもの：出陣に命令枠を使うか、戦役の月またぎ、撤退・勝敗の規則、包囲と兵糧、支城を取った後の扱い、和議。戦闘の数式は見た目の確認用の仮置き。</p>`;
   el.querySelectorAll('[data-entry]').forEach((b) => b.onclick = () => selectEntry(b.dataset.entry, true));

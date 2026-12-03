@@ -196,3 +196,6 @@ body.storming #view canvas { cursor: crosshair; }
 .examples .pill { font-size: 11px; }
 .preview input[type=range] { width: 120px; vertical-align: middle; }
 .preview dd small { color: var(--ink2); }
+.tag.impact { background: #f3ead0ee; color: #2a2015; font: 700 12px var(--sans); padding: 2px 8px; border-radius: 10px; }
+.tag.impact.bad { background: #ffc291ee; color: #5a1e08; }
+.unitlist .rt { display: block; font-size: 10px; color: #a3401f; }
