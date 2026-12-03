@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>東海戦国 画面モック</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header id="bar">
+  <div class="brand"><strong>東海戦国</strong><small>画面モック ・ 数値はすべて仮</small></div>
+  <div id="crumbs"><button id="to-region" class="crumb" hidden>◀ 広域図</button><span id="where">広域図</span></div>
+  <div id="date">永禄三年 四月</div>
+  <dl id="res" class="res" hidden></dl>
+  <div id="slot" class="slot" hidden></div>
+</header>
+
+<!-- 広域図 -->
+<section id="region" class="screen">
+  <div id="map-wrap">
+    <div id="map-stage">
+      <canvas id="map-relief"></canvas>
+      <canvas id="map-tint"></canvas>
+      <svg id="map-svg"></svg>
+    </div>
+  </div>
+  <aside id="prov-card" class="paper card"></aside>
+  <div id="map-legend" class="paper legend"></div>
+</section>
+
+<!-- 国の詳細（尾張） -->
+<section id="province" class="screen" hidden>
+  <div id="view"></div>
+  <div id="labels"></div>
+  <div id="loading" class="loading"><div><strong>尾張を読み込み中</strong><span id="load-step">地形</span></div></div>
+  <aside id="panel" class="paper">
+    <nav class="tabs" role="tablist">
+      <button data-tab="hyojo" class="on">評定</button>
+      <button data-tab="town">城下</button>
+      <button data-tab="war">合戦</button>
+      <button data-tab="show">表示</button>
+    </nav>
+    <div class="tab" id="tab-hyojo"></div>
+    <div class="tab" id="tab-town" hidden></div>
+    <div class="tab" id="tab-war" hidden></div>
+    <div class="tab" id="tab-show" hidden></div>
+  </aside>
+  <div id="views" class="views"></div>
+  <div id="battle-bar" class="paper battle-bar" hidden></div>
+  <div id="grid-legend" class="paper legend small" hidden></div>
+  <div id="notice" class="notice" role="status"></div>
+</section>
+
+<script src="data/region.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
