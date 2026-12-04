@@ -1,6 +1,7 @@
 // 月次の評定：定時担当（命令枠を使わない）と、一国につき月１件の命令。数値はすべて画面確認用の仮置き。
 // 追加予算の月額上限は担当の対応能力の値。効き目は「投資額 ×（1＋能力/200）」の仮の式。
 import * as K from './castles.js';
+import { face } from './portraits.js';
 
 const $ = (id) => document.getElementById(id);
 export const MONTHS = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
@@ -66,21 +67,17 @@ export function renderHyojo() {
     const b = o.boost ? `<span class="boost">${o.boost.name} 残り${o.boost.left}か月</span>` : '';
     const eq = [S.guns.deployed[o.id] ? `鉄砲${S.guns.deployed[o.id]}` : '', S.horses.deployed[o.id] ? `馬${S.horses.deployed[o.id]}` : ''].filter(Boolean).join(' ');
     const asg = ASSIGN.filter((a) => a !== '採掘' || S.mine.state === 'found');
-    return `<tr><td class="name">${o.name}<small>${o.role}・政${o.pol} 統${o.ldr} 武${o.str}</small></td>
+    return `<tr><td class="name"><span class="officer-with-face">${face(o.name)}<span>${o.name}<small>${o.role}・政${o.pol} 統${o.ldr} 武${o.str}</small></span></span></td>
       <td>${o.roku == null ? '—' : o.roku.toLocaleString() + '石'}</td>
       <td class="troops">${o.roku == null ? '直轄' : `<b>${o.ready}</b>/${o.base}`}${eq ? `<br><small>${eq}</small>` : ''}</td>
       <td><select data-off="${o.id}" ${o.boost ? 'disabled title="強化中は担当を固定"' : ''}>${asg.map((a) => `<option ${a === o.assign ? 'selected' : ''}>${a}</option>`).join('')}</select><br>${b}</td></tr>`;
   }).join('');
-  el.innerHTML = `${S.typhoon ? `<div class="alert">${S.typhoon}</div>` : ''}
+  el.innerHTML = `<div class="hy-grid"><div>${S.typhoon ? `<div class="alert">${S.typhoon}</div>` : ''}
     <h3>家臣団 <small>担当替えは命令枠を使わない</small></h3>
     <table class="off"><tr><th>武将</th><th>禄高</th><th>今出せる/基準</th><th>定時担当</th></tr>${rows}</table>
     <p class="note">普段の仕事は担当が毎月自動で進める。命令は一国につき月１件、見送って米・金・人を温存してもよい（翌月へは持ち越さない）。</p>
     <div class="mini"><span>直轄隊 ${S.direct.n}人・訓練度${S.direct.train}</span><span>鉄砲 在庫${S.guns.stock}・配備${Object.values(S.guns.deployed).reduce((a, b) => a + b, 0)}</span><span>馬 在庫${S.horses.stock}・配備${Object.values(S.horses.deployed).reduce((a, b) => a + b, 0)}</span><span>${mineText()}</span></div>
     <p class="note risk">${riskText()}</p>
-    <h3>今月の命令 <small>${S.used ? `使用済み（${S.usedFor}）` : '未使用'}</small></h3>
-    <div class="cmds">${CMDS.map((q) => `<button class="cmd ${q.id === sel.cmd ? 'sel' : ''}" data-cmd="${q.id}" ${S.used ? 'disabled' : ''}><strong>${q.name}</strong><small>${q.dur ? q.dur + 'か月・追加予算' : 'その月'}</small></button>`).join('')}</div>
-    ${preview()}
-    <button class="go ghost" id="next-month" style="margin-top:10px">${S.used ? '月を進める' : '命令を見送って月を進める'}</button>
     <h3>比べる状態 <small>設計の確認用</small></h3>
     <div class="examples">
       <button class="pill" data-ex="stack">四月 柴田に開墾 → 五月 木下に開墾を重ねる</button>
@@ -89,7 +86,12 @@ export function renderHyojo() {
       <button class="pill" data-ex="after">九月・台風の後の収穫</button>
       <button class="pill" data-ex="reset">最初に戻す</button>
     </div>
-    <h3>記録</h3><ol class="log" reversed>${S.log.slice(-8).reverse().map((l, i) => `<li class="${i === 0 ? 'new' : ''}">${l}</li>`).join('')}</ol>`;
+    <h3>記録</h3><ol class="log" reversed>${S.log.slice(-8).reverse().map((l, i) => `<li class="${i === 0 ? 'new' : ''}">${l}</li>`).join('')}</ol></div><div>
+    <h3>今月の命令 <small>${S.used ? `使用済み（${S.usedFor}）` : '未使用'}</small></h3>
+    <div class="cmds">${CMDS.map((q) => `<button class="cmd ${q.id === sel.cmd ? 'sel' : ''}" data-cmd="${q.id}" ${S.used ? 'disabled' : ''}><strong>${q.name}</strong><small>${q.dur ? q.dur + 'か月・追加予算' : 'その月'}</small></button>`).join('')}</div>
+    ${preview()}
+    <button class="go ghost" id="next-month" style="margin-top:10px">${S.used ? '月を進める' : '命令を見送って月を進める'}</button>
+    </div></div>`;
   el.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => { sel.cmd = b.dataset.cmd; sel.budget = null; renderHyojo(); });
   el.querySelectorAll('select[data-off]').forEach((s) => s.onchange = () => { const o = OFFICERS.find((q) => q.id === s.dataset.off); o.assign = s.value; ctx.note(`${o.name}の担当を${s.value}に替えた（命令枠は使わない）`); });
   el.querySelectorAll('[data-sel]').forEach((s) => s.oninput = s.onchange = () => { sel[s.dataset.sel] = s.type === 'range' || s.type === 'number' ? +s.value : s.value; if (s.dataset.sel === 'off') sel.budget = null; renderHyojo(); });
@@ -137,7 +139,7 @@ function preview() {
     sel._go = { c, qty, cost };
   } else if (c.id === 'toyo') {
     const cd = CANDIDATES[sel.cand];
-    body = `<dt>候補</dt><dd><select data-sel="cand">${CANDIDATES.map((q, i) => `<option value="${i}" ${i === +sel.cand ? 'selected' : ''}>${q.name}（政${q.pol} 統${q.ldr} 武${q.str}）</option>`).join('')}</select></dd>
+    body = `<dt>候補</dt><dd class="portrait-choice">${face(cd.name)}<select data-sel="cand">${CANDIDATES.map((q, i) => `<option value="${i}" ${i === +sel.cand ? 'selected' : ''}>${q.name}（政${q.pol} 統${q.ldr} 武${q.str}）</option>`).join('')}</select></dd>
       <dt>求める禄</dt><dd>${cd.roku}石（直轄 ${fmt(S.jiki)} → ${fmt(S.jiki - cd.roku)}石）</dd>
       <dt>家中兵</dt><dd>見込み ${cd.troops}人（定数は禄で決まり、すぐ満員にはならない）</dd>
       <dt>人物</dt><dd>${cd.note}</dd>${lose}`;

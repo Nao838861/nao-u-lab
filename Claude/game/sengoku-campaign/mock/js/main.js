@@ -35,9 +35,9 @@ async function enterOwari(tab, entry) {
   const p = await ensureProvince();
   p.m.updateBar();
   if (tab === 'war') { p.m.showTab('war'); p.war.selectEntry(entry, true); }
-  else p.m.showTab(tab || 'hyojo');
+  else if (tab) p.m.showTab(tab);
 }
 $('to-region').onclick = () => { show('region'); prov?.war.pause(); };
-initRegion(() => enterOwari('hyojo'), (entry) => enterOwari('war', entry));
+initRegion(() => enterOwari(null), (entry) => enterOwari('war', entry));
 const q = new URLSearchParams(location.search);
-if (q.has('owari')) enterOwari(q.get('tab') || 'hyojo', q.get('entry') || 'mikawa');
+if (q.has('owari')) enterOwari(q.get('tab'), q.get('entry') || 'mikawa');

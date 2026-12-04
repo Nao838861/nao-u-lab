@@ -1,4 +1,6 @@
 // 広域図：東海と周辺の国。収録する七か国を大名の色で塗り、本拠・支城・国境をつなぐ街道を示す。
+import { face } from './portraits.js';
+
 const R = window.REGION, M = R.meta;
 const $ = (id) => document.getElementById(id);
 const px = (lon, lat) => [(lon - M.west) / (M.east - M.west) * M.w, (M.north - lat) / (M.north - M.south) * M.h];
@@ -88,7 +90,7 @@ function card() {
     if (es.length) actions = `<h3>尾張へ攻め込む</h3>${es.map((e) => `<button class="btn war" data-war="${e.id}"><strong>${e.name}から尾張へ</strong><small>入口が違えば、国マップで兵が入る場所と最初に当たる城が変わる</small></button>`).join('')}`;
   }
   el.innerHTML = `<h2>${p.name}<small>${p.id === 'owari' ? '詳細マップあり' : '国マップは尾張のみ'}</small></h2>
-    <div class="lord"><span class="chip" style="background:${dm.color}"></span>${dm.house}・${dm.name}</div>
+    <div class="lord"><span class="chip" style="background:${dm.color}"></span>${face(dm.name)}${dm.house}・${dm.name}</div>
     <dl><dt>石高</dt><dd>${info.koku}</dd><dt>兵</dt><dd>${info.troops}</dd><dt>城</dt><dd>${info.castles.join('・')}</dd>
       <dt>隣国</dt><dd>${adj.map((q) => q.name).join('・')}</dd></dl>
     <p>${info.note}</p>${actions}<p style="margin-top:12px">数値は画面確認用の仮置き。国境は現在の府県境を旧国に分けた概形。</p>`;
@@ -152,7 +154,7 @@ function buildSvg() {
   }
 }
 function legend() {
-  $('map-legend').innerHTML = '<h4>大名（永禄三年）</h4>' + Object.values(DAIMYO).map((d) => `<div><span class="chip" style="background:${d.color}"></span>${d.house}・${d.name}</div>`).join('') +
+  $('map-legend').innerHTML = '<h4>大名（永禄三年）</h4>' + Object.values(DAIMYO).map((d) => `<div><span class="chip" style="background:${d.color}"></span>${face(d.name)}${d.house}・${d.name}</div>`).join('') +
     '<div><span class="chip" style="background:#78746888"></span>収録外の国</div><div style="margin-top:6px;color:#5b5143">赤丸：尾張の街道口（国マップの入口）</div>';
 }
 

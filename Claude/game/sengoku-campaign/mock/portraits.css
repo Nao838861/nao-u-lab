@@ -1,0 +1,8 @@
+.officer-face { display:inline-block; width:28px; height:28px; max-width:none; vertical-align:middle; object-fit:cover; object-position:center 40%; border:1px solid #aa9671; border-radius:3px; box-sizing:border-box; flex:none; pointer-events:none; }
+.officer-with-face { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; }
+.off .officer-face { width:34px; height:36px; }
+#map-legend .officer-face { width:23px; height:25px; margin:1px 4px; }
+.unitlist .officer-face { width:23px; height:25px; margin-right:4px; }
+.tag.unit .officer-face { width:24px; height:26px; border-color:#ffffff7a; }
+.portrait-choice .officer-face { width:32px; height:36px; margin-right:5px; }
+@media (max-width:600px) { .off .officer-face {width:26px;height:29px;} .tag.unit .officer-face {width:20px;height:22px;} }

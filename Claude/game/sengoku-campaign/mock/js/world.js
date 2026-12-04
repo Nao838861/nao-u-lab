@@ -459,6 +459,8 @@ export function addLabel(text, cls, x, y, z, opt = {}) {
 }
 export function removeLabel(L) { L.el.remove(); labels.splice(labels.indexOf(L), 1); }
 const groupOn = { map: true, unit: true };
+let labelScale = 1;
+export function setLabelScale(v) { labelScale = v; }
 export function showLabelGroup(g, on) { groupOn[g] = on; }
 const v3 = new THREE.Vector3();
 function updateLabels(w, h) {
@@ -467,7 +469,7 @@ function updateLabels(w, h) {
     const d = camera.position.distanceTo(L.p);
     const on = groupOn[L.group] && L.visible && v3.z < 1 && d >= L.min && d <= L.max && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
     L.el.style.display = on ? '' : 'none';
-    if (on) L.el.style.transform = `translate(${((v3.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v3.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)`;
+    if (on) L.el.style.transform = `translate(${((v3.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v3.y) / 2 * h).toFixed(1)}px) translate(-50%, -100%)${labelScale !== 1 ? ` scale(${labelScale})` : ''}`;
   }
 }
 

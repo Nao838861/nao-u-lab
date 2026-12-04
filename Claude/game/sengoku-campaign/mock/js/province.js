@@ -68,6 +68,7 @@ export function updateBar() {
   slot.hidden = false;
   slot.className = 'slot ' + (S.used ? 'used' : 'free');
   slot.textContent = S.used ? `今月の命令：使用済み（${S.usedFor}）` : '今月の命令：未使用（1件）';
+  if (!battleDock && $('dock-ctx')) dockIdle();
 }
 
 // ───────── 城下 ─────────
@@ -111,6 +112,9 @@ function renderShow() {
   el.innerHTML = `<h3>グリッド <small>40m 四方（圧縮後の地図で）</small></h3>
     <div class="row">${['なし', '土地利用', '通行'].map((n, i) => `<button class="pill ${i === gridMode ? 'on' : ''}" data-grid="${i}">${n}</button>`).join('')}</div>
     <p class="note">土地利用・施設の占有・普請・大まかな通行をマスで持つ。見た目の田畑や道・川の形、門や橋の幅、兵の位置はマスに縛られない。通行は合戦の兵の歩きやすさに使う（堀・土塁・川は通れず、橋と門だけが口になる）。</p>
+    <h3>UIの大きさ <small>4Kでは拡大する</small></h3>
+    <div class="row">${[[0, '自動'], [1, '100%'], [1.25, '125%'], [1.5, '150%'], [2, '200%']].map(([v, n]) => `<button class="pill ${v === uiScale ? 'on' : ''}" data-ui="${v}">${n}</button>`).join('')}</div>
+    <p class="note">操作は下中央（画面の切り替え・合戦の部隊と命令）、ミニマップと視点は右下、上の帯は資源だけ。読んで決める評定と合戦の準備は中央の窓で開く。</p>
     <h3>名札</h3>
     <label class="check"><input type="checkbox" id="lab-map" checked> 城・町・街道口・川</label>
     <label class="check"><input type="checkbox" id="lab-unit" checked> 合戦の隊</label>
@@ -118,6 +122,7 @@ function renderShow() {
     <p class="note">${GEO.note}</p>
     <p class="note">${W.META.source}。城・町家・兵は実寸で置き、街道の順番・分岐・渡河点・城の位置関係を保ったまま、何も起きない移動距離を縮めている。地図の広さは約${(W.SX / 1000).toFixed(1)}×${(W.SZ / 1000).toFixed(1)}km。</p>`;
   el.querySelectorAll('[data-grid]').forEach((b) => b.onclick = () => { gridMode = +b.dataset.grid; W.setGridMode(gridMode); renderShow(); renderGridLegend(); });
+  el.querySelectorAll('[data-ui]').forEach((b) => b.onclick = () => { uiScale = +b.dataset.ui; try { localStorage.setItem('tokai-ui', String(uiScale)); } catch (e) { /* 保存できなくても今回は効く */ } applyScale(); renderShow(); });
   $('lab-map').onchange = (e) => W.showLabelGroup('map', e.target.checked);
   $('lab-unit').onchange = (e) => W.showLabelGroup('unit', e.target.checked);
 }
@@ -136,17 +141,84 @@ export function note(text) {
   clearTimeout(noteTimer); noteTimer = setTimeout(() => el.classList.remove('on'), 4200);
 }
 
-// ───────── タブ ─────────
+// ───────── 画面の切り替え（下中央のドック） ─────────
+// 評定・合戦の準備は中央の窓、城下・表示はドックの上の小窓。もう一度押すか × で閉じて地図に戻る。
 const tabHooks = {};
 export function onTab(name, fn) { tabHooks[name] = fn; }
+const WIN = { hyojo: ['評定', () => `${yearName()}・定時担当は自動で進み、命令は一国につき月１件`], war: ['合戦', () => '入口・操作する側・出す隊を選んで始める。始めたら窓を閉じて地図で指揮する'] };
+let openTab = null, battleDock = false;
+export function setBattleDock(on) { battleDock = on; $('dock').classList.toggle('battle', on); if (!on) dockIdle(); }
 function setupTabs() {
-  document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+  document.querySelectorAll('.modes button').forEach((b) => b.onclick = () => (openTab === b.dataset.tab ? closeTab() : showTab(b.dataset.tab)));
+  $('win-close').onclick = closeTab;
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && openTab) closeTab(); });
 }
 export function showTab(name) {
-  document.querySelectorAll('.tabs button').forEach((q) => q.classList.toggle('on', q.dataset.tab === name));
+  openTab = name;
+  document.querySelectorAll('.modes button').forEach((q) => q.classList.toggle('on', q.dataset.tab === name));
   for (const t of ['hyojo', 'town', 'war', 'show']) $('tab-' + t).hidden = t !== name;
+  const inWin = !!WIN[name];
+  $('win').hidden = !inWin; $('pop').hidden = inWin;
+  if (inWin) { $('win-title').textContent = WIN[name][0]; $('win-sub').textContent = WIN[name][1](); }
   tabHooks[name]?.();
 }
+export function closeTab() {
+  openTab = null;
+  document.querySelectorAll('.modes button').forEach((q) => q.classList.remove('on'));
+  $('win').hidden = true; $('pop').hidden = true;
+}
+// 合戦中でないときのドック：今月の命令の状態
+export function dockIdle() {
+  const el = $('dock-ctx');
+  el.innerHTML = `<div class="dock-hint"><span><b>${S.used ? '今月の命令：使用済み' : '今月の命令：未使用'}</b><br><small>${S.used ? S.usedFor + '・月を進めると次の評定' : '評定で一件選ぶか、見送って月を進める'}</small></span><button class="pill" id="dock-hyojo">評定を開く</button></div>`;
+  $('dock-hyojo').onclick = () => showTab('hyojo');
+}
+
+// ───────── ミニマップ（右下） ─────────
+const MM = { w: 220, h: 275, base: null, units: null };
+export function setMiniUnits(fn) { MM.units = fn; }
+function setupMinimap() {
+  const cv = $('minimap'), ctx = cv.getContext('2d');
+  const img = new Image();
+  img.onload = () => {
+    const b = document.createElement('canvas'); b.width = MM.w; b.height = MM.h;
+    const bx = b.getContext('2d'); bx.drawImage(img, 0, 0, MM.w, MM.h);
+    bx.strokeStyle = '#3a6d9e'; bx.lineWidth = 1.2;
+    for (const r of GEO.rivers) { bx.beginPath(); r.pts.forEach(([x, z], i) => { const [u, v] = toMM(x, z); i ? bx.lineTo(u, v) : bx.moveTo(u, v); }); bx.stroke(); }
+    bx.strokeStyle = '#e8d6a8'; bx.lineWidth = 0.8;
+    for (const r of GEO.roads) { bx.beginPath(); r.pts.forEach(([x, z], i) => { const [u, v] = toMM(x, z); i ? bx.lineTo(u, v) : bx.moveTo(u, v); }); bx.stroke(); }
+    MM.base = b;
+  };
+  img.src = window.OW_GROUND;
+  const toWorld = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width - .5) * W.SX, ((e.clientY - r.top) / r.height - .5) * W.SZ]; };
+  cv.addEventListener('click', (e) => { const [x, z] = toWorld(e); W.setFollow(null); W.flyTo(W.view(x, z, Math.min(3000, Math.max(900, W.camera.position.distanceTo(W.controls.target))), 0.75, 0.35), 1.4); });
+  let last = 0;
+  W.onFrame(() => {
+    const now = performance.now();
+    if (now - last < 200 || !MM.base) return;
+    last = now;
+    ctx.drawImage(MM.base, 0, 0);
+    for (const c of K.CASTLES) { const [u, v] = toMM(c.x, c.z); ctx.fillStyle = '#f7f1e2'; ctx.strokeStyle = '#2a241c'; ctx.lineWidth = 1.2; ctx.fillRect(u - 4, v - 4, 8, 8); ctx.strokeRect(u - 4, v - 4, 8, 8); }
+    for (const e of GEO.entries) { const r = GEO.roads.find((q) => q.id === e.road), p = r.pts[r.pts.length - 1]; const [u, v] = toMM(p[0], p[1]); ctx.fillStyle = '#b23a24'; ctx.beginPath(); ctx.arc(clamp(u, 4, MM.w - 4), clamp(v, 4, MM.h - 4), 3.5, 0, 7); ctx.fill(); }
+    if (MM.units) for (const d of MM.units()) { const [u, v] = toMM(d.x, d.z); ctx.fillStyle = d.color; ctx.strokeStyle = d.sel ? '#fff4c8' : '#0008'; ctx.lineWidth = d.sel ? 2 : 1; ctx.beginPath(); ctx.arc(u, v, d.r, 0, 7); ctx.fill(); ctx.stroke(); }
+    // 視点：見ている場所と向き
+    const t = W.controls.target, cam = W.camera.position, dist = cam.distanceTo(t);
+    const [u, v] = toMM(t.x, t.z), half = Math.tan(W.camera.fov * Math.PI / 360) * dist / W.SX * MM.w;
+    const yaw = Math.atan2(t.x - cam.x, t.z - cam.z);
+    ctx.save(); ctx.translate(u, v); ctx.rotate(-yaw);
+    ctx.strokeStyle = '#fff4c8'; ctx.lineWidth = 1.5; ctx.strokeRect(-half * W.camera.aspect, -half, half * 2 * W.camera.aspect, half * 2);
+    ctx.restore();
+  });
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const toMM = (x, z) => [(x / W.SX + .5) * MM.w, (z / W.SZ + .5) * MM.h];
+
+// ───────── UIの大きさ（4K向け） ─────────
+// OSの拡大なしの4Kでは CSS 上の画面幅が 3840px になり、UI が小さく見える。ウィンドウ幅で決める
+function autoScale() { const w = innerWidth; return w >= 3200 ? 1.6 : w >= 2400 ? 1.3 : 1; }
+addEventListener('resize', () => { if (!uiScale) applyScale(); });
+let uiScale = (() => { try { const v = localStorage.getItem('tokai-ui'); if (v) return +v; } catch (e) { /* 保存できない環境では毎回自動 */ } return 0; })();
+function applyScale() { const v = uiScale || autoScale(); document.documentElement.style.setProperty('--ui', String(v)); W.setLabelScale(v); }
 
 // ───────── 初期化 ─────────
 const step = (t) => { $('load-step').textContent = t; return new Promise((r) => setTimeout(r, 0)); };
@@ -167,6 +239,8 @@ export async function initProvince() {
   setupViews();
   setupLabels();
   setupTabs();
+  setupMinimap();
+  applyScale();
   initHyojo({ goView, note, updateBar, renderTown: () => renderTown() });
   W.onFrame(() => K.animateBuilds());
   const q = new URLSearchParams(location.search);
@@ -174,6 +248,7 @@ export async function initProvince() {
   W.start();
   renderHyojo(); renderTown(); renderShow();
   updateBar();
+  dockIdle();
   $('loading').hidden = true;
   P.ready = true;
   if (VIEWS[q.get('view')] == null) setTimeout(() => goView('kiyosu', 3.2), 600);

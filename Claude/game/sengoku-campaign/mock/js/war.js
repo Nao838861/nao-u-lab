@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import * as W from './world.js';
 import * as K from './castles.js';
 import { Army, Path } from './army.js';
+import { face } from './portraits.js';
 import { findPath, narrowPoints, initNav } from './nav.js';
 
 const $ = (id) => document.getElementById(id);
@@ -289,7 +290,8 @@ function start() {
   const defs = DEFENDERS.filter((d) => picks[d.id]);
   if (playerDef) army.log(`清洲の大手に${defs.map((d) => d.name).join('・')}が揃った。隊を選んで右クリックで命じる`, defendPath.at(0));
   else army.log(defs.length ? `清洲から${defs.map((d) => d.name).join('・')}が${fieldPt ? fieldPt.name + 'へ迎え撃ちに' : gate.castle.name + 'へ後詰に'}出る` : `迎撃は出さず、${gate.castle.name}に籠もる`, defendPath.at(0));
-  lastEv = 0; paused = false;
+  lastEv = 0; paused = false; dockBuilt = 0;
+  PV.setBattleDock(true);
   speed = mode === 'watch' ? 60 : 30;
   $('battle-bar').hidden = false;
   setSel([]);
@@ -305,7 +307,8 @@ function reset() {
   for (const L of unitLabels) if (L) W.removeLabel(L);
   unitLabels = [];
   setSel([]); clearPreview(); hideMenu();
-  $('battle-bar').hidden = true;
+  $('battle-bar').hidden = true; $('ticker').hidden = true; dockBuilt = 0;
+  PV.setBattleDock(false);
   W.setFollow(null);
   render();
 }
@@ -625,7 +628,7 @@ function tick(dt) {
     const c = u.center;
     L.p.set(c.x, W.heightAt(c.x, c.z) + 14, c.z);
     L.visible = u.alive > 0 && u.state !== 'safe';
-    const html = `${u.name}<small>${Math.round(u.alive * (1 - (u.routShare || 0)))}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}</small><span class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, u.morale)) * 100)}%"></i></span>`;
+    const html = `<span class="officer-with-face">${face(u.name)}<span>${u.name}<small>${Math.round(u.alive * (1 - (u.routShare || 0)))}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}</small></span></span><span class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, u.morale)) * 100)}%"></i></span>`;
     if (L.html !== html) { L.el.innerHTML = html; L.html = html; }
   });
   if (sel.some((u) => !u.alive || u.state === 'safe')) setSel(sel.filter((u) => u.alive && u.state !== 'safe'));
@@ -640,7 +643,7 @@ function tick(dt) {
   for (let i = impactTags.length - 1; i >= 0; i--) if (impactTags[i].end < now2) { W.removeLabel(impactTags[i].L); impactTags.splice(i, 1); }
   while (lastEv < army.events.length) {
     const e = army.events[lastEv++];
-    PV.note(e.text);
+    renderTicker();
     if (autoCam && mode === 'watch' && e.at && lastEv > 2) { W.setFollow(null); W.flyTo(W.view(e.at.x, e.at.z, 380, 0.55, Math.atan2(camDir().x, camDir().z)), 2.2); }
   }
   const now = performance.now();
@@ -654,21 +657,84 @@ function hhmm(t) { const s = clockT0 + t, h = Math.floor(s / 3600), m = Math.flo
 function renderBar() {
   const el = $('battle-bar');
   if (!army) return;
-  const ev = army.events[army.events.length - 1];
   el.innerHTML = `<span class="clock">${hhmm(army.t)}</span>
-    <div class="row">${[10, 30, 60, 120, 240].map((v) => `<button class="pill ${v === speed && !paused ? 'on' : ''}" data-speed="${v}">×${v}</button>`).join('')}
-    <button class="pill ${paused ? 'on' : ''}" data-pause>${paused ? '▶ 再開' : '❚❚ 止める'}</button></div>
-    ${mode === 'watch' ? `<label class="check"><input type="checkbox" data-auto ${autoCam ? 'checked' : ''}>出来事へ寄る</label>` : ''}
-    <span class="msg">${ev ? ev.text : ''}</span>`;
+    <div class="row">${[10, 30, 60, 120, 240].map((v) => `<button class="pill ${v === speed && !paused ? 'on' : ''}" data-speed="${v}">×${v}</button>`).join('')}</div>
+    <div class="row"><button class="pill ${paused ? 'on' : ''}" data-pause style="flex:1">${paused ? '▶ 再開' : '❚❚ 止める'}</button><button class="pill" data-open>記録</button></div>`;
   el.querySelectorAll('[data-speed]').forEach((b) => b.onclick = () => { speed = +b.dataset.speed; paused = false; renderBar(); });
   el.querySelector('[data-pause]').onclick = () => { paused = !paused; renderBar(); };
-  el.querySelector('[data-auto]')?.addEventListener('change', (e) => { autoCam = e.target.checked; });
+  el.querySelector('[data-open]').onclick = () => PV.showTab('war');
+}
+// 上の中央：最近の出来事
+function renderTicker() {
+  const el = $('ticker');
+  if (!army) { el.hidden = true; return; }
+  const ev = army.events.slice(-2).reverse();
+  el.hidden = !ev.length;
+  el.innerHTML = ev.map((e, i) => i ? `<small>${hhmm(e.t)} ${e.text}</small>` : `${hhmm(e.t)} ${e.text}`).join('');
+}
+// 下中央：自分の隊のカードと命令、敵の概況
+let dockBuilt = 0;
+function renderDock() {
+  const el = $('dock-ctx');
+  if (!army) return;
+  const mine = army.units.filter((u) => u.ctrl === 'player');
+  if (dockBuilt !== army.units.length) {
+    dockBuilt = army.units.length;
+    el.innerHTML = `${mine.length ? `<div class="cards" id="cards">${mine.map((u) => `<button class="ucard" data-u="${army.units.indexOf(u)}" style="--c:${u.color}"><b></b><small></small><span class="mb"><i></i></span><span class="tagb"></span></button>`).join('')}</div>
+      <div class="cmdbar" id="cmdbar">
+        <button data-c="stop">停止<small>S</small></button><button data-c="hold">持ち場<small>H</small></button><button data-c="brace">構える<small>B</small></button>
+        <button data-c="storm">強襲…</button><button data-c="teppo">鉄砲を分離</button><button data-c="kiba">騎馬を分離</button></div>` : ''}
+      <div class="enemy-chip" id="enemy-chip"></div>`;
+    el.querySelectorAll('.ucard').forEach((b) => {
+      const u = army.units[+b.dataset.u];
+      b.onclick = (e) => setSel(e.shiftKey ? (sel.includes(u) ? sel.filter((q) => q !== u) : [...sel, u]) : [u]);
+      b.ondblclick = () => followUnit(u);
+      b.oncontextmenu = (e) => { e.preventDefault(); showMenu(u, e.clientX, e.clientY - 200); };
+    });
+    el.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => {
+      const c = b.dataset.c;
+      if (!sel.length) { note2('先に隊を選ぶ（カードをクリック）'); return; }
+      if (c === 'stop') for (const u of sel) army.orderStop(u);
+      if (c === 'hold') toggleHold();
+      if (c === 'brace') for (const u of sel) army.orderBrace(u);
+      if (c === 'storm') { stormMode = true; document.body.classList.add('storming'); note2('強襲：越える堀・土塁を右クリック（Escでやめる）'); }
+      if (c === 'teppo' || c === 'kiba') { const v = army.split(sel[0], c); if (v) { ensureLabels(); setSel([sel[0], v]); } else note2(`${sel[0].name}隊は${c === 'teppo' ? '鉄砲' : '騎馬'}を分けられない`); }
+      renderDock();
+    });
+  }
+  const B = { foot: '歩', kiba: '騎', teppo: '鉄' };
+  el.querySelectorAll('.ucard').forEach((b) => {
+    const u = army.units[+b.dataset.u];
+    const steady = Math.round(u.alive * (1 - (u.routShare || 0)));
+    b.querySelector('b').textContent = u.name;
+    b.querySelector('small').textContent = `${steady}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}`;
+    b.querySelector('.mb i').style.width = Math.round(Math.max(0, Math.min(1, u.morale)) * 100) + '%';
+    b.querySelector('.tagb').textContent = B[army.body(u)];
+    b.classList.toggle('sel', sel.includes(u));
+    b.classList.toggle('gone', !u.alive || u.state === 'gone' || u.state === 'safe');
+  });
+  const cb = $('cmdbar');
+  if (cb) {
+    const s0 = sel[0];
+    cb.querySelector('[data-c=teppo]').disabled = !s0 || !army.canSplit(s0, 'teppo');
+    cb.querySelector('[data-c=kiba]').disabled = !s0 || !army.canSplit(s0, 'kiba');
+    cb.querySelector('[data-c=storm]').disabled = !sel.some((u) => army.body(u) === 'foot');
+    cb.querySelector('[data-c=hold]').classList.toggle('on', sel.length > 0 && sel.every((u) => u.holdGround));
+    cb.querySelector('[data-c=brace]').classList.toggle('on', sel.length > 0 && sel.every((u) => u.brace));
+  }
+  const foes = army.units.filter((u) => u.ctrl !== 'player' && u.alive && u.state !== 'gone' && u.state !== 'safe');
+  const side = (u) => (u.side === 0 ? '攻め手' : '城方');
+  const groups = {};
+  for (const u of foes) { const k = side(u); groups[k] = (groups[k] || 0) + Math.round(u.alive * (1 - (u.routShare || 0))); }
+  const chip = $('enemy-chip');
+  if (chip) chip.innerHTML = mode === 'watch' ? `<b>観戦中</b>${army.units.filter((u) => u.alive && u.state !== 'gone').length}隊` : Object.entries(groups).map(([k, n]) => `<span><b>${k}</b> ${n.toLocaleString()}人</span>`).join('') || '<b>敵なし</b>';
 }
 function renderUnits() {
+  if (army) { renderDock(); renderTicker(); }
   const el = $('war-units');
   if (!el || !army) return;
   const B = { foot: '歩', kiba: '騎', teppo: '鉄' };
-  el.innerHTML = army.units.map((u, i) => `<tr data-u="${i}" class="${u.ctrl === 'player' ? 'mine' : ''} ${sel.includes(u) ? 'sel' : ''}"><td><span class="chip" style="background:${u.color}"></span> ${u.name}${u.ctrl === 'player' ? ` <span class="body">${B[army.body(u)]}</span>` : ''}</td><td class="n" title="討死${u.dead || 0}・負傷${u.wounded || 0}">${u.alive}/${u.n0}${u.routShare > 0.02 ? `<small class="rt">逃${Math.round(u.routShare * u.alive)}</small>` : ''}</td><td class="st">${army.stateName(u)}${u.holdGround ? '・持' : ''}</td></tr>`).join('');
+  el.innerHTML = army.units.map((u, i) => `<tr data-u="${i}" class="${u.ctrl === 'player' ? 'mine' : ''} ${sel.includes(u) ? 'sel' : ''}"><td><span class="chip" style="background:${u.color}"></span> ${face(u.name)}${u.name}${u.ctrl === 'player' ? ` <span class="body">${B[army.body(u)]}</span>` : ''}</td><td class="n" title="討死${u.dead || 0}・負傷${u.wounded || 0}">${u.alive}/${u.n0}${u.routShare > 0.02 ? `<small class="rt">逃${Math.round(u.routShare * u.alive)}</small>` : ''}</td><td class="st">${army.stateName(u)}${u.holdGround ? '・持' : ''}</td></tr>`).join('');
   el.querySelectorAll('tr.mine').forEach((tr) => tr.onclick = (e) => { const u = army.units[+tr.dataset.u]; setSel(e.shiftKey ? [...sel, u] : [u]); });
   el.querySelectorAll('tr').forEach((tr) => tr.ondblclick = () => followUnit(army.units[+tr.dataset.u]));
   const log = $('war-log');
@@ -677,9 +743,9 @@ function renderUnits() {
 function render() {
   const el = $('tab-war');
   const c = current;
-  el.innerHTML = `<h3>どこから攻め込まれるか <small>入口で初動が変わる</small></h3>
+  el.innerHTML = `<div class="war-grid"><div><h3>どこから攻め込まれるか <small>入口で初動が変わる</small></h3>
     ${Object.entries(SCEN).map(([k, s]) => `<button class="entry-opt ${k === entry ? 'sel' : ''}" data-entry="${k}"><strong>${s.label}</strong><small>${s.from}・${s.attack.reduce((a, q) => a + q[1], 0).toLocaleString()}人。${s.text}</small></button>`).join('')}
-    <h3>操作する側</h3>
+    </div><div><h3>操作する側</h3>
     <div class="row">${Object.entries(MODES).map(([k, v]) => `<button class="pill ${k === mode ? 'on' : ''}" data-mode="${k}" ${army ? 'disabled' : ''}>${v}</button>`).join('')}</div>
     <h3>清洲から出す隊 <small>${mode === 'defend' ? '大手門の前に揃えて始める' : `おまかせ：${c && c.fieldPt ? c.fieldPt.name + 'で迎撃' : '後詰'}`}</small></h3>
     ${DEFENDERS.map((d) => `<label class="check"><input type="checkbox" data-pick="${d.id}" ${picks[d.id] ? 'checked' : ''} ${army ? 'disabled' : ''}> ${d.name}　${d.n}人</label>`).join('')}
@@ -698,11 +764,14 @@ function render() {
       <p class="note">選んでいる間は右ドラッグが命令になる（視点の回転は中ボタンドラッグ）。命令の前に予定の道と「ここで列が細る」所を地図に出す。</p>` : ''}
     <p class="note">兵は一人ずつ体力・士気・スタミナ・踏ん張りを持つ（戦線実験室 v3 の作り）。前列が倒れたり逃げたりすると同じ列の後ろが詰め、疲れた前列は後ろの元気な兵と入れ替わる。士気は周りの味方に伝わり、踏ん張りが尽きた兵から一人ずつ逃げ出す。攻める側の、戦っていない後列は厚みを保ったまま横へ広がって回り込む。騎馬の突撃は、構えた槍の列なら受け止め、崩れかけた列は乱れる。</p>
     <p class="note">兵は一人ずつ動くが、選ぶのも命じるのも隊単位。兵科は槍足軽・鉄砲・騎馬（弓は保留）。鉄砲は止まって向いてから撃つ。堀・土塁は普通の移動では越えず、「強襲」を命じた歩兵だけが前から少しずつ越える。本丸に寄せ手が入り城方がいなくなると城の支配が移る。</p>
-    <p class="note">未決のため作り込んでいないもの：出陣に命令枠を使うか、戦役の月またぎ、撤退・勝敗の規則、包囲と兵糧、支城を取った後の扱い、和議。戦闘の数式は見た目の確認用の仮置き。</p>`;
+    ${mode === 'watch' ? `<label class="check"><input type="checkbox" id="war-auto" ${autoCam ? 'checked' : ''}>出来事の場所へ視点を寄せる</label>` : ''}
+    <p class="note">未決のため作り込んでいないもの：出陣に命令枠を使うか、戦役の月またぎ、撤退・勝敗の規則、包囲と兵糧、支城を取った後の扱い、和議。戦闘の数式は見た目の確認用の仮置き。</p></div></div>`;
+  const au = $('war-auto');
+  if (au) au.onchange = (e) => { autoCam = e.target.checked; };
   el.querySelectorAll('[data-entry]').forEach((b) => b.onclick = () => selectEntry(b.dataset.entry, true));
   el.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { mode = b.dataset.mode; const e = entry; current = null; entry = null; selectEntry(e, false); });
   el.querySelectorAll('[data-pick]').forEach((b) => b.onchange = () => { picks[b.dataset.pick] = b.checked; });
-  $('war-start').onclick = () => { start(); };
+  $('war-start').onclick = () => { start(); PV.closeTab(); };
   const r = $('war-reset');
   if (r) r.onclick = () => reset();
   renderUnits();
@@ -713,6 +782,7 @@ export function initWar(province) {
   initNav();
   setupInput();
   W.onFrame((dt) => tick(dt));
+  PV.setMiniUnits(() => army ? army.units.filter((u) => u.alive && u.state !== 'gone' && u.state !== 'safe').map((u) => ({ x: u.center.x, z: u.center.z, color: u.color, r: u.ctrl === 'player' ? 3.5 : 3, sel: sel.includes(u) })) : []);
   PV.onTab('war', () => { if (!current) selectEntry(entry, false); else render(); });
   const q = new URLSearchParams(location.search);
   if (q.has('mode')) mode = q.get('mode');
@@ -720,6 +790,7 @@ export function initWar(province) {
     selectEntry(q.get('entry') || 'mikawa', false);
     if (q.has('nobunaga')) picks.nobunaga = true;
     start();
+    setTimeout(() => PV.closeTab(), 0);
     if (q.has('speed')) speed = +q.get('speed');
   }
 }

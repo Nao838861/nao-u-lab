@@ -39,21 +39,38 @@
   <div id="view"></div>
   <div id="labels"></div>
   <div id="loading" class="loading"><div><strong>尾張を読み込み中</strong><span id="load-step">地形</span></div></div>
-  <aside id="panel" class="paper">
-    <nav class="tabs" role="tablist">
-      <button data-tab="hyojo" class="on">評定</button>
-      <button data-tab="town">城下</button>
-      <button data-tab="war">合戦</button>
-      <button data-tab="show">表示</button>
-    </nav>
-    <div class="tab" id="tab-hyojo"></div>
+  <!-- 合戦の出来事（上の中央、細く） -->
+  <div id="ticker" class="ticker ui" hidden></div>
+  <!-- 読んで決める画面は中央の窓。閉じれば地図に戻る -->
+  <div id="win" class="win paper ui" hidden role="dialog" aria-modal="false">
+    <header class="win-h"><strong id="win-title"></strong><small id="win-sub"></small><button id="win-close" class="win-x" aria-label="閉じる">×</button></header>
+    <div class="win-body">
+      <div class="tab" id="tab-hyojo" hidden></div>
+      <div class="tab" id="tab-war" hidden></div>
+    </div>
+  </div>
+  <!-- 小さな設定はドックの上に出す -->
+  <div id="pop" class="pop paper ui" hidden>
     <div class="tab" id="tab-town" hidden></div>
-    <div class="tab" id="tab-war" hidden></div>
     <div class="tab" id="tab-show" hidden></div>
-  </aside>
-  <div id="views" class="views"></div>
-  <div id="battle-bar" class="paper battle-bar" hidden></div>
-  <div id="grid-legend" class="paper legend small" hidden></div>
+  </div>
+  <!-- 下中央のドック：画面の切り替え、合戦中は時計・部隊カード・命令 -->
+  <div id="dock" class="dock ui">
+    <div id="battle-bar" class="dock-time" hidden></div>
+    <nav class="modes" role="tablist">
+      <button data-tab="hyojo"><b>評定</b><small>月の命令</small></button>
+      <button data-tab="town"><b>城下</b><small>発展を比べる</small></button>
+      <button data-tab="war"><b>合戦</b><small>侵攻・迎撃</small></button>
+      <button data-tab="show"><b>表示</b><small>グリッド・UI</small></button>
+    </nav>
+    <div id="dock-ctx" class="dock-ctx"></div>
+  </div>
+  <!-- 右下：ミニマップと視点 -->
+  <div id="corner" class="corner ui">
+    <div id="views" class="views"></div>
+    <div class="mini-wrap paper"><canvas id="minimap" width="220" height="275" aria-label="尾張の全図（クリックでその場所へ）"></canvas></div>
+  </div>
+  <div id="grid-legend" class="paper legend small ui" hidden></div>
   <div id="notice" class="notice" role="status"></div>
 </section>
 
