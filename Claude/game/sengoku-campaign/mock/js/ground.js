@@ -1,12 +1,13 @@
 // 関ヶ原の地表シェーダ（../../../sekigahara/js/terrain.js）の複製。旧暦5月の尾張向けに、水を張った田の水面と苗の株を足した。
 // 地表画像は数kmの色と区画を、写真素材は手の届く距離の藁・土・落葉を受け持つ。
 // 畦は地表画像に焼かず、畦の中心線までの距離場(levee)から描く。寄っても線が細く鋭く、遠くでは同じ量の色に溶ける。
-export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee, water, leveeW, leveeH) {
+export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee, water, leveeW, leveeH, devU) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.terrainCover = { value: coverage };
     shader.uniforms.terrainGrain = { value: grain };
     shader.uniforms.terrainLevee = { value: levee };
     shader.uniforms.terrainWater = { value: water };
+    shader.uniforms.uDev = devU || { value: 1 };
     shader.vertexShader = 'varying float terrainDepth;\n' + shader.vertexShader.replace(
       '#include <project_vertex>', '#include <project_vertex>\nterrainDepth = -mvPosition.z;');
     shader.fragmentShader = `
@@ -14,6 +15,7 @@ export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee
       uniform sampler2D terrainGrain;
       uniform sampler2D terrainLevee;
       uniform sampler2D terrainWater;
+      uniform float uDev;
       varying float terrainDepth;
       // 帯の境・区画の境・耕地区の境の符号付き距離(±8m)。畦までの距離はその絶対値の最小。
       float terrainLeveeDist(vec2 uv) {
@@ -36,6 +38,19 @@ export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee
       }
     ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
+      // 未開墾：開墾の順番（水の画像の B）が開発度 uDev より後ろの耕地は、草と藪の原野として描く。畦も田の水面もない
+      float devOrder = texture2D(terrainWater, vMapUv).b;
+      vec2 wp0 = vec2(vMapUv.x * ${sizeX.toFixed(2)}, (1.0 - vMapUv.y) * ${sizeZ.toFixed(2)});
+      float wild = devOrder < .99 ? smoothstep(uDev - .008, uDev + .008, devOrder + (terrainNoise(wp0 / 7.0) - .5) * .018) : 0.0;
+      {
+        float g1 = terrainFbm(wp0 / 23.0), g2 = terrainNoise(wp0 / 3.5);
+        // 原野：去年の枯れ草が残る草地（黄土色）に、若草と藪の濃い斑
+        vec3 wildC = mix(vec3(.25, .21, .095), vec3(.17, .17, .07), g1);
+        wildC = mix(wildC, vec3(.07, .10, .04), smoothstep(.66, .78, terrainFbm(wp0 / 6.0 + 9.0)) * .85); // 藪
+        wildC = mix(wildC, vec3(.30, .26, .13), smoothstep(.64, .8, terrainFbm(wp0 / 11.0 + 4.0)) * .5);  // すすき
+        wildC *= .86 + .28 * g2;
+        diffuseColor.rgb = mix(diffuseColor.rgb, wildC, wild);
+      }
       if (terrainDepth < 650.0) {
         vec3 cover = texture2D(terrainCover, vMapUv).rgb;
         vec2 p = vec2(vMapUv.x * ${sizeX.toFixed(2)}, (1.0 - vMapUv.y) * ${sizeZ.toFixed(2)});
@@ -46,7 +61,7 @@ export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee
         vec3 broad = texture2D(terrainGrain, mat2(.8,.6,-.6,.8) * p / 17.0).rgb;
         vec3 fine = texture2D(terrainGrain, (p + bend * .23) / 2.1).rgb;
         vec3 relief = (fine - .50) * 1.46 + (broad - .50) * .78;
-        float field = smoothstep(.30, .79, cover.r + (fine.g - .5) * .18);
+        float field = smoothstep(.30, .79, cover.r + (fine.g - .5) * .18) * (1.0 - wild);
         float water = 1.0 - smoothstep(.04,.14,cover.r);
         float dirt = 1.0 - smoothstep(-.65,.65,cover.b * 14.0 - 4.0 + (fine.g - .5) * .95);
         float forest = cover.g * (1.0 - smoothstep(.17, .24, cover.r));
@@ -84,10 +99,10 @@ export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee
         // 山の森と原：地表画像(2.6m/画素)のなめらかな色に、木冠・草むら・低木の模様を重ねる。
         // 模様は地面に固定し、画素が模様より粗くなる距離では平均の明るさへ溶かす。
         vec3 cov = texture2D(terrainCover, vMapUv).rgb;
-        float fieldish = smoothstep(.17, .24, cov.r);
+        float fieldish = smoothstep(.17, .24, cov.r) * (1.0 - wild);
         float land = smoothstep(.03, .12, cov.r);
-        float woods = cov.g * (1.0 - fieldish) * land;
-        float meadow = (1.0 - cov.g) * (1.0 - fieldish) * land;
+        float woods = cov.g * (1.0 - fieldish) * land * (1.0 - wild);
+        float meadow = (1.0 - cov.g) * (1.0 - fieldish) * land * (1.0 - wild) + wild;
         vec2 gp = vec2(vMapUv.x * ${sizeX.toFixed(2)}, (1.0 - vMapUv.y) * ${sizeZ.toFixed(2)});
         // 数十〜数百mのむら（日当たり・植生の違い）は遠景でも残す
         float m1 = terrainFbm(gp / 70.0);
@@ -153,10 +168,10 @@ export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee
         vec3 leveeGrass = vec3(.098, .128, .046) * (1.0 + (tuft.r - .5) * .9 * sharp);
         vec3 leveeSide = leveeGrass * (1.0 - facing * .42 * sharp);
         vec3 levee = mix(leveeSide, leveeGrass * 1.06, crest / max(body, 1e-3));
-        diffuseColor.rgb = mix(diffuseColor.rgb, levee, body * mix(.35, .92, sharp));
+        diffuseColor.rgb = mix(diffuseColor.rgb, levee, body * mix(.35, .92, sharp) * (1.0 - wild));
         // 畦の裾に湿った土の細い筋（近景のみ）
         float foot = (smoothstep(bodyW - .05, bodyW + .1, ld) - smoothstep(bodyW + .25, bodyW + .7, ld)) * sharp;
-        diffuseColor.rgb *= 1.0 - .22 * foot;
+        diffuseColor.rgb *= 1.0 - .22 * foot * (1.0 - wild);
       }
       {
         // 川：岸までの符号付き距離(水中が負)から、水面・砂利の岸・湿った草を鋭く描く。
@@ -179,7 +194,7 @@ export function applyGroundDetail(material, coverage, grain, sizeX, sizeZ, levee
         float fres = .02 + .16 * pow(1.0 - facingCam, 5.0);
         totalEmissiveRadiance += wet * fres * vec3(.20, .25, .29) * (.7 + .6 * ripple.g);
         // 水を張った田は浅い角度で空を映す（苗の間の水面）
-        float paddy = texture2D(terrainWater, vMapUv).g * smoothstep(.17, .24, texture2D(terrainCover, vMapUv).r);
+        float paddy = texture2D(terrainWater, vMapUv).g * smoothstep(.17, .24, texture2D(terrainCover, vMapUv).r) * (1.0 - wild);
         float fresP = .02 + .16 * pow(1.0 - facingCam, 4.0);
         totalEmissiveRadiance += paddy * (1.0 - wet) * fresP * vec3(.30, .34, .37) * (.85 + .3 * ripple.g);
       }

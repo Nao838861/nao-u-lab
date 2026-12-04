@@ -2,7 +2,9 @@
 // 曲輪・堀・土塁・門・町割りは土地利用の格子にも書き込み、合戦では堀と土塁を通れない所として使う。
 import * as THREE from 'three';
 import { part, box, gable, hip, taper, MAT, SHAPES, PLASTER, WOODD, rand, clamp, mergeGeometries, FLAG_GEO, FLAG_MAT } from './shapes.js';
-import { scene, heightAt, flattenPad, GEO, SX, SZ, riverDist, segDist, gridFillRect, gridSet, KIND, clearTrees, EXTRA_TREES, refreshGrid, renderer } from './world.js';
+import { scene, heightAt, flattenPad, GEO, SX, SZ, riverDist, segDist, gridFillRect, gridSet, KIND, clearTrees, EXTRA_TREES, refreshGrid, renderer, setDevelopment } from './world.js';
+// 開墾（0〜1）から地表の開発度へ。永禄三年（0.35）で耕せる土地のおよそ半分が田
+export const devOf = (k) => 0.22 + 0.74 * k;
 
 const SHINGLE = '#4d4842', BANK = '#6d7647', BANK2 = '#5f6a3f', DITCH = '#5a4c3a';
 const WATER_MAT = new THREE.MeshPhongMaterial({ color: 0x2f4846, specular: 0x5a6e70, shininess: 80 });
@@ -592,18 +594,6 @@ function paint(o) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, o.cv.width, o.cv.height);
   ctx.setTransform(s, 0, 0, s, -o.x0 * s, -o.z0 * s);
-  // 原野（開墾が進むと城に近い所から田へ）
-  const nDev = Math.round(STATE.kaikon * WILD.length);
-  ctx.fillStyle = P.wild;
-  ctx.globalAlpha = 0.72;
-  for (let i = nDev; i < WILD.length; i++) {
-    const c = WILD[i];
-    if (Math.abs(c.x - o.cx) > o.size / 2 + 40 || Math.abs(c.z - o.cz) > o.size / 2 + 40) continue;
-    ctx.beginPath();
-    for (const [x, z, rr, rot] of c.blobs) { ctx.moveTo(x + rr, z); ctx.ellipse(x, z, rr, rr * 0.8, rot, 0, 6.3); }
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
   // 堤のない川べりの湿地
   const marsh = clamp((0.55 - STATE.chisui) / 0.4, 0, 1);
   const riverBlobs = (alpha, fill, seed, near, far, sx, sy) => {
@@ -753,6 +743,7 @@ export function applyState(animate) {
     b.order.forEach((i, slot) => b.mesh.setColorAt(slot, b.list[i].c));
     if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
   }
+  setDevelopment(devOf(STATE.kaikon), animate);
   setLevee(STATE.chisui >= 0.4 ? clamp(0.55 + (STATE.chisui - 0.4), 0, 1) : 0);
   for (const o of OVERLAYS) paint(o);
   refreshGrid();

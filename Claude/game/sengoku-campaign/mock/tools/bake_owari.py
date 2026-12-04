@@ -272,6 +272,22 @@ dry_up = np.clip((terrace - 1.2) / 2.0, 0, 1) * np.clip((ht - 5) / 4, 0, 1)
 near_v = np.clip(1 - village_d / 900, 0, 1)
 cultivation = np.clip((patch + .32 * near_v + .18 * (dist_road < 300) - .13) / .14, 0, 1)
 w_crop = flatness * cultivation * (1 - w_forest) * (~marsh) * (~sea_t) * (river_sd > 4)
+# 開墾の順番（0＝早い〜1＝遅い）：村・町・城に近く、川や道に沿った所から、まとまりで外へ広がる。
+# 描画側は「開発度」より順番が後ろの耕地を原野として描き、内政で開発度が上がると原野が田に変わる。
+def dist_to(points, cap):
+    tr = cKDTree(points)
+    out = np.empty((OH, OW), np.float32)
+    for y0 in range(0, OH, 256):
+        sl = slice(y0, min(y0 + 256, OH))
+        d, _ = tr.query(np.column_stack([TX[sl].ravel(), TZ[sl].ravel()]), distance_upper_bound=cap)
+        out[sl] = np.minimum(np.nan_to_num(d, posinf=cap), cap).reshape(-1, OW)
+    return out
+d_settle = np.minimum(village_d + 60, dist_to(np.concatenate([castle_xz, town_xz]), 9000) * 0.55)
+clump = noise(70, 53) * .6 + noise(22, 59) * .4
+order = (.08 + .55 * np.clip(d_settle / 1400, 0, 1) + .18 * np.clip(dist_road / 900, 0, 1) + .14 * np.clip(river_sd / 1200, 0, 1)
+         + (clump - .5) * .42 + np.clip((ht - 6) / 40, 0, 1) * .12)
+order = np.clip(order, 0.01, 0.97)
+order = np.where(w_crop > 0.25, order, 1.0).astype(np.float32)
 w_dry = w_crop * np.clip(dry_up + (n2 > .82) * .6, 0, 1)
 w_paddy = w_crop - w_dry
 w_wild = np.clip(1 - w_crop - w_forest, 0, 1) * (~sea_t)
@@ -443,6 +459,7 @@ lu[village_d[CY, CX] < 6] = 8
 lu[(river_sd[CY, CX] < 0)] = 2
 lu[tidal[CY, CX]] = 1
 lu[sea_open[CY, CX]] = 0
+lu_order = np.round(np.clip(order[CY, CX], 0, 1) * 255).astype(np.uint8)
 
 
 def data_url(image, fmt, **opt):
@@ -455,7 +472,7 @@ ground = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
 ground.save(os.path.join(HERE, '_cache', 'owari_ground_preview.jpg'), quality=80)
 mask_img = Image.fromarray(np.round(np.clip(mask, 0, 1) * 255).astype(np.uint8), mode='RGB')
 levee_img = Image.fromarray(np.round(np.clip((levee_f + 8) / 16, 0, 1) * 255).astype(np.uint8), mode='RGB')
-water_img = Image.fromarray(np.stack([np.round((np.clip(water_sd, -12, 12) + 12) / 24 * 255), np.round(np.clip(wetness, 0, 1) * 255), np.zeros_like(wetness)], 2).astype(np.uint8), mode='RGB')
+water_img = Image.fromarray(np.stack([np.round((np.clip(water_sd, -12, 12) + 12) / 24 * 255), np.round(np.clip(wetness, 0, 1) * 255), np.round(order * 255)], 2).astype(np.uint8), mode='RGB')
 hq = np.round(h * 10).astype('<i2')
 meta = dict(SX=SX, SZ=SZ, DW=DW, DH=DH, DS=DS, TW=OW, TH=OH, TP=TP, compress=C, vscale=VS, extent=E,
             source='国土地理院 標高タイル DEM10B z13（距離を%.1f倍に圧縮）' % C)
@@ -477,7 +494,7 @@ geo_out = dict(
     fields=[dict(t, x=round(float(to_game(t['lon'], t['lat'])[0]), 1), z=round(float(to_game(t['lon'], t['lat'])[1]), 1)) for t in G['fields']],
     entries=G['entries'],
     coast=r2(coast), villages=villages,
-    grid=dict(cell=CELL, w=GW, h=GH, kinds=['海', '干潟', '川', '葦原', '田', '畑', '原野', '森', '村'],
+    grid=dict(cell=CELL, w=GW, h=GH, kinds=['海', '干潟', '川', '葦原', '田', '畑', '原野', '森', '村'], order=base64.b64encode(lu_order.tobytes()).decode(),
               data=base64.b64encode(lu.tobytes()).decode()),
 )
 with open(os.path.join(D, 'owari_geo.js'), 'w', encoding='utf-8') as f:

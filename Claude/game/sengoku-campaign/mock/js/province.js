@@ -18,7 +18,7 @@ function setupViews() {
   VIEWS.inuyama = { name: '犬山城と木曽川', v: W.view(c('inuyama').x, c('inuyama').z + 40, 1100, 0.5, 0.25) };
   VIEWS.atsuta = { name: '熱田と鳴海潟', v: W.view(t('atsuta').x + 200, t('atsuta').z + 300, 2600, 0.7, 0.4) };
   VIEWS.tsushima = { name: '津島湊', v: W.view(t('tsushima').x, t('tsushima').z, 1200, 0.6, 0.3) };
-  VIEWS.fields = { name: '清洲の田（開墾）', v: W.view(c('kiyosu').x + 420, c('kiyosu').z + 520, 1500, 0.55, 0.9) };
+  VIEWS.fields = { name: '清洲まわりの田と原野（開墾）', v: W.view(c('kiyosu').x + 900, c('kiyosu').z + 1500, 5200, 0.62, 0.7) };
   VIEWS.river = { name: '五条川の堤（治水）', v: W.view(c('kiyosu').x - 200, c('kiyosu').z + 150, 900, 0.5, -0.4) };
   VIEWS.town = { name: '大手道の町並み（商業）', v: W.view(c('kiyosu').x + 40, c('kiyosu').z + 420, 650, 0.45, 0.25) };
   const box = $('views');

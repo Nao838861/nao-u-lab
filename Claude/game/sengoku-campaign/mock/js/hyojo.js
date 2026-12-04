@@ -30,7 +30,7 @@ const FRESH_OFF = JSON.parse(JSON.stringify(OFFICERS));
 const ASSIGN = ['開墾', '商業', '治水', '訓練', '城番', '外交', '採掘'];
 // 能力：開墾・商業・治水・募兵は政治、訓練は統率
 const CMDS = [
-  { id: 'kaikon', name: '開墾', dur: 3, abil: 'pol', field: '開墾', unit: (v) => `石高 +${Math.round(v * 22).toLocaleString()}石/月（米は九月）`, apply: (v) => { K.STATE.kaikon = Math.min(1, K.STATE.kaikon + v / 900); S.koku += Math.round(v * 22); S.jiki += Math.round(v * 22); }, focus: 'fields' },
+  { id: 'kaikon', name: '開墾', dur: 3, abil: 'pol', field: '開墾', unit: (v) => `石高 +${Math.round(v * 22).toLocaleString()}石/月（米は九月）`, apply: (v) => { K.STATE.kaikon = Math.min(1, K.STATE.kaikon + v / 1400); S.koku += Math.round(v * 22); S.jiki += Math.round(v * 22); }, focus: 'fields' },
   { id: 'shogyo', name: '商業', dur: 3, abil: 'pol', field: '商業', unit: (v) => `商業 +${(v / 22).toFixed(1)}/月、月末の銭が増える`, apply: (v) => { K.STATE.shogyo = Math.min(1, K.STATE.shogyo + v / 1000); S.shogyo = Math.min(100, +(S.shogyo + v / 22).toFixed(1)); }, focus: 'town' },
   { id: 'chisui', name: '治水', dur: 3, abil: 'pol', field: '治水', unit: (v) => `治水 +${(v / 16).toFixed(1)}/月（台風の損を減らす）`, apply: (v) => { K.STATE.chisui = Math.min(1, K.STATE.chisui + v / 560); S.chisui = Math.min(100, +(S.chisui + v / 16).toFixed(1)); }, focus: 'river' },
   { id: 'kunren', name: '重点訓練', dur: 3, abil: 'ldr', field: '訓練', target: true, unit: (v) => `対象の隊の訓練度 +${(v / 30).toFixed(1)}/月（高いほど伸びにくい）` },

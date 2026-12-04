@@ -127,6 +127,9 @@ const loader = new THREE.TextureLoader();
 export const grain = loader.load(window.GROUND_DETAIL);
 grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
 export let terrainGeo, terrain;
+// 開発度：開墾の順番がこれより前の耕地を田として描く（後ろは原野）
+export const devU = { value: 0.5 };
+let devTween = null;
 const ready = { trees: null };
 export function buildTerrain() {
   const geo = new THREE.PlaneGeometry(SX, SZ, DW - 1, DH - 1);
@@ -145,7 +148,7 @@ export function buildTerrain() {
   levee.anisotropy = tex.anisotropy;
   const water = loader.load(window.OW_WATER);
   water.anisotropy = tex.anisotropy;
-  applyGroundDetail(mat, cover, grain, SX, SZ, levee, water, META.TW, META.TH);
+  applyGroundDetail(mat, cover, grain, SX, SZ, levee, water, META.TW, META.TH, devU);
   terrain = new THREE.Mesh(geo, mat);
   terrain.receiveShadow = true;
   scene.add(terrain);
@@ -356,7 +359,9 @@ export function buildCrossings() {
 export const GRID = (() => {
   const g = GEO.grid, bin = atob(g.data), data = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
-  return { cell: g.cell, w: g.w, h: g.h, data, owner: new Uint8Array(g.w * g.h),
+  const ob = atob(g.order), order = new Uint8Array(ob.length);
+  for (let i = 0; i < ob.length; i++) order[i] = ob.charCodeAt(i);
+  return { cell: g.cell, w: g.w, h: g.h, data, base: data.slice(), order, owner: new Uint8Array(g.w * g.h),
     kinds: ['海', '干潟', '川', '葦原', '田', '畑', '原野', '森', '村', '町', '武家地', '寺社', '曲輪', '堀', '道', '土塁・塀'] };
 })();
 export const KIND = { sea: 0, flat: 1, river: 2, reed: 3, paddy: 4, dry: 5, wild: 6, forest: 7, village: 8, town: 9, buke: 10, temple: 11, castle: 12, moat: 13, road: 14, wall: 15 };
@@ -436,6 +441,17 @@ export function refreshGrid() {
   for (let i = 0; i < GRID.w * GRID.h; i++) { d[i * 4] = GRID.data[i]; d[i * 4 + 1] = PASS_OF[GRID.data[i]]; d[i * 4 + 2] = GRID.owner[i]; d[i * 4 + 3] = 255; }
   gridTex.needsUpdate = true;
 }
+// 開発度を変える。格子の田・畑／原野も同じ順番で切り替える。animate なら数秒かけて境目を動かす
+export function setDevelopment(v, animate) {
+  if (animate) devTween = { from: devU.value, to: v, t0: performance.now(), dur: 3200 };
+  else { devTween = null; devU.value = v; }
+  const lim = Math.round(v * 255);
+  for (let i = 0; i < GRID.data.length; i++) {
+    const b = GRID.base[i], k = GRID.data[i];
+    if ((b === KIND.paddy || b === KIND.dry) && (k === KIND.paddy || k === KIND.dry || k === KIND.wild)) GRID.data[i] = GRID.order[i] < lim ? b : KIND.wild;
+  }
+  if (gridTex) refreshGrid();
+}
 export function setGridMode(mode) { // 0なし 1土地利用 2通行
   if (!gridMesh) return;
   gridMat.uniforms.mode.value = mode;
@@ -507,6 +523,7 @@ export function start(labelW, labelH) {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
     windU.value = t;
+    if (devTween) { const k = clamp((performance.now() - devTween.t0) / devTween.dur, 0, 1), e = k * k * (3 - 2 * k); devU.value = devTween.from + (devTween.to - devTween.from) * e; if (k >= 1) devTween = null; }
     if (fly) {
       const k = clamp((performance.now() - fly.t0) / fly.dur, 0, 1), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       controls.target.lerpVectors(fly.ft, fly.tt, e);
