@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { part, box, gable, hip, taper, MAT, SHAPES, PLASTER, WOODD, rand, clamp, mergeGeometries, FLAG_GEO, FLAG_MAT } from './shapes.js';
 import { scene, heightAt, flattenPad, GEO, SX, SZ, riverDist, segDist, gridFillRect, gridSet, gridIndex, GRID, KIND, clearTrees, EXTRA_TREES, refreshGrid, renderer, setDevelopment, setFlood } from './world.js';
 // 開墾（0〜1）から地表の開発度へ。永禄三年（0.35）で耕せる土地のおよそ半分が田
-// 開墾の段階 → 耕地マスのうち田畑になっている割合。永禄三年（0.35）で約半分、十年後（1.0）でほぼ全部
-export const devOf = (k) => Math.min(1, Math.max(0, 0.5 + (k - 0.35) * 0.69));
+// 開墾の段階 → 開墾できるマス（耕地＋葦原・原）のうち田畑になっている割合。
+// 永禄三年（0.35）で耕地の約1/4、五年（0.72）で耕地のほぼ全部、十年（1.0）で葦原・原の多くまで田になる
+export const devOf = (k) => k <= 0.35 ? 0.215 * k / 0.35 : k <= 0.72 ? 0.215 + (k - 0.35) / 0.37 * 0.6 : Math.min(0.99, 0.815 + (k - 0.72) / 0.28 * 0.175);
 
 const SHINGLE = '#4d4842', BANK = '#6d7647', BANK2 = '#5f6a3f', DITCH = '#5a4c3a';
 const WATER_MAT = new THREE.MeshPhongMaterial({ color: 0x2f4846, specular: 0x5a6e70, shininess: 80 });
@@ -15,14 +16,14 @@ const SPECS = {
   kiyosu: { ang: 0, rings: [
     { hx: 68, hz: 58, bank: 3.6, moat: 18, water: true, gates: [{ side: 's', at: 0, w: 9, bridge: 6 }], corners: true, inner: true },
     { hx: 150, hz: 132, bank: 3.0, moat: 24, water: true, gates: [{ side: 's', at: 0, w: 10, bridge: 7, main: true }, { side: 'e', at: 20, w: 8, bridge: 5 }, { side: 'n', at: -30, w: 8, bridge: 5 }], corners: true },
-  ], keep: { x: 18, z: -14, tiers: 3 }, palace: true, buke: true, town: { r: 1150, max: 4200 }, pad: [180, 260] },
+  ], keep: { x: 18, z: -14, tiers: 3 }, palace: true, buke: true, town: { r: 1150, max: 9000 }, pad: [180, 260] },
   nagoya: { ang: 0.25, rings: [
     { hx: 74, hz: 66, bank: 3.2, moat: 16, water: false, gates: [{ side: 's', at: 0, w: 7, bridge: 4, main: true }, { side: 'n', at: 10, w: 6, bridge: 3 }], corners: true, inner: true },
-  ], keep: null, palace: true, buke: false, town: { r: 520, max: 900 }, pad: [100, 150] },
+  ], keep: null, palace: true, buke: false, town: { r: 620, max: 2400 }, pad: [100, 150] },
   inuyama: { ang: 0.1, hill: true, rings: [
     { hx: 44, hz: 36, bank: 0, moat: 0, cliff: true, gates: [{ side: 's', at: 6, w: 6, bridge: 0, main: true }], corners: true, inner: true },
     { hx: 70, hz: 30, oz: 64, bank: 1.6, moat: 10, water: false, gates: [{ side: 's', at: -10, w: 6, bridge: 3, main: true }], corners: false },
-  ], keep: { x: -6, z: -8, tiers: 3 }, palace: false, buke: false, town: { r: 620, max: 900 }, pad: [52, 80] },
+  ], keep: { x: -6, z: -8, tiers: 3 }, palace: false, buke: false, town: { r: 720, max: 2400 }, pad: [52, 80] },
 };
 export const CASTLES = [];
 
@@ -289,45 +290,72 @@ export function localToWorld(c, lx, lz) { return L2W(c, lx, lz); }
 // ───────── 城下と町 ─────────
 export const LOTS = { machiya: [], kura: [], buke: [], stall: [], temple: [] };
 const TOWNS = [];
+// 外ほどまばら：家の間に空き地を挟み、向き・引き・奥行きを不揃いにする（長屋が均質に並ばないように）
 function roadSides(center, R, castle, kind, prBase, opt = {}) {
-  const r = rand((center.x * 13 + center.z * 7) | 0);
+  const r = rand((center.x * 13 + center.z * 7 + (opt.lanesOnly ? 5 : 0)) | 0);
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const keepOut = castle ? Math.max(...castle.rings.map((q) => Math.max(q.hx, q.hz) + q.moat)) + 14 : 0;
   for (const road of GEO.roads) for (let i = 1; i < road.pts.length; i++) {
     if (opt.lanesOnly && !road.lane) continue;
     const [ax, az] = road.pts[i - 1], [bx, bz] = road.pts[i], L = Math.hypot(bx - ax, bz - az);
     const ux = (bx - ax) / L, uz = (bz - az) / L;
     for (let s = 0; s < L;) {
-      const front = 5.4 + r() * 2.8, depth = 10 + r() * 3.5;
+      const front = 5.4 + r() * 2.8, depth = 9 + r() * 4.5;
       s += front / 2;
       const x0 = ax + ux * s, z0 = az + uz * s;
-      const dc = Math.hypot(x0 - center.x, z0 - center.z);
+      const dc = Math.hypot(x0 - center.x, z0 - center.z), out = sm(0.2, 1.0, dc / R);
+      // 外へ行くほど空き地が増える
+      if (r() < 0.06 + 0.55 * out) { s += front / 2 + 3 + r() * (6 + 22 * out); continue; }
       if (dc < R) for (const side of [-1, 1]) {
-        const off = road.w / 2 + 1.2 + depth / 2;
+        if (r() < 0.45 * out) continue;
+        const off = road.w / 2 + 1.2 + depth / 2 + r() * (0.6 + 5 * out);
         const x = x0 - uz * side * off, z = z0 + ux * side * off;
         if (castle && Math.hypot(x - castle.x, z - castle.z) < keepOut) continue;
-        if (riverDist(x, z) < 10 || heightAt(x, z) < 0.2) continue;
-        // 大河の向こう岸には建てない
+        const rd = riverDist(x, z);
+        if (rd < 10 || heightAt(x, z) < 0.2) continue;
+        // 大河の向こう岸には建てない（中心までより川が遠ければ確かめなくてよい）
         let across = false;
-        for (let k = 1; k < 6 && !across; k++) { const t = k / 6; if (riverDist(x + (center.x - x) * t, z + (center.z - z) * t) < 0) across = true; }
+        if (rd <= dc) for (let k = 1; k < 6 && !across; k++) { const t = k / 6; if (riverDist(x + (center.x - x) * t, z + (center.z - z) * t) < 0) across = true; }
         if (across) continue;
         if (CASTLES.some((c) => Math.hypot(x - c.x, z - c.z) < Math.max(...c.rings.map((q) => Math.max(q.hx, q.hz) + q.moat)) + 10)) continue;
         const pr = prBase + dc * (opt.spread || 1) + r() * (opt.jit ?? 90);
-        LOTS[kind].push({ x, z, ang: Math.atan2(uz * side, -ux * side), face: [uz * side, -ux * side], pr, sx: front / 6, sz: depth / 11, town: opt.town });
+        const ang = Math.atan2(uz * side, -ux * side) + (r() - .5) * (0.05 + 0.3 * out);
+        LOTS[kind].push({ x, z, ang, face: [uz * side, -ux * side], pr, sx: front / 6 * (1 - 0.15 * out * r()), sz: depth / 11 * (1 - 0.25 * out * r()), town: opt.town });
         if (r() < 0.12) LOTS.kura.push({ x: x - uz * side * (depth / 2 + 4), z: z + ux * side * (depth / 2 + 4), ang: Math.atan2(uz * side, -ux * side), pr: pr + 60, sx: 1, sz: 1, town: opt.town });
       }
-      s += front / 2 + 0.6;
+      s += front / 2 + 0.6 + (r() < 0.1 + 0.3 * out ? 1.5 + r() * 4 * (0.3 + out) : 0);
     }
   }
 }
-// 町割り：城（町の中心）を囲む通りの格子。城の向きに揃えた縦の通り（間隔 sp）と、その3本に1本の横町。
+// 町割り：城（町の中心）を囲む通り。城の向きに揃えた縦の通り（間隔 sp）と、その3本に1本の横町。
+// 格子が見えすぎないよう、通りごとに向き・長さ・端を少しずつずらし、ゆるく曲げ、外側ほど途切れさせる。
 // 家はここに城から近い順に建つので、町は同心円に広がる（街道沿いは少し先まで伸びる）。
 function gridLanes(cx, cz, fx, fz, Rg, sp, seed) {
   const r = rand(seed), lanes = [], n = Math.floor(Rg / sp);
+  const add = (o, cross) => {
+    const h = Math.sqrt(Math.max(0, Rg * Rg - o * o)) * (0.75 + 0.25 * r());
+    if (h < 30) return;
+    const a = (r() - .5) * 0.07, ca = Math.cos(a), sa = Math.sin(a);
+    let dx = cross ? fz : fx, dz = cross ? -fx : fz;
+    [dx, dz] = [dx * ca - dz * sa, dx * sa + dz * ca];
+    const nx = -dz, nz = dx, bow = (r() - .5) * 14, sh = (r() - .5) * 0.3 * h;
+    // 通りを数区間に分け、外側の区間はときどき抜く（その先は田畑のまま）
+    const pts = [];
+    for (let t = -1; t <= 1.001; t += 0.25) {
+      const along = t * h + sh, off = o + bow * (1 - t * t);
+      pts.push([cx + nx * off + dx * along, cz + nz * off + dz * along]);
+    }
+    let run = [];
+    for (let i = 0; i < pts.length; i++) {
+      const d = Math.hypot(pts[i][0] - cx, pts[i][1] - cz) / Rg;
+      if (d > 0.55 && r() < 0.22) { if (run.length > 1) lanes.push(run); run = []; continue; }
+      run.push(pts[i]);
+    }
+    if (run.length > 1) lanes.push(run);
+  };
   for (let k = -n; k <= n; k++) {
-    const o = k * sp, h = Math.sqrt(Math.max(0, Rg * Rg - o * o)) * (0.92 + 0.08 * r());
-    if (h < 30) continue;
-    lanes.push([[cx - fz * o - fx * h, cz + fx * o - fz * h], [cx - fz * o + fx * h, cz + fx * o + fz * h]]);
-    if (k % 3 === 0) lanes.push([[cx + fx * o + fz * h, cz + fz * o - fx * h], [cx + fx * o - fz * h, cz + fz * o + fx * h]]);
+    add(k * sp + (r() - .5) * sp * 0.25, false);
+    if (k % 3 === 0) add(k * sp + (r() - .5) * sp * 0.4, true);
   }
   return lanes;
 }
@@ -336,11 +364,11 @@ function buildTowns() {
   for (const c of CASTLES) {
     const R = c.town.r;
     // 街道沿い（同心円より少し先まで建つ）
-    roadSides(c, R, c, 'machiya', 0, { town: c.id, spread: 0.72 });
+    roadSides(c, R * 1.5, c, 'machiya', 0, { town: c.id, spread: 0.72 });
     // 城を囲む町割り
     const [mx, mz] = L2W(c, 0, 1), fl = Math.hypot(mx - c.x, mz - c.z);
-    for (const pts of gridLanes(c.x, c.z, (mx - c.x) / fl, (mz - c.z) / fl, R * 0.62, 58, c.id.length * 31)) GEO.roads.push({ id: 'lane', name: '', w: 5, pts, lane: true });
-    roadSides(c, R * 0.62, c, 'machiya', 0, { town: c.id, jit: 30, lanesOnly: true });
+    for (const pts of gridLanes(c.x, c.z, (mx - c.x) / fl, (mz - c.z) / fl, R * 1.2, 58, c.id.length * 31)) GEO.roads.push({ id: 'lane', name: '', w: 5, pts, lane: true });
+    roadSides(c, R * 1.2, c, 'machiya', 0, { town: c.id, jit: 40, lanesOnly: true });
     GEO.roads = GEO.roads.filter((q) => !q.lane);
     if (c.buke) {
       // 武家屋敷：外堀の外を巡る
@@ -368,11 +396,11 @@ function buildTowns() {
     const R = t.kind === 'post' ? 180 : t.kind === 'shrine' ? 520 : 480;
     roadSides(t, R, null, 'machiya', t.kind === 'post' ? 30 : 0, { town: t.id, spread: t.kind === 'post' ? 2 : 0.72 });
     if (t.kind !== 'post') {
-      for (const pts of gridLanes(t.x, t.z, 0, 1, R * 0.5, 58, t.id.length * 17)) GEO.roads.push({ id: 'lane', name: '', w: 5, pts, lane: true });
-      roadSides(t, R * 0.5, null, 'machiya', 0, { town: t.id, jit: 30, lanesOnly: true });
+      for (const pts of gridLanes(t.x, t.z, 0, 1, R * 0.7, 58, t.id.length * 17)) GEO.roads.push({ id: 'lane', name: '', w: 5, pts, lane: true });
+      roadSides(t, R * 0.7, null, 'machiya', 0, { town: t.id, jit: 40, lanesOnly: true });
       GEO.roads = GEO.roads.filter((q) => !q.lane);
     }
-    TOWNS.push({ id: t.id, x: t.x, z: t.z, r: R, max: t.kind === 'post' ? 60 : 420 });
+    TOWNS.push({ id: t.id, x: t.x, z: t.z, r: R, max: t.kind === 'post' ? 160 : 1500 });
   }
   // 市（清洲の大手道の先）
   const k = CASTLES.find((c) => c.id === 'kiyosu');
@@ -709,13 +737,15 @@ export function buildStructures() {
 export function applyState(animate) {
   tNow = performance.now() / 1000;
   const changed = [];
-  const sh = STATE.shogyo;
+  const sh = STATE.shogyo, grow = Math.pow(clamp((sh - 0.42) / 0.58, 0, 1), 1.6);
   for (const t of TOWNS) {
-    const f = t.id === 'kiyosu' ? 0.08 + 0.92 * sh * sh : t.id === 'atsuta' || t.id === 'tsushima' ? 0.3 + 0.7 * sh : t.id === 'nagoya' || t.id === 'inuyama' ? 0.35 + 0.4 * sh : 0.5 + 0.5 * sh;
-    changed.push(...setTownCount('machiya', t.id, Math.round(t.max * f), animate));
-    setTownCount('kura', t.id, Math.round(t.max * 0.15 * clamp((sh - 0.2) / 0.8, 0, 1)), animate);
+    // 永禄三年（商業0.45）は清洲で約100軒。五年（0.75）で今の十年分、十年（1.0）でさらに倍ほどに広がる
+    const f = t.id === 'kiyosu' ? 0.011 + 0.989 * grow : t.id === 'atsuta' || t.id === 'tsushima' ? 0.03 + 0.97 * grow : t.id === 'nagoya' || t.id === 'inuyama' ? 0.015 + 0.985 * grow : 0.1 + 0.9 * grow;
+    const nm = Math.round(t.max * f);
+    changed.push(...setTownCount('machiya', t.id, nm, animate));
+    setTownCount('kura', t.id, Math.round(nm * 0.1 * clamp((sh - 0.2) / 0.8, 0, 1)), animate);   // 蔵は建った町家に比例
   }
-  setTownCount('buke', 'kiyosu', Math.round(LOTS.buke.length * (0.55 + 0.45 * sh)), animate);
+  setTownCount('buke', 'kiyosu', Math.round(LOTS.buke.length * (0.3 + 0.7 * grow)), animate);
   const st = setTownCount('stall', 'kiyosu', Math.round(LOTS.stall.length * clamp((sh - 0.3) / 0.5, 0, 1)), animate);
   for (const k of ['machiya', 'kura', 'buke', 'stall']) syncBuild(k);
   for (const k of ['machiya', 'kura', 'buke', 'stall']) {
@@ -736,6 +766,7 @@ const townCells = new Set();
 function markTownGrid() {
   for (const i of townCells) if (GRID.data[i] === KIND.town || GRID.data[i] === KIND.buke) GRID.data[i] = GRID.base[i];
   townCells.clear();
+  const cnt = new Map();
   for (const k of ['machiya', 'kura', 'buke', 'stall']) {
     const b = builds[k];
     if (!b) continue;
@@ -743,11 +774,18 @@ function markTownGrid() {
       if (!b.shown[i]) continue;
       const g = gridIndex(b.list[i].x, b.list[i].z);
       if (g < 0) continue;
-      const cur = GRID.data[g];
-      if (cur === KIND.castle || cur === KIND.moat || cur === KIND.wall || cur === KIND.temple || cur === KIND.road) continue;
-      GRID.data[g] = k === 'buke' ? KIND.buke : KIND.town;
-      townCells.add(g);
+      const c = cnt.get(g) || { n: 0, buke: false };
+      c.n += k === 'buke' ? 4 : k === 'kura' ? 0.5 : 1; c.buke = c.buke || k === 'buke';
+      cnt.set(g, c);
     }
+  }
+  // 家が3軒以上建ったマスだけを町の地面にする（まばらな所は田畑・原のまま、家の周りは区画の庭で描く）
+  for (const [g, v] of cnt) {
+    if (v.n < 3) continue;
+    const cur = GRID.data[g];
+    if (cur === KIND.castle || cur === KIND.moat || cur === KIND.wall || cur === KIND.temple || cur === KIND.road) continue;
+    GRID.data[g] = v.buke ? KIND.buke : KIND.town;
+    townCells.add(g);
   }
 }
 export function animateBuilds() {

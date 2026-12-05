@@ -129,7 +129,8 @@ export function applyGround(material, u, o) {
       if (kw == 4 || kw == 5) {
         if (Wc.g >= uDev || arable) { kn = 6; wildTan = 1.0; } else kn = k;
       }
-      if (k >= 8 || kw >= 9) kn = k;                // 村・町・城は格子どおり
+      if (k >= 10 || kw >= 10) kn = k;              // 武家地・寺社・城は格子どおり。村・町の地面は境目をうねらせる
+      if (kw == 9 && k < 8) kn = 9;
       if (kn == 4 || kn == 5) kn = 6;
       vec3 natC; float woods = 0.0, meadow = 0.0;
       if (kn == 7) {

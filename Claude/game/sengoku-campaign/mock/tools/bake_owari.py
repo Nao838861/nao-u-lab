@@ -332,9 +332,10 @@ c_ht, c_rsd = ht[CY, CX], river_sd[CY, CX]
 low_wet = (c_ht < 2.2) | (c_rsd < 160)
 upland = (dry_up[CY, CX] > .25) | (c_ht > 14)
 near_core = np.minimum(d_main, d_sub) < 500           # 城の足元は低地でも古くから田
-score = (np.minimum.reduce([d_main, d_sub, d_town, d_vill]) + (low_wet & ~near_core) * 700 + upland * 600
+natural = np.isin(lu, [3, 6])                         # 葦原・原（もとから耕地でない所）も、開墾の終盤には田にできる
+score = (np.minimum.reduce([d_main, d_sub, d_town, d_vill]) + (low_wet & ~near_core) * 700 + upland * 600 + natural * 1600
          + (gaussian_filter(rng.random((GH, GW)), 3) - .5) * 1400)
-arable_c = np.isin(lu, [4, 5])
+arable_c = np.isin(lu, [3, 4, 5, 6])
 rank = np.zeros((GH, GW), np.float32)
 idx = np.argsort(score[arable_c])
 rk = np.empty(len(idx), np.float32); rk[idx] = (np.arange(len(idx)) + .5) / len(idx)

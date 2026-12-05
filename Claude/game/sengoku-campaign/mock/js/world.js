@@ -553,6 +553,8 @@ export function refreshGrid() {
 // 城の曲輪・堀・土塁のマスは草地（城の地面・堀・土塁は城の側で描く）。
 export function shownKind(i) {
   const k = GRID.data[i], b = GRID.base[i];
+  // 葦原・原も開墾の順番を持つ（終盤に田になる）。地表では耕地として扱い、未開墾の姿はシェーダが描く
+  if ((b === KIND.reed || b === KIND.wild) && (k === b || k === KIND.paddy || k === KIND.dry || k === KIND.road)) return b === KIND.wild && GRID.wild[i] === 2 ? KIND.dry : KIND.paddy;
   if (k === KIND.road) return b;
   if (k === KIND.wild && (b === KIND.paddy || b === KIND.dry)) return b;
   if (k === KIND.castle || k === KIND.moat || k === KIND.wall) return KIND.wild;
@@ -577,6 +579,7 @@ export function setDevelopment(v, animate) {
   for (let i = 0; i < GRID.data.length; i++) {
     const b = GRID.base[i], k = GRID.data[i];
     if ((b === KIND.paddy || b === KIND.dry) && (k === KIND.paddy || k === KIND.dry || k === KIND.wild)) GRID.data[i] = GRID.order[i] < lim ? b : KIND.wild;
+    else if ((b === KIND.reed || b === KIND.wild) && GRID.order[i] < 255 && (k === b || k === KIND.paddy || k === KIND.dry)) GRID.data[i] = GRID.order[i] < lim ? (b === KIND.wild && GRID.wild[i] === 2 ? KIND.dry : KIND.paddy) : b;
   }
   if (gridTex) refreshGrid();
   treesDirty = true;
