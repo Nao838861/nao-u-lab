@@ -617,7 +617,7 @@ function ensureLabels() {
 // ───────── 速さの自動切り替え ─────────
 // 敵味方の兵がおよそ NEAR m まで近づいたら ×BATTLE に落とし、画面中央に数秒だけ知らせる。
 // 戦いが収まって FAR m 以上離れたら、自動で落とした場合に限り元の速さへ戻す（途中で自分で速さを変えたら戻さない）。
-const FAST = 240, BATTLE = 30, NEAR = 380, FAR = 800;
+const FAST = 240, BATTLE = 10, NEAR = 380, FAR = 800;
 const AUTO = { near: false, prev: null, userSet: false, calm: 0, t: 0 };
 function enemyGap() {
   const m = army.men, live = army.units.filter((u) => u.alive > 0 && !['rout', 'gone', 'safe'].includes(u.state));
@@ -662,9 +662,10 @@ function tick(dt) {
   if (!army) return;
   if (!paused && !army.over) autoSpeed(dt);
   if (!paused && !army.over) {
-    const g = dt * speed;
-    const n = Math.ceil(g / 0.5);
-    for (let i = 0; i < n; i++) army.step(g / n);
+    // 敵から離れた行軍中は1回の計算で2秒進め、1フレームの計算は4回まで（重い時はゲームの進みを遅らせ、画面は止めない）
+    const maxStep = AUTO.near ? 0.5 : 2.0, g = dt * speed;
+    const n = Math.min(4, Math.ceil(g / maxStep)), h = Math.min(maxStep, g / n);
+    for (let i = 0; i < n; i++) army.step(h);
   }
   army.time = performance.now() / 1000;
   army.render();
