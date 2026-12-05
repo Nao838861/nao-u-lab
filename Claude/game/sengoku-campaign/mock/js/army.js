@@ -139,6 +139,9 @@ const ST = { march: '行軍', hold: '布陣', deploy: '展開', fight: '交戦',
 export const STATE_NAME = ST;
 const isFoot = (r) => r === 'yari' || r === 'hata';
 export class Army {
+  static COMBAT_TS = 0.12;
+  // 一打の重さの倍率。実験室 V6 の値（1.0）だと決着までに大半が倒れる。0.5 で同数の押し合いは死傷2〜3割で崩れ、残りは逃げる（実験室で確認）
+  static HIT = 0.5;
   constructor() {
     this.units = []; this.t = 0; this.men = null; this.events = []; this.over = false;
     this.meshes = {}; this.fallen = null; this.time = 0; this.impacts = [];
@@ -158,6 +161,9 @@ export class Army {
       hp: new Float32Array(N).fill(1), mor: new Float32Array(N), base: new Float32Array(N), energy: new Float32Array(N), nerve: new Float32Array(N), st: new Uint8Array(N),
       wd: new Float32Array(N), busy: new Uint8Array(N), engaged: new Uint8Array(N), swapNext: new Float32Array(N), swapT: new Float32Array(N), rank: new Uint16Array(N),
       kx: new Float32Array(N), kz: new Float32Array(N), stun: new Float32Array(N), cd: new Float32Array(N),
+      exch: new Float32Array(N), dealt: new Float32Array(N), taken: new Float32Array(N), work: new Float32Array(N), breach: new Float32Array(N), calm: new Float32Array(N),
+      settle: new Float32Array(N), wdOn: new Uint8Array(N), lastImpact: new Float32Array(N).fill(-99), lastRam: new Float32Array(N).fill(-99),
+      shock: new Float32Array(N),
     };
     let k = 0;
     const counts = { yari: 0, teppo: 0, hata: 0, kiba: 0 };
@@ -175,9 +181,9 @@ export class Army {
         m.unit[k] = u.id; m.role[k] = role; m.alive[k] = 1; m.slotInMesh[k] = counts[role]++;
         m.speed[k] = (0.92 + r() * 0.16); m.jx[k] = (r() - .5) * 0.5; m.jz[k] = (r() - .5) * 0.5;
         m.phase[k] = r() * 6.28; m.reload[k] = r() * 20;
-        const q = (u.quality || 1) - 1;
-        m.mor[k] = clamp(.78 + r() * .15 + q * .4, 0, 1); m.base[k] = clamp(.78 + r() * .12 + q * .4, 0, 1);
-        m.energy[k] = .88 + ((k * 53) % 100) / 900; m.nerve[k] = clamp(.72 + ((k * 41) % 100) / 420 + q * .5, 0, 1);
+        const tr = u.training ?? .52, bm = u.baseMood ?? .83;
+        m.mor[k] = clamp(bm - .062 + r() * .124, 0, 1); m.base[k] = clamp(bm - .039 + r() * .078, 0, 1);
+        m.energy[k] = .88 + ((k * 53) % 100) / 900; m.nerve[k] = clamp(.70 + ((k * 41) % 100) / 480 + (tr - .52) * .12 + (bm - .83) * .11, 0, 1);
         u.men.push(k);
         k++;
       }
@@ -323,7 +329,6 @@ export class Army {
   // 列の本数は広がり（回り込み）で増え、浅くなりすぎない範囲で後ろの兵が新しい外側の列へ移る。
   lineTargets(u) {
     const m = this.men, L = u.line;
-    const key = `${L.x.toFixed(0)},${L.z.toFixed(0)}`;
     if (!u.cols || u.colsFor !== L) this.buildFiles(u);
     // 抜けた兵（倒れた・壊走）を列から外す。前が空けば後ろが詰まる
     for (const f of u.cols) for (let i = f.length - 1; i >= 0; i--) if (!m.alive[f[i]] || m.st[f[i]] >= 2) f.splice(i, 1);
@@ -335,19 +340,29 @@ export class Army {
     }
     const fx = L.dx, fz = L.dz, rx = -fz, rz = fx;
     const n = F.length, half = (n - 1) / 2;
-    const enemyHalf = u.engaged ? (u.engaged.frontW || 30) / 2 : Infinity;
+    // 回り込み（実験室 V6）：攻めている隊で、戦っていない外側の列（肩）だけが外へ開き、前へ曲がる。中央は厚みを保つ
+    const contact = F.some((f) => f.length && m.engaged[f[0]]);
+    const reach = Math.min(0.45 * n * 1.35 / 2, 22);
+    const press = (u.aggressive || u.chase) && (u.state === 'fight' || u.state === 'deploy') && contact && u.engaged && u.engaged.alive;
     F.forEach((file, i) => {
       const off = (i - half) * 1.35;
-      // 回り込み：敵の幅より外の列は前へ曲がる（翼を巻く）
-      const over = Math.max(0, Math.abs(off) - enemyHalf);
-      const bend = u.wrap ? Math.min(over * 0.75, 14) : 0;
+      const shoulder = half > 0 ? Math.abs(i - half) / half : 0;
+      const front = file[0];
+      let want = 0;
+      if (press && shoulder > 0.58 && front !== undefined && !m.engaged[front]) want = clamp((shoulder - 0.58) / 0.42, 0, 1) * reach;
+      if (press && shoulder > 0.58 && front !== undefined && m.engaged[front]) want = file.flank || 0; // 触れたら今の広がりを保つ
+      file.flank = clamp((file.flank || 0) + clamp(want - (file.flank || 0), -0.6 * this.lastDt, 1.1 * this.lastDt), 0, reach);
+      if (shoulder <= 0.58) file.flank = 0;
+      const out = Math.sign(i - half) * (file.flank || 0), adv = (file.flank || 0) * 0.56;
       file.forEach((k, r) => {
-        const back = r * 1.6 + m.wd[k] - bend;
-        m.tx[k] = L.x + rx * off - fx * back + m.jx[k] * .5; m.tz[k] = L.z + rz * off - fz * back + m.jz[k] * .5;
+        const back = r * 1.6 + m.wd[k] - adv;
+        m.tx[k] = L.x + rx * (off + out) - fx * back + m.jx[k] * .5; m.tz[k] = L.z + rz * (off + out) - fz * back + m.jz[k] * .5;
         if (!m.busy[k]) m.face[k] = Math.atan2(fx, fz);
         m.rank[k] = r;
       });
     });
+    const spread = Math.max(0, ...F.map((f) => f.flank || 0));
+    if (spread > 4 && !u.wrapLogged) { u.wrapLogged = true; this.log(`${u.name}隊の外側の列が開き、${u.engaged.name}隊の脇へ回り込む`, u.center); }
     u.frontW = n * 1.35;
     u.depth = Math.ceil(F.reduce((a, f) => a + f.length, 0) / Math.max(1, n)) * 1.6;
   }
@@ -370,35 +385,6 @@ export class Army {
       row.forEach((k, i) => u.cols[lo + i].push(k));
     }
     u.colsFor = L; u.wrap = 0;
-  }
-  // 攻める側で、敵と触れていない後列は厚みを保ちつつ外側へ列を足して回り込む
-  widen(u, dt) {
-    if (!u.cols || u.holdGround || u.role === 'teppo') return;
-    const m = this.men, F = u.cols;
-    const alive = F.reduce((a, f) => a + f.length, 0);
-    const enemyW = u.engaged ? (u.engaged.frontW || 30) : 0;
-    const minDepth = 4;
-    u.widenT = (u.widenT || 0) + dt;
-    if (u.widenT < 6) return; // 6秒に一度、左右に一列ずつ
-    u.widenT = 0;
-    if (alive / (F.length + 2) < minDepth) return;
-    if (F.length * 1.35 > enemyW + 30) return; // もう敵より十分広い
-    // 後ろの兵（前で戦っていない者）から新しい外側の列へ
-    const takeRear = () => {
-      let best = null;
-      for (const f of F) if (f.length > minDepth && (!best || f.length > best.length)) best = f;
-      if (!best) return null;
-      const k = best[best.length - 1];
-      if (m.busy[k]) return null;
-      return best.pop();
-    };
-    const left = [], right = [];
-    const depth = Math.max(minDepth, Math.floor(alive / (F.length + 2)));
-    for (let i = 0; i < depth; i++) { const a = takeRear(); if (a == null) break; left.push(a); const b = takeRear(); if (b == null) break; right.push(b); }
-    if (!left.length) return;
-    F.unshift(left); if (right.length) F.push(right);
-    u.wrap = 1;
-    if (!u.wrapLogged) { u.wrapLogged = true; this.log(`${u.name}隊の後列が横に広がり、${u.engaged.name}隊の脇へ回り込む`, u.center); }
   }
   // 列の交代：疲れた前列を、同じ列のすぐ後ろの元気な兵と入れ替える
   rotate(u) {
@@ -490,7 +476,7 @@ export class Army {
   // ───── 1ステップ ─────
   step(dt) {
     if (this.over) return;
-    this.t += dt;
+    this.t += dt; this.lastDt = dt;
     const m = this.men, U = this.units;
     for (const u of U) this.centroid(u);
     const enemies = (u) => U.filter((v) => v.side !== u.side && v.alive > 0 && v.state !== 'rout' && v.state !== 'gone' && v.state !== 'safe');
@@ -551,10 +537,11 @@ export class Army {
           const dx = q.x - L.x, dz = q.z - L.z, d = Math.hypot(dx, dz) || 1;
           L.dx += (dx / d - L.dx) * 0.05; L.dz += (dz / d - L.dz) * 0.05;
           const l = Math.hypot(L.dx, L.dz); L.dx /= l; L.dz /= l;
-          const gap = d - (u.depth || 10) * 0.5 - (tgt.depth || 10) * 0.5;
+          // 隊の位置 L は前列。相手の中心から相手の奥行きの半分を引けば、前列どうしの間合い
+          const gap = d - (tgt.depth || 10) * 0.5;
           const ready = u.since > 40 || player;
           const adv = !u.holdGround && !u.brace && u.role !== 'teppo' && (u.aggressive || tgt.state === 'rout');
-          if (ready && adv && gap > 2.5) { const v = (this.body(u) === 'kiba' ? 2.2 : 0.9) * dt; L.x += L.dx * Math.min(v, gap - 2.5); L.z += L.dz * Math.min(v, gap - 2.5); }
+          if (ready && adv && gap > 1.2) { const v = (this.body(u) === 'kiba' ? 2.2 : 0.9) * dt; L.x += L.dx * Math.min(v, gap - 1.2); L.z += L.dz * Math.min(v, gap - 1.2); }
           if (gap < 5) u.state = 'fight';
           this.lineTargets(u);
           if (this.broken(u)) this.rout(u);
@@ -634,11 +621,10 @@ export class Army {
     u.s = Math.max(u.s, u.path.nearest(u.center.x, u.center.z));
     if (u.side === 0) this.log(`${u.name}隊が列を組み直して先へ進む`, u.center);
   }
-  // 隊が崩れる：逃げ出した兵が三割を超えるか、残った兵の士気が尽きるか、人数が四割を切る
+  // 隊が崩れる：閾値で発令しない。踏みとどまる兵がほとんど残っていなければ、残りも隊として退く
   broken(u) {
     if (u.state === 'garrison') return false;
-    const steady = u.alive * (1 - (u.routShare || 0));
-    return (u.routShare || 0) > 0.3 || u.morale < 0.33 || steady < u.n0 * 0.4;
+    return (u.steady ?? u.alive) <= Math.max(4, u.n0 * 0.08);
   }
   rout(u) {
     u.state = 'rout'; u.chase = null; u.since = 0; u.brace = false;
@@ -647,32 +633,37 @@ export class Army {
     u.rs = u.retreat ? u.retreat.nearest(u.center.x, u.center.z) : 0;
     this.log(`${u.name}隊が崩れた（残り${u.alive}人）${u.enterCastle ? `。${u.enterCastle}へ退く` : ''}`, u.center);
   }
-  // 一人ずつの戦い（戦線実験室 v3 の作りを国マップの縮尺へ移したもの。係数は仮）
-  // 体力・士気・スタミナ・踏ん張りを兵ごとに持つ。士気は周りの味方へ伝わり、壊走は一人ずつ広がる。
+  // 一人ずつの戦い（戦線実験室 V6 の作りを国マップの縮尺と時間へ移したもの。係数は試作値）
+  // スタミナ：動いた量・踏み合い・攻撃で減り、休めば戻る。士気：その場の押し引き（与えた損害と受けた損害）、近くの討死、
+  // 逃げる味方、背後、疲労で動き、悪化は急・回復は緩やか。踏ん張り：士気が低い時間が続くと削れ、落ち着いてもすぐには戻らない。
+  // 壊走は残兵率では発令せず、踏ん張りを失った兵が周りの危うさから一人ずつ逃げる。
   combat(dt) {
     const m = this.men, U = this.units, T = this.time;
+    // 時間の倍率：移動は実寸のまま、打ち合い・士気・疲れ・踏ん張りは実験室の1秒を実寸の 1/TS 秒として進める。
+    // 実験室は数十秒で決着するので、国マップでは押し合いが数分〜十数分続き、損害の多くが崩れた後に出る長さに合わせる
+    const TS = Army.COMBAT_TS;
+    const k_ = dt * TS;
     const cell = 3, hash = new Map();
     const hk = (x, z) => (Math.floor(x / cell) * 73856093) ^ (Math.floor(z / cell) * 19349663);
     for (let k = 0; k < m.n; k++) if (m.alive[k]) { const key = hk(m.x[k], m.z[k]); let a = hash.get(key); if (!a) hash.set(key, a = []); a.push(k); }
     this.hash = hash; this.cell = cell;
+    // 近くの討死（3.1秒＝実寸で約10秒残る）
+    this.losses = (this.losses || []).filter((e) => e.end > this.t);
+    const lossHash = new Map();
+    for (const e of this.losses) { const key = hk(e.x, e.z); let a = lossHash.get(key); if (!a) lossHash.set(key, a = []); a.push(e); }
     const face = U.map((u) => {
       if (u.line && u.state !== 'march') return [u.line.dx, u.line.dz];
       if (u.path) { const p = u.path.at(u.s); return [p.dx, p.dz]; }
       return [0, 1];
     });
+    const ability = (u) => ({ tr: u.training ?? 0.52, cm: u.command ?? 0.52, va: u.valour ?? 0.52 });
     const down = (k, by) => {
       if (!m.alive[k]) return;
       m.alive[k] = 0;
       const u = U[m.unit[k]];
-      if (((k * 97) >>> 0) % 100 < 30) u.dead = (u.dead || 0) + 1; else u.wounded = (u.wounded || 0) + 1;
-      if (by !== undefined) { U[m.unit[by]].kills++; m.mor[by] = Math.min(1, m.mor[by] + 0.06); }
-      // 目の前で味方が倒れると、まわりの士気と踏ん張りが削れる
-      const ckx = Math.floor(m.x[k] / cell), ckz = Math.floor(m.z[k] / cell);
-      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of hash.get(((ckx + a) * 73856093) ^ ((ckz + b) * 19349663)) || []) {
-        if (j === k || !m.alive[j] || U[m.unit[j]].side !== u.side) continue;
-        if ((m.x[j] - m.x[k]) ** 2 + (m.z[j] - m.z[k]) ** 2 > 25) continue;
-        m.mor[j] = Math.max(0, m.mor[j] - 0.05); m.nerve[j] = Math.max(0, m.nerve[j] - 0.03);
-      }
+      if (((k * 97) >>> 0) % 100 < (m.st[k] === 2 ? 38 : 29)) u.dead = (u.dead || 0) + 1; else u.wounded = (u.wounded || 0) + 1;
+      this.losses.push({ x: m.x[k], z: m.z[k], side: u.side, end: this.t + 10 });
+      if (by !== undefined && m.st[by] < 2) { const bu = U[m.unit[by]]; bu.kills++; m.mor[by] = Math.min(1, m.mor[by] + 0.028 * (0.55 + 0.9 * ability(bu).va)); }
       const i = this.fallen.count++;
       const d = new THREE.Object3D();
       d.position.set(m.x[k], m.y[k], m.z[k]); d.rotation.set(0, m.face[k] + (Math.random() - .5) * 2, 0); d.updateMatrix();
@@ -681,22 +672,23 @@ export class Army {
       this.fallen.instanceMatrix.needsUpdate = true;
       if (this.fallen.instanceColor) this.fallen.instanceColor.needsUpdate = true;
     };
-    const hit = (t, k, amount, flank) => {
-      m.hp[t] -= amount;
-      m.mor[t] = Math.max(0, m.mor[t] - 0.05 - (flank ? 0.04 : 0));
-      m.nerve[t] = Math.max(0, m.nerve[t] - 0.03 - (flank ? 0.03 : 0));
+    const hit = (t, k, amount) => {
+      const a = Math.min(m.hp[t], amount);
+      m.hp[t] -= amount; m.taken[t] += a; if (k !== undefined) m.dealt[k] += a;
       if (m.hp[t] <= 0) down(t, k);
     };
     const STILL = new Set(['hold', 'deploy', 'fight', 'garrison', 'assault']);
+    const fleeing = [];
     for (let k = 0; k < m.n; k++) {
       if (!m.alive[k]) continue;
       const u = U[m.unit[k]];
       if (u.state === 'safe' || u.state === 'gone') continue;
+      const { tr, cm, va } = ability(u);
       const [fx, fz] = face[u.id];
-      m.busy[k] = 0; m.engaged[k] = 0;
-      m.cd[k] -= dt; m.stun[k] = Math.max(0, m.stun[k] - dt);
-      // まわり 6m
-      let friends = 0, mood = 0, panic = 0, pressure = 0, threat = 0, foe = -1, fd = 1e9, near12 = false, enemies6 = 0;
+      m.busy[k] = 0;
+      m.cd[k] -= k_; m.stun[k] = Math.max(0, m.stun[k] - dt);
+      let mass = 1, pulse = m.exch[k], support = 0, flow = 0, shared = 0, weight = 0, enemyW = 0, enemyMood = 0;
+      let pressure = 0, threat = 0, foe = -1, fd = 1e9, passing = -1, pd = 3, breach = 0;
       const cx = Math.floor(m.x[k] / cell), cz = Math.floor(m.z[k] / cell);
       for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
         const list = hash.get(((cx + a) * 73856093) ^ ((cz + b) * 19349663));
@@ -705,86 +697,138 @@ export class Army {
           if (j === k) continue;
           const ex = m.x[j] - m.x[k], ez = m.z[j] - m.z[k], d2 = ex * ex + ez * ez;
           if (d2 > 36) continue;
-          if (U[m.unit[j]].side === U[m.unit[k]].side) {
-            if (m.st[j] === 2) panic++;
-            else if (d2 < 16) { friends++; mood += m.mor[j]; }
-          } else if (m.st[j] < 2) {
-            near12 = true; enemies6++;
+          const d = Math.sqrt(d2);
+          const vj = U[m.unit[j]];
+          if (vj.side === u.side) {
+            const w = (1 - d / 5.4) * (m.unit[j] === m.unit[k] ? 1 : .65);
+            if (w <= 0) continue;
+            mass += w;
+            if (m.st[j] === 2) { flow += w; continue; }
+            pulse += m.exch[j] * w;
+            support += clamp((m.nerve[j] - .24) * 1.4, 0, 1) * clamp((m.mor[j] - .35) * 2, 0, 1) * w;
+            shared += (m.mor[j] - m.mor[k]) * w; weight += w;
+          } else if (m.st[j] === 2) {
+            if (d2 < pd) { pd = d2; passing = j; }
+          } else {
+            if (d < 5.8) { const w = 1 - d / 5.8; enemyW += w; enemyMood += w * m.mor[j]; }
             if (d2 < fd) { fd = d2; foe = j; }
             if (d2 < 4.8) {
               pressure++;
-              const dd = Math.sqrt(d2) || 1, dot = (fx * ex + fz * ez) / dd;
-              if (dot < 0.3) threat += dot < -0.4 ? 1.6 : 0.85; // 脇・背後から
+              const dot = (fx * ex + fz * ez) / (d || 1);
+              if (dot < 0.28) threat += dot < -0.4 ? 1.65 : 0.85;
+            }
+            // 騎馬が列を抜けて背後へ出た：その近くで後ろを取られた兵
+            if (m.role[j] === 'kiba' && vj.charging && d < 5.4) {
+              const back = -(fx * ex + fz * ez);
+              if (back > 0.5) breach = Math.max(breach, clamp((back + .6) / 3.4, 0, 1) * (1 - d / 5.4) * 2.25);
             }
           }
         }
       }
-      if (!near12) for (const v of U) if (v.side !== u.side && v.alive && Math.abs(v.center.x - m.x[k]) < 14 && Math.abs(v.center.z - m.z[k]) < 14) { near12 = true; break; }
-      // 前の二列は、6m 以内の敵へ打ち合える間合い（約1.3m）まで詰める。後列は自分の席で待つ
+      let lossBalance = 0;
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const e of lossHash.get(((cx + a) * 73856093) ^ ((cz + b) * 19349663)) || []) {
+        const w = 1 - Math.hypot(e.x - m.x[k], e.z - m.z[k]) / 6.4;
+        if (w > 0) lossBalance += (e.side === u.side ? -1 : 1) * w * clamp((e.end - this.t) / 10, 0, 1);
+      }
+      const engaged = foe >= 0 && fd < 4.8;
+      m.engaged[k] = engaged ? 1 : 0;
+      const presence = enemyW / (enemyW + .85);
+      const danger = engaged || presence > .30;
+      // 前列は打ち合える間合いへ詰める。後列は自分の席で待つ
       if (foe >= 0 && fd < 36 && m.st[k] === 0 && m.stun[k] <= 0 && (m.rank[k] === 0 || u.state === 'assault' || u.state === 'storm' || !u.cols) && u.state !== 'garrison' && u.state !== 'march' && u.state !== 'rout') {
         const d = Math.sqrt(fd), ex = m.x[foe] - m.x[k], ez = m.z[foe] - m.z[k];
         m.tx[k] = m.x[k] + ex * (d - 1.3) / d; m.tz[k] = m.z[k] + ez * (d - 1.3) / d;
       }
-      const engaged = foe >= 0 && fd < 4.8; // 手の届く距離（約2.2m）。すぐ後ろの列は含まない
-      m.engaged[k] = engaged ? 1 : 0;
-      m.energy[k] = clamp(m.energy[k] + (engaged ? -0.03 : 0.03) * dt, 0, 1);
-      // 壊走中の兵：戦わず、安全になれば少しずつ落ち着く
-      if (m.st[k] === 2) {
-        if (!near12) m.mor[k] = Math.min(1, m.mor[k] + 0.01 * dt);
-        continue;
-      }
+      // スタミナ：動いた量と働いた量で減り、休めば戻る（練度が高いほど減りにくい）
+      const pace = clamp(m.amp[k] / 0.55 * (u.state === 'rout' || m.st[k] === 2 ? 1.2 : 0.7), 0, 1.25);
+      const working = engaged && m.st[k] !== 1;
+      const load = .087 * pace * pace + (working ? .095 : 0) + m.work[k];
+      const rest = .225 * (1 - clamp(pace / .75, 0, 1)) * (working ? .10 : 1);
+      m.energy[k] = clamp(m.energy[k] + (rest - load * (1.13 - .27 * tr)) * k_, 0, 1);
+      m.work[k] *= Math.pow(0.84, dt * 30 * TS);
+      if (m.st[k] === 2) continue;
       // 士気
-      const raw = pressure ? 0.006 + 0.007 * Math.min(3, pressure) + 0.014 * Math.min(3, threat) + 0.014 * Math.min(4, panic) : 0.012 * Math.min(4, panic) - 0.02;
-      const cover = Math.min(6, friends) * 0.0016 - Math.max(0, enemies6 - friends) * 0.004; // 囲まれると支えが消える
-      const contagion = friends ? (mood / friends - m.mor[k]) * 0.12 : 0;
-      const fatigue = engaged ? Math.max(0.4 - m.energy[k], 0) * 0.03 : 0;
-      let dm = contagion - (raw - cover) - fatigue;
-      if (raw - cover < 0 && m.mor[k] >= m.base[k]) dm = contagion * 0.5;
-      if (u.state === 'rout') dm = Math.min(dm, 0);
-      m.mor[k] = clamp(m.mor[k] + dm * dt, 0, 1);
-      // 踏ん張り：不利が続くと削れ、尽きるとその兵が逃げ出す
-      if (near12 && (m.mor[k] < 0.5 || panic)) m.nerve[k] = Math.max(0, m.nerve[k] - (Math.max(0.5 - m.mor[k], 0) * 0.14 + Math.min(3, panic) * 0.018 + (threat ? 0.01 : 0)) * dt);
-      else if (!near12 && m.mor[k] > 0.5) m.nerve[k] = Math.min(1, m.nerve[k] + 0.012 * dt);
-      if (m.nerve[k] <= 0 && u.state !== 'garrison') { m.st[k] = 2; u.routers = (u.routers || 0) + 1; continue; }
-      m.st[k] = m.mor[k] < 0.42 ? 1 : m.mor[k] > 0.5 ? 0 : m.st[k];
-      m.wd[k] = clamp(m.wd[k] + (m.st[k] === 1 ? 1.2 : -0.8) * dt, 0, 2.6); // 乱れた兵は隊の中で半歩下がる
+      const result = Math.tanh(pulse / mass * 2.2 + lossBalance * .22);
+      const flight = flow / mass, sup = support / mass;
+      const adverse = Math.max(-result, 0), favorable = Math.max(result, 0);
+      const ownMood = m.mor[k] + (weight ? shared / weight * .53 : 0);
+      const enemyEdge = ((enemyW > 0 ? enemyMood / enemyW : 0) - ownMood) * presence;
+      const rear = clamp(threat / (Math.max(1, pressure) * 1.65), 0, 1);
+      const fatigue = clamp((.54 - m.energy[k]) / .54, 0, 1);
+      m.breach[k] = Math.max(breach, Math.max(0, m.breach[k] - .65 * k_));
+      const tactical = .058 * rear * presence + .052 * Math.max(0, enemyEdge);
+      const grief = .22 * adverse + .16 * flight + .31 * m.breach[k];
+      const loss = tactical + grief + (danger ? .017 + fatigue * .082 : 0) + Math.max(.48 - m.hp[k], 0) * .055;
+      const canSettle = !danger && adverse < .22 && enemyEdge < .08 && flight < .16 && m.breach[k] < .12;
+      const canRecover = canSettle || (favorable > .12 && adverse === 0);
+      const nearMorale = weight ? clamp(shared / weight * .17, -.074, .043) : 0;
+      const upward = (.55 + .90 * va) * (.102 * favorable + .028 * sup);
+      const recovery = canSettle ? Math.max(0, m.base[k] - m.mor[k]) * .185 : 0;
+      const toBase = canSettle ? Math.max(0, m.mor[k] - m.base[k]) * .05 : 0;
+      let dm = nearMorale + upward + recovery - toBase - loss * (1.10 - .20 * tr);
+      if (!canRecover) dm = Math.min(dm, 0);
+      m.mor[k] = clamp(m.mor[k] + dm * k_, 0, 1);
+      // 隊の中で半歩下がる（下がれば後ろの者が前に出る）
+      if ((m.mor[k] < .37 || m.nerve[k] < .04) && (presence > .20 || adverse > .26)) { if (!m.wdOn[k]) m.settle[k] = 0; m.wdOn[k] = 1; }
+      if (m.wdOn[k]) { if (canRecover && m.mor[k] > .52 && m.energy[k] > .32) m.settle[k] += k_; else m.settle[k] = 0; if (m.settle[k] > 1) { m.wdOn[k] = 0; m.settle[k] = 0; } }
+      // 踏ん張り：士気が低い時間の記憶。落ち着いて3.5秒（実験室の時間）たつまで戻らない
+      const low = clamp((.59 - m.mor[k]) / .59, 0, 1);
+      const wearing = low * low * (.12 + .31 * presence + .12 * adverse + .15 * flight + .24 * m.breach[k]) * (1.22 - .42 * cm - .18 * tr);
+      m.calm[k] = canSettle && m.mor[k] > .56 ? m.calm[k] + k_ : 0;
+      const healing = m.calm[k] > 3.5 ? .010 * (.75 + .45 * cm) : 0;
+      m.nerve[k] = clamp(m.nerve[k] + (healing - wearing) * k_, 0, 1);
+      m.st[k] = (m.wdOn[k] || m.mor[k] < .46 || m.stun[k] > .05) ? 1 : m.mor[k] > .53 ? 0 : m.st[k];
+      m.wd[k] = clamp(m.wd[k] + (m.wdOn[k] ? 2.5 : -1.8) * dt * 0.5, 0, 2.5);
+      // 逃げ出すか：踏ん張りを失い、下がっても危うい兵
+      const unsafe = (danger ? .31 : 0) + (engaged ? .15 : 0) + Math.max(0, -result) * .38 + flight * .84 - sup * .77;
+      if (u.state !== 'garrison' && m.nerve[k] <= .015 && m.mor[k] < .40 && m.wdOn[k] && unsafe > .28 && (danger || flight > .15)) fleeing.push(k);
       // 白兵
       if (engaged && m.stun[k] <= 0 && m.cd[k] <= 0 && (m.st[k] === 0 || Math.random() < 0.4)) {
         const t = foe, v = U[m.unit[t]];
         m.face[k] = Math.atan2(m.x[t] - m.x[k], m.z[t] - m.z[k]); m.busy[k] = 1;
         const [tfx, tfz] = face[v.id];
-        const flank = (tfx * (m.x[k] - m.x[t]) + tfz * (m.z[k] - m.z[t])) / (Math.sqrt(fd) || 1) < 0.2;
+        const d = Math.sqrt(fd) || 1;
+        const rearHit = (tfx * (m.x[k] - m.x[t]) + tfz * (m.z[k] - m.z[t])) / d < 0.2;
         const role = m.role[k];
-        const q = (u.quality || 1) * (0.6 + 0.4 * m.energy[k]) * (role === 'yari' || role === 'hata' ? 1.1 : role === 'kiba' ? 1.25 : 0.7) * (flank ? 1.35 : 1) * (m.storm[t] >= 0 ? 1.6 : 1);
-        if (Math.random() < 0.2 * q) hit(t, k, 0.12 + Math.random() * 0.1, flank);
-        m.cd[k] = 1 + Math.random();
-        // 騎馬の突撃の衝撃：構えた槍の列は受け止め、崩れかけた列は乱れる
-        if (role === 'kiba' && m.amp[k] > 0.4 && this.body(u) === 'kiba' && (u.lastImpact ?? -99) < this.t - 4) {
-          u.lastImpact = this.t;
-          let support = 0;
-          for (const j of hash.get(hk(m.x[t], m.z[t])) || []) if (U[m.unit[j]].side === v.side && m.st[j] === 0) support++;
-          const facing = clamp((tfx * (m.x[k] - m.x[t]) + tfz * (m.z[k] - m.z[t])) / (Math.sqrt(fd) || 1), 0, 1);
-          const brace = clamp(0.21 + 0.37 * m.mor[t] + 0.32 * m.energy[t] + (0.17 + 0.24 * (v.ready || 0)) * facing + 0.035 * Math.min(support, 5), 0, 1.16);
-          const shock = clamp(1.25 * (0.73 - 0.39 * brace) + 0.07, 0, 0.92); // 1.25：駆け足の騎馬の速さ（実験室の接近速度に相当）
-          const buckles = shock + 0.15 * (1 - m.energy[t]) + 0.11 * (1 - m.mor[t]) - 0.12 * (v.ready || 0) * facing > 0.6;
-          const dx = (m.x[t] - m.x[k]) / (Math.sqrt(fd) || 1), dz = (m.z[t] - m.z[k]) / (Math.sqrt(fd) || 1);
+        // V6：間合いにいれば一定の間隔で打ち、重さは体力・背後・兵科で変わる。打たれた側は一打ごとに士気が揺らぐ
+        const q = (u.quality || 1) * (0.61 + 0.39 * m.energy[k]) * (role === 'kiba' ? 1.12 : role === 'teppo' ? 0.75 : 1) * (rearHit ? 1.35 : 1) * (m.storm[t] >= 0 ? 1.6 : 1);
+        hit(t, k, Army.HIT * (.086 + Math.random() * .074) * q);
+        m.shock[t] += .032 + (rearHit ? .021 : 0);
+        m.work[k] = Math.min(.22, m.work[k] + .095);
+        m.cd[k] = .65 + Math.random() * .65;
+        if (role === 'kiba' && u.charging && !u.contactAt) u.contactAt = this.t;
+        // 騎馬の突撃の衝撃（V6）：構えて向いている列ほど受け止め、押し返す
+        if (role === 'kiba' && u.charging && m.amp[k] > 0.35 && (m.lastImpact[k] || -99) < this.t - 3 && (m.lastRam[t] || -99) < this.t - 1) {
+          let sup2 = 0;
+          for (const j of hash.get(hk(m.x[t], m.z[t])) || []) if (U[m.unit[j]].side === v.side && m.st[j] === 0) sup2 += .35 + .65 * m.mor[j];
+          const facing = clamp((tfx * (m.x[k] - m.x[t]) + tfz * (m.z[k] - m.z[t])) / d, 0, 1);
+          const ready = v.ready || 0, prepared = ready * facing;
+          const brace = clamp(.21 + .37 * m.mor[t] + .32 * m.energy[t] + (.17 + .24 * ready) * facing + .035 * Math.min(sup2, 5), 0, 1.16);
+          const shock = clamp(1.3 * (.80 - .44 * brace) * (1 - .31 * prepared) + .07, 0, .94);
+          const buckles = shock + .15 * (1 - m.energy[t]) + .11 * (1 - m.mor[t]) - .21 * ready * facing > .60;
+          m.lastImpact[k] = this.t; m.lastRam[t] = this.t;
+          const dx = (m.x[t] - m.x[k]) / d, dz = (m.z[t] - m.z[k]) / d;
           this.impacts.push({ x: m.x[t], z: m.z[t], buckles, t: performance.now() / 1000 });
+          m.mor[t] = Math.max(0, m.mor[t] - shock * (buckles ? .19 : .11));
           if (buckles) {
             for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const j of hash.get(((Math.floor(m.x[t] / cell) + a) * 73856093) ^ ((Math.floor(m.z[t] / cell) + b) * 19349663)) || []) {
               if (U[m.unit[j]].side !== v.side) continue;
               const r = Math.hypot(m.x[j] - m.x[t], m.z[j] - m.z[t]);
-              if (r > 5) continue;
-              const tr = 1 - r / 5;
-              m.kx[j] += dx * 3.5 * tr; m.kz[j] += dz * 3.5 * tr; m.stun[j] = Math.max(m.stun[j], 1.5 * tr);
-              m.mor[j] = Math.max(0, m.mor[j] - 0.12 * tr);
+              if (r > 4.6) continue;
+              const tr2 = (1 - r / 4.6) * shock, across = -(m.x[j] - m.x[t]) * dz + (m.z[j] - m.z[t]) * dx, sp = Math.sign(across) * tr2 * 10;
+              m.kx[j] += dx * tr2 * 5 - dz * sp * 0.5; m.kz[j] += dz * tr2 * 5 + dx * sp * 0.5;
+              m.stun[j] = Math.max(m.stun[j], 1.5 * tr2); m.mor[j] = Math.max(0, m.mor[j] - tr2 * .135);
             }
-          } else { m.kx[k] -= dx * 1.5; m.kz[k] -= dz * 1.5; m.mor[k] -= 0.03; }
+          } else { const recoil = shock * (1.2 + prepared * 2); m.kx[k] -= dx * recoil; m.kz[k] -= dz * recoil; }
         }
+      } else if (passing >= 0 && !engaged && m.st[k] === 0 && m.cd[k] <= 0 && (u.aggressive || u.chase)) {
+        // 追い討ち：そばを逃げる敵を討つ
+        hit(passing, k, Army.HIT * .6 * (.085 + Math.random() * .035)); m.cd[k] = .9 + Math.random() * .6;
       }
-      // 射撃：鉄砲は止まって前を向いた範囲だけ。味方越しには撃たない。籠城兵は弓・礫として射る
+      // 射撃：止まって前を向いた範囲だけ。味方越しには撃たない。籠城兵は弓・礫として射る
       const shooter = m.role[k] === 'teppo' || u.state === 'garrison';
       if (shooter && STILL.has(u.state) && m.amp[k] < 0.25 && !engaged && m.st[k] === 0) {
-        m.reload[k] -= dt;
+        m.reload[k] -= k_;   // 実験室の秒で数える
         if (m.reload[k] <= 0) {
           const range = m.role[k] === 'teppo' ? 110 : 70;
           let best = -1, bd = range * range;
@@ -793,9 +837,9 @@ export class Army {
             const dx = v.center.x - m.x[k], dz = v.center.z - m.z[k];
             if (dx * dx + dz * dz > bd * 2.2) continue;
             const pick = v.men[(k * 7 + Math.floor(T * 3)) % v.men.length];
-            if (!m.alive[pick]) continue;
+            if (!m.alive[pick] || m.st[pick] === 2) continue;
             const ex = m.x[pick] - m.x[k], ez = m.z[pick] - m.z[k], e2 = ex * ex + ez * ez;
-            const cone = u.state === 'garrison' ? -1 : 0.6;
+            const cone = u.state === 'garrison' ? -1 : 0.67;
             if (e2 < bd && (fx * ex + fz * ez) > cone * Math.sqrt(e2)) { bd = e2; best = pick; }
           }
           let screened = false;
@@ -810,33 +854,44 @@ export class Army {
           }
           if (best >= 0 && !screened) {
             const teppo = m.role[k] === 'teppo';
-            m.reload[k] = teppo ? 24 + Math.random() * 10 : 9 + Math.random() * 6;
+            m.reload[k] = teppo ? 3.2 + Math.random() * 2.2 : 4.5 + Math.random() * 3;
             m.face[k] = Math.atan2(m.x[best] - m.x[k], m.z[best] - m.z[k]);
+            m.work[k] = Math.min(.22, m.work[k] + .072);
             const tv = U[m.unit[best]];
-            const p = teppo ? 0.5 : 0.2;
-            if (Math.random() < p * (tv.state === 'march' ? 1.3 : m.storm[best] >= 0 ? 2 : 1)) hit(best, k, teppo ? 0.55 : 0.3, false);
-            m.mor[best] = Math.max(0, m.mor[best] - (teppo ? 0.05 : 0.02));
-            if (teppo) for (const j of hash.get(hk(m.x[best], m.z[best])) || []) if (U[m.unit[j]].side === tv.side) m.mor[j] = Math.max(0, m.mor[j] - 0.012);
+            // V6：鉄砲は65%で0.11。弓・礫（籠城）は弱く。行軍中の列・堀を越える兵には当たりやすい
+            if (Math.random() < (teppo ? 0.65 : 0.4) * (tv.state === 'march' ? 1.3 : m.storm[best] >= 0 ? 1.6 : 1)) hit(best, k, teppo ? 0.11 : 0.07);
+            // 撃たれた側の動揺（当たらなくても近くの兵へ）
+            m.shock[best] += teppo ? .064 : .02;
+            if (teppo) for (const j of hash.get(hk(m.x[best], m.z[best])) || []) if (U[m.unit[j]].side === tv.side && m.st[j] < 2) m.shock[j] += .015;
             if (teppo) {
               const ffx = Math.sin(m.face[k]), ffz = Math.cos(m.face[k]);
               puff(m.x[k] + ffx * .8, m.y[k] + 1.5, m.z[k] + ffz * .8, ffx * 2, .5, ffz * 2, T, 0.12, 1.2, 1.8, FLASH);
               for (let j = 0; j < 3; j++) puff(m.x[k] + ffx, m.y[k] + 1.5, m.z[k] + ffz, ffx * (1 + Math.random() * 2) + (Math.random() - .5), .4 + Math.random() * .6, ffz * (1 + Math.random() * 2) + (Math.random() - .5), T, 5 + Math.random() * 3, 1.5, 7, GUN);
             }
-          } else m.reload[k] = screened ? 2 : 1 + Math.random();
+          } else m.reload[k] = screened ? .3 : .15 + Math.random() * .15;
         }
       }
       if (engaged && Math.random() < 0.01) puff(m.x[k], m.y[k] + .3, m.z[k], 0, .6, 0, T, 2.5, 1.5, 4, DUST);
     }
-    // 隊の士気は兵の平均。壊走した兵の割合が増えると隊が崩れる
+    for (const k of fleeing) { m.st[k] = 2; m.wdOn[k] = 0; U[m.unit[k]].routers = (U[m.unit[k]].routers || 0) + 1; }
+    // その場の押し引きの記憶：与えた損害と受けた損害の差
+    const decay = Math.pow(0.979, dt * 30 * TS);
+    for (let k = 0; k < m.n; k++) {
+      if (!m.alive[k]) continue;
+      const uk = U[m.unit[k]], tr = uk.training ?? 0.52, cm = uk.command ?? 0.52;
+      m.exch[k] = clamp(m.exch[k] * decay + 1.5 * (m.dealt[k] - m.taken[k]) - .28 * m.shock[k], -1.3, 1.3);
+      if (m.shock[k] && m.st[k] !== 2) m.mor[k] = clamp(m.mor[k] - m.shock[k] * (1.08 - .15 * tr - .12 * cm), 0, 1);
+      m.dealt[k] = 0; m.taken[k] = 0; m.shock[k] = 0;
+    }
     for (const u of U) {
       let s = 0, n = 0, r = 0;
       for (const k of u.men) if (m.alive[k]) { if (m.st[k] === 2) r++; else { s += m.mor[k]; n++; } }
       u.morale = n ? s / n : 0;
       u.routShare = (n + r) ? r / (n + r) : 0;
+      u.steady = n;
       if (u.cols && (u.state === 'fight' || u.state === 'deploy' || u.state === 'hold')) {
         u.rotT = (u.rotT || 0) + dt;
         if (u.rotT > 1) { u.rotT = 0; this.rotate(u); }
-        if (u.state === 'fight' && u.aggressive) this.widen(u, dt);
       }
       if (u.ready !== undefined) u.ready = clamp(u.ready + (u.brace && u.state === 'hold' ? 0.04 : -0.08) * dt, 0, 1);
     }
