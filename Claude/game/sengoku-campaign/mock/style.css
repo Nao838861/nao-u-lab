@@ -274,3 +274,13 @@ body.storming #view canvas { cursor: crosshair; }
 .war-alert.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .war-alert b { display: block; font: 700 22px var(--mincho); letter-spacing: .12em; color: #f3d98a; }
 .war-alert small { display: block; margin-top: 4px; font: 500 13px var(--mincho); color: #e6dcc6; }
+
+/* 野戦テスト */
+.lab-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+.lab-opts .entry-opt { margin: 0; }
+.lab-panel { position: absolute; right: 16px; top: calc(70px * var(--ui)); width: 430px; padding: 8px 12px 10px; z-index: 5; }
+.lab-panel h4 { margin: 0 0 6px; font: 700 14px var(--mincho); }
+.lab-panel h4 small { font-weight: 500; color: var(--ink2); margin-left: 6px; }
+.lab-panel th { font-size: 10px; font-weight: 500; color: var(--ink2); text-align: right; }
+.lab-panel th:first-child { text-align: left; }
+.lab-panel td small { color: var(--ink2); font-size: 10px; }

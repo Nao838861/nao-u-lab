@@ -170,7 +170,7 @@ export class Army {
     for (const u of this.units) {
       const r = rand(u.id * 991 + 7);
       const roles = [];
-      for (const [role, f] of ROLE_MIX) for (let i = 0; i < Math.round(u.n * f); i++) roles.push(role);
+      for (const [role, f] of (u.mix || ROLE_MIX)) for (let i = 0; i < Math.round(u.n * f); i++) roles.push(role);   // u.mix で兵科の割合を指定できる（野戦テスト）
       while (roles.length < u.n) roles.push('yari');
       roles.length = u.n;
       // 行軍の並び：先手に鉄砲、中ほどに旗と騎馬
@@ -452,10 +452,11 @@ export class Army {
   }
   centroid(u) {
     const m = this.men;
-    let x = 0, z = 0, n = 0;
-    for (const k of u.men) if (m.alive[k]) { x += m.x[k]; z += m.z[k]; n++; }
+    // 中心は踏みとどまる兵で取る（逃げ出した兵が遠くへ走っても隊の位置がずれない）。全員が逃げていれば全員で
+    let x = 0, z = 0, n = 0, sx = 0, sz = 0, sn = 0;
+    for (const k of u.men) if (m.alive[k]) { x += m.x[k]; z += m.z[k]; n++; if (m.st[k] !== 2) { sx += m.x[k]; sz += m.z[k]; sn++; } }
     u.alive = n;
-    if (n) { u.center.x = x / n; u.center.z = z / n; }
+    if (sn) { u.center.x = sx / sn; u.center.z = sz / sn; } else if (n) { u.center.x = x / n; u.center.z = z / n; }
     return u.center;
   }
   frontPoint(u) {
@@ -613,7 +614,7 @@ export class Army {
     u.line = { x: c.x, z: c.z, dx: dx / d, dz: dz / d, files: u.line?.files };
     if (!holding) { u.line.x = c.x - dx / d * 10; u.line.z = c.z - dz / d * 10; u.line.files = undefined; }
     u.state = 'deploy'; u.since = 0; u.engaged = v;
-    u.aggressive = u.side === 0 && u.ctrl !== 'player';
+    u.aggressive = u.attack ?? (u.side === 0 && u.ctrl !== 'player');   // u.attack で攻める／待つを指定できる（野戦テスト）
     if (!this.contactLogged) { this.contactLogged = true; this.log(`${u.name}隊と${v.name}隊が互いを見つけ、列を開いて横に広がる`, c); }
   }
   resume(u) {
