@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { part, box, gable, hip, taper, MAT, SHAPES, PLASTER, WOODD, rand, clamp, mergeGeometries, FLAG_GEO, FLAG_MAT } from './shapes.js';
 import { scene, heightAt, flattenPad, GEO, SX, SZ, riverDist, segDist, gridFillRect, gridSet, KIND, clearTrees, EXTRA_TREES, refreshGrid, renderer, setDevelopment } from './world.js';
 // 開墾（0〜1）から地表の開発度へ。永禄三年（0.35）で耕せる土地のおよそ半分が田
-export const devOf = (k) => 0.22 + 0.74 * k;
+// 開墾の段階 → 耕地マスのうち田畑になっている割合。永禄三年（0.35）で約2割（陸地の1割強）、十年後（1.0）で約7割
+export const devOf = (k) => Math.min(1, Math.max(0, 0.2 + (k - 0.35) * 0.78));
 
 const SHINGLE = '#4d4842', BANK = '#6d7647', BANK2 = '#5f6a3f', DITCH = '#5a4c3a';
 const WATER_MAT = new THREE.MeshPhongMaterial({ color: 0x2f4846, specular: 0x5a6e70, shininess: 80 });

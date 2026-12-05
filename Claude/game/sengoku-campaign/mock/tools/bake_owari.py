@@ -312,7 +312,39 @@ lu[village_d[CY, CX] < 6] = 8
 lu[(river_sd[CY, CX] < 0)] = 2
 lu[tidal[CY, CX]] = 1
 lu[sea_open[CY, CX]] = 0
-lu_order = np.where(np.isin(lu, [4, 5]), np.round(np.clip(order_all[CY, CX], 0, 1) * 255), 255).astype(np.uint8)
+# 開墾の順番（ゲームとしての誇張）：永禄三年の田は清洲の城下と直轄地に厚く、支城・町の周りに中くらい、各村の周りは小さな輪。
+# 開墾で城・町・村から外へ広がる。川べりの低地は治水が、台地は用水が要るので後回し。
+# 値は耕地マスの中の順位（0〜1）。描画側の開発度 = 田畑になっている耕地マスの割合。
+GX = (np.arange(GW) + .5) * CELL - SX / 2
+GZ = (np.arange(GH) + .5) * CELL - SZ / 2
+GXX, GZZ = np.meshgrid(GX, GZ)
+def gdist(points):
+    d, _ = cKDTree(np.asarray(points)).query(np.column_stack([GXX.ravel(), GZZ.ravel()]))
+    return d.reshape(GH, GW)
+cid = [c['id'] for c in G['castles']]
+d_main = gdist(castle_xz[[cid.index('kiyosu')]]) * 0.38
+d_sub = gdist(castle_xz[[i for i, c in enumerate(cid) if c != 'kiyosu']]) * 0.75
+d_town = gdist(town_xz) * 1.0
+blob = gaussian_filter(rng.random((GH, GW)), 2.5) - .5
+d_vill = village_d[CY, CX] * 3.0 + 260 + blob * 900
+c_ht, c_rsd = ht[CY, CX], river_sd[CY, CX]
+low_wet = (c_ht < 2.2) | (c_rsd < 160)
+upland = (dry_up[CY, CX] > .25) | (c_ht > 14)
+near_core = np.minimum(d_main, d_sub) < 500           # 城の足元は低地でも古くから田
+score = (np.minimum.reduce([d_main, d_sub, d_town, d_vill]) + (low_wet & ~near_core) * 700 + upland * 600
+         + (gaussian_filter(rng.random((GH, GW)), 3) - .5) * 1400)
+arable_c = np.isin(lu, [4, 5])
+rank = np.zeros((GH, GW), np.float32)
+idx = np.argsort(score[arable_c])
+rk = np.empty(len(idx), np.float32); rk[idx] = (np.arange(len(idx)) + .5) / len(idx)
+rank[arable_c] = rk
+lu_order = np.where(arable_c, np.round(np.clip(rank, 0, 1) * 254), 255).astype(np.uint8)
+# 未開墾の耕地の姿：0 草地（村の間） 1 葦原・湿地（川べり・海辺の低地） 2 草山と松の疎林（台地） 3 河原の草と砂礫
+lu_wild = np.zeros((GH, GW), np.uint8)
+lu_wild[upland] = 2
+lu_wild[low_wet] = 1
+lu_wild[c_rsd < 70] = 3
+lu_wild[~arable_c] = 0
 
 
 def data_url(image, fmt, **opt):
@@ -345,7 +377,7 @@ geo_out = dict(
     fields=[dict(t, x=round(float(to_game(t['lon'], t['lat'])[0]), 1), z=round(float(to_game(t['lon'], t['lat'])[1]), 1)) for t in G['fields']],
     entries=G['entries'],
     coast=r2(coast), villages=villages,
-    grid=dict(cell=CELL, w=GW, h=GH, kinds=['海', '干潟', '川', '葦原', '田', '畑', '原野', '森', '村'], order=base64.b64encode(lu_order.tobytes()).decode(),
+    grid=dict(cell=CELL, w=GW, h=GH, kinds=['海', '干潟', '川', '葦原', '田', '畑', '原野', '森', '村'], order=base64.b64encode(lu_order.tobytes()).decode(), wild=base64.b64encode(lu_wild.tobytes()).decode(),
               data=base64.b64encode(lu.tobytes()).decode()),
 )
 with open(os.path.join(D, 'owari_geo.js'), 'w', encoding='utf-8') as f:

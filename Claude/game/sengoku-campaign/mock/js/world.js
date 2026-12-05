@@ -228,11 +228,14 @@ const foliage = (() => {
   return m;
 })();
 const CH = 700, chunks = new Map();
+let treesDirty = false;
 // 木を植えてよい自然の素材（森・原）を返す。地表のシェーダと同じく、境目をうねらせた位置のマスを見る。
 function natKindAt(x, z) {
   const i = gridIndex(x, z);
   if (i < 0) return -1;
   const k = shownKind(i);
+  // 未開墾の耕地：台地の草山には松の疎林、村の間の草地には一本木
+  if ((k === KIND.paddy || k === KIND.dry) && GRID.order[i] >= devU.value * 255) return GRID.wild[i] === 2 ? 'pine' : GRID.wild[i] === 0 ? KIND.wild : -1;
   if (k !== KIND.forest && k !== KIND.wild && k !== KIND.river) return -1;
   const [wx, wz] = groundWarp(x + SX / 2, z + SZ / 2);
   const wi = gridIndex(wx - SX / 2, wz - SZ / 2);
@@ -262,12 +265,12 @@ function chunkTrees(ci, cj) {
     // 地表と同じ素材の判定（境目のうねりも同じ）。水・耕地・町には植えない
     const nk = natKindAt(jx, jz);
     if (nk < 0) continue;
-    const dens = nk === KIND.forest ? 0.62 + 0.3 * Math.sin(jx * .021 + Math.sin(jz * .013) * 2) : 0;
+    const dens = nk === KIND.forest ? 0.62 + 0.3 * Math.sin(jx * .021 + Math.sin(jz * .013) * 2) : nk === 'pine' ? 0.035 * (1 + Math.sin(jx * .013 + Math.sin(jz * .009) * 3)) : 0;
     const lone = (nk === KIND.wild || nk === KIND.river) && rnd() < 0.0016;
     if (rnd() > dens * 0.85 && !lone) continue;
     if (nearWaterOrRoad(jx, jz)) continue;
     if (noTree.some(([nx, nz, r]) => (jx - nx) ** 2 + (jz - nz) ** 2 < r * r)) continue;
-    const kind = rnd() < (heightAt(jx, jz) > 40 ? 0.55 : 0.4) ? 'c' : 'b';
+    const kind = nk === 'pine' || rnd() < (heightAt(jx, jz) > 40 ? 0.55 : 0.4) ? 'c' : 'b';
     list[kind].push([jx, jz, 1]);
   }
   for (const [x, z, k, s] of EXTRA_TREES) {
@@ -296,6 +299,8 @@ function chunkTrees(ci, cj) {
   return g;
 }
 function updateTrees(target, camH) {
+  // 開墾で田に変わった所の木を抜く（開発度の動きが止まってから建て直す）
+  if (treesDirty && !devTween) { for (const g of chunks.values()) { scene.remove(g); g.traverse((o) => o.isInstancedMesh && o.dispose()); } chunks.clear(); treesDirty = false; }
   const R = camH > 9000 ? 0 : clamp(1400 + camH * 0.9, 1400, 5200);
   const ci0 = Math.floor((target.x - R + SX / 2) / CH), ci1 = Math.floor((target.x + R + SX / 2) / CH);
   const cj0 = Math.floor((target.z - R + SZ / 2) / CH), cj1 = Math.floor((target.z + R + SZ / 2) / CH);
@@ -459,7 +464,9 @@ export const GRID = (() => {
   for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
   const ob = atob(g.order), order = new Uint8Array(ob.length);
   for (let i = 0; i < ob.length; i++) order[i] = ob.charCodeAt(i);
-  return { cell: g.cell, w: g.w, h: g.h, data, base: data.slice(), order, owner: new Uint8Array(g.w * g.h),
+  const wb = atob(g.wild), wild = new Uint8Array(wb.length);
+  for (let i = 0; i < wb.length; i++) wild[i] = wb.charCodeAt(i);
+  return { cell: g.cell, w: g.w, h: g.h, data, base: data.slice(), order, wild, owner: new Uint8Array(g.w * g.h),
     kinds: ['海', '干潟', '川', '葦原', '田', '畑', '原野', '森', '村', '町', '武家地', '寺社', '曲輪', '堀', '道', '土塁・塀'] };
 })();
 export const KIND = { sea: 0, flat: 1, river: 2, reed: 3, paddy: 4, dry: 5, wild: 6, forest: 7, village: 8, town: 9, buke: 10, temple: 11, castle: 12, moat: 13, road: 14, wall: 15 };
@@ -556,7 +563,7 @@ export function refreshGround() {
     const k = shownKind(i);
     d[i * 4] = k;
     d[i * 4 + 1] = k === KIND.paddy || k === KIND.dry ? GRID.order[i] : 255;
-    d[i * 4 + 2] = 0; d[i * 4 + 3] = 255;
+    d[i * 4 + 2] = GRID.wild[i]; d[i * 4 + 3] = 255;
   }
   splatTex.needsUpdate = true;
 }
@@ -570,6 +577,7 @@ export function setDevelopment(v, animate) {
     if ((b === KIND.paddy || b === KIND.dry) && (k === KIND.paddy || k === KIND.dry || k === KIND.wild)) GRID.data[i] = GRID.order[i] < lim ? b : KIND.wild;
   }
   if (gridTex) refreshGrid();
+  treesDirty = true;
 }
 export function setGridMode(mode) { // 0なし 1土地利用 2通行
   if (!gridMesh) return;
