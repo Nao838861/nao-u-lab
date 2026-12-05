@@ -258,7 +258,7 @@ function start() {
   let s0 = playerAtt ? 900 + sc.attack.reduce((a, q) => a + q[1] / 5 * 1.7 + 30, 0) + 40 : 880;
   const rev = (path) => new Path([...path.p].reverse());
   for (const [name, n, q] of sc.attack) {
-    const u = army.addUnit({ name, side: 0, color: sc.color, n, quality: q, path: attackPath, s0, files: 5, gateInfo: playerAtt ? null : gate.info, castleName: gate.castle.name, ctrl: playerAtt ? 'player' : 'ai', mode: playerAtt ? 'hold' : 'march' });
+    const u = army.addUnit({ name, side: 0, color: sc.color, n, quality: q, path: attackPath, s0, files: 8, gateInfo: playerAtt ? null : gate.info, castleName: gate.castle.name, ctrl: playerAtt ? 'player' : 'ai', mode: playerAtt ? 'hold' : 'march' });
     u.retreat = rev(attackPath);
     s0 -= n / 5 * 1.7 + 30;
   }
@@ -273,7 +273,7 @@ function start() {
   let ds = Math.min(defendPath.len - 10, DEFENDERS.filter((d) => picks[d.id]).reduce((a, d) => a + d.n / 5 * 1.7 + 30, 0) + 60);
   for (const d of DEFENDERS) {
     if (!picks[d.id]) continue;
-    const u = army.addUnit({ name: d.name, side: 1, color: ODA, n: d.n, quality: d.q, path: defendPath, s0: ds, files: 5, pace: 1.08, ctrl: playerDef ? 'player' : 'ai', mode: playerDef ? 'hold' : 'march' });
+    const u = army.addUnit({ name: d.name, side: 1, color: ODA, n: d.n, quality: d.q, path: defendPath, s0: ds, files: 8, pace: 1.08, ctrl: playerDef ? 'player' : 'ai', mode: playerDef ? 'hold' : 'march' });
     const idx = army.units.filter((q) => q.hold).length;
     if (fieldPt && !playerDef) u.hold = { s: defendPath.len - 4 - idx * 20, name: fieldPt.name, side: idx === 0 ? 0 : (idx % 2 ? 1 : -1) * (Math.ceil(idx / 2) * 75), ...holdFace };
     if (!playerDef) { u.retreat = retreat; u.enterCastle = gate.castle.name; u.innerPt = gate.info.inner; }

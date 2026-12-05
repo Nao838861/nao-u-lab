@@ -188,7 +188,7 @@ function buildPaths(jz) {
     const rp = nearestRoadPoint(V.x, V.z);
     if (rp.d < 800 && rp.d > V.r) paths.push({ w: 2.4, pts: bend(V.x, V.z, rp.x, rp.z) });
   }
-  W.buildRoads(paths, { base: '#a08d68', rut: '#8d7a58', edge: 1.0, alpha: 0.8 });
+  W.buildRoads(paths, { base: '#a08d68', rut: '#8d7a58', mid: '#a8966f', verge: '#94906a', edge: 1.0, alpha: 0.8, minPx: 0.6 });
   // 一里塚：主な街道に約1.6km（実寸の一里を縮めた間隔）ごと、両側に塚と木
   const ts = [];
   for (const road of W.GEO.roads) {

@@ -145,7 +145,7 @@ export class Army {
   }
   // def: {name, side, color, n, quality, path, s0, mode:'march'|'garrison'|'hold', ctrl:'player'|'ai', ...}
   addUnit(def) {
-    const u = { files: 5, ...def, id: this.units.length, morale: 1, alive: def.n, n0: def.n, state: def.mode === 'garrison' ? 'garrison' : 'march', s: def.s0 || 0, men: [], kills: 0, center: { x: 0, z: 0 }, engaged: null, since: 0, ctrl: def.ctrl || 'ai' };
+    const u = { files: 8, ...def, id: this.units.length, morale: 1, alive: def.n, n0: def.n, state: def.mode === 'garrison' ? 'garrison' : 'march', s: def.s0 || 0, men: [], kills: 0, center: { x: 0, z: 0 }, engaged: null, since: 0, ctrl: def.ctrl || 'ai' };
     this.units.push(u);
     return u;
   }
@@ -298,7 +298,7 @@ export class Army {
     u.after = 'storm'; u.stormPt = stormPt; u.stormCastle = castle;
     return true;
   }
-  columnLength(u) { return Math.ceil(u.alive / (u.files || 5)) * 1.7; }
+  columnLength(u) { return Math.ceil(u.alive / (u.files || 8)) * 1.7; }
 
   // ───── 隊形 ─────
   columnTargets(u) {
@@ -308,7 +308,7 @@ export class Army {
     let i = 0;
     while (i < live.length) {
       const p = P.at(s);
-      const files = clamp(Math.floor(p.w / 1.25), 1, u.files || 5);
+      const files = clamp(Math.floor(p.w / 1.25), 1, u.files || 8);
       const nx = -p.dz, nz = p.dx;
       for (let f = 0; f < files && i < live.length; f++, i++) {
         const k = live[i], off = (f - (files - 1) / 2) * 1.25;

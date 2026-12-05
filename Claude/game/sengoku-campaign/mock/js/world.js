@@ -7,6 +7,8 @@ import { part, box, gable, hip, MAT, SHAPES, rand, clamp, smooth, mergeGeometrie
 
 export const META = window.OW_META, GEO = window.OW_GEO;
 export const { SX, SZ, DW, DH } = META;
+// 街道は実際（幅2〜3間）より太く描く：数千人の行軍が列を組める幅（9〜13m）。行軍の列の数もこの幅から決まる。橋は細いまま
+for (const r of GEO.roads) r.w = Math.round(r.w * 2.2);
 const Q = new URLSearchParams(location.search);
 
 // ───────── 標高 ─────────
@@ -333,22 +335,29 @@ export function meshHeightAt(x, z) {
   const a = DEM[j * DW + i], d = DEM[j * DW + i + 1], b = DEM[(j + 1) * DW + i], c = DEM[(j + 1) * DW + i + 1];
   return fu + fv <= 1 ? a + (d - a) * fu + (b - a) * fv : c + (b - c) * (1 - fu) + (d - c) * (1 - fv);
 }
+export const roadU = { uPix: { value: 0.001 } };
 // 道・野道を地形に沿わせた帯で描く。style：base/rut 色、edge 路肩のぼかし幅、alpha 濃さ
 export function buildRoads(list = GEO.roads, style = {}) {
   const pos = [], col = [], idx = [];
-  const base = new THREE.Color(style.base || '#9a8460'), rut = new THREE.Color(style.rut || '#857052'); // Color は sRGB の16進から線形へ直して持つ
-  const ed = style.edge ?? 1.6, al = style.alpha ?? 1;
+  const base = new THREE.Color(style.base || '#b6a37f'), rut = new THREE.Color(style.rut || '#9c8864'); // Color は sRGB の16進から線形へ直して持つ
+  const ed = style.edge ?? 2.6, al = style.alpha ?? 1;
+  const C = (h) => new THREE.Color(h);
+  const verge = C(style.verge || '#9a956a'), edge = C(style.edgeC || '#a8957a'), mid = C(style.mid || '#c4b38f');
+  const lat = [], hws = [];
   const emit = (run, hw) => {
-    const OFF = [[-hw - ed, 0, 0], [-hw + .3, .95 * al, 0], [-hw * .45, al, 1], [0, al, 0], [hw * .45, al, 1], [hw - .3, .95 * al, 0], [hw + ed, 0, 0]];
+    // 横断：踏まれた草の路肩 → 縁 → 轍 → 乾いた路面 → 中央（いちばん白っぽい）
+    const OFF = [[-hw - ed, 0, verge], [-hw - ed * .35, .5 * al, verge], [-hw + .4, .95 * al, edge], [-hw * .58, al, rut], [-hw * .25, al, base], [0, al, mid],
+      [hw * .25, al, base], [hw * .58, al, rut], [hw - .4, .95 * al, edge], [hw + ed * .35, .5 * al, verge], [hw + ed, 0, verge]];
     const v0 = pos.length / 3;
     run.forEach(([x, z], i) => {
       const [ax, az] = run[Math.max(0, i - 1)], [bx, bz] = run[Math.min(run.length - 1, i + 1)];
       let nx = -(bz - az), nz = bx - ax; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
-      for (const [o, a, r] of OFF) {
+      for (const [o, a, c] of OFF) {
         const px = x + nx * o, pz = z + nz * o;
         pos.push(px, meshHeightAt(px, pz) + 0.12, pz);
-        const c = r ? rut : base, k = .92 + .16 * Math.sin(x * .07 + z * .05) * Math.sin(z * .11);
+        const k = .94 + .12 * Math.sin(x * .07 + z * .05) * Math.sin(z * .11);
         col.push(c.r * k, c.g * k, c.b * k, a);
+        lat.push(nx * o, nz * o); hws.push(hw);
       }
     });
     const n = OFF.length;
@@ -373,17 +382,31 @@ export function buildRoads(list = GEO.roads, style = {}) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setAttribute('roadLat', new THREE.Float32BufferAttribute(lat, 2));
+  g.setAttribute('roadHW', new THREE.Float32BufferAttribute(hws, 1));
   g.setIndex(idx);
   g.computeVertexNormals();
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.roadGrain = { value: grain };
-    shader.vertexShader = 'varying vec2 roadP;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nroadP = position.xz;');
-    shader.fragmentShader = 'varying vec2 roadP;\nuniform sampler2D roadGrain;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+    shader.uniforms.uPix = roadU.uPix;
+    shader.uniforms.uMinPx = { value: style.minPx ?? 4.0 };
+    // 引いたとき：画面上で最低 uMinPx 画素の幅を保つよう横へ広げ、少し明るくして見失わないようにする
+    shader.vertexShader = 'attribute vec2 roadLat;\nattribute float roadHW;\nuniform float uPix, uMinPx;\nvarying vec2 roadP;\nvarying float roadFar;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float rdist = length((modelViewMatrix * vec4(position, 1.0)).xyz);
+        float rsc = max(1.0, uMinPx * rdist * uPix / (2.0 * roadHW));
+        transformed.xz += roadLat * (rsc - 1.0);
+        transformed.y += (rsc - 1.0) * .04 * roadHW;
+        roadFar = rsc;`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nroadP = position.xz;');
+    shader.fragmentShader = 'varying vec2 roadP;\nvarying float roadFar;\nuniform sampler2D roadGrain;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
+      float nearR = 1.0 - smoothstep(1.2, 2.5, roadFar);
       vec3 gr = texture2D(roadGrain, roadP / 2.3).rgb, gb = texture2D(roadGrain, roadP / 11.0).rgb;
-      diffuseColor.rgb *= .78 + .38 * gr.g + .2 * (gb.r - .5);
-      diffuseColor.a *= smoothstep(.0, .35, diffuseColor.a + (gr.b - .5) * .5);`);
+      diffuseColor.rgb *= mix(1.0, .86 + .26 * gr.g + .16 * (gb.r - .5), nearR);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.3 + vec3(.04, .035, .025), 1.0 - nearR);
+      diffuseColor.a *= mix(1.0, smoothstep(.0, .35, diffuseColor.a + (gr.b - .5) * .5), nearR);`);
   };
   const mesh = new THREE.Mesh(g, m);
   mesh.receiveShadow = true;
@@ -643,6 +666,7 @@ export function start(labelW, labelH) {
     const tg = controls.target, camH = camera.position.y - heightAt(camera.position.x, camera.position.z);
     const dist = camera.position.distanceTo(tg);
     placeSun(tg, dist);
+    roadU.uPix.value = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.clientHeight);
     scene.fog.density = clamp(0.00012 - dist * 0.0000000045, 0.000028, 0.00012);
     if (gridMat) { gridMat.uniforms.focus.value.copy(tg); gridMat.uniforms.radius.value = clamp(dist * 1.6, 600, 12000); }
     updateTrees(tg, camH);
