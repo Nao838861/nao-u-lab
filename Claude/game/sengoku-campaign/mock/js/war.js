@@ -292,7 +292,8 @@ function start() {
   else army.log(defs.length ? `清洲から${defs.map((d) => d.name).join('・')}が${fieldPt ? fieldPt.name + 'へ迎え撃ちに' : gate.castle.name + 'へ後詰に'}出る` : `迎撃は出さず、${gate.castle.name}に籠もる`, defendPath.at(0));
   lastEv = 0; paused = false; dockBuilt = 0;
   PV.setBattleDock(true);
-  speed = mode === 'watch' ? 60 : 30;
+  // 会敵までは長いので速く進め、敵が近づいたら自動で戦いの速さに落とす（autoSpeed）
+  speed = FAST; Object.assign(AUTO, { near: false, prev: null, userSet: false, calm: 0, t: 0 });
   $('battle-bar').hidden = false;
   setSel([]);
   const p = playerDef ? defendPath.at(200) : attackPath.at(860);
@@ -613,8 +614,53 @@ function ensureLabels() {
     unitLabels[i] = L;
   });
 }
+// ───────── 速さの自動切り替え ─────────
+// 敵味方の兵がおよそ NEAR m まで近づいたら ×BATTLE に落とし、画面中央に数秒だけ知らせる。
+// 戦いが収まって FAR m 以上離れたら、自動で落とした場合に限り元の速さへ戻す（途中で自分で速さを変えたら戻さない）。
+const FAST = 240, BATTLE = 30, NEAR = 380, FAR = 800;
+const AUTO = { near: false, prev: null, userSet: false, calm: 0, t: 0 };
+function enemyGap() {
+  const m = army.men, live = army.units.filter((u) => u.alive > 0 && !['rout', 'gone', 'safe'].includes(u.state));
+  const pts = live.map((u) => {
+    const out = [], step = Math.max(1, Math.floor(u.men.length / 28));
+    for (let i = 0; i < u.men.length; i += step) { const k = u.men[i]; if (m.alive[k]) out.push(k); }
+    return out;
+  });
+  let best = Infinity;
+  for (let a = 0; a < live.length; a++) for (let b = a + 1; b < live.length; b++) {
+    if (live[a].side === live[b].side) continue;
+    for (const i of pts[a]) for (const j of pts[b]) { const d = (m.x[i] - m.x[j]) ** 2 + (m.z[i] - m.z[j]) ** 2; if (d < best) best = d; }
+  }
+  return Math.sqrt(best);
+}
+let alertEl, alertTimer;
+function alertBanner(title, sub) {
+  if (!alertEl) { alertEl = document.createElement('div'); alertEl.className = 'war-alert ui'; $('province').appendChild(alertEl); }
+  alertEl.innerHTML = `<b>${title}</b>${sub ? `<small>${sub}</small>` : ''}`;
+  alertEl.classList.add('on');
+  clearTimeout(alertTimer); alertTimer = setTimeout(() => alertEl.classList.remove('on'), 2600);
+}
+function autoSpeed(dt) {
+  AUTO.t += dt;
+  if (AUTO.t < 0.15) return;
+  AUTO.t = 0;
+  const gap = enemyGap(), fighting = army.units.some((u) => u.state === 'fight' && u.alive > 0);
+  if (!AUTO.near && gap < NEAR) {
+    AUTO.near = true; AUTO.userSet = false; AUTO.calm = 0;
+    if (speed > BATTLE) { AUTO.prev = speed; speed = BATTLE; alertBanner('敵勢が近い', `およそ${Math.round(gap / 10) * 10}m ― 速さを ×${BATTLE} に落とした`); renderBar(); }
+    else AUTO.prev = null;
+  } else if (AUTO.near) {
+    AUTO.calm = !fighting && gap > FAR ? AUTO.calm + 0.15 : 0;
+    if (AUTO.calm > 2.5) {
+      AUTO.near = false;
+      if (AUTO.prev && !AUTO.userSet && speed === BATTLE) { speed = AUTO.prev; alertBanner('敵と離れた', `速さを ×${speed} に戻した`); renderBar(); }
+      AUTO.prev = null;
+    }
+  }
+}
 function tick(dt) {
   if (!army) return;
+  if (!paused && !army.over) autoSpeed(dt);
   if (!paused && !army.over) {
     const g = dt * speed;
     const n = Math.ceil(g / 0.5);
@@ -658,9 +704,9 @@ function renderBar() {
   const el = $('battle-bar');
   if (!army) return;
   el.innerHTML = `<span class="clock">${hhmm(army.t)}</span>
-    <div class="row">${[10, 30, 60, 120, 240].map((v) => `<button class="pill ${v === speed && !paused ? 'on' : ''}" data-speed="${v}">×${v}</button>`).join('')}</div>
+    <div class="row">${[10, 30, 60, 120, 240, 480].map((v) => `<button class="pill ${v === speed && !paused ? 'on' : ''}" data-speed="${v}">×${v}</button>`).join('')}</div>
     <div class="row"><button class="pill ${paused ? 'on' : ''}" data-pause style="flex:1">${paused ? '▶ 再開' : '❚❚ 止める'}</button><button class="pill" data-open>記録</button></div>`;
-  el.querySelectorAll('[data-speed]').forEach((b) => b.onclick = () => { speed = +b.dataset.speed; paused = false; renderBar(); });
+  el.querySelectorAll('[data-speed]').forEach((b) => b.onclick = () => { speed = +b.dataset.speed; paused = false; if (AUTO.near) AUTO.userSet = true; renderBar(); });
   el.querySelector('[data-pause]').onclick = () => { paused = !paused; renderBar(); };
   el.querySelector('[data-open]').onclick = () => PV.showTab('war');
 }
