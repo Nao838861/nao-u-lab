@@ -2,11 +2,12 @@
 // 曲輪・堀・土塁・門・町割りは土地利用の格子にも書き込み、合戦では堀と土塁を通れない所として使う。
 import * as THREE from 'three';
 import { part, box, gable, hip, taper, MAT, SHAPES, PLASTER, WOODD, rand, clamp, mergeGeometries, FLAG_GEO, FLAG_MAT } from './shapes.js';
-import { scene, heightAt, flattenPad, GEO, SX, SZ, riverDist, segDist, gridFillRect, gridSet, gridIndex, GRID, KIND, clearTrees, EXTRA_TREES, refreshGrid, renderer, setDevelopment, setFlood } from './world.js';
+import { scene, heightAt, flattenPad, GEO, META, SX, SZ, riverDist, segDist, gridFillRect, gridSet, gridIndex, GRID, KIND, clearTrees, EXTRA_TREES, refreshGrid, renderer, setDevelopment, setFlood } from './world.js';
 // 開墾（0〜1）から地表の開発度へ。永禄三年（0.35）で耕せる土地のおよそ半分が田
 // 開墾の段階 → 開墾できるマス（耕地＋葦原・原）のうち田畑になっている割合。
-// 永禄三年（0.35）で耕地の約1/4、五年（0.72）で耕地のほぼ全部、十年（1.0）で葦原・原の多くまで田になる
-export const devOf = (k) => k <= 0.35 ? 0.215 * k / 0.35 : k <= 0.72 ? 0.215 + (k - 0.35) / 0.37 * 0.6 : Math.min(0.99, 0.815 + (k - 0.72) / 0.28 * 0.175);
+// 永禄三年（0.35）は城・町・村の足元だけ（開墾できる土地の5%）。開墾を始めると目に見えて広がり、
+// 五年（0.72）で耕地の約2/3、十年（1.0）で葦原・原の多くまで田になる
+export const devOf = (k) => k <= 0.35 ? 0.05 * k / 0.35 : k <= 0.72 ? 0.05 + (k - 0.35) / 0.37 * 0.5 : Math.min(0.97, 0.55 + (k - 0.72) / 0.28 * 0.42);
 
 const SHINGLE = '#4d4842', BANK = '#6d7647', BANK2 = '#5f6a3f', DITCH = '#5a4c3a';
 const WATER_MAT = new THREE.MeshPhongMaterial({ color: 0x2f4846, specular: 0x5a6e70, shininess: 80 });
@@ -311,6 +312,7 @@ function roadSides(center, R, castle, kind, prBase, opt = {}) {
         const off = road.w / 2 + 1.2 + depth / 2 + r() * (0.6 + 5 * out);
         const x = x0 - uz * side * off, z = z0 + ux * side * off;
         if (castle && Math.hypot(x - castle.x, z - castle.z) < keepOut) continue;
+        if (opt.keep && Math.hypot(x - center.x, z - center.z) < opt.keep) continue;
         const rd = riverDist(x, z);
         if (rd < 10 || heightAt(x, z) < 0.2) continue;
         // 大河の向こう岸には建てない（中心までより川が遠ければ確かめなくてよい）
@@ -360,6 +362,29 @@ function gridLanes(cx, cz, fx, fz, Rg, sp, seed) {
   return lanes;
 }
 export const STREETS = [];
+// 寺社（実在の位置。座標はおおよそ）。門前町は発展とともに少しずつ家が増える
+export const SACRED = [
+  { id: 'js_masumida', name: '真清田社', note: '尾張一宮', kind: 'shrine', lon: 136.8016, lat: 35.3035, size: 1.3, forest: 140, max: 260 },
+  { id: 'js_konomiya', name: '国府宮', note: '尾張大国霊社', kind: 'shrine', lon: 136.8140, lat: 35.2190, size: 1.1, forest: 100, max: 110 },
+  { id: 'js_jimokuji', name: '甚目寺', note: '観音', kind: 'temple', lon: 136.8289, lat: 35.1953, max: 160 },
+  { id: 'js_banshoji', name: '萬松寺', note: '織田家の菩提寺', kind: 'temple', lon: 136.9005, lat: 35.1725, max: 70 },
+  { id: 'js_kasadera', name: '笠寺', note: '観音', kind: 'temple', lon: 136.9320, lat: 35.1094, max: 120 },
+  { id: 'js_ryusenji', name: '龍泉寺', note: '観音', kind: 'temple', lon: 137.0075, lat: 35.2105, max: 50 },
+  { id: 'js_arako', name: '荒子観音', note: '', kind: 'temple', lon: 136.8603, lat: 35.1440, max: 50 },
+];
+function placeSacred() {
+  const E = META.extent, C = META.compress, MX = 111320 * Math.cos((E.south + E.north) / 2 * Math.PI / 180), MY = 110940;
+  for (const q of SACRED) {
+    q.x = (q.lon - E.west) * MX / C - SX / 2; q.z = (E.north - q.lat) * MY / C - SZ / 2;
+    // 川の中に落ちたら岸へずらす
+    for (let k = 0; k < 12 && riverDist(q.x, q.z) < 40; k++) q.z += 15;
+    // 正面（門・鳥居）はいちばん近い街道へ向ける
+    let best = { d: 1e9, x: q.x, z: q.z + 1 };
+    for (const r of GEO.roads) { const s = segDist(q.x, q.z, r.pts); if (s.d < best.d) { const [ax, az] = r.pts[s.i], [bx, bz] = r.pts[s.i + 1]; best = { d: s.d, x: ax + (bx - ax) * s.t, z: az + (bz - az) * s.t }; } }
+    q.ang = Math.atan2(best.x - q.x, best.z - q.z);
+    q.road = best;
+  }
+}
 function buildTowns() {
   for (const c of CASTLES) {
     const R = c.town.r;
@@ -402,6 +427,18 @@ function buildTowns() {
     }
     TOWNS.push({ id: t.id, x: t.x, z: t.z, r: R, max: t.kind === 'post' ? 160 : 1500 });
   }
+  // 門前町：門・鳥居から街道までの参道と、境内を囲む小さな町割り
+  placeSacred();
+  for (const q of SACRED) {
+    const fx = Math.sin(q.ang), fz = Math.cos(q.ang), front = q.kind === 'temple' ? 45 : 30 * (q.size || 1) + 6;
+    const keep = q.kind === 'temple' ? 62 : 34 * (q.size || 1);
+    const len = Math.min(420, Math.max(120, q.road.d + 40));
+    GEO.roads.push({ id: 'lane', name: '', w: 5, lane: true, pts: [[q.x + fx * front, q.z + fz * front], [q.x + fx * (front + len), q.z + fz * (front + len)]] });
+    for (const pts of gridLanes(q.x + fx * (front + 60), q.z + fz * (front + 60), fx, fz, 150, 50, q.id.length * 13)) GEO.roads.push({ id: 'lane', name: '', w: 4, pts, lane: true });
+    roadSides(q, len + front, null, 'machiya', 0, { town: q.id, jit: 25, lanesOnly: true, keep });
+    GEO.roads = GEO.roads.filter((r) => !r.lane);
+    TOWNS.push({ id: q.id, x: q.x, z: q.z, r: len, max: q.max });
+  }
   // 市（清洲の大手道の先）
   const k = CASTLES.find((c) => c.id === 'kiyosu');
   if (k) {
@@ -434,7 +471,7 @@ function buildTowns() {
 }
 
 // 寺社：熱田社（大きな杜）、津島社、清洲の寺
-function shrine(x, z, size, forest) {
+function shrine(x, z, size, forest, ang = 0) {
   const H = heightAt(x, z);
   const g = [];
   g.push(part(box(18 * size, 1.2, 14 * size), '#9a958a', 0, 0, 0.3, 0));
@@ -445,7 +482,7 @@ function shrine(x, z, size, forest) {
   for (const s of [-1, 1]) g.push(part(new THREE.CylinderGeometry(.35, .4, 6, 8), '#a23a24', 0, s * 3, 3, 30 * size));
   g.push(part(box(9, .5, .7), '#2a2420', 0, 0, 6.2, 30 * size), part(box(7.6, .35, .5), '#a23a24', 0, 0, 5.2, 30 * size));
   const m = new THREE.Mesh(mergeGeometries(g), MAT);
-  m.position.set(x, H, z);
+  m.position.set(x, H, z); m.rotation.y = ang;
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
   clearTrees(x, z, 20 * size);
@@ -721,11 +758,10 @@ export function buildStructures() {
   shrine(at.x + 60, at.z - 160, 1.6, 260);
   shrine(ts.x + 90, ts.z - 40, 1.1, 90);
   const ky = CASTLES.find((c) => c.id === 'kiyosu');
-  temple(ky.x - 420, ky.z + 520, 0.2);
-  temple(ky.x + 560, ky.z - 380, -0.3);
-  temple(ky.x + 380, ky.z + 760, 0.1);
-  const ng = CASTLES.find((c) => c.id === 'nagoya');
-  temple(ng.x + 300, ng.z + 260, 0.4);
+  for (const q of SACRED) {
+    if (q.kind === 'shrine') shrine(q.x, q.z, q.size, q.forest, q.ang); else temple(q.x, q.z, q.ang);
+    makeOverlay(q.x, q.z, 700, 1.2);
+  }
   setupWild(ky);
   setupLevees(ky);
   for (const c of CASTLES) makeOverlay(c.x, c.z, c.id === 'kiyosu' ? 2500 : 1300, c.id === 'kiyosu' ? 1 : 1.2);
@@ -740,7 +776,7 @@ export function applyState(animate) {
   const sh = STATE.shogyo, grow = Math.pow(clamp((sh - 0.42) / 0.58, 0, 1), 1.6);
   for (const t of TOWNS) {
     // 永禄三年（商業0.45）は清洲で約100軒。五年（0.75）で今の十年分、十年（1.0）でさらに倍ほどに広がる
-    const f = t.id === 'kiyosu' ? 0.011 + 0.989 * grow : t.id === 'atsuta' || t.id === 'tsushima' ? 0.03 + 0.97 * grow : t.id === 'nagoya' || t.id === 'inuyama' ? 0.015 + 0.985 * grow : 0.1 + 0.9 * grow;
+    const f = t.id === 'kiyosu' ? 0.011 + 0.989 * grow : t.id === 'atsuta' || t.id === 'tsushima' ? 0.03 + 0.97 * grow : t.id === 'nagoya' || t.id === 'inuyama' ? 0.015 + 0.985 * grow : t.id.startsWith('js_') ? 0.12 + 0.88 * grow : 0.1 + 0.9 * grow;
     const nm = Math.round(t.max * f);
     changed.push(...setTownCount('machiya', t.id, nm, animate));
     setTownCount('kura', t.id, Math.round(nm * 0.1 * clamp((sh - 0.2) / 0.8, 0, 1)), animate);   // 蔵は建った町家に比例

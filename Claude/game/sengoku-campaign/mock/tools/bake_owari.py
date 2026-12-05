@@ -323,11 +323,11 @@ def gdist(points):
     d, _ = cKDTree(np.asarray(points)).query(np.column_stack([GXX.ravel(), GZZ.ravel()]))
     return d.reshape(GH, GW)
 cid = [c['id'] for c in G['castles']]
-d_main = gdist(castle_xz[[cid.index('kiyosu')]]) * 0.38
-d_sub = gdist(castle_xz[[i for i, c in enumerate(cid) if c != 'kiyosu']]) * 0.75
+d_main = gdist(castle_xz[[cid.index('kiyosu')]]) * 0.75
+d_sub = gdist(castle_xz[[i for i, c in enumerate(cid) if c != 'kiyosu']]) * 1.0
 d_town = gdist(town_xz) * 1.0
 blob = gaussian_filter(rng.random((GH, GW)), 2.5) - .5
-d_vill = village_d[CY, CX] * 3.0 + 260 + blob * 900
+d_vill = village_d[CY, CX] * 2.2 + 200 + blob * 700
 c_ht, c_rsd = ht[CY, CX], river_sd[CY, CX]
 low_wet = (c_ht < 2.2) | (c_rsd < 160)
 upland = (dry_up[CY, CX] > .25) | (c_ht > 14)

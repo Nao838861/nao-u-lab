@@ -39,6 +39,7 @@ function setupLabels() {
     W.addLabel(`${c.name}<small>${c.role}・${c.lord}</small>`, 'castle', c.x, y, c.z, { onClick: () => goView(c.id) });
   }
   for (const t of GEO.towns) W.addLabel(t.name, 'town', t.x, W.heightAt(t.x, t.z) + 14, t.z, { max: t.kind === 'post' ? 7000 : 16000 });
+  for (const q of K.SACRED) W.addLabel(`卍 ${q.name}${q.note ? `<small>${q.note}</small>` : ''}`.replace('卍', q.kind === 'shrine' ? '⛩' : '卍'), 'town', q.x, W.heightAt(q.x, q.z) + 16, q.z, { max: 9000 });
   for (const e of GEO.entries) {
     const road = GEO.roads.find((r) => r.id === e.road), p = road.pts[road.pts.length - 1];
     W.addLabel(`${e.name}<small>${e.from}（${e.lord}）へ・${e.via}</small>`, 'entry', p[0], W.heightAt(p[0], p[1]) + 30, p[1]);
@@ -88,7 +89,7 @@ function renderTown() {
     <h3>清洲の見た目に効く値</h3>
     ${m('開墾', K.STATE.kaikon)}${m('商業', K.STATE.shogyo)}${m('治水', K.STATE.chisui)}
     <h3>町の軒数 <small>描画上の目安</small></h3>
-    <table class="unitlist">${[['kiyosu', '清洲'], ['atsuta', '熱田'], ['tsushima', '津島'], ['nagoya', '那古野'], ['inuyama', '犬山']].map(([k, n]) => `<tr><td>${n}</td><td class="n">${counts[k] ?? 0}軒</td></tr>`).join('')}</table>
+    <table class="unitlist">${[['kiyosu', '清洲'], ['atsuta', '熱田'], ['tsushima', '津島'], ['nagoya', '那古野'], ['inuyama', '犬山']].map(([k, n]) => `<tr><td>${n}</td><td class="n">${counts[k] ?? 0}軒</td></tr>`).join('')}<tr><td>寺社の門前町</td><td class="n">${Object.entries(counts).filter(([k]) => k.startsWith('js_')).reduce((a, [, v]) => a + v, 0)}軒</td></tr></table>
     <p class="note">石高・人口は領内全体の値で、家や田の描画数とは一致させない。開墾は城・町・村に近い原野から田に変わり、商業は城から同心円に（街道沿いは少し先まで）町家が建ち、治水は五条川の堤と、台風の出水の少なさとして現れる。普段の開墾でマスを選ぶ必要はない。</p>
     <h3>寄って見る</h3>
     <div class="row">${['fields', 'town', 'river'].map((k) => `<button class="pill" data-view="${k}">${VIEWS[k].name}</button>`).join('')}</div>`;
