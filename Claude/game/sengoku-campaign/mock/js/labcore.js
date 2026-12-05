@@ -1,9 +1,9 @@
 // 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。
-// 実験室との違いは make_labcore.py の PATCHES（戦場の広さ・外から隊を並べる custom・隊の向きと能力値・逃げる方向・待つ隊・spawn を返す）だけ。
+// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
  const shots=[], impacts=[], cohortWaves=[0,0], retargets=[0,0], horseResets=[0,0]; let decision=null,finished=false,firstImpactAt=null,opening=false,horseRepeats=0; let refills=[0,0], flankPeak=0, impactsFired=0,impactsHeld=0,impactsBroken=0,leadPush=0; let shotsFired=0,shotMorale=0,killBoosts=0;
- let time=0, seed=13057, deaths=[0,0], wounded=[0,0], routed=[0,0], rotations=[0,0], blocked=[0,0], ai=[mode!=='manual',mode!=='manual'], escaped=[0,0], peak=[0,0], breaks={}, done={};
+ let time=0, seed=opt.seed??13057, deaths=[0,0], wounded=[0,0], routed=[0,0], rotations=[0,0], blocked=[0,0], ai=[mode!=='manual',mode!=='manual'], escaped=[0,0], peak=[0,0], breaks={}, done={};
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const clip=(x,a,b)=>Math.max(a,Math.min(x,b));
  const norm=(x,y)=>{const d=Math.hypot(x,y)||1;return [x/d,y/d]};
@@ -76,7 +76,16 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
  }
  const C=16,cols=Math.ceil(W/C)+2,count=cols*(Math.ceil(H/C)+2), key=(x,y)=>Math.floor(y/C)*cols+Math.floor(x/C);
  let grid=Array.from({length:count},()=>[]); const lossGrid=Array.from({length:count},()=>[]),lossEvents=[];
- function build(){for(const g of grid)g.length=0;for(const s of soldiers)if(s.st<3)grid[key(s.x,s.y)].push(s)}
+ const occupied=[];
+ function build(){
+  for(const cell of occupied)cell.length=0;
+  occupied.length=0;
+  for(const s of soldiers)if(s.st<3){
+   const cell=grid[key(s.x,s.y)];
+   if(!cell.length)occupied.push(cell);
+   cell.push(s);
+  }
+ }
  function near(s,r,fn,cells=grid){const ix=Math.floor(s.x/C),iy=Math.floor(s.y/C), m=Math.ceil(r/C);for(let yy=Math.max(0,iy-m);yy<=iy+m;yy++)for(let xx=Math.max(0,ix-m);xx<=Math.min(cols-1,ix+m);xx++){const q=cells[yy*cols+xx];if(q)for(const o of q)if(o!==s)fn(o)}}
  function aggregate(){
   for(const u of units){
@@ -95,6 +104,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   for(const u of units){const v=units[u.cmd.target];if(u.stats.good&&v?.stats.good&&u.side!==v.side)claimed[v.id]+=u.stats.good;}
   for(const u of units){
    if(!ai[u.side]||!u.stats.good||(u.stay&&u.stats.ties===0))continue;
+   if(u.waitUntil!=null&&u.releasedAt==null){
+    if(time<u.waitUntil&&!u.stats.ties)continue;
+    u.releasedAt=time;note(u.name+'が待機を終えて動く');
+   }
    const current=units[u.cmd.target], old=u.cmd;
    const foes=units.filter(v=>v.side!==u.side&&v.stats.good>0);
    if(!foes.length){u.reset=null;if(old.k!=='hold'){u.x=u.ax;u.y=u.ay;order(u.id,'hold',u.ax,u.ay);}continue;}
@@ -355,7 +368,8 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const pace=clip(stride,0,1.25), working=danger&&!s.withdraw&&s.swap<=time;
    const load=.087*pace*pace+(working?.095:0)+(s.work||0);
    const rest=.225*(1-clip(pace/.75,0,1))*(working?.10:1);
-   s.energy=clip(s.energy+(rest-load*(1.13-.27*u.training))*dt,0,1);
+   if(s.marchFatigue>0)s.marchFatigue=Math.max(0,s.marchFatigue-rest*.035*dt);
+   s.energy=clip(s.energy+(rest-load*(1.13-.27*u.training))*dt,0,1-(s.marchFatigue||0));
    s.work=(s.work||0)*.84;
    s.kickX*=.87;s.kickY*=.87;
    s.cool-=dt;s.stun=Math.max(0,s.stun-dt);s.flash=Math.max(0,s.flash-dt);
@@ -539,7 +553,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    if(s.st>=3)continue;
    const q=units[s.u];s.exchange=clip((s.exchange||0)*.979+1.5*((s.dealt||0)-s.hit)-.28*s.shock,-1.3,1.3);
    if(s.shock)s.m=clip(s.m-s.shock*(1.08-.15*q.training-.12*q.command),0,1);
-   if(s.hit){s.hp-=s.hit;s.flash=.15;if(s.hp<=0){lossEvents.push({x:s.x,y:s.y,side:s.side,end:time+3.1});s.hp=0;s.st=3;if(s.credit&&s.credit.st<2){s.credit.m=clip(s.credit.m+.028*(.55+.90*units[s.credit.u].valour),0,1);s.credit.cheer=time+.70;killBoosts++;}s.fatal=((Math.imul(s.id+17,97)>>>0)%101)<(s.flee>0?38:29);(s.fatal?deaths:wounded)[s.side]++;continue}}
+   if(s.hit){s.hp-=s.hit*(opt.injuryScale??1);s.flash=.15;if(s.hp<=0){lossEvents.push({x:s.x,y:s.y,side:s.side,end:time+3.1});s.hp=0;s.st=3;if(s.credit&&s.credit.st<2){s.credit.m=clip(s.credit.m+.028*(.55+.90*units[s.credit.u].valour),0,1);s.credit.cheer=time+.70;killBoosts++;}s.fatal=((Math.imul(s.id+17,97)>>>0)%101)<(s.flee>0?38:29);(s.fatal?deaths:wounded)[s.side]++;continue}}
    s.x=clip(s.x+(s.vx+clip(s.kickX,-95,95))*dt,2,W-2);s.y=clip(s.y+(s.vy+clip(s.kickY,-95,95))*dt,2,H-2);
    if(s.st===2&&(units[s.u].retreat?(s.flee>(opt.escapeAfter||25)||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){s.st=4;escaped[s.side]++}
   }
@@ -558,5 +572,5 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
  }
  function stats(){return {time,cohortWaves:[...cohortWaves],decision,finished,opening,retargets:[...retargets],horseResets:[...horseResets],horseRepeats,refills:[...refills],flankPeak,deaths:[...deaths],wounded:[...wounded],routed:[...routed],rotations:[...rotations],shotsFired,shotMorale,killBoosts,impactsFired,impactsHeld,impactsBroken,leadPush,blocked:[...blocked],escaped:[...escaped],peak:[...peak],breaks:{...breaks},units:units.map(u=>({name:u.name,...u.stats}))};}
  aggregate();
- return {spawn,note,W,H,units,soldiers,log,shots,impacts,dt,step,stats,order,wedge,ai,setAI,manual:()=>{done.manual=true},get time(){return time},get finished(){return finished}};
+ return {spawn,note,refresh:aggregate,W,H,units,soldiers,log,shots,impacts,dt,step,stats,order,wedge,ai,setAI,manual:()=>{done.manual=true},get time(){return time},get finished(){return finished}};
 }

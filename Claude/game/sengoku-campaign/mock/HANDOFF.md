@@ -70,7 +70,9 @@ node tools/shot.mjs "?owari=1&tab=war&battle=1&entry=mikawa&mode=watch&speed=240
 
 ## 4. 戦線実験室 V6 の取り込み
 
-### 4.0 野戦テストは実験室のエンジンそのもの（js/labcore.js・js/labfield.js）
+### 4.0 野戦テストと戦線実験室 V6
+
+時代別・大きな隊のプリセットは `js/fieldscenarios.js` にあり、ブラウザと `tools/field_trials.mjs` が共有する。直近の調整結果は [大きな隊の設計・試験記録](design_log.md) を参照。下の基準測定は調整前の値。
 
 - `js/labcore.js` は実験室の `battle()` を `tools/make_labcore.py` で写したもの。手で編集しない。実験室が更新されたら作り直し、`node tools/labcore_parity.mjs` で9つの状況が完全に一致するか確かめる。
 - `js/labfield.js` は実験室の兵を国マップの兵（army.js の描画）へ写し、合戦の画面からの命令を実験室の `order()` へ渡す。1px＝0.2m、実験室の1秒＝国マップの4秒。

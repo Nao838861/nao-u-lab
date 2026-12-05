@@ -1,5 +1,5 @@
 // 野戦テスト：戦線実験室のエンジン（labcore.js）をそのまま回し、兵の位置・生死・状態を国マップの兵の描画へ写す。
-// 戦いの計算は実験室のまま。ここでするのは、座標と時間の換算、描画、命令の受け渡しだけ。
+// 配置と調整値は fieldscenarios.js、戦いの計算は labcore.js。ここで座標・時間を換算し、描画と命令を受け渡す。
 //   座標：実験室の 1 ピクセル = 0.2m。戦場の中心を (cx, cz) に置く。実験室の x → 地図の x、y → 地図の z。
 //   時間：実験室の 1 秒 = 国マップの 4 秒（実験室の歩く速さは実寸の約4倍なので、これで実寸になる）。
 import * as THREE from 'three';
@@ -10,11 +10,10 @@ import { heightAt } from './world.js';
 export const PX = 0.2, SEC = 4;
 const MIX = { foot: [['yari', .95], ['hata', .05]], horse: [['kiba', 1]], gun: [['teppo', 1]] };
 
-// opt: { mode, profiles, W, H, cx, cz, colors:[蒼,朱], playSide(-1=観戦), setup(sim) で custom の隊を並べる }
+// opt.sim は配置済みの大きな隊。実験室の9状況は opt.mode から作る。
 export function createLabArmy(opt) {
-  const W = opt.W || 1100, H = opt.H || 640;
-  const sim = battle(opt.mode, opt.profiles || {}, { W, H, escapeAfter: 25 });
-  if (opt.setup) opt.setup(sim);
+  const sim = opt.sim || battle(opt.mode, opt.profiles || {});
+  const { W, H } = sim;
   if (opt.playSide >= 0) sim.setAI(opt.playSide, false);
   const toGame = (x, y) => [opt.cx + (x - W / 2) * PX, opt.cz + (y - H / 2) * PX];
   const toLab = (x, z) => [(x - opt.cx) / PX + W / 2, (z - opt.cz) / PX + H / 2];
@@ -26,17 +25,20 @@ export function createLabArmy(opt) {
   { let k = 0; for (const u of army.units) { base.push(k); k += u.n; } }
   const fallenDummy = new THREE.Object3D(), col = new THREE.Color();
   const seenImpact = new WeakSet(), seenShot = new WeakSet();
-  let lastLog = -1, acc = 0;
+  const seenLog = new WeakSet();
+  let acc = 0;
 
   function sync() {
     const T = army.time;
     sim.units.forEach((su, ui) => {
       const au = army.units[ui];
-      let alive = 0, dead = 0, wounded = 0;
+      let alive = 0, dead = 0, wounded = 0, escaped = 0, running = 0;
+      let energy = 0;
       su.troops.forEach((s, j) => {
         const k = base[ui] + j;
         if (s.st >= 3) {
           if (s.st === 3) { if (s.fatal) dead++; else wounded++; }
+          else escaped++;
           if (m.alive[k]) {
             m.alive[k] = 0;
             if (s.st === 3 && army.fallen) {
@@ -49,6 +51,8 @@ export function createLabArmy(opt) {
           return;
         }
         alive++;
+        if (s.st === 2) running++;
+        else energy += s.energy;
         const [x, z] = toGame(s.x, s.y), moved = Math.hypot(x - m.x[k], z - m.z[k]);
         m.x[k] = x; m.z[k] = z;
         m.st[k] = s.st === 2 ? 2 : s.st === 1 ? 1 : 0;
@@ -63,15 +67,16 @@ export function createLabArmy(opt) {
         m.busy[k] = s.flash > 0 ? 1 : 0;
         if (s.flash > 0.1 && s.engaged && Math.random() < 0.02) battleFx('dust', x, heightAt(x, z), z, 0, 0, T);
       });
-      au.alive = alive; au.dead = dead; au.wounded = wounded;
+      au.alive = alive; au.dead = dead; au.wounded = wounded; au.escaped = escaped;
       const st = su.stats;
       if (st.good) { const [x, z] = toGame(su.ax, su.ay); au.center.x = x; au.center.z = z; }
-      au.morale = st.m; au.routShare = st.n ? st.fall / st.n : 0; au.steady = st.good;
+      au.morale = st.m; au.routShare = alive ? running / alive : 0; au.steady = alive - running;
+      au.energy = au.steady ? energy / au.steady : null;
       au.brace = su.cmd.k === 'brace'; au.ready = su.ready;
       const k = su.cmd.k;
       au.state = !alive ? 'gone' : !st.good ? 'rout' : st.ties > 0 ? 'fight' : k === 'hold' || k === 'brace' ? 'hold' : 'deploy';
       au.stateText = !alive ? (st.esc ? '退いた' : '壊滅') : !st.good ? '敗走' : st.ties > 0 ? (k === 'charge' ? '突撃・交戦' : '交戦')
-        : k === 'charge' ? '突撃' : k === 'attack' ? '前進' : k === 'move' ? '移動' : k === 'brace' ? (su.ready > .7 ? '構え' : '構え中') : su.reset ? '整列' : '待機';
+        : k === 'charge' ? '突撃' : k === 'attack' ? '前進' : k === 'move' ? '移動' : k === 'brace' ? (su.ready > .7 ? '構え' : '構え中') : su.reset ? '整列' : su.waitUntil && su.releasedAt == null && sim.ai[su.side] ? '命令待ち' : '待機';
     });
     for (const h of sim.impacts) if (!seenImpact.has(h)) { seenImpact.add(h); const [x, z] = toGame(h.x, h.y); army.impacts.push({ x, z, buckles: h.buckles, t: performance.now() / 1000 }); }
     for (const sh of sim.shots) if (!seenShot.has(sh)) {
@@ -81,19 +86,24 @@ export function createLabArmy(opt) {
     }
     for (let i = sim.log.length - 1; i >= 0; i--) {
       const e = sim.log[i];
-      if (e.time <= lastLog) continue;
-      lastLog = e.time;
+      if (seenLog.has(e)) continue;
+      seenLog.add(e);
       army.log(e.msg, army.units.find((u) => u.alive)?.center || { x: opt.cx, z: opt.cz });
     }
   }
 
   // 国マップの時間で進める（合戦の画面は army.step(秒) を呼ぶ）
   army.step = (dt) => {
-    army.t += dt;
+    if (sim.finished) return;
     acc += dt / SEC;
     let n = 0;
-    while (acc >= sim.dt && n < 40) { sim.step(); acc -= sim.dt; n++; }
+    while (acc >= sim.dt && !sim.finished && n < 40) {
+      sim.step(); acc -= sim.dt; n++;
+      if (army.lab.contactAt === null && sim.units.some(u => u.stats.ties)) army.lab.contactAt = sim.time * SEC;
+    }
     if (n >= 40) acc = 0; // 重いときは実験室の時間を間引かずに遅らせる
+    army.t = sim.time * SEC;
+    army.over = sim.finished;
     sync();
   };
   army.time = performance.now() / 1000;
@@ -113,6 +123,6 @@ export function createLabArmy(opt) {
   army.canSplit = () => false;
   army.split = () => null;
   army.orderStorm = () => false;
-  army.lab = { sim, toGame, toLab, W, H };
+  army.lab = { sim, toGame, toLab, W, H, contactAt: null };
   return army;
 }

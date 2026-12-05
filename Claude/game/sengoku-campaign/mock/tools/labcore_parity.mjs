@@ -25,3 +25,4 @@ for (const mode of MODES) {
   console.log(`${same ? '一致' : '不一致'}  ${mode.padEnd(14)} ${JSON.stringify(a)}${same ? '' : '\n                       ' + JSON.stringify(b)}`);
 }
 console.log(ok ? 'すべて一致' : '不一致あり');
+if (!ok) process.exitCode = 1;
