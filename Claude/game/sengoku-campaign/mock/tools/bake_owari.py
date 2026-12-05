@@ -2,9 +2,10 @@
   - 標高: 国土地理院 DEM10B(z13)。距離を compress 倍に縮め、城・町・兵は実寸で置く前提。
   - 海: 1560年頃の推定海岸線より海側で低い所。干潟の帯を残す。
   - 川: 手で写した川筋を DEM の谷底へ寄せ、現代の堤防を均して川床を掘る。
-  - 土地利用: 海・干潟・川・葦原・田・畑・原野・森を 40m 格子で決め、地表画像は格子をなじませて描く。
+  - 土地利用: 海・干潟・川・葦原・田・畑・原野・森を 40m 格子で決める。地表は描画側がこの格子を素材の塗り分け表として描く
+    （一枚絵の地表画像は持たない）。焼くのは標高と、岸を細かく出すための水の距離場だけ。
   - 季節: 旧暦5月（田植えのころ）。水を張った田・若い稲・麦の刈り入れ。
-出力: data/owari_terrain.js（標高と地表画像）、data/owari_geo.js（ゲーム座標の地理と土地利用格子）
+出力: data/owari_terrain.js（標高と水の距離場）、data/owari_geo.js（ゲーム座標の地理と土地利用格子）
 """
 import base64, io, json, math, os
 import numpy as np
@@ -286,164 +287,16 @@ d_settle = np.minimum(village_d + 60, dist_to(np.concatenate([castle_xz, town_xz
 clump = noise(70, 53) * .6 + noise(22, 59) * .4
 order = (.08 + .55 * np.clip(d_settle / 1400, 0, 1) + .18 * np.clip(dist_road / 900, 0, 1) + .14 * np.clip(river_sd / 1200, 0, 1)
          + (clump - .5) * .42 + np.clip((ht - 6) / 40, 0, 1) * .12)
-order = np.clip(order, 0.01, 0.97)
+order = np.clip(gaussian_filter(order, 4), 0.01, 0.97)
+order_all = order.copy()  # 格子の耕地マスはこちらを使う（マスの中心が耕地の縁でも順番を持つ）
 order = np.where(w_crop > 0.25, order, 1.0).astype(np.float32)
 w_dry = w_crop * np.clip(dry_up + (n2 > .82) * .6, 0, 1)
 w_paddy = w_crop - w_dry
 w_wild = np.clip(1 - w_crop - w_forest, 0, 1) * (~sea_t)
 
-# 区画（畦）— 関ヶ原の地表と同じ作り。中世の田は小さく不揃いにする。
-def field_parcels():
-    spacing = 170
-    dx = TP
-    sy, sx = np.mgrid[-1:int(OH * dx / spacing) + 2, -1:int(OW * dx / spacing) + 2]
-    seeds = np.column_stack((sx.ravel(), sy.ravel())) * spacing
-    seeds = seeds + rng.uniform(-0.45, 0.45, seeds.shape) * spacing
-    tree = cKDTree(seeds)
-    nreg = len(seeds)
-    directions = rng.uniform(-0.92, 1.12, nreg)
-    widths = rng.uniform(12, 30, nreg)
-    lengths = rng.uniform(22, 70, nreg)
-    split_of = lambda seed: (seed * 37 % 100) < 38
-    merged_of = lambda seed, k: ((seed * 71 + k * 113) % 97) < 30
-    J = 900
-    js = np.arange(-J, J + 1, dtype=np.int64)
-    m = 1 + split_of((js[None, :] * 7919 + np.arange(nreg, dtype=np.int64)[:, None] * 241) % 1009)
-    strip_par = (np.concatenate((np.zeros((nreg, 1), np.int64), np.cumsum(m, axis=1)[:, :-1]), axis=1)) % 2
-    PL = 1000
-    ps = np.arange(-PL, PL + 1, dtype=np.int64)
-    seeds_all = np.arange(1009 + 503, dtype=np.int64)[:, None]
-    has_left = ~((ps % 2 == 1)[None, :] & merged_of(seeds_all, (ps - 1) // 2))
-    plot_par = np.cumsum(has_left, axis=1) % 2
-    angle = np.empty((OH, OW), np.float32)
-    soil = np.empty((OH, OW), np.float32)
-    fields = np.empty((OH, OW, 3), np.float32)
-    xs = np.arange(OW, dtype=np.float32)[None, :] * dx
-    for y0 in range(0, OH, 64):
-        rows = slice(y0, min(y0 + 64, OH))
-        ys = np.arange(rows.start, rows.stop, dtype=np.float32)[:, None] * dx
-        x = xs + (n1[rows] - 0.5) * 13
-        y = ys + (n2[rows] - 0.5) * 3 + (n1[rows] - 0.5) * 15
-        dist, ids = tree.query(np.stack((x, y), axis=-1), k=2)
-        region = ids[..., 0]
-        a = directions[region]
-        u = x * np.cos(a) + y * np.sin(a)
-        v = -x * np.sin(a) + y * np.cos(a)
-        width = widths[region]
-        strip = np.floor(v / width).astype(np.int64)
-        seed = (strip * 7919 + region * 241) % 1009
-        lv = v - strip * width
-        split = split_of(seed)
-        half = split & (lv > width / 2)
-        dv = np.minimum(lv, width - lv)
-        dv = np.where(split, np.minimum(dv, abs(lv - width / 2)), dv)
-        sv = 1 - 2 * ((strip_par[region, np.clip(strip + J, 0, 2 * J)] + half) % 2)
-        seed = seed + half * 503
-        length = lengths[region] * (0.55 + 0.9 * (seed * 193 % 997) / 997)
-        along = u + (seed * 181 % 127)
-        plot = np.floor(along / length).astype(np.int64)
-        frac = along / length - plot
-        k = plot // 2
-        merged = merged_of(seed, k)
-        pid = np.where(merged, k * 2, plot)
-        crop = ((seed * 59 + pid * 139) % 251) / 250
-        left_ok = ~((plot % 2 == 1) & merged_of(seed, (plot - 1) // 2))
-        right_ok = ~((plot % 2 == 0) & merged)
-        du = np.minimum(np.where(left_ok, frac, frac + 1), np.where(right_ok, 1 - frac, 2 - frac)) * length
-        su = 1 - 2 * plot_par[seed, np.clip(plot + PL, 0, 2 * PL)]
-        sr = np.where(ids[..., 0] < ids[..., 1], 1, -1)
-        fields[rows] = np.stack((sv * dv, su * du, sr * (dist[..., 1] - dist[..., 0]) * 0.5), axis=-1)
-        angle[rows] = (a + 1.0) / 2.2
-        soil[rows] = crop
-    return angle, soil, fields
-
-
-angle, crop, levee_f = field_parcels()
-print('parcels done')
-
-
-def rgb(c):
-    return np.array(c, np.float32) / 255
-
-
-# 旧暦5月の田：水を張ったばかりの田、若い稲、少し育った稲、田植え前の代かき、休ませた田
-paddy_kinds = [  # 上限, 色, 刈株描画の強さ, 水面
-    (0.18, (114, 128, 112), 0.35, 1.0),
-    (0.52, (104, 130, 80), 0.8, 0.5),
-    (0.74, (92, 124, 62), 0.9, 0.25),
-    (0.84, (126, 118, 94), 0.2, 0.75),
-    (1.01, (118, 126, 76), 0.4, 0.0),
-]
-dry_kinds = [
-    (0.36, (180, 156, 88), 0.9, 0),   # 麦（刈り入れ前）
-    (0.58, (156, 134, 96), 0.7, 0),   # 麦を刈った後
-    (0.84, (112, 128, 70), 0.6, 0),   # 豆・菜
-    (1.01, (146, 124, 92), 0.3, 0),   # 起こした畑
-]
-pf = np.zeros((OH, OW, 3), np.float32); pdet = np.zeros((OH, OW), np.float32); pwet = np.zeros((OH, OW), np.float32)
-df = np.zeros((OH, OW, 3), np.float32); ddet = np.zeros((OH, OW), np.float32)
-lo_ = 0.0
-for hi, col, det, wet in paddy_kinds:
-    sel = (crop >= lo_) & (crop < hi)
-    pf[sel] = rgb(col); pdet[sel] = det; pwet[sel] = wet
-    lo_ = hi
-lo_ = 0.0
-crop2 = (crop * 3.7) % 1
-for hi, col, det, _ in dry_kinds:
-    sel = (crop2 >= lo_) & (crop2 < hi)
-    df[sel] = rgb(col); ddet[sel] = det
-    lo_ = hi
-jit = 0.92 + 0.16 * ((crop * 997) % 1)
-pf *= (jit * (0.90 + 0.12 * n1 + 0.08 * n2))[..., None]
-df *= (jit * (0.90 + 0.12 * n1 + 0.08 * n2))[..., None]
-
-grass = rgb((124, 134, 74)); grass2 = rgb((104, 118, 60))
-gr = grass * (1 - n1[..., None]) + grass2 * n1[..., None]
-gr *= (0.88 + 0.15 * n2 + 0.08 * n3)[..., None]
-cedar = rgb((36, 56, 34)); broad = rgb((68, 96, 44))
-mixA = np.clip((n2 - 0.35) * 3, 0, 1)[..., None]
-fo = (cedar * (1 - mixA) + broad * mixA) * (0.72 + 0.5 * n3[..., None])
-reed = rgb((100, 122, 70)) * (0.85 + 0.25 * n3[..., None])
-pool = (noise(5, 77) > .72)
-reed[pool] = rgb((74, 96, 92))
-mud = rgb((118, 112, 94)) * (0.86 + 0.2 * n2[..., None])
-
-img = (pf * w_paddy[..., None] + df * w_dry[..., None] + fo * w_forest[..., None] + gr * w_wild[..., None])
-img[marsh] = reed[marsh]
-# 村の屋敷地：土と庭木
-yard = np.clip(1 - (village_d + 12) / 14, 0, 1) * (~sea_t) * (n2 > .35)
-img = img * (1 - .7 * yard[..., None]) + rgb((126, 122, 88))[None, None] * .7 * yard[..., None]
-# 海と干潟
-img[tidal] = mud[tidal]
-chan = tidal & (noise(6, 91) > .78)
-img[chan] = rgb((86, 98, 96))
-img[sea_open] = rgb((52, 78, 86))
-# 河原の砂礫と水際の草
-bar = gravel_bar & ~sea_t
-img[bar] = img[bar] * 0.4 + rgb((156, 148, 124)) * 0.6
-img[river] = rgb((60, 84, 84))
-
-hsh = np.clip(0.78 + (-gx * 0.6 + gz * 0.4) * 0.9, 0.55, 1.18)
-img *= hsh[..., None]
-
-# 道（路肩を草地へなじませる）
-road_cover = np.clip(0.5 - dist_road / TP, 0, 1)
-road_cover[river] = 0
-road_color = rgb((154, 132, 96)) * (0.92 + 0.14 * n2 + 0.05 * n3)[..., None]
-img = img * (1 - road_cover[..., None]) + road_color * road_cover[..., None]
-
-# 水の符号付き距離（川と海、±12m）。干潟は陸として扱う。
-sea_sd = np.where(sea_open, -np.minimum(distance_transform_edt(sea_open) * TP, 12), np.minimum(distance_transform_edt(~sea_open) * TP, 12))
-water_sd = np.minimum(np.clip(river_sd, -12, 12), sea_sd)
-water_sd[marsh & pool] = np.minimum(water_sd[marsh & pool], -1.5)
-
-field_cover = w_paddy * pdet + w_dry * ddet
-field_cover[(water_sd < 0) | marsh | tidal] = 0
-wetness = np.round(np.where(w_paddy > .5, pwet, 0) * 4) / 4
-mask = np.stack((np.where(water_sd < 0, 0, 0.15 + 0.85 * field_cover),
-                 np.where(field_cover > 0.05, angle, w_forest),
-                 np.clip((dist_road + 4) / 14, 0, 1)), axis=2)
-levee_f = np.where(((w_crop > 0.45) & (water_sd > 0))[..., None], levee_f, 8.0)
+# 水の符号付き距離（川と海、±16m）。干潟は陸として扱う。地表の色は描画側が土地利用格子から作るので、ここでは焼かない。
+sea_sd = np.where(sea_open, -np.minimum(distance_transform_edt(sea_open) * TP, 16), np.minimum(distance_transform_edt(~sea_open) * TP, 16))
+water_sd = np.minimum(np.clip(river_sd, -16, 16), sea_sd).astype(np.float32)
 
 # 土地利用格子（40m）：0海 1干潟 2川 3葦原 4田 5畑 6原野 7森 8村
 CELL = 40.0
@@ -459,7 +312,7 @@ lu[village_d[CY, CX] < 6] = 8
 lu[(river_sd[CY, CX] < 0)] = 2
 lu[tidal[CY, CX]] = 1
 lu[sea_open[CY, CX]] = 0
-lu_order = np.round(np.clip(order[CY, CX], 0, 1) * 255).astype(np.uint8)
+lu_order = np.where(np.isin(lu, [4, 5]), np.round(np.clip(order_all[CY, CX], 0, 1) * 255), 255).astype(np.uint8)
 
 
 def data_url(image, fmt, **opt):
@@ -468,21 +321,19 @@ def data_url(image, fmt, **opt):
     return 'data:image/' + ('jpeg' if fmt == 'JPEG' else 'png') + ';base64,' + base64.b64encode(buf.getvalue()).decode()
 
 
-ground = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
-ground.save(os.path.join(HERE, '_cache', 'owari_ground_preview.jpg'), quality=80)
-mask_img = Image.fromarray(np.round(np.clip(mask, 0, 1) * 255).astype(np.uint8), mode='RGB')
-levee_img = Image.fromarray(np.round(np.clip((levee_f + 8) / 16, 0, 1) * 255).astype(np.uint8), mode='RGB')
-water_img = Image.fromarray(np.stack([np.round((np.clip(water_sd, -12, 12) + 12) / 24 * 255), np.round(np.clip(wetness, 0, 1) * 255), np.round(order * 255)], 2).astype(np.uint8), mode='RGB')
+# 水の距離場（6m/画素）。岸の位置は距離場の補間で画素より細かく決まる。最も細い川（幅12m）も途切れない間隔。
+WP = 6.0
+WW, WH = int(round(SX / WP)), int(round(SZ / WP))
+wy, wx = np.mgrid[0:WH, 0:WW].astype(np.float32)
+wsd = map_coordinates(water_sd, [((wy + .5) * WP) / TP - .5, ((wx + .5) * WP) / TP - .5], order=1, mode='nearest')
+water_img = Image.fromarray(np.round((np.clip(wsd, -16, 16) + 16) / 32 * 255).astype(np.uint8), mode='L')
 hq = np.round(h * 10).astype('<i2')
-meta = dict(SX=SX, SZ=SZ, DW=DW, DH=DH, DS=DS, TW=OW, TH=OH, TP=TP, compress=C, vscale=VS, extent=E,
+meta = dict(SX=SX, SZ=SZ, DW=DW, DH=DH, DS=DS, WW=WW, WH=WH, WP=WP, compress=C, vscale=VS, extent=E,
             source='国土地理院 標高タイル DEM10B z13（距離を%.1f倍に圧縮）' % C)
 with open(os.path.join(D, 'owari_terrain.js'), 'w', encoding='utf-8') as f:
     f.write('window.OW_META=' + json.dumps(meta, ensure_ascii=False) + ';\n')
     f.write('window.OW_DEM="' + base64.b64encode(hq.tobytes()).decode() + '";\n')
-    f.write('window.OW_GROUND=' + json.dumps(data_url(ground, 'JPEG', quality=86)) + ';\n')
-    f.write('window.OW_MASK=' + json.dumps(data_url(mask_img.resize((OW // 2, OH // 2), Image.BILINEAR), 'JPEG', quality=90)) + ';\n')
-    f.write('window.OW_LEVEE=' + json.dumps(data_url(levee_img, 'JPEG', quality=84)) + ';\n')
-    f.write('window.OW_WATER=' + json.dumps(data_url(water_img.resize((OW // 2, OH // 2), Image.BILINEAR), 'PNG', optimize=True)) + ';\n')
+    f.write('window.OW_WATER=' + json.dumps(data_url(water_img, 'PNG', optimize=True)) + ';\n')
 
 r2 = lambda a: [[round(float(x), 1), round(float(z), 1)] for x, z in a]
 geo_out = dict(

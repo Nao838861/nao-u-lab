@@ -53,10 +53,10 @@ node tools/shot.mjs "?owari=1&tab=war&battle=1&entry=mikawa&mode=watch&speed=240
 | ファイル | 中身 |
 |---|---|
 | `index.html` / `style.css` | 2画面（広域図・国マップ）とパネル |
-| `js/main.js` | 画面の切替。国マップのデータ（約19MB）は降りるときに遅延読込 |
+| `js/main.js` | 画面の切替。国マップのデータ（約6MB）は降りるときに遅延読込 |
 | `js/region.js` | 広域図。`data/region.js` の段彩図と国ラスタ。大名・城・街道・尾張の街道口。収録国の数値は仮 |
 | `js/world.js` | three.js の土台：DEM、地形、地表シェーダ、森（区画ごとに遅延生成）、村、橋・渡し（`CROSSINGS`）、40m グリッド（`GRID`, `KIND`, `PASS_OF`, `gridSet`）、名札、カメラ（`view`/`flyTo`/`setFollow`） |
-| `js/ground.js` | 関ヶ原の地表シェーダの複製。旧暦五月の水田（水面と苗）を追加 |
+| `js/ground.js` | 地表シェーダ。土地利用格子（1マス1画素）を素材の塗り分け表として読み、田畑の区画・畦をマスの中に作る。岸は 6m の水の距離場。一枚絵の地表画像は持たない |
 | `js/shapes.js` | 建物・旗などの形状部品（城下町試作から） |
 | `js/castles.js` | 城の仕様 `SPECS`（土塁・堀・門・櫓。犬山は山城で本丸が切岸）、城下町の区画と発展（`STATE` で開墾・商業・治水・台風の冠水）、地表の重ね描き、**`castleBlock()`（堀・土塁で兵を止める。直前位置で内外を判定）**、`inBand()` |
 | `js/hyojo.js` | 評定（月1件の命令、能力値＝予算上限、効き目 = 投資額×(1+能力/200)、商人取引、登用、探鉱・採掘、台風、比べる状態） |
@@ -144,4 +144,4 @@ node tools/shot.mjs "?owari=1&tab=war&battle=1&entry=mikawa&mode=watch&speed=240
 - コミットは `game:` 接頭辞。書いたらすぐ push（現ブランチ）。運用規則の変更（CLAUDE.md・`.claude/rules/`・`memory/feedback_*`）とは別コミットにする。
 - 画面の文言は日本語。数値・式は「仮」と明記する。設計書で未決のものは UI を作り込まず、案として比べられる形にする。
 - **`../DESIGN.md` と `../BATTLE_LAB_DOT_V*.html` は Nao_u（または別のエージェント）が作業中のファイル。読むだけにして編集しない。** 設計書 §「戦闘モック：士気と壊走の試作（V6）」には「領国側への組み込みや係数の確定はまだ行わない」とあるが、Nao_u から「最新の戦闘実験室の成果を反映して」と直接指示を受けて取り込みを始めた。
-- 大きなデータ（`data/owari_terrain.js` 約19MB）は焼き直したら差し替える。焼くには `tools/_cache` に DEM タイルと `japan.geojson` が要る（無ければ自動取得。県境は `https://raw.githubusercontent.com/dataofjapan/land/master/japan.geojson`）。
+- 大きなデータ（`data/owari_terrain.js` 約3.7MB（標高と水の距離場））は焼き直したら差し替える。焼くには `tools/_cache` に DEM タイルと `japan.geojson` が要る（無ければ自動取得。県境は `https://raw.githubusercontent.com/dataofjapan/land/master/japan.geojson`）。

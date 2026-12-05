@@ -179,17 +179,29 @@ const MM = { w: 220, h: 275, base: null, units: null };
 export function setMiniUnits(fn) { MM.units = fn; }
 function setupMinimap() {
   const cv = $('minimap'), ctx = cv.getContext('2d');
-  const img = new Image();
-  img.onload = () => {
+  // 地表と同じ土地利用の格子から描く（未開墾の耕地は原野の色）。陰影は標高から
+  const PAL = { 0: [52, 78, 86], 1: [118, 112, 94], 2: [60, 84, 84], 3: [100, 122, 70], 4: [108, 128, 84], 5: [160, 142, 92], 6: [124, 132, 76],
+    7: [44, 66, 38], 8: [126, 118, 88], 9: [150, 134, 102], 10: [150, 134, 102], 11: [150, 134, 102] };
+  const WILD = [142, 126, 78];
+  const drawBase = () => {
     const b = document.createElement('canvas'); b.width = MM.w; b.height = MM.h;
-    const bx = b.getContext('2d'); bx.drawImage(img, 0, 0, MM.w, MM.h);
+    const bx = b.getContext('2d'), im = bx.createImageData(MM.w, MM.h), lim = W.devU.value * 255;
+    for (let v = 0; v < MM.h; v++) for (let u = 0; u < MM.w; u++) {
+      const x = ((u + .5) / MM.w - .5) * W.SX, z = ((v + .5) / MM.h - .5) * W.SZ, i = W.gridIndex(x, z);
+      const k = i < 0 ? 0 : W.shownKind(i);
+      const c = (k === W.KIND.paddy || k === W.KIND.dry) && W.GRID.order[i] >= lim ? WILD : (PAL[k] || PAL[6]);
+      const e = 34, sh = clamp(1 + ((W.heightAt(x - e, z) - W.heightAt(x + e, z)) * .6 + (W.heightAt(x, z - e) - W.heightAt(x, z + e)) * .35) * .025, .6, 1.3);
+      const o = (v * MM.w + u) * 4;
+      im.data[o] = c[0] * sh; im.data[o + 1] = c[1] * sh; im.data[o + 2] = c[2] * sh; im.data[o + 3] = 255;
+    }
+    bx.putImageData(im, 0, 0);
     bx.strokeStyle = '#3a6d9e'; bx.lineWidth = 1.2;
     for (const r of GEO.rivers) { bx.beginPath(); r.pts.forEach(([x, z], i) => { const [u, v] = toMM(x, z); i ? bx.lineTo(u, v) : bx.moveTo(u, v); }); bx.stroke(); }
     bx.strokeStyle = '#e8d6a8'; bx.lineWidth = 0.8;
     for (const r of GEO.roads) { bx.beginPath(); r.pts.forEach(([x, z], i) => { const [u, v] = toMM(x, z); i ? bx.lineTo(u, v) : bx.moveTo(u, v); }); bx.stroke(); }
-    MM.base = b;
+    MM.base = b; MM.dev = W.devU.value;
   };
-  img.src = window.OW_GROUND;
+  drawBase();
   const toWorld = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width - .5) * W.SX, ((e.clientY - r.top) / r.height - .5) * W.SZ]; };
   cv.addEventListener('click', (e) => { const [x, z] = toWorld(e); W.setFollow(null); W.flyTo(W.view(x, z, Math.min(3000, Math.max(900, W.camera.position.distanceTo(W.controls.target))), 0.75, 0.35), 1.4); });
   let last = 0;
@@ -197,6 +209,7 @@ function setupMinimap() {
     const now = performance.now();
     if (now - last < 200 || !MM.base) return;
     last = now;
+    if (Math.abs(MM.dev - W.devU.value) > 0.01) drawBase();
     ctx.drawImage(MM.base, 0, 0);
     for (const c of K.CASTLES) { const [u, v] = toMM(c.x, c.z); ctx.fillStyle = '#f7f1e2'; ctx.strokeStyle = '#2a241c'; ctx.lineWidth = 1.2; ctx.fillRect(u - 4, v - 4, 8, 8); ctx.strokeRect(u - 4, v - 4, 8, 8); }
     for (const e of GEO.entries) { const r = GEO.roads.find((q) => q.id === e.road), p = r.pts[r.pts.length - 1]; const [u, v] = toMM(p[0], p[1]); ctx.fillStyle = '#b23a24'; ctx.beginPath(); ctx.arc(clamp(u, 4, MM.w - 4), clamp(v, 4, MM.h - 4), 3.5, 0, 7); ctx.fill(); }
@@ -232,6 +245,7 @@ export async function initProvince() {
   W.buildCrossings();
   await step('城と城下');
   K.buildStructures();
+  W.buildRoads();
   await step('村');
   W.buildVillages((x, z) => K.CASTLES.some((c) => Math.hypot(x - c.x, z - c.z) < c.town.r * 0.75) || GEO.towns.some((t) => Math.hypot(x - t.x, z - t.z) < 380));
   W.mount($('view'));

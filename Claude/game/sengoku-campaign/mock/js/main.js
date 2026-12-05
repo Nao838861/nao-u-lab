@@ -1,4 +1,4 @@
-// 画面の切り替え：広域図 ⇄ 尾張の国マップ。国マップのデータ（約19MB）は最初に降りるときに読む。
+// 画面の切り替え：広域図 ⇄ 尾張の国マップ。国マップのデータ（約6MB）は最初に降りるときに読む。
 import { initRegion } from './region.js';
 
 const $ = (id) => document.getElementById(id);

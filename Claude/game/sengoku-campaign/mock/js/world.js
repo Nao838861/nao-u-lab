@@ -2,7 +2,7 @@
 // 城と城下は castles.js、兵は army.js が受け持つ。
 import * as THREE from 'three';
 import { MapControls } from 'three/addons/controls/MapControls.js';
-import { applyGroundDetail } from './ground.js';
+import { applyGround, groundWarp } from './ground.js';
 import { part, box, gable, hip, MAT, SHAPES, rand, clamp, smooth, mergeGeometries, tintMaterial, windU } from './shapes.js';
 
 export const META = window.OW_META, GEO = window.OW_GEO;
@@ -130,7 +130,28 @@ export let terrainGeo, terrain;
 // 開発度：開墾の順番がこれより前の耕地を田として描く（後ろは原野）
 export const devU = { value: 0.5 };
 let devTween = null;
-const ready = { trees: null };
+// 地表の素材の塗り分け表（土地利用格子 1マス=1画素）と、岸を出す水の距離場（6m）
+const groundU = { splat: { value: null }, water: { value: null }, grain: { value: grain }, devU };
+let splatTex = null;
+function loadWater() {
+  const blank = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat);
+  blank.needsUpdate = true;
+  groundU.water.value = blank;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, img.width, img.height).data, r = new Uint8Array(img.width * img.height);
+    for (let i = 0; i < r.length; i++) r[i] = px[i * 4];
+    const t = new THREE.DataTexture(r, img.width, img.height, THREE.RedFormat);
+    t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.needsUpdate = true;
+    groundU.water.value = t;
+  };
+  img.src = window.OW_WATER;
+}
 export function buildTerrain() {
   const geo = new THREE.PlaneGeometry(SX, SZ, DW - 1, DH - 1);
   geo.rotateX(-Math.PI / 2);
@@ -138,17 +159,14 @@ export function buildTerrain() {
   for (let i = 0; i < pos.count; i++) pos.setY(i, DEM[i]);
   geo.computeVertexNormals();
   terrainGeo = geo;
-  const tex = loader.load(window.OW_GROUND);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  grain.anisotropy = tex.anisotropy;
-  const mat = new THREE.MeshLambertMaterial({ map: tex });
-  const cover = loader.load(window.OW_MASK, (t) => { ready.trees = t.image; });
-  const levee = loader.load(window.OW_LEVEE);
-  levee.anisotropy = tex.anisotropy;
-  const water = loader.load(window.OW_WATER);
-  water.anisotropy = tex.anisotropy;
-  applyGroundDetail(mat, cover, grain, SX, SZ, levee, water, META.TW, META.TH, devU);
+  grain.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  splatTex = new THREE.DataTexture(new Uint8Array(GRID.w * GRID.h * 4), GRID.w, GRID.h);
+  splatTex.magFilter = splatTex.minFilter = THREE.NearestFilter;
+  groundU.splat.value = splatTex;
+  refreshGround();
+  loadWater();
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  applyGround(mat, groundU, { SX, SZ, cell: GRID.cell, gw: GRID.w, gh: GRID.h });
   terrain = new THREE.Mesh(geo, mat);
   terrain.receiveShadow = true;
   scene.add(terrain);
@@ -210,20 +228,44 @@ const foliage = (() => {
   return m;
 })();
 const CH = 700, chunks = new Map();
-let maskPx = null, maskW = 0, maskH = 0;
+// 木を植えてよい自然の素材（森・原）を返す。地表のシェーダと同じく、境目をうねらせた位置のマスを見る。
+function natKindAt(x, z) {
+  const i = gridIndex(x, z);
+  if (i < 0) return -1;
+  const k = shownKind(i);
+  if (k !== KIND.forest && k !== KIND.wild && k !== KIND.river) return -1;
+  const [wx, wz] = groundWarp(x + SX / 2, z + SZ / 2);
+  const wi = gridIndex(wx - SX / 2, wz - SZ / 2);
+  const kw = wi < 0 ? k : shownKind(wi);
+  if (kw === KIND.forest || kw === KIND.wild) return kw;
+  return k === KIND.river ? -1 : (kw === KIND.paddy || kw === KIND.dry || kw === KIND.river || kw === KIND.reed) ? KIND.wild : -1;
+}
+// 川の中と道の上には立てない（隣に川・道のマスがある所だけ距離を測る）
+function nearWaterOrRoad(x, z) {
+  let river = false, road = false;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const i = gridIndex(x + dx * GRID.cell, z + dz * GRID.cell);
+    if (i < 0) continue;
+    if (GRID.base[i] === KIND.river || GRID.base[i] === KIND.sea) river = true;
+    if (GRID.data[i] === KIND.road) road = true;
+  }
+  if (river && riverDist(x, z) < 4) return true;
+  if (road) for (const r of GEO.roads) if (segDist(x, z, r.pts).d < r.w / 2 + 4) return true;
+  return false;
+}
 function chunkTrees(ci, cj) {
   const rnd = rand(ci * 7919 + cj * 104729 + 17);
   const list = { c: [], b: [] };
   const x0 = -SX / 2 + ci * CH, z0 = -SZ / 2 + cj * CH, step = 12;
   for (let z = z0; z < z0 + CH; z += step) for (let x = x0; x < x0 + CH; x += step) {
     const jx = x + rnd() * step, jz = z + rnd() * step;
-    const u = Math.floor((jx / SX + .5) * maskW), v = Math.floor((jz / SZ + .5) * maskH);
-    if (u < 0 || v < 0 || u >= maskW || v >= maskH) continue;
-    const o = (v * maskW + u) * 4, R = maskPx[o], G = maskPx[o + 1];
-    if (R < 20 || R > 48) continue; // 水と田畑には植えない
-    const dens = G / 255;
-    const lone = rnd() < 0.0016;
+    // 地表と同じ素材の判定（境目のうねりも同じ）。水・耕地・町には植えない
+    const nk = natKindAt(jx, jz);
+    if (nk < 0) continue;
+    const dens = nk === KIND.forest ? 0.62 + 0.3 * Math.sin(jx * .021 + Math.sin(jz * .013) * 2) : 0;
+    const lone = (nk === KIND.wild || nk === KIND.river) && rnd() < 0.0016;
     if (rnd() > dens * 0.85 && !lone) continue;
+    if (nearWaterOrRoad(jx, jz)) continue;
     if (noTree.some(([nx, nz, r]) => (jx - nx) ** 2 + (jz - nz) ** 2 < r * r)) continue;
     const kind = rnd() < (heightAt(jx, jz) > 40 ? 0.55 : 0.4) ? 'c' : 'b';
     list[kind].push([jx, jz, 1]);
@@ -254,14 +296,6 @@ function chunkTrees(ci, cj) {
   return g;
 }
 function updateTrees(target, camH) {
-  if (!maskPx) {
-    if (!ready.trees) return;
-    const img = ready.trees, cv = document.createElement('canvas');
-    cv.width = maskW = img.width; cv.height = maskH = img.height;
-    const ctx = cv.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0);
-    maskPx = ctx.getImageData(0, 0, maskW, maskH).data;
-  }
   const R = camH > 9000 ? 0 : clamp(1400 + camH * 0.9, 1400, 5200);
   const ci0 = Math.floor((target.x - R + SX / 2) / CH), ci1 = Math.floor((target.x + R + SX / 2) / CH);
   const cj0 = Math.floor((target.z - R + SZ / 2) / CH), cj1 = Math.floor((target.z + R + SZ / 2) / CH);
@@ -315,6 +349,70 @@ export function buildVillages(skip) {
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
   }
+}
+
+// ───────── 道（地形に沿わせた帯。地表の素材とは別に描く） ─────────
+// 地形の三角形と同じ補間で高さを取る（帯が地面に潜らない）
+export function meshHeightAt(x, z) {
+  const u = clamp((x / SX + 0.5) * (DW - 1), 0, DW - 1.001), v = clamp((z / SZ + 0.5) * (DH - 1), 0, DH - 1.001);
+  const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+  const a = DEM[j * DW + i], d = DEM[j * DW + i + 1], b = DEM[(j + 1) * DW + i], c = DEM[(j + 1) * DW + i + 1];
+  return fu + fv <= 1 ? a + (d - a) * fu + (b - a) * fv : c + (b - c) * (1 - fu) + (d - c) * (1 - fv);
+}
+export function buildRoads() {
+  const pos = [], col = [], idx = [];
+  const base = new THREE.Color('#9a8460'), rut = new THREE.Color('#857052'); // Color は sRGB の16進から線形へ直して持つ
+  const emit = (run, hw) => {
+    const OFF = [[-hw - 1.6, 0, 0], [-hw + .3, .95, 0], [-hw * .45, 1, 1], [0, 1, 0], [hw * .45, 1, 1], [hw - .3, .95, 0], [hw + 1.6, 0, 0]];
+    const v0 = pos.length / 3;
+    run.forEach(([x, z], i) => {
+      const [ax, az] = run[Math.max(0, i - 1)], [bx, bz] = run[Math.min(run.length - 1, i + 1)];
+      let nx = -(bz - az), nz = bx - ax; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+      for (const [o, a, r] of OFF) {
+        const px = x + nx * o, pz = z + nz * o;
+        pos.push(px, meshHeightAt(px, pz) + 0.12, pz);
+        const c = r ? rut : base, k = .92 + .16 * Math.sin(x * .07 + z * .05) * Math.sin(z * .11);
+        col.push(c.r * k, c.g * k, c.b * k, a);
+      }
+    });
+    const n = OFF.length;
+    for (let i = 0; i < run.length - 1; i++) for (let k = 0; k < n - 1; k++) {
+      const a = v0 + i * n + k, b = a + 1, c = a + n, d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+  };
+  for (const r of GEO.roads) {
+    let run = [];
+    const flush = () => { if (run.length >= 2) emit(run, r.w / 2); run = []; };
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 6));
+      for (let s = i === 1 ? 0 : 1; s <= n; s++) {
+        const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n;
+        // 橋・渡しの区間と地図の外は帯を切る
+        if (Math.abs(x) > SX / 2 - 2 || Math.abs(z) > SZ / 2 - 2 || riverDist(x, z) < 2.5) flush(); else run.push([x, z]);
+      }
+    }
+    flush();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.roadGrain = { value: grain };
+    shader.vertexShader = 'varying vec2 roadP;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nroadP = position.xz;');
+    shader.fragmentShader = 'varying vec2 roadP;\nuniform sampler2D roadGrain;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 gr = texture2D(roadGrain, roadP / 2.3).rgb, gb = texture2D(roadGrain, roadP / 11.0).rgb;
+      diffuseColor.rgb *= .78 + .38 * gr.g + .2 * (gb.r - .5);
+      diffuseColor.a *= smoothstep(.0, .35, diffuseColor.a + (gr.b - .5) * .5);`);
+  };
+  const mesh = new THREE.Mesh(g, m);
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 0;
+  scene.add(mesh);
 }
 
 // ───────── 橋と渡し ─────────
@@ -440,6 +538,27 @@ export function refreshGrid() {
   const d = gridTex.image.data;
   for (let i = 0; i < GRID.w * GRID.h; i++) { d[i * 4] = GRID.data[i]; d[i * 4 + 1] = PASS_OF[GRID.data[i]]; d[i * 4 + 2] = GRID.owner[i]; d[i * 4 + 3] = 255; }
   gridTex.needsUpdate = true;
+  refreshGround();
+}
+// 地表に描く素材。道は帯で描くので下の地面の素材、未開墾の耕地は開発度と順番でシェーダが原野にする。
+// 城の曲輪・堀・土塁のマスは草地（城の地面・堀・土塁は城の側で描く）。
+export function shownKind(i) {
+  const k = GRID.data[i], b = GRID.base[i];
+  if (k === KIND.road) return b;
+  if (k === KIND.wild && (b === KIND.paddy || b === KIND.dry)) return b;
+  if (k === KIND.castle || k === KIND.moat || k === KIND.wall) return KIND.wild;
+  return k;
+}
+export function refreshGround() {
+  if (!splatTex) return;
+  const d = splatTex.image.data;
+  for (let i = 0; i < GRID.w * GRID.h; i++) {
+    const k = shownKind(i);
+    d[i * 4] = k;
+    d[i * 4 + 1] = k === KIND.paddy || k === KIND.dry ? GRID.order[i] : 255;
+    d[i * 4 + 2] = 0; d[i * 4 + 3] = 255;
+  }
+  splatTex.needsUpdate = true;
 }
 // 開発度を変える。格子の田・畑／原野も同じ順番で切り替える。animate なら数秒かけて境目を動かす
 export function setDevelopment(v, animate) {
