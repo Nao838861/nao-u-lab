@@ -189,7 +189,8 @@ sea_open = sea_t & ~tidal
 # 川の岸までの符号付き距離（m）
 seg_p, seg_w = [], []
 for rv in rivers:
-    seg_p.append(rv['p']); seg_w.append(np.full(len(rv['p']), rv['hw']))
+    dp = densify(rv['p'], 2.0)  # 点の間隔が川幅より粗いと、点ごとの丸が数珠つなぎになる
+    seg_p.append(dp); seg_w.append(np.full(len(dp), rv['hw']))
 seg_p = np.concatenate(seg_p); seg_w = np.concatenate(seg_w)
 rtree = cKDTree(seg_p)
 river_sd = np.full((OH, OW), 400.0, np.float32)

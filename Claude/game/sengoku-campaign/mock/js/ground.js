@@ -20,14 +20,14 @@ export function groundWarp(px, pz) {
 export function applyGround(material, u, o) {
   const f = (v) => v.toFixed(2);
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { gSplat: u.splat, gWater: u.water, terrainGrain: u.grain, uDev: u.devU });
+    Object.assign(shader.uniforms, { gSplat: u.splat, gWater: u.water, terrainGrain: u.grain, uDev: u.devU, uFlood: u.flood });
     shader.vertexShader = 'varying float terrainDepth;\nvarying vec2 vGP;\n' + shader.vertexShader.replace(
       '#include <project_vertex>', `#include <project_vertex>
       terrainDepth = -mvPosition.z;
       vGP = position.xz + vec2(${f(o.SX / 2)}, ${f(o.SZ / 2)});`);
     shader.fragmentShader = `
       uniform sampler2D gSplat, gWater, terrainGrain;
-      uniform float uDev;
+      uniform float uDev, uFlood;
       varying float terrainDepth;
       varying vec2 vGP;
       const float CELL = ${f(o.cell)};
@@ -102,7 +102,7 @@ export function applyGround(material, u, o) {
       float st = clamp((zone - .5) * 1.5 + .5 + (plotId - .5) * .1, 0.0, 1.0);
       if (k == 4) {
         // 0 代かき → .35 植えたて（水面に細い苗） → .7 若い稲 → 1 根付いた稲
-        vec3 c0 = vec3(120., 118., 96.), c1 = vec3(108., 126., 92.), c2 = vec3(100., 128., 76.), c3 = vec3(92., 124., 62.);
+        vec3 c0 = vec3(116., 118., 96.), c1 = vec3(100., 126., 90.), c2 = vec3(90., 128., 70.), c3 = vec3(82., 124., 56.);
         cropC = st < .35 ? mix(c0, c1, st / .35) : st < .7 ? mix(c1, c2, (st - .35) / .35) : mix(c2, c3, (st - .7) / .3);
         det = mix(.25, .9, smoothstep(.2, .9, st));
         wetP = 1.0 - smoothstep(.25, .75, st);
@@ -115,7 +115,7 @@ export function applyGround(material, u, o) {
       }
       // 区画が画素より細かくなる遠景では、区画ごとの色を田（畑）の平均色へ寄せてちらつかせない
       float plotFade = 1.0 - smoothstep(3.0, 9.0, footprint0);
-      vec3 avgC = k == 4 ? vec3(108., 126., 82.) : vec3(132., 130., 82.);   // 遠目の畑は原野と見分けられる緑寄りに
+      vec3 avgC = k == 4 ? vec3(96., 126., 76.) : vec3(126., 130., 78.);   // 遠目の畑は原野と見分けられる緑寄りに
       cropC = mix(avgC, cropC, plotFade);
       det = mix(.6, det, plotFade);
       wetP *= plotFade;
@@ -161,12 +161,12 @@ export function applyGround(material, u, o) {
         int wt = int((arable ? C.b : Wc.b) * 255.0 + .5);
         float g1 = terrainFbm(gp / 23.0), g2 = terrainNoise(gp / 3.5);
         if (wt == 1) {
-          natC = mix(srgb(vec3(112., 120., 72.)), srgb(vec3(126., 118., 80.)), g1) * (.86 + .22 * g2);
+          natC = mix(srgb(vec3(132., 124., 82.)), srgb(vec3(150., 132., 88.)), g1) * (.86 + .22 * g2);   // 去年の枯れ葦
           float pool = smoothstep(.74, .77, terrainNoise(gp / 9.0 + 3.0) * .7 + terrainNoise(gp / 2.6) * .3);
           natC = mix(natC, srgb(vec3(74., 96., 92.)), pool);
           meadow = 1.0 - pool;
         } else if (wt == 2) {
-          natC = mix(srgb(vec3(140., 128., 84.)), srgb(vec3(118., 120., 70.)), g1) * (.88 + .2 * g2);
+          natC = mix(srgb(vec3(160., 140., 94.)), srgb(vec3(138., 128., 82.)), g1) * (.88 + .2 * g2);
           natC = mix(natC, srgb(vec3(158., 136., 100.)), smoothstep(.68, .76, terrainFbm(gp / 8.0 + 2.0)) * .7);   // 裸地
           vec2 pc = gp / 7.0, pi = floor(pc);
           vec2 pf = fract(pc) - .5 - (vec2(terrainHash(pi + 1.7), terrainHash(pi + 8.3)) - .5) * .5;
@@ -176,17 +176,20 @@ export function applyGround(material, u, o) {
           natC = mix(natC, srgb(vec3(86., 100., 56.)), crown * .8);   // 低い柴・灌木
           meadow = 1.0;
         } else if (wt == 3) {
-          natC = mix(srgb(vec3(118., 128., 72.)), srgb(vec3(150., 144., 120.)), smoothstep(.5, .65, terrainFbm(gp / 14.0 + 6.0))) * (.88 + .2 * g2);
+          natC = mix(srgb(vec3(146., 136., 92.)), srgb(vec3(164., 156., 132.)), smoothstep(.45, .6, terrainFbm(gp / 14.0 + 6.0))) * (.88 + .2 * g2);
           meadow = .6;
         } else {
-          vec3 wildC = mix(srgb(vec3(132., 128., 74.)), srgb(vec3(112., 122., 64.)), g1);
-          wildC = mix(wildC, srgb(vec3(92., 104., 58.)), smoothstep(.66, .78, terrainFbm(gp / 6.0 + 9.0)) * .5);   // 藪
-          wildC = mix(wildC, srgb(vec3(150., 138., 90.)), smoothstep(.64, .8, terrainFbm(gp / 11.0 + 4.0)) * .5); // すすき
+          vec3 wildC = mix(srgb(vec3(158., 140., 90.)), srgb(vec3(136., 128., 80.)), g1);   // 枯れ草色の原。若草は斑に
+          wildC = mix(wildC, srgb(vec3(104., 110., 62.)), smoothstep(.66, .78, terrainFbm(gp / 6.0 + 9.0)) * .55);   // 藪
+          wildC = mix(wildC, srgb(vec3(176., 160., 112.)), smoothstep(.64, .8, terrainFbm(gp / 11.0 + 4.0)) * .5); // すすき
           natC = wildC * (.88 + .22 * g2);
           meadow = 1.0;
         }
       }
       diffuseColor.rgb = mix(natC, fieldC, field);
+      // 台風の出水：川べり・海辺の低い耕地（種類1）が泥水をかぶる。まだらに広がる
+      bool lowW = (kw == 4 || kw == 5) && int(Wc.b * 255.0 + .5) == 1;   // 境目をうねらせて四角を見せない
+      float floodA = lowW ? smoothstep(.0, .18, uFlood * .85 - terrainFbm(gp / 45.0 + 3.0) * .75) : 0.0;
       woods *= 1.0 - field;
       meadow *= 1.0 - field;
 
@@ -298,6 +301,8 @@ export function applyGround(material, u, o) {
         vec3 ripple = texture2D(terrainGrain, mat2(.9, .43, -.43, .9) * gp * vec2(.45, 1.4)).rgb;
         vec3 waterC = mix(vec3(.085, .085, .06), vec3(.018, .036, .042), depth) * (.85 + .3 * ripple.b);
         diffuseColor.rgb = mix(diffuseColor.rgb, waterC, wet);
+        diffuseColor.rgb = mix(diffuseColor.rgb, srgb(vec3(122., 112., 86.)) * (.9 + .2 * ripple.b), floodA * .85 * (1.0 - wet));
+        wet = max(wet, floodA * .8);
         float facingCam = clamp(dot(normalize(vViewPosition), normalize(vNormal)), 0.0, 1.0);
         float fres = .02 + .16 * pow(1.0 - facingCam, 5.0);
         totalEmissiveRadiance += wet * fres * vec3(.20, .25, .29) * (.7 + .6 * ripple.g);

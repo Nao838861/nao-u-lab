@@ -131,7 +131,9 @@ export let terrainGeo, terrain;
 export const devU = { value: 0.5 };
 let devTween = null;
 // 地表の素材の塗り分け表（土地利用格子 1マス=1画素）と、岸を出す水の距離場（6m）
-const groundU = { splat: { value: null }, water: { value: null }, grain: { value: grain }, devU };
+const groundU = { splat: { value: null }, water: { value: null }, grain: { value: grain }, devU, flood: { value: 0 } };
+// 台風の出水：川べりの低い田が泥水をかぶる（0〜1）
+export function setFlood(v) { groundU.flood.value = v; }
 let splatTex = null;
 function loadWater() {
   const blank = new THREE.DataTexture(new Uint8Array([255]), 1, 1, THREE.RedFormat);
