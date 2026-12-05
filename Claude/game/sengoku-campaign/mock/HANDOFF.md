@@ -68,7 +68,15 @@ node tools/shot.mjs "?owari=1&tab=war&battle=1&entry=mikawa&mode=watch&speed=240
 | `tools/bake_region.py` | 広域図（DEM z10、都府県境→旧国） |
 | `tools/_cache/` | タイル・県境・撮影結果（gitignore） |
 
-## 4. 戦線実験室 V6 の取り込み（取り込み済み・係数は試作）
+## 4. 戦線実験室 V6 の取り込み
+
+### 4.0 野戦テストは実験室のエンジンそのもの（js/labcore.js・js/labfield.js）
+
+- `js/labcore.js` は実験室の `battle()` を `tools/make_labcore.py` で写したもの。手で編集しない。実験室が更新されたら作り直し、`node tools/labcore_parity.mjs` で9つの状況が完全に一致するか確かめる。
+- `js/labfield.js` は実験室の兵を国マップの兵（army.js の描画）へ写し、合戦の画面からの命令を実験室の `order()` へ渡す。1px＝0.2m、実験室の1秒＝国マップの4秒。
+- 次の段階：本番の合戦で、接敵したら周りに局所の戦場を作り、関係する隊を実験室のエンジンへ渡す（行軍・城攻めは army.js のまま）。決めること：兵科の混じった隊の渡し方（推奨：鉄砲・騎馬を同じ大将の別隊に分けて渡す）、城攻めは army.js のまま、重さによって速さの上限。
+
+### 4.1 以下は本番の合戦（army.js）の戦い方の記録（実験室とは別物。接敵の受け渡しを入れたら置き換わる）
 
 引き継ぎ用パッチを当てたうえで、次を直して army.js に入れた。
 

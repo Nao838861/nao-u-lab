@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import * as W from './world.js';
 import * as K from './castles.js';
 import { Army, Path } from './army.js';
+import { createLabArmy } from './labfield.js';
 import { face } from './portraits.js';
 import { findPath, narrowPoints, initNav } from './nav.js';
 
@@ -304,66 +305,63 @@ function start() {
 }
 
 // ───────── 野戦テスト ─────────
-// 状況のひな形を選ぶと、両軍が向き合った状態（約120m）からすぐ始まる。係数や隊の組み方を比べるための場。
-// 隊の定義：n 兵数、at [横, 前後]（m。前後は自軍側へ下がる量）、mix 兵科の割合、attack 攻めるか、brace 構え、elite 精鋭
+// 戦線実験室のエンジン（labcore.js・実験室の写し）をそのまま回す。状況を選ぶと、両軍が向き合った所からすぐ始まる。
+// 「実験室の状況」は実験室と同じ人数・配置・初動の台本。「大きな隊」は国マップの規模（数百人の隊）を外から並べる。
 const BLUE = '#4f7fb8', RED = '#c0503a';
 const ELITE = { training: .88, command: .86, valour: .86, baseMood: .93 };
-const FOOT = [['yari', .9], ['hata', .03], ['teppo', .07]];
 const LAB = {
-  equal: { name: '同数・同条件', text: '槍の横隊どうし500対500。両方が攻める', units: [[{ n: 500, attack: true }], [{ n: 500, attack: true }]] },
-  elite: { name: '精鋭と並の兵', text: '同数。朱は練度・統率・武勇が高い', units: [[{ n: 500, attack: true }], [{ n: 500, attack: true, elite: true }]] },
-  outnumber: { name: '倍の敵', text: '蒼500が待ち、朱1000が攻める', units: [[{ n: 500, attack: false }], [{ n: 1000, attack: true }]] },
-  envelop: { name: '三方から囲まれる', text: '蒼450が待つ。朱は正面と両脇から3隊で寄せる', units: [[{ n: 450, attack: false }], [{ n: 450, attack: true }, { n: 300, attack: true, at: [-170, -40] }, { n: 300, attack: true, at: [170, -40] }]] },
-  flank: { name: '側面を突く', text: '正面で押し合う蒼に、朱の別働隊が横から当たる', units: [[{ n: 500, attack: true }], [{ n: 500, attack: false }, { n: 250, attack: true, at: [260, 60] }]] },
-  reserve: { name: '後詰', text: '前で押し合い、両軍とも後ろに一隊ずつ控える', units: [[{ n: 400, attack: true }, { n: 300, attack: true, at: [0, 140] }], [{ n: 400, attack: true }, { n: 300, attack: true, at: [0, 140] }]] },
-  cavOpen: { name: '騎馬の突撃（構えなし）', text: '朱の騎馬150が、構えていない槍500へ突撃', units: [[{ n: 500, attack: false }], [{ n: 150, attack: true, mix: [['kiba', 1]], charge: true }]] },
-  cavBrace: { name: '騎馬の突撃（構えあり）', text: '同じ突撃を、槍を揃えて構えた列が受ける', units: [[{ n: 500, attack: false, brace: true }], [{ n: 150, attack: true, mix: [['kiba', 1]], charge: true }]] },
-  guns: { name: '鉄砲の前を攻める', text: '蒼は鉄砲150を前に槍400が控える。朱600が攻める', units: [[{ n: 150, attack: false, mix: [['teppo', 1]], at: [0, -10] }, { n: 400, attack: false, at: [0, 40] }], [{ n: 600, attack: true }]] },
+  // 実験室の状況（実験室と同じ）
+  qualityEqual: { group: 'lab', name: '同数・同条件', text: '歩兵108対108。両方が攻める（実験室と同じ）', mode: 'qualityEqual' },
+  quality: { group: 'lab', name: '同数・朱が精鋭', text: '朱だけ練度・士気・指揮が高い', mode: 'quality' },
+  front: { group: 'lab', name: '全軍を正面へ', text: '三隊ずつ＋鉄砲＋予備。予備も正面へ', mode: 'front' },
+  early: { group: 'lab', name: '後詰を早く出す', text: '朱の騎馬が右翼へ回り、蒼の後詰が早く出る', mode: 'early' },
+  late: { group: 'lab', name: '後詰が遅れる', text: '同じ形で、蒼の後詰が崩れを見てから出る', mode: 'late' },
+  wedge: { group: 'lab', name: '騎馬の楔形 vs 構えなし', text: '騎馬68が構えていない歩兵132へ', mode: 'wedge' },
+  wedgeBrace: { group: 'lab', name: '騎馬の楔形 vs 構えあり', text: '同じ突撃を、止まって構えた列が受ける', mode: 'wedgeBrace' },
+  wedgeFracture: { group: 'lab', name: '騎馬 vs 消耗した中央', text: '受ける列の中央だけ疲れて士気が低い', mode: 'wedgeFracture' },
+  footCharge: { group: 'lab', name: '歩兵の突撃', text: '歩兵132が歩兵132へ駆け込む', mode: 'footCharge' },
+  // 大きな隊（国マップの規模）
+  big: { group: 'big', name: '500対500', text: '槍の横隊どうし。両方が攻める', units: [[{ n: 500 }], [{ n: 500 }]] },
+  bigElite: { group: 'big', name: '500対500・朱が精鋭', text: '同数で、朱は練度・士気・指揮が高い', units: [[{ n: 500 }], [{ n: 500, elite: true }]] },
+  outnumber: { group: 'big', name: '倍の敵', text: '蒼500が待ち、朱1000が攻める', units: [[{ n: 500, stay: true }], [{ n: 1000 }]] },
+  envelop: { group: 'big', name: '三方から囲まれる', text: '蒼450が待つ。朱は正面と両脇の3隊', units: [[{ n: 450, stay: true }], [{ n: 450 }, { n: 300, at: [80, -330] }, { n: 300, at: [80, 330] }]] },
+  flank: { group: 'big', name: '側面を突く', text: '正面の押し合いに、朱の別働隊が横から', units: [[{ n: 500 }], [{ n: 500, stay: true }, { n: 250, at: [40, 450] }]] },
+  bigCav: { group: 'big', name: '騎馬150 vs 槍500', text: '朱の騎馬が楔形で突っ込み、整列して再突撃する', units: [[{ n: 500, stay: true }], [{ n: 150, type: 'horse', at: [250, 0] }]] },
+  bigGuns: { group: 'big', name: '鉄砲と槍 vs 槍', text: '蒼は鉄砲150と槍400、朱は槍600', units: [[{ n: 150, type: 'gun', at: [30, -220] }, { n: 400 }], [{ n: 600 }]] },
 };
 const LAB_PLACES = {
   oguchi: { name: '小口の野（原）', at: () => { const f = GEO.fields.find((q) => q.id === 'oguchi'); return [f.x, f.z]; } },
   furuwatari: { name: '古渡の野', at: () => { const f = GEO.fields.find((q) => q.id === 'furuwatari'); return [f.x, f.z]; } },
-  paddy: { name: '清洲南の田（足が遅い）', at: () => { const c = K.CASTLES.find((q) => q.id === 'kiyosu'); return [c.x + 250, c.z + 1300]; } },
+  paddy: { name: '清洲の南（田）', at: () => { const c = K.CASTLES.find((q) => q.id === 'kiyosu'); return [c.x + 250, c.z + 1300]; } },
 };
-let labPreset = 'equal', labPlace = 'oguchi', labScale = 1, labStat = null;
+let labPreset = 'qualityEqual', labPlace = 'oguchi', labScale = 1, labStat = null;
 function startLab() {
   if (army) reset();
   clearLines();
   const P = LAB[labPreset], [cx, cz] = LAB_PLACES[labPlace].at();
-  const fx = 1, fz = 0, rx = -fz, rz = fx, D = 120;
-  army = new Army();
-  army.slowGround = (x, z) => { const k = W.gridIndex(x, z); return k >= 0 && W.PASS_OF[W.GRID.data[k]] >= 2; };
-  army.inBand = (x, z) => !!K.inBand(x, z);
-  army.castles = K.CASTLES;
-  army.repathTo = (u, t) => { const p = findPath(u.center.x, u.center.z, t.center.x, t.center.z); if (p) { const ch = u.chase; army.orderMove(u, p, null); u.chase = ch; u.repath = army.t + 8; } };
   const playSide = mode === 'attack' ? 0 : mode === 'defend' ? 1 : -1;
-  P.units.forEach((list, side) => list.forEach((d, i) => {
-    const sg = side === 0 ? -1 : 1, [lat, back] = d.at || [0, 0];
-    const n = Math.max(10, Math.round(d.n * labScale));
-    // 前列の位置と、そこから自軍側へ伸びる短い道（道の終わりで敵の方を向く）
-    const fxS = -sg * fx, fzS = -sg * fz;
-    const px = cx + sg * fx * (D / 2 + back) + rx * lat, pz = cz + sg * fz * (D / 2 + back) + rz * lat;
-    const pt = (x, z) => ({ x, z, w: 30 });
-    const path = new Path([pt(px - fxS * 240, pz - fzS * 240), pt(px, pz)]);
-    const name = (side ? '朱' : '蒼') + (list.length > 1 ? ['一', '二', '三', '四'][i] : '') + (d.mix && d.mix[0][0] === 'kiba' ? '・騎馬' : d.mix && d.mix[0][0] === 'teppo' ? '・鉄砲' : '') + (d.elite ? '・精鋭' : '');
-    const u = army.addUnit({ name, side, color: side ? RED : BLUE, n, quality: 1, path, s0: path.len, files: Math.round(Math.sqrt(n * 3.2)), mode: 'hold',
-      ctrl: side === playSide ? 'player' : 'ai', mix: d.mix || FOOT, attack: d.attack, ...(d.elite ? ELITE : {}) });
-    u.retreat = new Path([pt(px, pz), pt(px - fxS * 900, pz - fzS * 900)]);
-    if (d.brace) { u.brace = true; u.ready = 1; }
-    if (d.charge) u.charging = true;
-  }));
-  army.build();
-  for (const u of army.units) if (u.line) u.line.files = u.files;
+  const big = !P.mode, FW = big ? 2600 : 1100, FH = big ? 1800 : 640;
+  // 大きな隊：中心から左右へ 170px（34m）ずつ離して向かい合わせる。at は [前へ（敵側へ）, 横] のずれ（px）
+  const setup = big ? (sim) => P.units.forEach((list, side) => list.forEach((d) => {
+    const n = Math.max(10, Math.round(d.n * labScale)), sg = side ? 1 : -1, [fw, lat] = d.at || [0, 0];
+    const x = FW / 2 + sg * (170 - fw), y = FH / 2 + lat;
+    const a = Math.atan2(FH / 2 - y, FW / 2 - x - sg * 170);
+    const type = d.type || 'foot', cols = type === 'horse' ? Math.round(Math.sqrt(n * 1.2)) : Math.round(Math.sqrt(n * 3.2));
+    const name = (side ? '朱' : '蒼') + (type === 'horse' ? '・騎馬' : type === 'gun' ? '・鉄砲' : '・歩兵') + (list.length > 1 && type === 'foot' ? ['一', '二', '三'][list.indexOf(d)] : '') + (d.elite ? '・精鋭' : '');
+    const u = sim.spawn(name, side, x, y, n, cols, type, a, d.elite ? ELITE : undefined);
+    if (d.stay) u.stay = true;
+    u.retreat = side ? [1, 0] : [-1, 0];
+  })) : null;
+  army = createLabArmy({ mode: P.mode || 'custom', W: FW, H: FH, cx, cz, colors: [BLUE, RED], playSide, setup });
   army.log(`野戦テスト：${P.name}（${LAB_PLACES[labPlace].name}）`, { x: cx, z: cz });
   lastEv = 0; paused = false; dockBuilt = 0;
   PV.setBattleDock(true);
   speed = 10; Object.assign(AUTO, { near: true, prev: null, userSet: true, calm: 0, t: 0 });
   $('battle-bar').hidden = false;
   setSel([]);
-  labStat = { t0: null, n0: army.units.map((u) => u.n0) };
-  W.setFollow(null);
+  labStat = { t0: null };
   // 国マップを開いた直後の「清洲へ寄る」より後に飛ぶ
-  setTimeout(() => { W.setFollow(null); W.flyTo(W.view(cx, cz + 40, 360, 0.75, 0.25), 2.0); }, 900);
+  setTimeout(() => { W.setFollow(null); W.flyTo(W.view(cx, cz + 30, big ? 420 : 220, 0.8, 0.2), 2.0); }, 900);
   showLabPanel(true);
 }
 // 結果の一覧（右上）：人数・死傷・逃げた割合・士気、会敵からの時間
@@ -880,9 +878,13 @@ function render() {
   el.innerHTML = `<div class="war-grid"><div><h3>どこから攻め込まれるか <small>入口で初動が変わる</small></h3>
     ${Object.entries(SCEN).map(([k, s]) => `<button class="entry-opt ${k === entry ? 'sel' : ''}" data-entry="${k}"><strong>${s.label}</strong><small>${s.from}・${s.attack.reduce((a, q) => a + q[1], 0).toLocaleString()}人。${s.text}</small></button>`).join('')}
     <h3>野戦テスト <small>状況を選ぶと、両軍が向き合った所からすぐ始まる</small></h3>
-    <div class="lab-opts">${Object.entries(LAB).map(([k, q]) => `<button class="entry-opt ${k === labPreset ? 'sel' : ''}" data-lab="${k}"><strong>${q.name}</strong><small>${q.text}</small></button>`).join('')}</div>
+    <p class="note">戦いの計算は戦線実験室 V6 そのもの（実験室の写し）。実験室の1秒を国マップの4秒、1ピクセルを0.2mとして地図に置く。</p>
+    <h4>実験室の状況 <small>実験室と同じ人数・配置・初動</small></h4>
+    <div class="lab-opts">${Object.entries(LAB).filter(([, q]) => q.group === 'lab').map(([k, q]) => `<button class="entry-opt ${k === labPreset ? 'sel' : ''}" data-lab="${k}"><strong>${q.name}</strong><small>${q.text}</small></button>`).join('')}</div>
+    <h4>大きな隊 <small>国マップの規模</small></h4>
+    <div class="lab-opts">${Object.entries(LAB).filter(([, q]) => q.group === 'big').map(([k, q]) => `<button class="entry-opt ${k === labPreset ? 'sel' : ''}" data-lab="${k}"><strong>${q.name}</strong><small>${q.text}</small></button>`).join('')}</div>
     <div class="row">${Object.entries(LAB_PLACES).map(([k, q]) => `<button class="pill ${k === labPlace ? 'on' : ''}" data-place="${k}">${q.name}</button>`).join('')}</div>
-    <div class="row">${[0.5, 1, 2].map((v) => `<button class="pill ${v === labScale ? 'on' : ''}" data-scale="${v}">兵数×${v}</button>`).join('')}</div>
+    <div class="row">${[0.5, 1, 2].map((v) => `<button class="pill ${v === labScale ? 'on' : ''}" data-scale="${v}">大きな隊の兵数×${v}</button>`).join('')}</div>
     <button class="go" id="lab-start" style="width:100%">野戦テストを始める（操作する側は右で選ぶ）</button>
     </div><div><h3>操作する側</h3>
     <div class="row">${Object.entries(MODES).map(([k, v]) => `<button class="pill ${k === mode ? 'on' : ''}" data-mode="${k}" ${army ? 'disabled' : ''}>${v}</button>`).join('')}</div>
@@ -930,7 +932,7 @@ export function initWar(province) {
   const q = new URLSearchParams(location.search);
   if (q.has('mode')) mode = q.get('mode');
   if (q.has('lab')) {
-    labPreset = q.get('lab') || 'equal'; labPlace = q.get('place') || labPlace; labScale = +(q.get('scale') || 1);
+    labPreset = LAB[q.get('lab')] ? q.get('lab') : 'qualityEqual'; labPlace = q.get('place') || labPlace; labScale = +(q.get('scale') || 1);
     startLab();
     setTimeout(() => PV.closeTab(), 0);
   }

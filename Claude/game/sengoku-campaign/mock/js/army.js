@@ -130,6 +130,13 @@ function puff(x, y, z, vx, vy, vz, birth, life, s0, s1, c) {
   p.dirty = true;
 }
 const GUN = [0.9, 0.9, 0.88, .55], DUST = [0.6, 0.53, 0.42, .28], FLASH = [1, .8, .4, .95];
+// 射撃の火と煙・打ち合いの土埃（野戦テストからも使う）
+export function battleFx(kind, x, y, z, fx, fz, T) {
+  if (kind === 'shot') {
+    puff(x + fx * .8, y + 1.5, z + fz * .8, fx * 2, .5, fz * 2, T, 0.12, 1.2, 1.8, FLASH);
+    for (let j = 0; j < 3; j++) puff(x + fx, y + 1.5, z + fz, fx * (1 + Math.random() * 2) + (Math.random() - .5), .4 + Math.random() * .6, fz * (1 + Math.random() * 2) + (Math.random() - .5), T, 5 + Math.random() * 3, 1.5, 7, GUN);
+  } else puff(x, y + .3, z, 0, .6, 0, T, 2.5, 1.5, 4, DUST);
+}
 
 // ───────── 軍勢 ─────────
 // 兵科は槍足軽（旗持ちを含む）・鉄砲・騎馬。弓は保留。
@@ -187,7 +194,7 @@ export class Army {
         u.men.push(k);
         k++;
       }
-      this.placeStart(u);
+      if (u.mode !== 'lab') this.placeStart(u);   // 野戦テストの隊は実験室のエンジンが位置を決める
     }
     for (const [role, n] of Object.entries(counts)) {
       if (!n) continue;
@@ -468,6 +475,7 @@ export class Army {
     return { x: p.x, z: p.z, dx: p.dx * sign, dz: p.dz * sign };
   }
   stateName(u) {
+    if (u.stateText) return u.stateText;
     if (u.state === 'hold' && u.brace) return (u.ready || 0) > 0.7 ? '構え' : '構え中';
     if (u.state === 'hold' && u.holdGround) return '持ち場';
     if (u.state === 'march' && u.chase) return '攻撃へ';

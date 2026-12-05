@@ -1,0 +1,118 @@
+// 野戦テスト：戦線実験室のエンジン（labcore.js）をそのまま回し、兵の位置・生死・状態を国マップの兵の描画へ写す。
+// 戦いの計算は実験室のまま。ここでするのは、座標と時間の換算、描画、命令の受け渡しだけ。
+//   座標：実験室の 1 ピクセル = 0.2m。戦場の中心を (cx, cz) に置く。実験室の x → 地図の x、y → 地図の z。
+//   時間：実験室の 1 秒 = 国マップの 4 秒（実験室の歩く速さは実寸の約4倍なので、これで実寸になる）。
+import * as THREE from 'three';
+import { battle } from './labcore.js';
+import { Army, battleFx } from './army.js';
+import { heightAt } from './world.js';
+
+export const PX = 0.2, SEC = 4;
+const MIX = { foot: [['yari', .95], ['hata', .05]], horse: [['kiba', 1]], gun: [['teppo', 1]] };
+
+// opt: { mode, profiles, W, H, cx, cz, colors:[蒼,朱], playSide(-1=観戦), setup(sim) で custom の隊を並べる }
+export function createLabArmy(opt) {
+  const W = opt.W || 1100, H = opt.H || 640;
+  const sim = battle(opt.mode, opt.profiles || {}, { W, H, escapeAfter: 25 });
+  if (opt.setup) opt.setup(sim);
+  if (opt.playSide >= 0) sim.setAI(opt.playSide, false);
+  const toGame = (x, y) => [opt.cx + (x - W / 2) * PX, opt.cz + (y - H / 2) * PX];
+  const toLab = (x, z) => [(x - opt.cx) / PX + W / 2, (z - opt.cz) / PX + H / 2];
+
+  const army = new Army();
+  for (const su of sim.units) army.addUnit({ name: su.name, side: su.side, color: opt.colors[su.side], n: su.troops.length, quality: 1, mix: MIX[su.type] || MIX.foot, mode: 'lab', ctrl: su.side === opt.playSide ? 'player' : 'ai' });
+  army.build();
+  const m = army.men, base = [];
+  { let k = 0; for (const u of army.units) { base.push(k); k += u.n; } }
+  const fallenDummy = new THREE.Object3D(), col = new THREE.Color();
+  const seenImpact = new WeakSet(), seenShot = new WeakSet();
+  let lastLog = -1, acc = 0;
+
+  function sync() {
+    const T = army.time;
+    sim.units.forEach((su, ui) => {
+      const au = army.units[ui];
+      let alive = 0, dead = 0, wounded = 0;
+      su.troops.forEach((s, j) => {
+        const k = base[ui] + j;
+        if (s.st >= 3) {
+          if (s.st === 3) { if (s.fatal) dead++; else wounded++; }
+          if (m.alive[k]) {
+            m.alive[k] = 0;
+            if (s.st === 3 && army.fallen) {
+              const i = army.fallen.count++;
+              fallenDummy.position.set(m.x[k], heightAt(m.x[k], m.z[k]), m.z[k]); fallenDummy.rotation.set(0, m.face[k] + (Math.random() - .5) * 2, 0); fallenDummy.updateMatrix();
+              army.fallen.setMatrixAt(i, fallenDummy.matrix); army.fallen.setColorAt(i, col.set(au.color));
+              army.fallen.instanceMatrix.needsUpdate = true; if (army.fallen.instanceColor) army.fallen.instanceColor.needsUpdate = true;
+            }
+          }
+          return;
+        }
+        alive++;
+        const [x, z] = toGame(s.x, s.y), moved = Math.hypot(x - m.x[k], z - m.z[k]);
+        m.x[k] = x; m.z[k] = z;
+        m.st[k] = s.st === 2 ? 2 : s.st === 1 ? 1 : 0;
+        m.mor[k] = s.m; m.energy[k] = s.energy; m.nerve[k] = s.nerve;
+        m.engaged[k] = s.engaged ? 1 : 0;
+        m.phase[k] += moved * (s.type === 'horse' ? 2.2 : 3.6);
+        const v = Math.hypot(s.vx, s.vy) * PX / SEC;
+        m.amp[k] += ((v > 0.25 ? 0.55 : 0) - m.amp[k]) * 0.3;
+        // 向き：走っている兵は進む向き、それ以外は隊の向き（打ち合う兵は相手へ向く分を実験室が速度に持っている）
+        const fa = v > 0.35 || s.st === 2 ? Math.atan2(s.vx, s.vy) : Math.atan2(Math.cos(su.a), Math.sin(su.a));
+        m.face[k] = fa;
+        m.busy[k] = s.flash > 0 ? 1 : 0;
+        if (s.flash > 0.1 && s.engaged && Math.random() < 0.02) battleFx('dust', x, heightAt(x, z), z, 0, 0, T);
+      });
+      au.alive = alive; au.dead = dead; au.wounded = wounded;
+      const st = su.stats;
+      if (st.good) { const [x, z] = toGame(su.ax, su.ay); au.center.x = x; au.center.z = z; }
+      au.morale = st.m; au.routShare = st.n ? st.fall / st.n : 0; au.steady = st.good;
+      au.brace = su.cmd.k === 'brace'; au.ready = su.ready;
+      const k = su.cmd.k;
+      au.state = !alive ? 'gone' : !st.good ? 'rout' : st.ties > 0 ? 'fight' : k === 'hold' || k === 'brace' ? 'hold' : 'deploy';
+      au.stateText = !alive ? (st.esc ? '退いた' : '壊滅') : !st.good ? '敗走' : st.ties > 0 ? (k === 'charge' ? '突撃・交戦' : '交戦')
+        : k === 'charge' ? '突撃' : k === 'attack' ? '前進' : k === 'move' ? '移動' : k === 'brace' ? (su.ready > .7 ? '構え' : '構え中') : su.reset ? '整列' : '待機';
+    });
+    for (const h of sim.impacts) if (!seenImpact.has(h)) { seenImpact.add(h); const [x, z] = toGame(h.x, h.y); army.impacts.push({ x, z, buckles: h.buckles, t: performance.now() / 1000 }); }
+    for (const sh of sim.shots) if (!seenShot.has(sh)) {
+      seenShot.add(sh);
+      const [x, z] = toGame(sh.x1, sh.y1), [x2, z2] = toGame(sh.x2, sh.y2), d = Math.hypot(x2 - x, z2 - z) || 1;
+      battleFx('shot', x, heightAt(x, z), z, (x2 - x) / d, (z2 - z) / d, T);
+    }
+    for (let i = sim.log.length - 1; i >= 0; i--) {
+      const e = sim.log[i];
+      if (e.time <= lastLog) continue;
+      lastLog = e.time;
+      army.log(e.msg, army.units.find((u) => u.alive)?.center || { x: opt.cx, z: opt.cz });
+    }
+  }
+
+  // 国マップの時間で進める（合戦の画面は army.step(秒) を呼ぶ）
+  army.step = (dt) => {
+    army.t += dt;
+    acc += dt / SEC;
+    let n = 0;
+    while (acc >= sim.dt && n < 40) { sim.step(); acc -= sim.dt; n++; }
+    if (n >= 40) acc = 0; // 重いときは実験室の時間を間引かずに遅らせる
+    sync();
+  };
+  army.time = performance.now() / 1000;
+  sync();
+
+  // 命令：合戦の画面からの命令を実験室の order() へ渡す
+  const uid = (u) => army.units.indexOf(u);
+  const nearestFoe = (u) => sim.units.filter((v) => v.side !== u.side && v.stats.good).sort((a, b) => Math.hypot(a.ax - u.ax, a.ay - u.ay) - Math.hypot(b.ax - u.ax, b.ay - u.ay))[0];
+  army.orderMove = (u, path) => { const p = path[path.length - 1]; const [x, y] = toLab(p.x, p.z); sim.order(uid(u), 'move', x, y); return true; };
+  army.orderAttack = (u, target) => {
+    const su = sim.units[uid(u)], tv = sim.units[uid(target)];
+    if (su.type === 'horse') { if (!su.wedge) sim.wedge(su.id, true); sim.order(su.id, 'charge', 0, 0, tv.id); } else sim.order(su.id, 'attack', 0, 0, tv.id);
+    return true;
+  };
+  army.orderStop = (u) => { const su = sim.units[uid(u)]; su.x = su.ax; su.y = su.ay; sim.order(su.id, 'hold', su.ax, su.ay); };
+  army.orderBrace = (u) => { const su = sim.units[uid(u)], f = nearestFoe(su); sim.order(su.id, 'brace', f ? f.ax : su.ax + Math.cos(su.a) * 50, f ? f.ay : su.ay + Math.sin(su.a) * 50); };
+  army.canSplit = () => false;
+  army.split = () => null;
+  army.orderStorm = () => false;
+  army.lab = { sim, toGame, toLab, W, H };
+  return army;
+}
