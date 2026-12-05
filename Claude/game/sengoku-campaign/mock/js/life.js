@@ -1,7 +1,7 @@
 // 村と荒野の暮らし（演出）：村の家と鎮守・お堂、田植えの人、開墾の最前線の人足、野道・一里塚・地蔵・ため池、市と門前の人出。
 // どれも数値には効かない。開発度・商業が上がると村の家と人が増え、最前線が外へ動く。
 import * as THREE from 'three';
-import { part, box, gable, hip, MAT, SHAPES, rand, mergeGeometries } from './shapes.js';
+import { part, box, gable, hip, MAT, SHAPES, rand, mergeGeometries, stretchY } from './shapes.js';
 import * as W from './world.js';
 import * as K from './castles.js';
 
@@ -35,19 +35,19 @@ function fill(m, list) {
 const RED = '#a23a24';
 const GEO_L = {
   // 村の鎮守（小さな社と鳥居）
-  hokora: mergeGeometries([
+  hokora: stretchY(mergeGeometries([
     part(box(3.4, 0.5, 3.4), '#8f8a80', 0, 0, 0.25, 0),
     part(box(1.8, 1.5, 1.4), '#6a5038', 0, 0, 1.2, 0),
     part(gable(2.6, 1.0, 2.2), '#5a4a36', 0, 0, 1.95, 0, 0, Math.PI / 2),
     ...[-1, 1].map((sx) => part(new THREE.CylinderGeometry(.12, .14, 2.4, 6), RED, 0, sx * 0.95, 1.2, 5)),
     part(box(2.7, .18, .26), '#2a2420', 0, 0, 2.45, 5), part(box(2.2, .14, .2), RED, 0, 0, 2.05, 5),
-  ]),
+  ]), 2.0, 1.6, 1.4, 0.5),
   // 村のお堂（茅葺き）
-  odo: mergeGeometries([
+  odo: stretchY(mergeGeometries([
     part(box(7, 0.6, 6), '#8f8a80', 0, 0, 0.3, 0),
     part(box(5.6, 2.8, 4.6), '#6a5038', 0, 0, 1.9, 0),
     part(hip(8, 3.0, 7, 2.0), '#8a7350', 0, 0, 3.2, 0),
-  ]),
+  ]), 3.2, 1.8, 1.4),
   // 道ばたの地蔵（赤い前掛け）
   jizo: mergeGeometries([
     part(box(.7, .3, .6), '#8f8a80', 0, 0, .15, 0),

@@ -77,6 +77,17 @@ export const MAT = tintMaterial();
 export const TILE = '#55585d', PLASTER = '#e6dfcd', WOODD = '#4b3a2a', STONE = '#8f8a80', THATCH = '#8a7350', BOARD = '#6e6253';
 
 // 1560年ごろの町家は板葺き・石置き屋根が多い。瓦は寺と城の一部に限る。
+// 家の高さの誇張：軒より下（壁）を k 倍、屋根は roofK 倍だけ伸ばす。屋根の勾配が急になりすぎないよう壁で稼ぐ
+// base より下（土台・石垣・土塁の上端まで）はそのまま
+export function stretchY(geo, eave, k, roofK, base = 0) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i);
+    p.setY(i, y <= base ? y : y <= eave ? base + (y - base) * k : base + (eave - base) * k + (y - eave) * roofK);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 export const SHAPES = {
   machiya: mergeGeometries([
     part(box(5.8, 4.6, 10.6), '#b9ab90', 0, 0, 1.6, 0),
@@ -150,6 +161,12 @@ export const SHAPES = {
 };
 
 // 幟（なびく布）
+// 引いて見たとき家並みが平板に見えないよう、家は実際の1.6〜1.8倍ほどの高さにする
+stretchY(SHAPES.machiya, 3.9, 1.9, 1.4);
+stretchY(SHAPES.kura, 5.2, 1.7, 1.3);
+stretchY(SHAPES.noka, 2.6, 2.0, 1.5);
+stretchY(SHAPES.barn, 2.3, 1.9, 1.4);
+stretchY(SHAPES.buke, 3.8, 1.7, 1.3);
 export const windU = { value: 0 };
 export const FLAG_MAT = (() => {
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });

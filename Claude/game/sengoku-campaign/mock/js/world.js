@@ -7,8 +7,8 @@ import { part, box, gable, hip, MAT, SHAPES, rand, clamp, smooth, mergeGeometrie
 
 export const META = window.OW_META, GEO = window.OW_GEO;
 export const { SX, SZ, DW, DH } = META;
-// 街道は実際（幅2〜3間）より太く描く：数千人の行軍が列を組める幅（9〜13m）。行軍の列の数もこの幅から決まる。橋は細いまま
-for (const r of GEO.roads) r.w = Math.round(r.w * 2.2);
+// 街道は実際（幅2〜3間）より太く描く：数千人の行軍が列を組める幅（11〜17m）。行軍の列の数もこの幅から決まる。橋は細いまま
+for (const r of GEO.roads) r.w = Math.round(r.w * 2.86);
 const Q = new URLSearchParams(location.search);
 
 // ───────── 標高 ─────────

@@ -1,7 +1,7 @@
 // 城・城下・寺社。1560年ごろの尾張の城は土塁と堀が主で、石垣と瓦葺きの天守はまだない。
 // 曲輪・堀・土塁・門・町割りは土地利用の格子にも書き込み、合戦では堀と土塁を通れない所として使う。
 import * as THREE from 'three';
-import { part, box, gable, hip, taper, MAT, SHAPES, PLASTER, WOODD, rand, clamp, mergeGeometries, FLAG_GEO, FLAG_MAT } from './shapes.js';
+import { part, box, gable, hip, taper, MAT, SHAPES, PLASTER, WOODD, rand, clamp, mergeGeometries, FLAG_GEO, FLAG_MAT, stretchY } from './shapes.js';
 import { scene, heightAt, flattenPad, GEO, META, SX, SZ, riverDist, segDist, gridFillRect, gridSet, gridIndex, GRID, KIND, clearTrees, EXTRA_TREES, refreshGrid, renderer, setDevelopment, setFlood } from './world.js';
 // 開墾（0〜1）から地表の開発度へ。永禄三年（0.35）で耕せる土地のおよそ半分が田
 // 開墾の段階 → 開墾できるマス（耕地＋葦原・原）のうち田畑になっている割合。
@@ -56,12 +56,16 @@ function bankSeg(ps, len, x, z, ry, r) {
     ps.push(part(box(len + .3, 0.28, 1.2), SHINGLE, 0, x, 2.25, z, 0, ry));
   }
 }
+// 城の建物も家と同じく高さを誇張する（土塁の上端から上だけ伸ばす）
+function tall(ps, g, base, eave, k, roofK) { ps.push(stretchY(mergeGeometries(g), eave, k, roofK, base)); }
 function yagura(ps, x, y, z, s) {
-  ps.push(part(box(s, 4.0, s), '#d9d1bb', 0, x, y + 2.0, z));
-  ps.push(part(box(s + .1, 1.4, s + .1), BOARD_DARK(), 0, x, y + 0.7, z));
-  ps.push(part(hip(s + 2.6, 1.8, s + 2.6, 0.6), SHINGLE, 0, x, y + 4.0, z));
-  ps.push(part(box(s - 2, 3.0, s - 2), '#d9d1bb', 0, x, y + 6.2, z));
-  ps.push(part(hip(s + 1.2, 2.2, s + 1.2, 1.4), SHINGLE, 0, x, y + 7.6, z));
+  const g = [];
+  g.push(part(box(s, 4.0, s), '#d9d1bb', 0, x, y + 2.0, z));
+  g.push(part(box(s + .1, 1.4, s + .1), BOARD_DARK(), 0, x, y + 0.7, z));
+  g.push(part(hip(s + 2.6, 1.8, s + 2.6, 0.6), SHINGLE, 0, x, y + 4.0, z));
+  g.push(part(box(s - 2, 3.0, s - 2), '#d9d1bb', 0, x, y + 6.2, z));
+  g.push(part(hip(s + 1.2, 2.2, s + 1.2, 1.4), SHINGLE, 0, x, y + 7.6, z));
+  tall(ps, g, y, y + 9.8, 1.6, 1.6);
 }
 function BOARD_DARK() { return '#3f342a'; }
 function gateHouse(ps, x, H, z, w, ry, main) {
@@ -77,12 +81,13 @@ function gateHouse(ps, x, H, z, w, ry, main) {
   for (const s of [-1, 1]) g.push(part(box(1.0, H + 2, 1.2), '#2e2416', 0, s * (w / 2 + .3), (H + 2) / 2 - .2, 0));
   g.push(part(box(w * 0.48, H + 0.6, 0.35), '#3a2a1a', 0, -w * 0.25, (H + .6) / 2, 0.1));
   g.push(part(box(w * 0.48, H + 0.6, 0.35), '#3a2a1a', 0, w * 0.25, (H + .6) / 2, 0.1));
-  const m = mergeGeometries(g);
+  const m = stretchY(mergeGeometries(g), H + 6.6, 1.5, 1.5, H);
   m.rotateY(ry); m.translate(x, 0, z);
   ps.push(m);
 }
-function keepTower(ps, x, z, H, tiers) {
-  // 三重櫓（望楼型）：入母屋の大屋根に望楼を載せる
+function keepTower(ps0, x, z, H, tiers) {
+  // 三重櫓（望楼型）：入母屋の大屋根に望楼を載せる。高さは1.6倍に誇張
+  const ps = [];
   let y = H;
   const W = [17, 12.5, 8.4];
   for (let k = 0; k < tiers; k++) {
@@ -94,11 +99,14 @@ function keepTower(ps, x, z, H, tiers) {
     y += h + (k === 0 ? 1.2 : 0.6);
   }
   ps.push(part(box(0.6, 1.0, 0.6), '#c8a040', 0, x - 2.2, y + 3.1, z), part(box(0.6, 1.0, 0.6), '#c8a040', 0, x + 2.2, y + 3.1, z));
+  tall(ps0, ps, H, H + 40, 1.6, 1.6);
 }
-function palace(ps, x, z, H) {
+function palace(ps0, x, z, H) {
+  const ps = [];
   ps.push(part(box(40, 4.8, 22), '#cfc5ad', 0, x, H + 1.8, z), part(hip(44, 6.2, 26, 10), SHINGLE, 0, x, H + 4.2, z));
   ps.push(part(box(22, 4.2, 14), '#cfc5ad', 0, x - 30, H + 1.6, z + 14), part(hip(25, 4.6, 17, 5), SHINGLE, 0, x - 30, H + 3.7, z + 14));
   ps.push(part(box(14, 4, 10), '#cfc5ad', 0, x + 28, H + 1.5, z + 18), part(gable(15.5, 3, 11.5), SHINGLE, 0, x + 28, H + 3.5, z + 18));
+  tall(ps0, ps, H, H + 4.0, 1.8, 1.3);
 }
 function flags(group, pts, color) {
   const pole = new THREE.InstancedMesh(FLAG_GEO.pole, MAT, pts.length);
@@ -481,7 +489,7 @@ function shrine(x, z, size, forest, ang = 0) {
   // 鳥居
   for (const s of [-1, 1]) g.push(part(new THREE.CylinderGeometry(.35, .4, 6, 8), '#a23a24', 0, s * 3, 3, 30 * size));
   g.push(part(box(9, .5, .7), '#2a2420', 0, 0, 6.2, 30 * size), part(box(7.6, .35, .5), '#a23a24', 0, 0, 5.2, 30 * size));
-  const m = new THREE.Mesh(mergeGeometries(g), MAT);
+  const m = new THREE.Mesh(stretchY(mergeGeometries(g), 5.4, 1.5, 1.3), MAT);
   m.position.set(x, H, z); m.rotation.y = ang;
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
@@ -505,7 +513,7 @@ function temple(x, z, ang) {
   ];
   const wall = (len, wx, wz, ry) => { ps.push(part(box(len, 2.8, 0.8), '#c8b48a', 0, wx, 0.9, wz, 0, ry), part(box(len + .4, 0.4, 1.5), '#3e4044', 0, wx, 2.5, wz, 0, ry)); };
   wall(90, 0, -36, 0); wall(72, -45, 0, Math.PI / 2); wall(72, 45, 0, Math.PI / 2); wall(40, -25, 36, 0); wall(40, 25, 36, 0);
-  const m = new THREE.Mesh(mergeGeometries(ps), MAT);
+  const m = new THREE.Mesh(stretchY(mergeGeometries(ps), 7.4, 1.5, 1.3), MAT);
   m.position.set(x, H, z); m.rotation.y = ang;
   m.castShadow = m.receiveShadow = true;
   scene.add(m);
