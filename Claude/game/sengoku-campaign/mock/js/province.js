@@ -87,7 +87,7 @@ function renderTown() {
   const m = (k, v) => `<div class="meter"><span>${k}</span><span class="track"><i style="width:${Math.round(v * 100)}%"></i></span><span>${Math.round(v * 100)}</span></div>`;
   el.innerHTML = `<h3>発展の比較 <small>同じ構図で切り替える</small></h3>
     <div class="row">${STAGES.map((q, i) => `<button class="pill ${i === stage ? 'on' : ''}" data-stage="${i}">${q.name}</button>`).join('')}</div>
-    <p class="note">基準カメラ（清洲の城・町・田・川が一画面に入る構図）のまま、田のまとまり・町並み・堤の変化を比べる。カメラは自由に動かしてもよい。</p>
+    <p class="note">切り替えてもカメラは動かない。見ている場所のまま、田のまとまり・町並み・堤の変化を比べる。</p>
     <h3>清洲の見た目に効く値</h3>
     ${m('開墾', K.STATE.kaikon)}${m('商業', K.STATE.shogyo)}${m('治水', K.STATE.chisui)}
     <h3>町の軒数 <small>描画上の目安</small></h3>
@@ -102,8 +102,7 @@ function setStage(i) {
   stage = i;
   Object.assign(K.STATE, STAGES[i].s);
   Object.assign(S, STAGES[i].v);
-  const ch = K.applyState(true);
-  goView('kiyosu', 1.6);
+  K.applyState(true);   // カメラは動かさない（見ている場所のまま比べる）
   note(`${STAGES[i].name}：町家 ${K.townCounts().kiyosu}軒（清洲）`);
   updateBar(); renderTown();
 }
