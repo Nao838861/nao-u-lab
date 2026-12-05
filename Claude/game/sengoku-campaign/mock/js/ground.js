@@ -94,6 +94,10 @@ export function applyGround(material, u, o) {
       // 開墾：順番（G）が開発度より後ろのマスは原野。境目は短冊ごとに少しずつ進む
       float wild = arable ? smoothstep(uDev - .006, uDev + .006, C.g + (plotId - .5) * .012) : 0.0;
       float field = arable ? 1.0 - wild : 0.0;
+      // 開墾の最前線：すぐ先の区画は掘り返した土と盛りかけの畦、その先は村人が草を刈った原。荒野との境をなだらかにする
+      float dvO = C.g - uDev;
+      float clearing = arable ? (1.0 - smoothstep(.006, .014, dvO)) * wild : 0.0;
+      float mown = arable ? (1.0 - smoothstep(.018, .07, dvO)) * wild : 0.0;
 
       // ── 作付け：旧暦5月。田は水を張ったばかり・若い稲・育った稲・代かき・休み田、畑は麦・刈り跡・豆菜・起こした畑
       vec3 cropC; float det, wetP;
@@ -187,7 +191,16 @@ export function applyGround(material, u, o) {
           meadow = 1.0;
         }
       }
+      if (mown > 0.0 && kn == 6) {
+        float cutP = smoothstep(.3, .55, terrainNoise(gp / 16.0 + 2.0) + mown * .35);
+        natC = mix(natC, srgb(vec3(138., 140., 90.)) * (.9 + .2 * terrainNoise(gp / 3.0)), cutP * mown * .75);
+      }
       diffuseColor.rgb = mix(natC, fieldC, field);
+      {
+        float furrow = .5 + .5 * cos(q.y * 2.6);
+        vec3 soilC = srgb(vec3(128., 104., 76.)) * (.82 + .25 * terrainNoise(gp / 2.2)) * (.9 + .16 * furrow);
+        diffuseColor.rgb = mix(diffuseColor.rgb, soilC, clearing * .92);
+      }
       // 台風の出水：川べり・海辺の低い耕地（種類1）が泥水をかぶる。まだらに広がる
       bool lowW = (kw == 4 || kw == 5) && int(Wc.b * 255.0 + .5) == 1;   // 境目をうねらせて四角を見せない
       float floodA = lowW ? smoothstep(.0, .18, uFlood * .85 - terrainFbm(gp / 45.0 + 3.0) * .75) : 0.0;
@@ -281,7 +294,7 @@ export function applyGround(material, u, o) {
         vec3 leveeGrass = vec3(.13, .16, .065) * (1.0 + (tuft.r - .5) * .9 * sharp);
         vec3 leveeSide = leveeGrass * (1.0 - facing * .42 * sharp);
         vec3 levee = mix(leveeSide, leveeGrass * 1.06, crest / max(body, 1e-3));
-        diffuseColor.rgb = mix(diffuseColor.rgb, levee, body * mix(.22, .85, sharp) * field);
+        diffuseColor.rgb = mix(diffuseColor.rgb, levee, body * mix(.22, .85, sharp) * (field + clearing * .65));
         float foot = (smoothstep(bodyW - .05, bodyW + .1, ld) - smoothstep(bodyW + .25, bodyW + .7, ld)) * sharp;
         diffuseColor.rgb *= 1.0 - .22 * foot * field;
       }

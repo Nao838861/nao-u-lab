@@ -487,8 +487,8 @@ function shrine(x, z, size, forest, ang = 0) {
   scene.add(m);
   clearTrees(x, z, 20 * size);
   const r = rand((x * 3) | 0);
-  for (let i = 0; i < forest; i++) {
-    const a = r() * 6.28, d = 26 * size + Math.sqrt(r()) * forest * 1.4 * size;
+  for (let i = 0; i < forest * 1.6; i++) {
+    const a = r() * 6.28, d = 22 * size + Math.sqrt(r()) * (30 + forest * 0.45) * size;   // 社を包む鎮守の森
     EXTRA_TREES.push([x + Math.cos(a) * d, z + Math.sin(a) * d, r() < .4 ? 'c' : 'b', 1.15]);
   }
   gridFillRect(x, z, 40 * size, 40 * size, KIND.temple);
@@ -511,7 +511,7 @@ function temple(x, z, ang) {
   scene.add(m);
   clearTrees(x, z, 50);
   const r = rand((x * 7) | 0);
-  for (let i = 0; i < 26; i++) { const a = r() * 6.28, d = 52 + r() * 18; EXTRA_TREES.push([x + Math.cos(a) * d, z + Math.sin(a) * d, r() < .6 ? 'c' : 'b', 1.1]); }
+  for (let i = 0; i < 44; i++) { const a = r() * 6.28, d = 50 + r() * 26; EXTRA_TREES.push([x + Math.cos(a) * d, z + Math.sin(a) * d, r() < .6 ? 'c' : 'b', 1.1]); }
   gridFillRect(x, z, 46, 38, KIND.temple, -ang);
 }
 
@@ -794,6 +794,7 @@ export function applyState(animate) {
   for (const o of OVERLAYS) paint(o);
   markTownGrid();
   setFlood(STATE.flood);
+  for (const f of stateHooks) f();
   refreshGrid();
   return changed;
 }
@@ -836,6 +837,14 @@ export function animateBuilds() {
     });
     if (dirty) b.mesh.instanceMatrix.needsUpdate = true;
   }
+}
+export const stateHooks = [];
+// 建っている区画（人の賑わいを置くため）
+export function shownLots(kind, town) {
+  const b = builds[kind], out = [];
+  if (!b) return out;
+  for (let i = 0; i < b.list.length; i++) if (b.shown[i] && (!town || b.list[i].town === town)) out.push(b.list[i]);
+  return out;
 }
 export function townCounts() {
   const out = {};

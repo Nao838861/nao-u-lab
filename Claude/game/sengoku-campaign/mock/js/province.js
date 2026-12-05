@@ -1,6 +1,7 @@
 // 国の詳細画面（尾張）：3D地図の組み立て、評定・城下・合戦・表示のパネル。
 import * as W from './world.js';
 import * as K from './castles.js';
+import * as L from './life.js';
 import { S, MONTHS, renderHyojo, initHyojo, yearName } from './hyojo.js';
 export { S };
 
@@ -39,7 +40,6 @@ function setupLabels() {
     W.addLabel(`${c.name}<small>${c.role}・${c.lord}</small>`, 'castle', c.x, y, c.z, { onClick: () => goView(c.id) });
   }
   for (const t of GEO.towns) W.addLabel(t.name, 'town', t.x, W.heightAt(t.x, t.z) + 14, t.z, { max: t.kind === 'post' ? 7000 : 16000 });
-  for (const q of K.SACRED) W.addLabel(`卍 ${q.name}${q.note ? `<small>${q.note}</small>` : ''}`.replace('卍', q.kind === 'shrine' ? '⛩' : '卍'), 'town', q.x, W.heightAt(q.x, q.z) + 16, q.z, { max: 9000 });
   for (const e of GEO.entries) {
     const road = GEO.roads.find((r) => r.id === e.road), p = road.pts[road.pts.length - 1];
     W.addLabel(`${e.name}<small>${e.from}（${e.lord}）へ・${e.via}</small>`, 'entry', p[0], W.heightAt(p[0], p[1]) + 30, p[1]);
@@ -75,7 +75,9 @@ export function updateBar() {
 // ───────── 城下 ─────────
 const STAGES = [
   { name: '永禄三年（今）', s: { kaikon: 0.35, shogyo: 0.45, chisui: 0.3 }, v: { koku: 240000, shogyo: 45, chisui: 30, pop: 212000 } },
-  { name: '内政を五年続けた城下', s: { kaikon: 0.72, shogyo: 0.75, chisui: 0.62 }, v: { koku: 268000, shogyo: 70, chisui: 62, pop: 236000 } },
+  { name: '一年後', s: { kaikon: 0.45, shogyo: 0.52, chisui: 0.38 }, v: { koku: 246000, shogyo: 51, chisui: 38, pop: 217000 } },
+  { name: '三年後', s: { kaikon: 0.6, shogyo: 0.64, chisui: 0.5 }, v: { koku: 256000, shogyo: 60, chisui: 50, pop: 226000 } },
+  { name: '五年後', s: { kaikon: 0.72, shogyo: 0.75, chisui: 0.62 }, v: { koku: 268000, shogyo: 70, chisui: 62, pop: 236000 } },
   { name: '十年後', s: { kaikon: 1, shogyo: 1, chisui: 0.95 }, v: { koku: 296000, shogyo: 95, chisui: 90, pop: 262000 } },
 ];
 let stage = 0;
@@ -248,7 +250,7 @@ export async function initProvince() {
   K.buildStructures();
   W.buildRoads();
   await step('村');
-  W.buildVillages((x, z) => K.CASTLES.some((c) => Math.hypot(x - c.x, z - c.z) < c.town.r * 0.75) || GEO.towns.some((t) => Math.hypot(x - t.x, z - t.z) < 380));
+  L.buildLife((x, z) => K.CASTLES.some((c) => Math.hypot(x - c.x, z - c.z) < c.town.r * 0.75) || GEO.towns.some((t) => Math.hypot(x - t.x, z - t.z) < 380));
   W.mount($('view'));
   W.setLabelRoot($('labels'));
   setupViews();

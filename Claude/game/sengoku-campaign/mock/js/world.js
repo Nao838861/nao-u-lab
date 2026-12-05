@@ -325,39 +325,6 @@ function updateTrees(target, camH) {
   }
 }
 
-// ───────── 村 ─────────
-export function buildVillages(skip) {
-  const lots = { noka: [], barn: [] };
-  for (const v of GEO.villages) {
-    if (skip(v.x, v.z)) continue;
-    const r = rand(v.seed);
-    for (let i = 0; i < v.n; i++) {
-      const a = r() * 6.28, d = 6 + r() * v.r * 0.8, x = v.x + Math.cos(a) * d, z = v.z + Math.sin(a) * d;
-      if (riverDist(x, z) < 12) continue;
-      lots.noka.push([x, z, r() * 3.14]);
-      if (r() < .5) lots.barn.push([x + 9 * Math.cos(a + 1), z + 9 * Math.sin(a + 1), r() * 3.14]);
-    }
-    // 屋敷林と村の鎮守の森
-    for (let i = 0; i < 16; i++) {
-      const a = r() * 6.28, d = v.r * (0.7 + r() * .5);
-      EXTRA_TREES.push([v.x + Math.cos(a) * d, v.z + Math.sin(a) * d, r() < .45 ? 'c' : 'b', 0.9 + r() * .3]);
-    }
-  }
-  const dummy = new THREE.Object3D(), col = new THREE.Color();
-  const pal = { noka: ['#8a7350', '#7a6648', '#94805a', '#6f5e44'], barn: ['#8a7350', '#7a6648'] };
-  for (const [k, list] of Object.entries(lots)) {
-    const mesh = new THREE.InstancedMesh(SHAPES[k], MAT, list.length);
-    const r = rand(k.length * 31);
-    list.forEach(([x, z, a], i) => {
-      dummy.position.set(x, heightAt(x, z) - .2, z); dummy.rotation.set(0, a, 0); dummy.scale.setScalar(.9 + r() * .25); dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, col.set(pal[k][Math.floor(r() * pal[k].length)]));
-    });
-    mesh.castShadow = mesh.receiveShadow = true;
-    scene.add(mesh);
-  }
-}
-
 // ───────── 道（地形に沿わせた帯。地表の素材とは別に描く） ─────────
 // 地形の三角形と同じ補間で高さを取る（帯が地面に潜らない）
 export function meshHeightAt(x, z) {
@@ -366,11 +333,13 @@ export function meshHeightAt(x, z) {
   const a = DEM[j * DW + i], d = DEM[j * DW + i + 1], b = DEM[(j + 1) * DW + i], c = DEM[(j + 1) * DW + i + 1];
   return fu + fv <= 1 ? a + (d - a) * fu + (b - a) * fv : c + (b - c) * (1 - fu) + (d - c) * (1 - fv);
 }
-export function buildRoads() {
+// 道・野道を地形に沿わせた帯で描く。style：base/rut 色、edge 路肩のぼかし幅、alpha 濃さ
+export function buildRoads(list = GEO.roads, style = {}) {
   const pos = [], col = [], idx = [];
-  const base = new THREE.Color('#9a8460'), rut = new THREE.Color('#857052'); // Color は sRGB の16進から線形へ直して持つ
+  const base = new THREE.Color(style.base || '#9a8460'), rut = new THREE.Color(style.rut || '#857052'); // Color は sRGB の16進から線形へ直して持つ
+  const ed = style.edge ?? 1.6, al = style.alpha ?? 1;
   const emit = (run, hw) => {
-    const OFF = [[-hw - 1.6, 0, 0], [-hw + .3, .95, 0], [-hw * .45, 1, 1], [0, 1, 0], [hw * .45, 1, 1], [hw - .3, .95, 0], [hw + 1.6, 0, 0]];
+    const OFF = [[-hw - ed, 0, 0], [-hw + .3, .95 * al, 0], [-hw * .45, al, 1], [0, al, 0], [hw * .45, al, 1], [hw - .3, .95 * al, 0], [hw + ed, 0, 0]];
     const v0 = pos.length / 3;
     run.forEach(([x, z], i) => {
       const [ax, az] = run[Math.max(0, i - 1)], [bx, bz] = run[Math.min(run.length - 1, i + 1)];
@@ -388,7 +357,7 @@ export function buildRoads() {
       idx.push(a, b, c, b, d, c);
     }
   };
-  for (const r of GEO.roads) {
+  for (const r of list) {
     let run = [];
     const flush = () => { if (run.length >= 2) emit(run, r.w / 2); run = []; };
     for (let i = 1; i < r.pts.length; i++) {
@@ -572,6 +541,8 @@ export function refreshGround() {
   splatTex.needsUpdate = true;
 }
 // 開発度を変える。格子の田・畑／原野も同じ順番で切り替える。animate なら数秒かけて境目を動かす
+// 開発度が変わったときに呼ぶ（村の家・開墾の人足など）
+export const devHooks = [];
 export function setDevelopment(v, animate) {
   if (animate) devTween = { from: devU.value, to: v, t0: performance.now(), dur: 3200 };
   else { devTween = null; devU.value = v; }
@@ -583,6 +554,7 @@ export function setDevelopment(v, animate) {
   }
   if (gridTex) refreshGrid();
   treesDirty = true;
+  for (const f of devHooks) f(v);
 }
 export function setGridMode(mode) { // 0なし 1土地利用 2通行
   if (!gridMesh) return;
