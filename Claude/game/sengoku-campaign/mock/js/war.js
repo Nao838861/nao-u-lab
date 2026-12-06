@@ -338,6 +338,7 @@ function startLab(replaySpeed) {
   const background = sim?.soldiers.length >= 3000 ? { preset: P, scale: labScale, seed: labSeed } : null;
   army = createLabArmy({ mode: P.mode, sim, background, cx, cz, colors: [BLUE, RED], playSide });
   army.lab.settings = { preset: labPreset, place: labPlace, scale: labScale, seed: labSeed };
+  army.lab.sideNames = P.sideNames;
   army.lab.title = big && labScale !== 1 ? `${P.name}（兵数×${labScale}）` : P.name;
   army.log(`野戦テスト：${army.lab.title}（${LAB_PLACES[labPlace].name}）`, { x: cx, z: cz });
   lastEv = 0; paused = playSide === 0 && !!P.openingHint; dockBuilt = 0;
@@ -409,12 +410,12 @@ function updateLabPanel() {
       state = cmd.k === 'attack' ? '攻撃 → ' + army.units[cmd.target].name
         : ({ hold: '待機', brace: '構える', move: '移動', charge: '突撃' }[cmd.k] || state);
     }
-    const name = planning && u.side === 1 ? `<button class="pill" data-lab-target="${i}" title="選択中の蒼の隊に攻撃を命じる">${u.name}</button>` : u.name;
+    const name = planning && u.side === 1 ? `<button class="pill" data-lab-target="${i}" title="選択中の${army.lab.sideNames?.[0] ?? '蒼'}の隊に攻撃を命じる">${u.name}</button>` : u.name;
     const field = army.lab.sim.units[i].stats;
     return `<tr><td><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}／${u.regrouping}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}／${u.reengaged}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(field.n ? field.m : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
   }).join('');
   const decision = army.lab.sim.stats().decision;
-  const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : decision ? '・朱の勝利' : '・蒼の勝利';
+  const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : `・${army.lab.sideNames?.[decision] ?? (decision ? '朱' : '蒼')}の勝利`;
   labEl.querySelector('h4 small').textContent = army.lab.title + '・' + since + outcome;
   if (rows !== lastLabRows) { labEl.querySelector('tbody').innerHTML = rows; lastLabRows = rows; }
 }
@@ -557,7 +558,7 @@ function setupInput() {
     if (d.kind === 'left' && moved < 5 && e.target === W.renderer.domElement) {
       const u = unitAt(e.clientX, e.clientY);
       if (u && u.ctrl === 'player') setSel(e.shiftKey ? (sel.includes(u) ? sel.filter((q) => q !== u) : [...sel, u]) : [u]);
-      else if (u) PV.note(`${u.name}隊（${u.side === 0 ? '攻め手' : '城方'}）${u.alive}人・${army.stateName(u)}`);
+      else if (u) PV.note(`${u.name}隊（${army.lab?.sideNames?.[u.side] ?? (u.side === 0 ? '攻め手' : '城方')}）${u.alive}人・${army.stateName(u)}`);
       else if (!e.shiftKey) setSel([]);
       return;
     }
@@ -893,7 +894,7 @@ function renderDock() {
     cb.querySelector('[data-c=brace]').classList.toggle('on', sel.length > 0 && sel.every((u) => u.brace));
   }
   const foes = army.units.filter((u) => u.ctrl !== 'player' && u.alive && u.state !== 'gone' && u.state !== 'safe');
-  const side = (u) => (u.side === 0 ? '攻め手' : '城方');
+  const side = (u) => army.lab?.sideNames?.[u.side] ?? (u.side === 0 ? '攻め手' : '城方');
   const groups = {};
   for (const u of foes) { const k = side(u); groups[k] = (groups[k] || 0) + Math.round(u.alive * (1 - (u.routShare || 0))); }
   const chip = $('enemy-chip');
@@ -919,6 +920,8 @@ function renderUnits() {
 function render() {
   const el = $('tab-war');
   const c = current;
+  const labNames = LAB[labPreset].sideNames;
+  const labMode = mode === 'watch' ? '観戦' : labNames && `${labNames[mode === 'attack' ? 0 : 1]}を操作`;
   el.innerHTML = `<div class="war-grid"><div><h3>どこから攻め込まれるか <small>入口で初動が変わる</small></h3>
     ${Object.entries(SCEN).map(([k, s]) => `<button class="entry-opt ${k === entry ? 'sel' : ''}" data-entry="${k}"><strong>${s.label}</strong><small>${s.from}・${s.attack.reduce((a, q) => a + q[1], 0).toLocaleString()}人。${s.text}</small></button>`).join('')}
     <h3>野戦テスト <small>状況を選ぶと、両軍が向き合った所からすぐ始まる</small></h3>
@@ -931,7 +934,7 @@ function render() {
     <div class="lab-opts">${Object.entries(LAB).filter(([, q]) => q.group === 'era').map(([k, q]) => `<button class="entry-opt ${k === labPreset ? 'sel' : ''}" data-lab="${k}"><strong>${q.name}</strong><small>${q.text}</small></button>`).join('')}</div>
     <div class="row">${Object.entries(LAB_PLACES).map(([k, q]) => `<button class="pill ${k === labPlace ? 'on' : ''}" data-place="${k}">${q.name}</button>`).join('')}</div>
     <div class="row">${[0.5, 1, 2].map((v) => `<button class="pill ${v === labScale ? 'on' : ''}" data-scale="${v}">大きな隊の兵数×${v}</button>`).join('')}</div>
-    <button class="go" id="lab-start" style="width:100%">野戦テストを始める（操作する側は右で選ぶ）</button>
+    <button class="go" id="lab-start" style="width:100%">野戦テストを始める（${labNames ? labMode : '操作する側は右で選ぶ'}）</button>
     </div><div><h3>操作する側</h3>
     <div class="row">${Object.entries(MODES).map(([k, v]) => `<button class="pill ${k === mode ? 'on' : ''}" data-mode="${k}" ${army ? 'disabled' : ''}>${v}</button>`).join('')}</div>
     <h3>清洲から出す隊 <small>${mode === 'defend' ? '大手門の前に揃えて始める' : `おまかせ：${c && c.fieldPt ? c.fieldPt.name + 'で迎撃' : '後詰'}`}</small></h3>

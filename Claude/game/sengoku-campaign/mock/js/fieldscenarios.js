@@ -98,7 +98,7 @@ export const FIELD_PRESETS = {
     units: marathon(true), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
   marathonAuto: { group: 'era', compare: 'marathon', name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
     units: marathon(false), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
-  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', text: '蒼のカルタゴ5000人と朱のローマ7600人。蒼の中央が前に出た配置から、歩兵と両翼の騎兵の動きを観戦する',
+  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], text: 'カルタゴ5000人とローマ7600人。カルタゴの中央が前に出た配置から、歩兵と両翼の騎兵の動きを観戦する',
     units: cannae(), viewDistance: 460, viewOffsetZ: -78, reportOrder: [0, 5, 1, 6, 2, 7, 3, 8, 4, 9] },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
   bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
@@ -115,7 +115,7 @@ export const FIELD_PRESETS = {
 
 export function fieldBattle(preset, scale = 1, seed = 13057) {
   const FW = 2600, FH = 1800;
-  const sim = battle('custom', {}, { W: FW, H: FH, seed, injuryScale: 0.45, cohesion: true });
+  const sim = battle('custom', {}, { W: FW, H: FH, seed, injuryScale: 0.45, cohesion: true, sideNames: preset.sideNames });
   // 大きな隊：中心から左右へ 170px（34m）ずつ離して向かい合わせる。at は [前へ（敵側へ）, 横] のずれ（px）
   const braced = [];
   preset.units.forEach((list, side) => list.forEach((d, index) => {
@@ -129,7 +129,8 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     const a = d.forward ? (side ? Math.PI : 0) : Math.atan2(FH / 2 - y, FW / 2 - x - sg * 170);
     const number = list.length > 1 && type === 'foot' ? ['一', '二', '三'][index] : '';
     const role = { horse: '騎馬', gun: '鉄砲', foot: '歩兵' }[type];
-    const name = (side ? '朱・' : '蒼・') + (d.name || role + number) + (d.elite ? '・精鋭' : '');
+    const faction = preset.sideNames?.[side] ?? (side ? '朱' : '蒼');
+    const name = faction + '・' + (d.name || role + number) + (d.elite ? '・精鋭' : '');
     const u = sim.spawn(name, side, x, y, n, cols, type, a, d.elite ? ELITE : undefined);
     if (d.wornCenter) {
       const wings = u.troops.slice(0, cols).map(s => s.l).filter(l => Math.abs(l) > cols * .15);

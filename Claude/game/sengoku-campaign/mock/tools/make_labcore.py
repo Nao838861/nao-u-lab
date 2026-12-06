@@ -39,6 +39,7 @@ PATCHES = [
     # 大きな隊の対照実験。実験室9状況の既定値は原作と同じ。
     ("function note(msg){log.unshift({time,msg});", "function note(msg,at){log.unshift({time,msg,at});"),
     ("seed=13057,", "seed=opt.seed??13057,"),
+    ("(decision?'朱軍':'蒼軍')", "(opt.sideNames?.[decision]??(decision?'朱軍':'蒼軍'))"),
     # 壊走中の兵が再結集する可能性があるため、両軍の退避が終わってから勝敗を確定。
     ("if(decision===null&&(!active[0]||!active[1]))",
      "if(decision===null&&(!active[0]||!active[1])&&(!opt.cohesion||running[0]+running[1]===0))"),

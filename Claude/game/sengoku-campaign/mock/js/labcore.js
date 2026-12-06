@@ -228,7 +228,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   for(const u of units){active[u.side]+=u.stats.good;running[u.side]+=u.stats.fall;}
   if(decision===null&&(!active[0]||!active[1])&&(!opt.cohesion||running[0]+running[1]===0)){
    decision=active[0]?0:active[1]?1:-1;
-   note(decision<0?'双方が戦闘を継続できない':(decision?'朱軍':'蒼軍')+'の勝利。抵抗する敵部隊がいなくなった');
+   note(decision<0?'双方が戦闘を継続できない':(opt.sideNames?.[decision]??(decision?'朱軍':'蒼軍'))+'の勝利。抵抗する敵部隊がいなくなった');
   }
   if(decision!==null&&running[0]+running[1]===0)finished=true;
  }
