@@ -1,6 +1,19 @@
 // 大きな隊の野戦用。実際に接触した兵の押し引きと、隊列のつながりから生じる動揺を扱う。
 const CELL = 52;
 
+// 近くで実際に示した動きから、相手がまだ持ちこたえているかを判断する。
+export function visibleMorale(s) {
+  if (s.st === 2 && !s.regrouping) return 0;
+  return s.withdraw ? .65 * s.m : s.m;
+}
+
+export function moraleEdge(ownMood, foeSum, foeMass, ownFlight, foeFlight) {
+  if (!foeMass || Math.max(ownFlight, foeFlight) < 1.5) return 0;
+  const foeMood = foeSum / foeMass;
+  const strain = Math.min(1, Math.max(0, (.62 - Math.min(ownMood, foeMood)) * 4));
+  return (ownMood - foeMood) * strain * foeMass / (foeMass + 1);
+}
+
 function splitShare(troops) {
   const linkCell = 14; // 横隊の兵間隔は6.7。数列ぶん空いた切れ目を検出する。
   const cells = new Map();
@@ -77,12 +90,13 @@ export function updateCohesion(units, time, note) {
       u.firstSplit = time;
       note(u.name + 'の隊列が分断された', [u.ax, u.ay]);
     }
-    let shaken = 0, holding = 0, impact = 0, weak = null;
+    let shaken = 0, holding = 0, impact = 0, weak = null, edgeSum = 0, witnesses = 0;
     for (const s of u.troops) if (s.st < 2) {
       if (s.m < .43 || (s.withdraw && s.nerve < .38)) shaken++;
       if (!s.withdraw && s.m >= .50 && s.nerve >= .45) holding++;
       if (s.impactUntil > time || s.breachThreat > .4) impact++;
       if (s.inContact && (!weak || s.nerve < weak.nerve)) weak = s;
+      if (s.inContact) { edgeSum += s.moraleEdge || 0; witnesses++; }
     }
     const shock = impact >= Math.max(2, u.stats.good * .015);
     const wrap = cross && bearings.length >= 3;
@@ -95,7 +109,8 @@ export function updateCohesion(units, time, note) {
     // 個人の後退が隊列に穴を開けたときだけ、隊規模の波及が始まる。
     const flight = u.stats.fall / live;
     const strain = shaken / live + 1.7 * flight + .55 * (u.stats.de / u.n) + u.positionPressure - (relief ? .15 : 0);
-    const unstable = enemies.length && (shaken + u.stats.fall) / live > .075 && strain > .37;
+    const frontEdge = edgeSum / Math.max(1, witnesses);
+    const unstable = enemies.length && (shaken + u.stats.fall) / live > .075 && strain > .37 && frontEdge < .06;
     u.unsteadyTime = Math.max(0, (u.unsteadyTime || 0) + (unstable ? .5 : -1));
     // 踏みとどまる兵が多い間は、局所の動揺が持続して初めて残りの列に波及する。
     const endurance = 1.5 + 10 * holding / live;

@@ -1,6 +1,6 @@
 // 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。
 // 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
-import { updateCohesion, underWave, rally, pushFront } from './fieldcohesion.js';
+import { updateCohesion, underWave, rally, pushFront, visibleMorale, moraleEdge } from './fieldcohesion.js';
 import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
@@ -21,7 +21,7 @@ export function battle(mode='early',profiles={},opt={}){
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -244,11 +244,25 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const front=opt.cohesion&&s.type==='foot'&&s.inContact;
    const heading=units[s.u].a, nx=front?Math.cos(heading):0, ny=front?Math.sin(heading):0;
    let backing=0, momentum=0;
+   let ownMoodSum=opt.cohesion?visibleMorale(s):0, foeMoodSum=0, foeMass=0, foeFlight=0, ownFlight=0;
    let pulse=s.exchange||0, mass=1, support=0, flow=0, lossBalance=0;
    near(s,27,o=>{
-    if(o.side!==s.side)return;
+    if(o.side!==s.side){
+     if(opt.cohesion){
+      const w=1-Math.hypot(o.x-s.x,o.y-s.y)/27;
+      if(w>0){
+       foeMass+=w;foeMoodSum+=w*visibleMorale(o);
+       if(o.st===2&&!o.regrouping)foeFlight+=w;
+      }
+     }
+     return;
+    }
     const w=(1-Math.hypot(o.x-s.x,o.y-s.y)/27)*(o.u===s.u?1:.65);if(w<=0)return;
     mass+=w;
+    if(opt.cohesion){
+     ownMoodSum+=w*visibleMorale(o);
+     if(o.st===2&&!o.regrouping)ownFlight+=w;
+    }
     if(o.st===2){flow+=w;return;}
     pulse+=(o.exchange||0)*w;
     if(front&&!o.withdraw){
@@ -262,6 +276,11 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     const w=1-Math.hypot(o.x-s.x,o.y-s.y)/32;
     if(w>0)lossBalance+=(o.side===s.side?-1:1)*w*clip((o.end-time)/3.1,0,1);
    },lossGrid);
+   if(opt.cohesion){
+    const edge=moraleEdge(ownMoodSum/mass,foeMoodSum,foeMass,ownFlight,foeFlight);
+    const response=foeMass > 0 ? .23 : .06;
+    s.moraleEdge+=(edge-s.moraleEdge)*response;
+   }
    s.localResult=Math.tanh(pulse/mass*2.2+lossBalance*.22);
    if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
      +.85*s.localResult+.13*momentum/mass;
@@ -444,13 +463,13 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     const loss=tactical+grief+(danger?.017+fatigue*.082:0)+Math.max(.48-s.hp,0)*.055;
     const canSettle=!danger&&adverse<.22&&enemyEdge<.08&&flight<.16&&s.breachThreat<.12;
     s.enemyPresence=presence;
-    s.canRecover=canSettle||favorable>.12&&adverse===0;
+    s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08;
     s.nearMorale=weight?clip(shared/weight*.17,-.074,.043):0;
     const upward=(.55+.90*u.valour)*(.102*favorable+.028*support);
     const recovery=canSettle?Math.max(0,s.base-s.m)*.185:0;
     const returnToBase=canSettle?Math.max(0,s.m-s.base)*.050:0;
     const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
-    let dm=-fieldLoss+s.nearMorale+upward+recovery-returnToBase-loss*(1.10-.20*u.training);
+    let dm=-fieldLoss+s.moraleEdge*.26+s.nearMorale+upward+recovery-returnToBase-loss*(1.10-.20*u.training);
     if(!s.canRecover)dm=Math.min(dm,0);
     s.m=clip(s.m+dm*dt,0,1);
     const strain=adverse+rear*presence+Math.max(0,s.give-.65)*.42+flight;

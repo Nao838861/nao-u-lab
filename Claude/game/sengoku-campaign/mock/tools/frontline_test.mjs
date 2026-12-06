@@ -81,6 +81,11 @@ for (const name of (process.argv[2] || 'frontEven,frontWornCenter').split(',')) 
       if (name === 'frontEven') {
         assert.ok(bend > 2 && reversal > 1.3, '接触線が直線のまま、または一方向にしか動かない');
         assert.ok(fromContact > 19, '互角の隊が押し引きを続ける前に壊走した');
+        // 崩れ始めた後も同じ側に立て直す余地があるかを、終局の勝者を参照せず確認する。
+        const [a, b] = sim.units;
+        const lead = Math.sign(a.stats.m - b.stats.m);
+        while (!sim.finished && sim.time < rout + 3) sim.step();
+        assert.ok(lead * (a.stats.m - b.stats.m) > .25, '敵が崩れた直後に優勢側の士気まで潰れた');
       } else if (name === 'frontWornCenter') {
         assert.ok(longestGap >= 2 && sim.units[0].firstSplit != null, '両翼が持ちこたえている間に中央が割れない');
         assert.ok(afterSplit > 7, '中央の分断がすぐに隊全体の壊走になった');

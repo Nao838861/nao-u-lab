@@ -95,6 +95,31 @@ PATCHES = [
    const heading=units[s.u].a, nx=front?Math.cos(heading):0, ny=front?Math.sin(heading):0;
    let backing=0, momentum=0;
    let pulse=s.exchange||0, mass=1"""),
+    ("let backing=0, momentum=0;", """let backing=0, momentum=0;
+   let ownMoodSum=opt.cohesion?visibleMorale(s):0, foeMoodSum=0, foeMass=0, foeFlight=0, ownFlight=0;"""),
+    ("if(o.side!==s.side)return;\n    const w=(1-Math.hypot(o.x-s.x,o.y-s.y)/27)", """if(o.side!==s.side){
+     if(opt.cohesion){
+      const w=1-Math.hypot(o.x-s.x,o.y-s.y)/27;
+      if(w>0){
+       foeMass+=w;foeMoodSum+=w*visibleMorale(o);
+       if(o.st===2&&!o.regrouping)foeFlight+=w;
+      }
+     }
+     return;
+    }
+    const w=(1-Math.hypot(o.x-s.x,o.y-s.y)/27)"""),
+    ("mass+=w;\n    if(o.st===2)", """mass+=w;
+    if(opt.cohesion){
+     ownMoodSum+=w*visibleMorale(o);
+     if(o.st===2&&!o.regrouping)ownFlight+=w;
+    }
+    if(o.st===2)"""),
+    ("s.localResult=Math.tanh", """if(opt.cohesion){
+    const edge=moraleEdge(ownMoodSum/mass,foeMoodSum,foeMass,ownFlight,foeFlight);
+    const response=foeMass > 0 ? .23 : .06;
+    s.moraleEdge+=(edge-s.moraleEdge)*response;
+   }
+   s.localResult=Math.tanh"""),
     ("pulse+=(o.exchange||0)*w;", """pulse+=(o.exchange||0)*w;
     if(front&&!o.withdraw){
      const behind=(s.x-o.x)*nx+(s.y-o.y)*ny;
@@ -138,7 +163,8 @@ PATCHES = [
     else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}"""),
     ("s.nerve=0;s.st=2;s.safe=0;", "s.nerve=0;s.st=2;s.rallyPoint=null;s.regrouping=false;s.safe=0;"),
     ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
-    let dm=-fieldLoss+s.nearMorale+"""),
+    let dm=-fieldLoss+s.moraleEdge*.26+s.nearMorale+"""),
+    ("s.canRecover=canSettle||favorable>.12&&adverse===0;", "s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08;"),
     ("if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26))", "if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26||s.wave))"),
     ("const wearing=low*low*(", "const wearing=low*low*((s.wave?1.4:0)+"),
     ("s.withdraw&&unsafe>.28&&(danger||s.localFlight>.15)", "s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15))"),
@@ -160,7 +186,7 @@ PATCHES = [
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -188,7 +214,7 @@ for a, b in PATCHES:
 
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
-imports = "import { updateCohesion, underWave, rally, pushFront } from './fieldcohesion.js';\n"
+imports = "import { updateCohesion, underWave, rally, pushFront, visibleMorale, moraleEdge } from './fieldcohesion.js';\n"
 imports += "import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';\n"
 open(OUT, 'w', encoding='utf-8').write(head + imports + 'export ' + body + '\n')
 print('wrote', OUT, len(body), 'chars')

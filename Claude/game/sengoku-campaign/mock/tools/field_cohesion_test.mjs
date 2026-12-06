@@ -1,7 +1,16 @@
 // 盤上の状態を固定し、孤立した一人の逃走、列の崩れ、再結集を別々に確かめる。
 import assert from 'node:assert/strict';
-import { updateCohesion, underWave, rally } from '../js/fieldcohesion.js';
+import { updateCohesion, underWave, rally, visibleMorale, moraleEdge } from '../js/fieldcohesion.js';
 import { battle } from '../js/labcore.js';
+
+assert.equal(visibleMorale({st: 2, m: .35}), 0);
+assert.equal(visibleMorale({st: 2, m: .35, regrouping: true}), .35);
+assert.equal(moraleEdge(.75, .2, 0, 3, 0), 0);
+assert.equal(moraleEdge(.75, .4, 2, 0, 1), 0);
+assert.equal(moraleEdge(.35, .7, 2, 2, 2), 0);
+const edge = moraleEdge(.75, .4, 2, 0, 2);
+assert.ok(edge > 0);
+assert.equal(moraleEdge(.2, 1.5, 2, 2, 0), -edge);
 
 function unit(id, side, x, y) {
   const troops = Array.from({ length: 100 }, (_, i) => ({
