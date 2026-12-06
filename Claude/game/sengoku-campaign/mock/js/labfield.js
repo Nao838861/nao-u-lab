@@ -81,6 +81,7 @@ export function createLabArmy(opt) {
       au.morale = au.steady ? morale / au.steady : 0;
       au.nerve = au.steady ? nerve / au.steady : null;
       au.rallied = su.rallied || 0; au.firstBreak = su.firstBreak;
+      au.reengaged = su.reengaged || 0;
       au.energy = au.steady ? energy / au.steady : null;
       au.brace = su.cmd.k === 'brace'; au.ready = su.ready;
       const k = su.cmd.k;

@@ -362,7 +362,7 @@ function showLabPanel(on) {
   const compare = LAB[settings.preset].compare;
   const hint = paused && army.t === 0 ? LAB[settings.preset].openingHint : '';
   labEl.innerHTML = `<h4>野戦テスト <small></small></h4>${hint ? `<p data-opening-hint>${hint}</p>` : ''}
-    <table class="unitlist"><thead><tr><th>隊</th><th>踏みとどまる</th><th>死傷</th><th>逃走中</th><th>離脱</th><th title="逃走から味方の列に戻った延べ人数">復帰</th><th title="踏みとどまる兵の平均スタミナ">余力</th><th>士気</th><th>踏ん張り</th><th>状態</th></tr></thead><tbody></tbody></table>
+    <table class="unitlist"><thead><tr><th>隊</th><th>踏みとどまる</th><th>死傷</th><th>逃走中</th><th>離脱</th><th title="列に戻った延べ人数／その後ふたたび敵と接触した延べ人数">復帰／再交戦</th><th title="踏みとどまる兵の平均スタミナ">余力</th><th>士気</th><th>踏ん張り</th><th>状態</th></tr></thead><tbody></tbody></table>
     <div class="row"><button class="pill" data-lab-again>もう一度</button>${compare ? `<button class="pill" data-lab-compare>${LAB[compare].name.split('・').at(-1)}と比較</button>` : ''}<button class="pill" data-lab-close>やめる</button></div>`;
   function replay(preset) {
     labPreset = preset; labPlace = settings.place; labScale = settings.scale; labSeed = settings.seed;
@@ -399,7 +399,7 @@ function updateLabPanel() {
         : ({ hold: '待機', brace: '構える', move: '移動', charge: '突撃' }[cmd.k] || state);
     }
     const name = planning && u.side === 1 ? `<button class="pill" data-lab-target="${i}" title="選択中の蒼の隊に攻撃を命じる">${u.name}</button>` : u.name;
-    return `<tr><td><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(u.steady ? u.morale : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
+    return `<tr><td><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}／${u.reengaged}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(u.steady ? u.morale : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
   }).join('');
   const decision = army.lab.sim.stats().decision;
   const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : decision ? '・朱の勝利' : '・蒼の勝利';

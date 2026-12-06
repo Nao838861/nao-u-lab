@@ -17,6 +17,14 @@ function camp(assemblyTime) {
   ];
 }
 
+function rallyField(offset) {
+  return [
+    [{ name: '先陣', n: 120, stay: true, fatigue: .68, forward: true },
+     { name: '後詰', n: 180, at: [-165, offset], stay: true, forward: true }],
+    [{ name: '先手', n: 240, elite: true, forward: true }],
+  ];
+}
+
 // バノックバーン見立て。同じ三隊を使い、蒼の最初の命令だけを変える。
 function bannockburn(brace) {
   return [
@@ -39,6 +47,8 @@ function wings(wrapped, rescue, redCenter = 300, redWing = 175) {
 }
 
 export const FIELD_PRESETS = {
+  rallyNear: { group: 'big', compare: 'rallyFar', name: '再集結・後詰が後方', text: '疲れた蒼の先陣120人が朱240人を迎える。蒼の後詰180人は先陣の後ろで待つ', units: rallyField(0) },
+  rallyFar: { group: 'big', compare: 'rallyNear', name: '再集結・後詰が離れている', text: '同じ隊・命令で、後詰の位置だけが横に離れる。先陣の復帰と再交戦を比べる', units: rallyField(300) },
   // 大きな隊（国マップの規模）
   big: { compare: 'wearyMarch', group: 'big', name: '500対500', text: '槍の横隊どうし。両方が攻める', units: [[{ n: 500 }], [{ n: 500 }]] },
   bigElite: { group: 'big', name: '500対500・朱が精鋭', text: '同数で、朱は練度・士気・指揮が高い', units: [[{ n: 500 }], [{ n: 500, elite: true }]] },

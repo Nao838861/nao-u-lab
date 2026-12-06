@@ -53,6 +53,12 @@ for (const name of names.split(',')) {
     }
     if (name === 'wearyMarch') assert.ok(atContact[0].energy < atContact[1].energy, '接触時に行軍疲労の差が消失');
     if (name === 'relief') assert.ok(atContact[1].energy < atContact[3].energy, '交代隊到着時に休養の差が消失');
+    if (scale === 1 && seed === 13057 && (name === 'rallyNear' || name === 'rallyFar')) {
+      const front = sim.units[0];
+      assert.ok(front.firstBreak && routWindows[0].t60, '先陣が集団で壊走する場面を再現できない');
+      assert.equal((front.rallied || 0) > 0, name === 'rallyNear', '後詰の位置と先陣の再集結が対応していない');
+      assert.equal((front.reengaged || 0) > 0, name === 'rallyNear', '再集結した先陣の再交戦を確認できない');
+    }
     for (const u of sim.units.filter(u => u.waitUntil)) {
       assert.ok(u.releasedAt != null, '後詰の初動がない');
       assert.ok(u.releasedAt >= u.waitUntil || atContact[u.id]?.time <= u.releasedAt + .05, '接敵前の後詰が早発');

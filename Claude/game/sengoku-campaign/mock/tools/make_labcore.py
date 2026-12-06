@@ -56,7 +56,22 @@ PATCHES = [
     if(s.st===2)s.returnedToLine=false;
     if(danger&&s.returnedToLine){s.returnedToLine=false;u.reengaged=(u.reengaged||0)+1;}
    }"""),
-    ("s.safe=pressure?0:s.safe+dt;", "s.safe=pressure?0:s.safe+dt;if(opt.cohesion)rally(s,u,friends,pressure>0,dt);"),
+    # 同じ近傍走査で、壊走兵を受け入れられる別部隊の兵を数える。
+    ("friends=0, panic=0", "friends=0, hosts=0, hostUnit=null, panic=0"),
+    ("if(o.st===2)panic++;else friends++", """if(o.st===2)panic++;else {
+      friends++;
+      if(s.st===2&&u.breakWave&&o.u!==s.u&&!o.withdraw&&o.m0>.48&&o.nerve>.30){
+       const host=units[o.u];
+       if(!host.breakWave&&host.stats.good>host.stats.n*.55){hosts++;hostUnit=host;}
+      }
+     }"""),
+    ("s.safe=pressure?0:s.safe+dt;", """s.safe=pressure?0:s.safe+dt;
+    if(opt.cohesion){
+     rally(s,u,friends,pressure>0,dt,hosts);
+     if(s.st===1&&u.breakWave&&hostUnit&&!u.breakWave.host){
+      u.breakWave.host=hostUnit.name;note(u.name+'の兵が'+hostUnit.name+'のそばで再集結を始めた',[s.x,s.y]);
+     }
+    }"""),
     ("ty=s.y+fy*100;speed*=1.17;", "ty=s.y+fy*100;speed*=1.17;if(s.rallying){tx=s.x;ty=s.y;}"),
     ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
     let dm=-fieldLoss+s.nearMorale+"""),
@@ -81,6 +96,7 @@ PATCHES = [
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
+    shelteredFor:0,recoveredWave:null,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,

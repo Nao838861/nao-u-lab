@@ -1,6 +1,7 @@
 // 盤上の状態を固定し、孤立した一人の逃走、列の崩れ、再結集を別々に確かめる。
 import assert from 'node:assert/strict';
 import { updateCohesion, underWave, rally } from '../js/fieldcohesion.js';
+import { battle } from '../js/labcore.js';
 
 function unit(id, side, x, y) {
   const troops = Array.from({ length: 100 }, (_, i) => ({
@@ -56,4 +57,28 @@ assert.ok(runner.m > .05 && runner.nerve === 0 && runner.st === 2);
 for (let i = 0; i < 30 && runner.st === 2; i++) rally(runner, group, 2, false, .1);
 assert.equal(runner.st, 1);
 assert.equal(group.rallied, 1);
-console.log('少数の逃走・崩れの伝播と解除・反包囲・段階的な復帰を確認');
+
+// 壊走兵と別部隊を同じ場所に置き、実際の近傍走査で受け入れ条件を確認する。
+function shelterProbe(hostBroken) {
+  const sim = battle('custom', {}, { cohesion: true });
+  const front = sim.spawn('先陣', 0, 300, 250, 8, 4);
+  const host = sim.spawn('後詰', 0, 288, 250, 30, 10);
+  sim.spawn('相手', 1, 850, 250, 20, 5);
+  sim.setAI(0, false); sim.setAI(1, false);
+  front.breakWave = { x: 300, y: 250, time: 0 };
+  if (hostBroken) host.breakWave = { ...front.breakWave };
+  for (const s of front.troops) Object.assign(s, { st: 2, m: .12, nerve: 0, energy: .16 });
+  sim.refresh();
+  for (let i = 0; i < 135; i++) sim.step();
+  return front;
+}
+const sheltered = shelterProbe(false);
+assert.ok(sheltered.troops.some(s => s.returnedToLine && !underWave(s, sheltered, 4.5)));
+assert.equal(shelterProbe(true).rallied || 0, 0, '崩れている別部隊が壊走兵を受け入れた');
+const straggler = { st: 2, m: .12, base: .82, nerve: 0, energy: .8, safe: 5 };
+const broken = { breakWave: { time: 1, x: 0, y: 0 } };
+rally(straggler, broken, 5, false, 1.5, 2);
+rally(straggler, broken, 5, true, .1, 2);
+rally(straggler, broken, 5, false, 1.5, 2);
+assert.equal(straggler.m, .12, '敵に中断された休息を持ち越した');
+console.log('崩れ・反包囲・復帰、壊走中の味方との区別、休息の中断を確認');

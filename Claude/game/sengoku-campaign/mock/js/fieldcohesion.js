@@ -92,18 +92,22 @@ export function updateCohesion(units, time, note) {
 // 崩れた箇所から隣の列へ順に伝わる。別の隊には味方の逃走を見た兵を通じて伝わる。
 export function underWave(s, u, time) {
   const w = u.breakWave;
-  if (!w) return false;
+  if (!w || s.recoveredWave === w) return false;
   const r = 20 + 90 * (time - w.time);
   return (s.x - w.x) ** 2 + (s.y - w.y) ** 2 < r * r;
 }
 
-export function rally(s, u, friends, danger, dt) {
-  s.rallying = !danger && friends >= 2 && !u.breakWave;
+export function rally(s, u, friends, danger, dt, hosts = 0) {
+  const supported = !!u.breakWave && hosts >= 2 && !danger;
+  s.shelteredFor = supported ? (s.shelteredFor || 0) + dt : 0;
+  s.rallying = supported || (!u.breakWave && !danger && friends >= 2);
   if (!s.rallying) return;
+  if (supported && s.shelteredFor < 2) return;
   // 味方のそばで足を止める → スタミナ → 士気 → 踏ん張りの順に戻る。
   if (s.energy > .20) s.m = Math.min(s.base, s.m + dt * .24);
   if (s.m > .45) s.nerve = Math.min(1, s.nerve + dt * .20);
   if (s.safe > 1 && s.nerve >= .20 && s.m >= .48) {
+    if (supported) s.recoveredWave = u.breakWave;
     u.rallySeconds = (u.rallySeconds || 0) + s.flee;
     s.returnedToLine = true;
     s.st = 1; s.rallying = false; s.withdraw = false; s.safe = 0; s.flee = 0; s.give = 0;

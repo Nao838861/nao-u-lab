@@ -19,6 +19,7 @@ export function battle(mode='early',profiles={},opt={}){
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
+    shelteredFor:0,recoveredWave:null,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -340,10 +341,16 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   for(let j=0;j<soldiers.length;j++){
    const s=soldiers[parity?soldiers.length-1-j:j];if(s.st>=3)continue;
    const u=units[s.u],ca=Math.cos(u.a),sa=Math.sin(u.a),spacing=s.type==='horse'?8.5:6.7;
-   let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
+   let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, hosts=0, hostUnit=null, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
    near(s,29,o=>{
     const x=o.x-s.x,y=o.y-s.y,d=x*x+y*y;
-    if(o.side===s.side){if(d<23*23){if(o.st===2)panic++;else friends++}
+    if(o.side===s.side){if(d<23*23){if(o.st===2)panic++;else {
+      friends++;
+      if(s.st===2&&u.breakWave&&o.u!==s.u&&!o.withdraw&&o.m0>.48&&o.nerve>.30){
+       const host=units[o.u];
+       if(!host.breakWave&&host.stats.good>host.stats.n*.55){hosts++;hostUnit=host;}
+      }
+     }}
      if(o.st<2&&d<24*24&&o.engaged0){coverForce+=(1-Math.sqrt(d)/24)*(.16+.51*o.e0+.33*o.m0);}
      if(o.st<2&&d<28*28){const w=(1-Math.sqrt(d)/28)*(o.u===s.u?1:.65);shared+=(o.m0-s.m0)*w;weight+=w;}}
     else if(o.st===2){if(d<passingDist){passing=o;passingDist=d;}}else{
@@ -391,7 +398,13 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    s.work=(s.work||0)*.84;
    s.kickX*=.87;s.kickY*=.87;
    s.cool-=dt;s.stun=Math.max(0,s.stun-dt);s.flash=Math.max(0,s.flash-dt);
-   if(s.st===2){s.flee+=dt;s.safe=pressure?0:s.safe+dt;if(opt.cohesion)rally(s,u,friends,pressure>0,dt);}
+   if(s.st===2){s.flee+=dt;s.safe=pressure?0:s.safe+dt;
+    if(opt.cohesion){
+     rally(s,u,friends,pressure>0,dt,hosts);
+     if(s.st===1&&u.breakWave&&hostUnit&&!u.breakWave.host){
+      u.breakWave.host=hostUnit.name;note(u.name+'の兵が'+hostUnit.name+'のそばで再集結を始めた',[s.x,s.y]);
+     }
+    }}
    else{
     const result=s.localResult||0, flight=s.localFlight||0, support=s.localSupport||0;
     const ownMood=s.m0+(weight?shared/weight*.53:0);
