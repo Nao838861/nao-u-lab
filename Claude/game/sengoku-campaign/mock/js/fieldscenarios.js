@@ -20,12 +20,76 @@ function camp(assemblyTime) {
 
 // マラトン見立て。人数はゲーム用に各軍3000人にそろえる。
 function marathon(deepRanks) {
-  return [[1250, 500, 1250], [800, 1400, 800]].map(counts =>
+  return [[1250, 500, 1250], [800, 1400, 800]].map((counts, side) =>
     counts.map((n, i) => ({
-      name: ['北翼', '中央', '南翼'][i], n,
+      name: (side ? ['右翼', '中央（ペルシア・サカ）', '左翼'] : ['左翼（プラタイアを含む）', '中央', '右翼カリマコス'])[i], n,
       columns: deepRanks ? (n >= 1000 ? 52 : 60) : undefined, at: [0, (i - 1) * 395],
       forward: true, alignFront: true,
     })));
+}
+
+// ヘロドトス6.111–113。正面の勝敗が変われば、その翼の後半の命令も変わる。
+function setMarathonOrders(sim, scale) {
+  const greek = sim.units.filter(u => !u.side), persian = sim.units.filter(u => u.side);
+  const spacing = Math.sqrt(scale);
+  for (const [i, u] of greek.entries()) {
+    const opposite = persian[i];
+    const laneY = opposite.ay, inlandX = u.ax - 65 * spacing, persianLine = opposite.ax;
+    let clashX, retiring = false, inland = false;
+    let phase = 'approach';
+    u.scenarioOrder = () => {
+      if (phase === 'done') return false;
+      if (phase === 'run' && !opposite.stats.good) { phase = 'done'; return false; }
+      if (phase === 'approach') {
+        sim.order(u.id, 'charge', 0, 0, opposite.id);
+        phase = 'run';
+      }
+      if (phase === 'run' && u.stats.ties) {
+        sim.order(u.id, 'attack', 0, 0, opposite.id);
+        phase = 'line';
+      }
+      const leftLine = retiring && opposite.ax > clashX + 35 * spacing;
+      if (phase === 'line' && (leftLine || !opposite.stats.good ||
+          (opposite.firstBreak && opposite.stats.fall + opposite.stats.esc > opposite.stats.good))) {
+        if (i === 1 || !persian[1].stats.good || u.stats.good < u.stats.fall) { phase = 'done'; return false; }
+        sim.order(u.id, 'attack', 0, 0, persian[1].id);
+        sim.note(u.name + 'が追撃を切り上げ、中央へ向き直る', [u.ax, u.ay]);
+        phase = 'center';
+      }
+      if (phase === 'center' && (!persian[1].stats.good ||
+          (Math.abs(u.ay - sim.H / 2) < .75 * Math.abs(laneY - sim.H / 2) &&
+           u.troops.some(s => s.st < 2 && s.inContact && s.contactUnit === persian[1].id)))) phase = 'done';
+      if (phase === 'line' && u.cmd.k === 'hold') phase = 'done';
+      return phase !== 'done';
+    };
+    let received = false, released = false;
+    opposite.scenarioOrder = () => {
+      if (released) return false;
+      if (!received && opposite.stats.ties) {
+        sim.order(opposite.id, 'attack', 0, 0, u.id);
+        clashX = opposite.ax;
+        received = true;
+      }
+      if (received && i === 1 && !inland && (u.firstBreak || !u.stats.good)) {
+        sim.order(opposite.id, 'move', inlandX, laneY);
+        inland = true;
+      }
+      if (inland) {
+        released = opposite.x <= inlandX + 15 * spacing;
+        return !released;
+      }
+      if (received && i !== 1 && !retiring && !u.firstBreak && opposite.troops.some(s => s.withdraw && s.inContact)) {
+        sim.order(opposite.id, 'move', Math.max(clashX, persianLine) + 95 * spacing, laneY);
+        retiring = true;
+      }
+      if (retiring) {
+        released = opposite.x >= opposite.cmd.x - 15 * spacing;
+        return !released;
+      }
+      if (!u.stats.good || (received && opposite.cmd.k === 'hold')) released = true;
+      return !released;
+    };
+  }
 }
 
 function rallyField(offset) {
@@ -74,16 +138,25 @@ function setCannaeOrders(sim, scale) {
   };
   for (const u of sim.units.filter(v => v.arcOffset != null)) {
     let phase = 'advance';
+    let contactTime, withdrawalX;
     const laneY = u.ay, advanceX = u.ax + 215;
     u.scenarioOrder = () => {
       if (phase === 'advance') {
         if (u.stats.ties) {
-          sim.order(u.id, 'move', u.ax - (285 - 67 * Math.abs(u.arcOffset)) * spacing, laneY);
-          u.cmd.facing = 0;
-          phase = 'yield';
-          if (u === center) note(u, 'カルタゴ中央が正面を保って後退');
+          applyLabOrder(sim, { kind: 'stop', id: u.id });
+          contactTime = sim.time;
+          withdrawalX = u.ax - (285 - 67 * Math.abs(u.arcOffset)) * spacing;
+          phase = 'contact';
         } else if (u.cmd.k === 'hold') sim.order(u.id, 'move', advanceX, laneY);
         else if (u.ax >= advanceX - 15) return false;
+      } else if (phase === 'contact' && sim.time - contactTime >= 2 && u.stats.ties) {
+        applyLabOrder(sim, { kind: 'front', id: u.id, intent: 'yield' });
+        phase = 'give';
+        if (u === center) note(u, 'カルタゴ中央に、正面を保って後退する指示');
+      } else if (phase === 'give' && (u.frontActing || !u.stats.ties) && sim.time - contactTime >= 5) {
+        sim.order(u.id, 'move', withdrawalX, laneY);
+        u.cmd.facing = 0;
+        phase = 'yield';
       } else if (phase === 'yield' && u.ax <= u.cmd.x + 20 * spacing) {
         sim.order(u.id, 'brace', legion.ax, legion.ay);
         phase = 'hold';
@@ -123,7 +196,7 @@ function setCannaeOrders(sim, scale) {
     };
   }
   for (const wing of [north, south]) wing.scenarioOrder = () => {
-    if (centerPhase === 'advance' && !wing.stats.ties) return true;
+    if (['advance', 'contact', 'give'].includes(centerPhase) && !wing.stats.ties) return true;
     if (centerPhase === 'done' || !legion.stats.good) return false;
     attack(wing, legion);
     return true;
@@ -164,7 +237,6 @@ function setCannaeOrders(sim, scale) {
   horse.scenarioOrder = () => {
     if (horsePhase === 'duel') {
       if (!romanHorse.firstBreak || romanHorse.stats.good > romanHorse.n * .5) return false;
-      horse.reset = null;
       // 移動命令の目的地は隊の中心。先頭基準の突撃隊形を解き、元の持ち場に歩いて戻す。
       if (horse.wedge) sim.wedge(horse.id, false);
       moveHorse(Math.max(legion.ax + 160 * spacing, rearLegion.ax - 65 * spacing), horse.mountedHome.y);
@@ -197,6 +269,11 @@ function setCannaeOrders(sim, scale) {
     }
     return horsePhase !== 'done';
   };
+  // 騎兵の最後の命令の後は通常の指揮へ。ローマの後列は歩兵戦が残る間その任務を続ける。
+  for (const u of sim.units) {
+    const orders = u.scenarioOrder;
+    if (orders && u !== horse && !(u.romanRow > 0)) u.scenarioOrder = () => horsePhase !== 'done' && orders();
+  }
 }
 
 // バノックバーン見立て。同じ三隊を使い、蒼の最初の命令だけを変える。
@@ -242,11 +319,11 @@ export const FIELD_PRESETS = {
   wingTrialJoin: { group: 'big', compare: 'wingTrialWait', name: '650対800・別働隊が参加', text: '同じ盤面で蒼の別働二隊に攻撃命令を出して始める', openingHint: '別働二隊に攻撃命令が出ている。命令は変更可能。Spaceで再開。', blueAttacks: [[1, 1], [2, 2]], units: wings(true, true, 400, 200, [0, 265]) },
   bigGuns: { group: 'big', name: '鉄砲と槍 vs 槍', text: '蒼は鉄砲150と槍400、朱は槍600', units: [[{ n: 150, type: 'gun', at: [30, -220] }, { n: 400 }], [{ n: 600 }]] },
   ancient: { group: 'era', name: '古代・平原の会戦', text: '各軍二隊、合計1400人。同じ練度の歩兵が横に並ぶ', units: [0, 1].map(() => [{ name: '北の隊', n: 350, at: [0, -140] }, { name: '南の隊', n: 350, at: [0, 140] }]) },
-  marathon: { group: 'era', compare: 'marathonAuto', name: 'マラトン見立て・中央と両翼', text: '3000対3000。前列をそろえて出発。蒼のギリシャ側は両翼に、朱のペルシア側は中央に深い列を置く',
+  marathon: { group: 'era', compare: 'marathonAuto', orders: 'marathon', sideNames: ['ギリシャ', 'ペルシア'], name: 'マラトン見立て・中央と両翼', text: 'ギリシャ軍が前進し、ペルシア軍が迎える。対面の敵が退いたギリシャの翼は中央へ向き直る。各軍3000人。',
     units: marathon(true), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
-  marathonAuto: { group: 'era', compare: 'marathon', name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
+  marathonAuto: { group: 'era', compare: 'marathon', orders: 'marathon', sideNames: ['ギリシャ', 'ペルシア'], name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
     units: marathon(false), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
-  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], orders: 'cannae', text: 'カルタゴ5000人とローマ7600人。川沿いの騎兵、弧を描く中央と両端の重装歩兵に、ローマ歩兵の三列が向き合う',
+  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], orders: 'cannae', text: 'カルタゴ5000人とローマ7600人。イベリア・ケルト歩兵の弧がローマ前列を受け、両端にはアフリカ重装歩兵が控える。',
     units: cannae(), viewDistance: 620, viewOffsetZ: 154, viewYaw: -Math.PI / 2 },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
   bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
@@ -267,7 +344,8 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
   const bankY = preset.orders === 'cannae' ? FH / 2 - 1064 * Math.sqrt(scale) : undefined;
   const sim = battle('custom', {}, { W: FW, H: FH, seed, injuryScale: 0.45, cohesion: true, sideNames: preset.sideNames, bankY });
   sim.bankY = bankY;
-  // 大きな隊：中心から左右へ 170px（34m）ずつ離して向かい合わせる。at は [前へ（敵側へ）, 横] のずれ（px）
+  // マラトンは接敵直前の駆け足から観戦する。at は [前へ（敵側へ）, 横] のずれ（px）。
+  const halfGap = preset.orders === 'marathon' ? 50 * Math.sqrt(scale) : 170;
   const braced = [];
   preset.units.forEach((list, side) => list.forEach((d, index) => {
     const n = Math.max(10, Math.round(d.n * scale)), sg = side ? 1 : -1, [fw, lat] = d.at || [0, 0];
@@ -276,8 +354,8 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     const cols = d.columns ? Math.max(1, Math.round(d.columns * Math.sqrt(scale)))
       : Math.round(Math.sqrt(n * (type === 'horse' ? 1.2 : 3.2)));
     const halfDepth = d.alignFront ? (Math.ceil(n / cols) - 1) * (type === 'horse' ? 8.5 : 6.7) / 2 : 0;
-    const x = FW / 2 + sg * (170 - fw * spacing + halfDepth), y = FH / 2 + lat * spacing;
-    const a = d.forward ? (side ? Math.PI : 0) : Math.atan2(FH / 2 - y, FW / 2 - x - sg * 170);
+    const x = FW / 2 + sg * (halfGap - fw * spacing + halfDepth), y = FH / 2 + lat * spacing;
+    const a = d.forward ? (side ? Math.PI : 0) : Math.atan2(FH / 2 - y, FW / 2 - x - sg * halfGap);
     const number = list.length > 1 && type === 'foot' ? ['一', '二', '三'][index] : '';
     const role = { horse: '騎馬', gun: '鉄砲', foot: '歩兵' }[type];
     const faction = preset.sideNames?.[side] ?? (side ? '朱' : '蒼');
@@ -326,6 +404,7 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     u.retreat = side ? [1, 0] : [-1, 0];
   }));
   sim.refresh();
+  if (preset.orders === 'marathon') setMarathonOrders(sim, scale);
   if (preset.orders === 'cannae') setCannaeOrders(sim, scale);
   for (const id of braced) applyLabOrder(sim, { kind: 'brace', id });
   // 比較用の蒼は初手の命令を維持する。通常のプレイヤー操作でいつでも上書きできる。

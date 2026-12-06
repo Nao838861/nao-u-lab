@@ -1,8 +1,8 @@
-// node tools/cannae_test.mjs [兵数倍率] [乱数]。観戦と同じ入口で隊の実位置と接触を調べる。
+// node tools/cannae_test.mjs [兵数倍率] [乱数] [--finish]。観戦と同じ入口で隊の実位置と接触を調べる。
 import assert from 'node:assert/strict';
 import { FIELD_PRESETS, fieldBattle } from '../js/fieldscenarios.js';
 
-const scale = Number(process.argv[2] ?? 1), seed = Number(process.argv[3] ?? 13057);
+const [scale = 1, seed = 13057] = process.argv.slice(2).filter(arg => arg !== '--finish').map(Number);
 const sim = fieldBattle(FIELD_PRESETS.cannae, scale, seed);
 const blue = sim.units.filter(u => !u.side), red = sim.units.filter(u => u.side);
 const [horse, north, center, south] = blue, [romanHorse, , legion] = red;
@@ -20,7 +20,7 @@ const span = key => Math.max(...sim.soldiers.map(s => s[key])) - Math.min(...sim
 if (scale === 1) assert.ok(span('y') >= 1.95 * span('x'), '開幕の戦場は奥行きの約二倍の幅');
 const reserves = red.filter(u => u.romanRow > 0);
 const infantryContacts = new Map(reserves.map(u => [u.id, new Set()]));
-let withdrawalX;
+let contactX;
 const events = {};
 const mark = name => { events[name] ??= Math.round(sim.time * 10) / 10; };
 for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
@@ -34,8 +34,9 @@ for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
       if (s.st < 2 && s.inContact && sim.units[s.contactUnit]?.type === 'foot') infantryContacts.get(u.id).add(s.id);
     }
   }
-  if (center.cmd.facing === 0) withdrawalX ??= center.ax;
-  if (center.stats.good > center.n / 2 && withdrawalX - center.ax > 85 * Math.sqrt(scale) &&
+  if (center.stats.ties && contactX == null) { contactX = center.ax; mark('中央接触'); }
+  if (center.cmd.frontOrder === 'yield' && center.frontActing > 0) mark('中央の兵が後退に応じる');
+  if (contactX != null && center.stats.good > center.n / 2 && contactX - center.ax > 85 * Math.sqrt(scale) &&
       center.ax < Math.min(north.ax, south.ax)) mark('中央後退');
   // 縦深のあるローマ隊のうち、戦える兵の一割以上が両翼の間へ実際に入ったか。
   if (events['中央後退'] && !events['ローマ前列進入']) {
@@ -62,5 +63,13 @@ for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
 }
 console.log({ scale, seed, events, reserveFootContacts: reserves.map(u => infantryContacts.get(u.id).size) });
 for (const u of reserves) assert.ok(infantryContacts.get(u.id).size >= u.n * .05, u.name + 'の歩兵戦への参加');
-for (const event of ['中央後退', 'ローマ前列進入', '対面騎兵壊走', '背後へ横断', '背後から突撃', 'ローマ歩兵後方で接触'])
+for (const event of ['中央接触', '中央の兵が後退に応じる', '中央後退', 'ローマ前列進入', '対面騎兵壊走', '背後へ横断', '背後から突撃', 'ローマ歩兵後方で接触'])
   assert.ok(events[event], event);
+assert.ok(events['中央接触'] < events['中央の兵が後退に応じる'] &&
+  events['中央の兵が後退に応じる'] < events['中央後退']);
+if (process.argv.includes('--finish')) {
+  while (!sim.finished && sim.time < 300) sim.step();
+  console.log({ time: Math.round(sim.time), finished: sim.finished, decision: sim.stats().decision,
+    active: [blue, red].map(side => side.reduce((n, u) => n + u.stats.good, 0)),
+    fleeing: [blue, red].map(side => side.reduce((n, u) => n + u.stats.fall, 0)) });
+}
