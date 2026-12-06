@@ -36,6 +36,21 @@ function rallyField(offset) {
   ];
 }
 
+// ポリュビオス第3巻の概数を1/10にした野戦参加兵。ローマの陣営に残った歩兵は除く。
+function cannae() {
+  const sector = (name, n, columns, forward, lateral, type = 'foot') => ({
+    name, n, columns, type, at: [forward, lateral], forward: true, alignFront: true,
+  });
+  return [
+    [sector('北の騎兵', 600, 18, 0, -532, 'horse'), sector('北翼', 1050, 45, 0, -303),
+     sector('中央', 1900, 45, 55, 0), sector('南翼', 1050, 45, 0, 303),
+     sector('南の騎兵', 400, 18, 0, 532, 'horse')],
+    [sector('北の騎兵', 300, 18, 0, -532, 'horse'), sector('北翼', 2000, 45, 0, -303),
+     sector('中央', 3000, 45, 0, 0), sector('南翼', 2000, 45, 0, 303),
+     sector('南の騎兵', 300, 18, 0, 532, 'horse')],
+  ];
+}
+
 // バノックバーン見立て。同じ三隊を使い、蒼の最初の命令だけを変える。
 function bannockburn(brace) {
   return [
@@ -83,6 +98,8 @@ export const FIELD_PRESETS = {
     units: marathon(true), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
   marathonAuto: { group: 'era', compare: 'marathon', name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
     units: marathon(false), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
+  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', text: '蒼のカルタゴ5000人と朱のローマ7600人。蒼の中央が前に出た配置から、歩兵と両翼の騎兵の動きを観戦する',
+    units: cannae(), viewDistance: 460, viewOffsetZ: -78, reportOrder: [0, 5, 1, 6, 2, 7, 3, 8, 4, 9] },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
   bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
   wearyMarch: { compare: 'big', group: 'era', name: '中世・長い行軍のあと', text: '歩兵500対500。蒼だけが長い行軍で疲れて到着する', units: [[{ n: 500, fatigue: .72 }], [{ n: 500 }]] },

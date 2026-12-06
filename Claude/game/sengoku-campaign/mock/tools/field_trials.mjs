@@ -19,6 +19,14 @@ for (const name of names.split(',')) {
     const routWindows = sim.units.map(() => ({}));
     const positions = sim.units.map(() => new Set());
     for (const u of sim.units) sizes[u.side] += u.n;
+    if (name === 'cannae') {
+      assert.deepEqual(sizes, [5000 * scale, 7600 * scale]);
+      const horse = [0, 0];
+      for (const u of sim.units) if (u.type === 'horse') horse[u.side] += u.n;
+      assert.deepEqual(horse, [1000 * scale, 600 * scale]);
+      assert.ok(sim.soldiers.every(s => s.x > 91 && s.x < sim.W - 91 && s.y > 40 && s.y < sim.H - 40),
+        '配置が初めから離脱線にかかっている');
+    }
     while (!sim.finished && sim.time < 300) {
       sim.step();
       const fleeing = [0, 0];

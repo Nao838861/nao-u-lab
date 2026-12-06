@@ -351,7 +351,9 @@ function startLab(replaySpeed) {
   renderBar();
   W.cancelFly();
   W.setFollow(null);
-  const view = frontView ? W.view(cx, cz, P.viewDistance * Math.sqrt(labScale), 1.35, Math.PI / 2)
+  // 横長の画面では、長い結果表の横に両翼を収める。
+  const viewZ = cz + (P.viewOffsetZ || 0) * Math.sqrt(labScale) * Math.max(0, Math.min(1, innerWidth / innerHeight - .8));
+  const view = frontView ? W.view(cx, viewZ, P.viewDistance * Math.sqrt(labScale), 1.35, Math.PI / 2)
     : W.view(cx, cz + 30, big ? 420 : 220, .8, .2);
   W.jumpTo(view);
   showLabPanel(true);

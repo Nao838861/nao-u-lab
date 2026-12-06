@@ -1,6 +1,10 @@
-// 起動中の通常の観戦画面を計測。node tools/field_fps.mjs [幅 高さ 計測秒数 開始実験室秒]
+// 起動中の通常の観戦画面を計測。node tools/field_fps.mjs [幅 高さ 計測秒数 開始実験室秒 場面名]
 import puppeteer from 'puppeteer';
-const [width = 1600, height = 900, seconds = 8, after = 0] = process.argv.slice(2).map(Number);
+import { FIELD_PRESETS } from '../js/fieldscenarios.js';
+const [width = 1600, height = 900, seconds = 8, after = 0] = process.argv.slice(2, 6).map(Number);
+const preset = process.argv[6] ?? 'sekigaharaLate';
+if (!Object.hasOwn(FIELD_PRESETS, preset)) throw Error('未登録の場面 ' + preset);
+const expected = FIELD_PRESETS[preset].units.flat().reduce((sum, u) => sum + u.n, 0);
 if (![width, height].every(v => Number.isInteger(v) && v > 0) ||
     !Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(after) || after < 0) {
   throw Error('幅と高さは正の整数、計測時間は正の秒数、開始時刻は0以上の秒数で指定');
@@ -10,7 +14,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width, height });
   page.on('pageerror', e => console.error(e.message));
-  await page.goto('http://localhost:8001/sengoku-campaign/mock/?owari=1&lab=sekigaharaLate&mode=watch', { waitUntil: 'domcontentloaded' });
+  await page.goto(`http://localhost:8001/sengoku-campaign/mock/?owari=1&lab=${encodeURIComponent(preset)}&mode=watch`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(async after => {
     const a = (await import('./js/war.js')).debug();
     return a?.lab?.contactAt > 0 && a.lab.sim.time >= after;
@@ -47,5 +51,5 @@ try {
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   }, seconds);
   console.log(JSON.stringify(result));
-  if (result.soldiers !== 6000 || result.gameSeconds <= 0) throw Error('6000人の戦闘が進行していない');
+  if (result.soldiers !== expected || result.gameSeconds <= 0) throw Error(preset + ' の兵数または時計の進行が不正');
 } finally { await browser.close(); }
