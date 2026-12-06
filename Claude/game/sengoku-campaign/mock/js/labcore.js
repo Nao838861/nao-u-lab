@@ -137,6 +137,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   for(const u of units){const v=units[u.cmd.target];if(u.stats.good&&v?.stats.good&&u.side!==v.side)claimed[v.id]+=u.stats.good;}
   for(const u of units){
    if(!ai[u.side]||!u.stats.good||(u.stay&&(u.stats.ties===0||u.cmd.k==='brace')))continue;
+   if(u.scenarioOrder?.())continue;
    if(u.waitUntil!=null&&u.releasedAt==null){
     if(time<u.waitUntil&&!u.stats.ties)continue;
     u.releasedAt=time;note(u.name+'が待機を終えて動く');
@@ -374,7 +375,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     let v=(u.type==='horse'?(runup?69:53):(runup?34:24))*dt;
     if(u.stats.ties>u.n*.16)v*=runup?(u.type==='horse'?.88:.70):.47;
     v=Math.min(v,d-range);
-    const a=Math.atan2(dy,dx), delta=Math.atan2(Math.sin(a-u.a),Math.cos(a-u.a));
+    const a=Math.atan2(dy,dx), facing=c.facing??a, delta=Math.atan2(Math.sin(facing-u.a),Math.cos(facing-u.a));
     u.a+=clip(delta,-.9*dt,.9*dt);u.x+=dx/d*v;u.y+=dy/d*v;
    }
   }

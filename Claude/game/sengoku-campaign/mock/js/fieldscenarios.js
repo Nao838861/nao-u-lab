@@ -42,13 +42,80 @@ function cannae() {
     name, n, columns, type, at: [forward, lateral], forward: true, alignFront: true,
   });
   return [
-    [sector('北の騎兵', 600, 18, 0, -532, 'horse'), sector('北翼', 1050, 45, 0, -303),
+    [sector('ハスドルバル騎兵', 600, 18, 0, -532, 'horse'), sector('北翼', 1050, 45, 0, -303),
      sector('中央', 1900, 45, 55, 0), sector('南翼', 1050, 45, 0, 303),
-     sector('南の騎兵', 400, 18, 0, 532, 'horse')],
-    [sector('北の騎兵', 300, 18, 0, -532, 'horse'), sector('北翼', 2000, 45, 0, -303),
-     sector('中央', 3000, 45, 0, 0), sector('南翼', 2000, 45, 0, 303),
+     sector('ヌミディア騎兵', 400, 18, 0, 532, 'horse')],
+    [sector('北の騎兵', 300, 18, 0, -532, 'horse'), sector('北翼', 2000, 37, 0, -248),
+     sector('中央', 3000, 37, 0, 0), sector('南翼', 2000, 37, 0, 248),
      sector('南の騎兵', 300, 18, 0, 532, 'horse')],
   ];
+}
+
+// カンネーの観戦用の指揮。各局面は実際の接触・壊走・到着を待ち、兵は通常命令で動く。
+function setCannaeOrders(sim, scale) {
+  const [horse, north, center, south, numidians, romanHorse, , legion, , alliedHorse] = sim.units;
+  const spacing = Math.sqrt(scale);
+  let centerPhase = 'advance', horsePhase = 'duel';
+  const note = (u, text) => sim.note(text, [u.ax, u.ay]);
+  const attack = (u, v) => {
+    if (u.cmd.k !== 'attack' || u.cmd.target !== v.id) sim.order(u.id, 'attack', 0, 0, v.id);
+  };
+  center.scenarioOrder = () => {
+    if (centerPhase === 'advance' && center.stats.ties > 0) {
+      sim.order(center.id, 'move', center.ax - 165 * spacing, center.ay);
+      center.cmd.facing = 0;
+      centerPhase = 'yield';
+      note(center, 'カルタゴ中央が正面を保って後退');
+    }
+    if (centerPhase === 'yield' && center.ax <= center.cmd.x + 18 * spacing) {
+      sim.order(center.id, 'brace', legion.ax, legion.ay);
+      centerPhase = 'hold';
+    }
+    if (centerPhase === 'hold' && (legion.firstBreak || !legion.stats.good)) centerPhase = 'done';
+    return centerPhase === 'yield' || centerPhase === 'hold';
+  };
+  for (const wing of [north, south]) wing.scenarioOrder = () => {
+    if (centerPhase === 'advance' || centerPhase === 'done' || center.ax > wing.ax || !legion.stats.good) return false;
+    attack(wing, legion);
+    return true;
+  };
+  // 敗走した対面の騎兵を引き受ける隊は、隣の歩兵へ自動で乗り換えない。
+  numidians.scenarioOrder = () => {
+    if (!alliedHorse.firstBreak || !alliedHorse.stats.n) return false;
+    attack(numidians, alliedHorse);
+    return true;
+  };
+  // 到着は隊の実位置で判定。長い縦隊の末尾まで一点に集まる必要はない。
+  const arrived = () => {
+    const { x, y } = horse.cmd, radius = 100 * spacing;
+    if (Math.hypot(horse.ax - x, horse.ay - y) < radius) return true;
+    if (Math.hypot(horse.x - x, horse.y - y) > 2) return false;
+    const gathered = horse.troops.filter(s => s.st < 2 && Math.hypot(s.x - x, s.y - y) < radius);
+    return gathered.length >= Math.max(3, horse.stats.good / 3);
+  };
+  horse.scenarioOrder = () => {
+    if (horsePhase === 'duel') {
+      if (!romanHorse.firstBreak || romanHorse.stats.good > romanHorse.n * .5) return false;
+      horse.reset = null;
+      sim.order(horse.id, 'move', legion.ax + 380 * spacing, horse.ay);
+      horsePhase = 'outside';
+      note(horse, 'ハスドルバル騎兵が追撃を切り上げる');
+    } else if (horsePhase === 'outside' && arrived()) {
+      sim.order(horse.id, 'move', horse.cmd.x, legion.ay + 145 * spacing);
+      horsePhase = 'cross';
+    } else if (horsePhase === 'cross' && arrived()) {
+      if (legion.stats.good) {
+        sim.order(horse.id, 'charge', 0, 0, legion.id);
+        note(horse, 'ハスドルバル騎兵がローマ中央の後方から突撃');
+      }
+      horsePhase = 'charge';
+    } else if (horsePhase === 'charge') {
+      if (horse.cmd.k === 'charge' && !horse.cmd.contact && !arrived() &&
+          legion.stats.good > 0 && sim.time - horse.cmd.issued < 18) return true;
+      horsePhase = 'done';
+    }
+    return horsePhase !== 'done';
+  };
 }
 
 // バノックバーン見立て。同じ三隊を使い、蒼の最初の命令だけを変える。
@@ -98,7 +165,7 @@ export const FIELD_PRESETS = {
     units: marathon(true), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
   marathonAuto: { group: 'era', compare: 'marathon', name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
     units: marathon(false), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
-  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], text: 'カルタゴ5000人とローマ7600人。カルタゴの中央が前に出た配置から、歩兵と両翼の騎兵の動きを観戦する',
+  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], orders: 'cannae', text: 'カルタゴ5000人とローマ7600人。押されて下がる中央と、川側の騎兵がローマ歩兵の後ろへ回る動きを観戦する',
     units: cannae(), viewDistance: 460, viewOffsetZ: -78, reportOrder: [0, 5, 1, 6, 2, 7, 3, 8, 4, 9] },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
   bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
@@ -165,6 +232,7 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     u.retreat = side ? [1, 0] : [-1, 0];
   }));
   sim.refresh();
+  if (preset.orders === 'cannae') setCannaeOrders(sim, scale);
   for (const id of braced) applyLabOrder(sim, { kind: 'brace', id });
   // 比較用の蒼は初手の命令を維持する。通常のプレイヤー操作でいつでも上書きできる。
   if (preset.blueAttacks !== undefined) {

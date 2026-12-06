@@ -236,6 +236,12 @@ PATCHES = [
    cell.push(s);
   }
  }"""),
+    # シナリオの命令も通常AIと同じ頻度で、自動操作中の隊だけに出す。
+    ("   if(u.waitUntil!=null&&u.releasedAt==null){",
+     "   if(u.scenarioOrder?.())continue;\n   if(u.waitUntil!=null&&u.releasedAt==null){"),
+    # 後ずさりする移動命令は正面を保ったまま、通常の速さで持ち場を移す。
+    ("delta=Math.atan2(Math.sin(a-u.a),Math.cos(a-u.a));",
+     "facing=c.facing??a, delta=Math.atan2(Math.sin(facing-u.a),Math.cos(facing-u.a));"),
 ]
 def replace_once(source, a, b):
     n = source.count(a)
