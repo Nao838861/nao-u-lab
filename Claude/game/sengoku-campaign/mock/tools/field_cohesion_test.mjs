@@ -144,6 +144,33 @@ function checkReturnRoute(side, hasHost) {
   }
 }
 for (const side of [0, 1]) for (const hasHost of [false, true]) checkReturnRoute(side, hasHost);
+
+// 逃げ始めて最初の半秒。横の後列が近ければ進路を変え、敵が迫ればその場で中断する。
+for (const side of [0, 1]) for (const interrupted of [false, true]) {
+  const sim = battle('custom', {}, { cohesion: true });
+  const rear = side ? 1 : -1;
+  const front = sim.spawn('先陣', side, 510, 250, 1, 1);
+  front.retreat = [rear, 0];
+  sim.spawn('後列', side, 510 + rear * 14, 300, 16, 4);
+  const foe = sim.spawn('相手', 1 - side, 510 - rear * 200, 250, 1, 1);
+  sim.setAI(0, false); sim.setAI(1, false);
+  const s = front.troops[0];
+  Object.assign(s, { st: 2, m: .12, nerve: 0, energy: .3 });
+  sim.refresh();
+  for (let i = 0; i < 24; i++) sim.step();
+  assert.ok(s.st === 2 && s.regrouping && s.y > 250, '横に後列があるのに退路を直進した');
+  if (interrupted) {
+    Object.assign(foe.troops[0], { x: s.x + 5, y: s.y });
+    sim.step();
+    assert.ok(s.st === 2 && !s.regrouping && !s.rallyPoint, '敵が追いついても古い合流地点へ進んだ');
+  } else {
+    while (s.st === 2 && sim.time < 5) {
+      assert.ok((s.x - 510) * rear < 25, '戻れる後列を通り過ぎて5m以上後退した');
+      sim.step();
+    }
+    assert.ok(s.returnedToLine && s.st === 1, '安全な後列へ着いても復帰できない');
+  }
+}
 const straggler = { st: 2, m: .12, base: .82, nerve: 0, energy: .8, safe: 5 };
 const broken = { breakWave: { time: 1, x: 0, y: 0 } };
 rally(straggler, broken, 5, false, 1.5, 2);

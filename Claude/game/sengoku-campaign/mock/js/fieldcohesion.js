@@ -149,12 +149,15 @@ function updateRallyPoints(units) {
   for (const u of units) for (const s of u.troops) {
     if (s.st !== 2) continue;
     s.rallyPoint = null;
-    if (s.safe < 2 || s.flee < 3) continue;
-    // 敵から離れ続けた兵は視野を広げ、隣の隊まで戻れる。接敵すると近場から探し直す。
-    const reach = 160 + Math.min(900, Math.max(0, s.safe - 4) * 48);
+    s.nearShelter = false;
+    if (s.safe < .35) continue;
+    // 敵の圧力を抜けたら、まず見えている後列へ。近場に味方がいない兵は従来どおり退きながら探す。
+    const reach = Math.min(1060, CELL * (1.5 + 2.5 * (s.safe - .35)));
     let best = reach * reach;
     for (const p of points[u.side]) {
       const d = (p.x - s.x) ** 2 + (p.y - s.y) ** 2;
+      // 周囲にまだ味方の列がある兵は、合流先を見つけるまで退避の足を緩める。
+      if (d < (6 * CELL) ** 2) s.nearShelter = true;
       if (d < best) { s.rallyPoint = p; best = d; }
     }
   }

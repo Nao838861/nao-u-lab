@@ -194,16 +194,18 @@ PATCHES = [
      }"""),
     ("s.safe=pressure?0:s.safe+dt;", """s.safe=pressure?0:s.safe+dt;
     if(opt.cohesion){
+     if(pressure){s.rallyPoint=null;s.nearShelter=false;}
      rally(s,u,friends,pressure>0,dt,hosts);
      if(s.st===1&&u.breakWave&&hostUnit&&!u.breakWave.host){
       u.breakWave.host=hostUnit.name;note(u.name+'の兵が'+hostUnit.name+'のそばで再集結を始めた',[s.x,s.y]);
      }
     }"""),
     ("ty=s.y+fy*100;speed*=1.17;", """ty=s.y+fy*100;speed*=1.17;
-    s.regrouping=s.rallying||!!(s.rallyPoint&&s.safe>=2);
+    s.regrouping=s.rallying||!!s.rallyPoint;
     if(s.rallying){tx=s.x;ty=s.y;}
-    else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}"""),
-    ("s.nerve=0;s.st=2;s.safe=0;", "s.nerve=0;s.st=2;s.rallyPoint=null;s.regrouping=false;s.safe=0;"),
+    else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}
+    else if(s.safe>.35&&s.nearShelter)speed*=.45;"""),
+    ("s.nerve=0;s.st=2;s.safe=0;", "s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;"),
     ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
     let dm=-fieldLoss+s.moraleEdge*.26+s.nearMorale+"""),
     ("s.canRecover=canSettle||favorable>.12&&adverse===0;", "s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08;"),
@@ -229,7 +231,7 @@ PATCHES = [
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,chasing:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,nearShelter:false,regrouping:false,chasing:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
     stepRoom:0,rankPressure:0,yieldSide:0,spacingBias:0,lateralBias:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,

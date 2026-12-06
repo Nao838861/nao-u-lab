@@ -27,8 +27,29 @@ function front(u, y) {
 
 let moraleRun = 0, longestMorale = 0, pushRun = 0, longestPush = 0, at100;
 const wingContact = new Set();
+// 一度の逃走から復帰までを一件とし、横の味方へ合流した距離は後退幅に含めない。
+const retreat = new Map(), returns = [[], []];
+function observeRetreats() {
+  for (const s of sim.soldiers) {
+    const run = retreat.get(s.id);
+    if (s.st === 2) {
+      if (!run) retreat.set(s.id, { x: s.x, start: sim.time, depth: 0 });
+      else run.depth = Math.max(run.depth, (s.x - run.x) * (s.side ? .2 : -.2));
+    } else if (run) {
+      if (s.st < 2) returns[s.side].push({ depth: run.depth, seconds: 4 * (sim.time - run.start) });
+      retreat.delete(s.id);
+    }
+  }
+}
+function median(records, key) {
+  if (!records.length) return null;
+  const sorted = records.map(r => r[key]).sort((a, b) => a - b);
+  const mid = (sorted.length - 1) / 2;
+  return +((sorted[Math.floor(mid)] + sorted[Math.ceil(mid)]) / 2).toFixed(1);
+}
 for (let tick = 1; !sim.finished && sim.time < 300; tick++) {
   sim.step();
+  observeRetreats();
   if (tick % 15) continue; // ゲーム内2秒ごと（内部刻みは1/30秒、時計は4倍）
   const samples = lanes.map((lane, i) => {
     const { units, y } = lane;
@@ -58,4 +79,6 @@ assert.ok(sim.finished, '終局に達していない');
 assert.ok(lanes.every(lane => lane.front != null), '正面の三組が出会っていない');
 console.log(JSON.stringify({ name, seed: Number(rawSeed), moraleAt100: at100,
   moraleSeconds: Math.max(0, longestMorale - 2), advanceSeconds: Math.max(0, longestPush - 2),
-  wingsMeetingCenter: wingContact.size, decision: sim.stats().decision }));
+  wingsMeetingCenter: wingContact.size, decision: sim.stats().decision,
+  returns: returns.map(r => ({ count: r.length, medianRearwardM: median(r, 'depth'),
+    medianGameSeconds: median(r, 'seconds') })) }));

@@ -22,7 +22,7 @@ export function battle(mode='early',profiles={},opt={}){
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,chasing:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,nearShelter:false,regrouping:false,chasing:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
     stepRoom:0,rankPressure:0,yieldSide:0,spacingBias:0,lateralBias:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
@@ -322,7 +322,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const unsafe=(danger?.31:0)+(s.inContact?.15:0)+Math.max(0,-s.localResult)*.38+s.localFlight*.84-s.localSupport*.77;
    if(s.nerve<=.015&&s.m<.40&&s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15)))fleeing.push(s);
   }
-  for(const s of fleeing){s.nerve=0;s.st=2;s.rallyPoint=null;s.regrouping=false;s.safe=0;s.flee=0;s.withdraw=false;routed[s.side]++;}
+  for(const s of fleeing){s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;s.flee=0;s.withdraw=false;routed[s.side]++;}
  }
 
  function fillRanks(){
@@ -481,6 +481,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    s.cool-=dt;s.stun=Math.max(0,s.stun-dt);s.flash=Math.max(0,s.flash-dt);
    if(s.st===2){s.flee+=dt;s.safe=pressure?0:s.safe+dt;
     if(opt.cohesion){
+     if(pressure){s.rallyPoint=null;s.nearShelter=false;}
      rally(s,u,friends,pressure>0,dt,hosts);
      if(s.st===1&&u.breakWave&&hostUnit&&!u.breakWave.host){
       u.breakWave.host=hostUnit.name;note(u.name+'の兵が'+hostUnit.name+'のそばで再集結を始めた',[s.x,s.y]);
@@ -584,9 +585,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;
     if(threatened){let [ex,ey]=norm(-sx,-sy);fx+=ex*.62;fy+=ey*.62}
     tx=s.x+fx*100;ty=s.y+fy*100;speed*=1.17;
-    s.regrouping=s.rallying||!!(s.rallyPoint&&s.safe>=2);
+    s.regrouping=s.rallying||!!s.rallyPoint;
     if(s.rallying){tx=s.x;ty=s.y;}
     else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}
+    else if(s.safe>.35&&s.nearShelter)speed*=.45;
    } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){
     const [rx,ry]=norm(u.reset.x-s.x,u.reset.y-s.y);
     tx=s.x+rx*38;ty=s.y+ry*38;speed*=.93;
