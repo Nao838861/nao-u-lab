@@ -267,7 +267,9 @@ export async function initProvince() {
   dockIdle();
   $('loading').hidden = true;
   P.ready = true;
-  if (VIEWS[q.get('view')] == null) setTimeout(() => goView('kiyosu', 3.2), 600);
+  if (!q.has('lab') && VIEWS[q.get('view')] == null) {
+    setTimeout(() => { if (!battleDock) goView('kiyosu', 3.2); }, 600);
+  }
   if (q.has('grid')) { gridMode = +q.get('grid'); W.setGridMode(gridMode); renderShow(); renderGridLegend(); }
   if (q.has('stage')) setStage(+q.get('stage'));
 }

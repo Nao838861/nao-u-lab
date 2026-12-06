@@ -329,6 +329,7 @@ const LAB_PLACES = {
 };
 let labPreset = 'qualityEqual', labPlace = 'oguchi', labScale = 1, labSeed = 13057;
 function startLab(replaySpeed) {
+  const sameField = army?.lab?.settings?.place === labPlace;
   if (army) reset();
   clearLines();
   const P = LAB[labPreset], [cx, cz] = LAB_PLACES[labPlace].at();
@@ -349,13 +350,13 @@ function startLab(replaySpeed) {
   $('battle-bar').hidden = false;
   setSel(paused ? [army.units[0]] : []);
   renderBar();
-  // 国マップを開いた直後の「清洲へ寄る」より後に飛ぶ
-  setTimeout(() => {
-    W.setFollow(null);
+  W.cancelFly();
+  W.setFollow(null);
+  if (!sameField) {
     const view = frontView ? W.view(cx, cz, 135 * Math.sqrt(labScale), 1.35, Math.PI / 2)
       : W.view(cx, cz + 30, big ? 420 : 220, .8, .2);
-    W.flyTo(view, 2);
-  }, 900);
+    W.jumpTo(view);
+  }
   showLabPanel(true);
   updateLabPanel();
 }
@@ -428,9 +429,16 @@ function reset() {
 }
 export function pause() { paused = true; renderBar(); }
 function followUnit(u) {
+  const battle = army;
+  const view = W.view(u.center.x, u.center.z, 260, 0.6, 0.5);
+  if (battle.lab) {
+    W.cancelFly();
+    W.jumpTo(view);
+    return;
+  }
   const f = () => { if (!u.alive) return null; const c = u.center; return { x: c.x, y: W.heightAt(c.x, c.z), z: c.z }; };
-  W.flyTo(W.view(u.center.x, u.center.z, 260, 0.6, 0.5), 1.4);
-  setTimeout(() => W.setFollow(f), 1500);
+  W.flyTo(view, 1.4);
+  setTimeout(() => { if (army === battle) W.setFollow(f); }, 1500);
 }
 
 // ───────── 選択 ─────────
@@ -811,7 +819,7 @@ function tick(dt) {
   while (lastEv < army.events.length) {
     const e = army.events[lastEv++];
     renderTicker();
-    if (autoCam && mode === 'watch' && e.at && lastEv > 2) { W.setFollow(null); W.flyTo(W.view(e.at.x, e.at.z, 380, 0.55, Math.atan2(camDir().x, camDir().z)), 2.2); }
+    if (!army.lab && autoCam && mode === 'watch' && e.at && lastEv > 2) { W.setFollow(null); W.flyTo(W.view(e.at.x, e.at.z, 380, 0.55, Math.atan2(camDir().x, camDir().z)), 2.2); }
   }
   const now = performance.now();
   if (Math.floor(army.t / 60) !== tick.lastMin) { tick.lastMin = Math.floor(army.t / 60); renderBar(); }
@@ -938,7 +946,7 @@ function render() {
       <button class="go" id="war-start" style="flex:1">${army ? 'もう一度始める' : '合戦を始める'}</button>
       ${army ? '<button class="go ghost" id="war-reset" style="width:auto;padding:9px 12px">やめる</button>' : ''}
     </div>
-    ${army ? `<h3>隊 <small>行をクリックで選択・ダブルクリックで追う</small></h3><table class="unitlist" id="war-units"></table><h3>出来事</h3><ol class="log" id="war-log"></ol>` : ''}
+    ${army ? `<h3>隊 <small>行をクリックで選択・ダブルクリックで${army.lab ? '隊を表示' : '追う'}</small></h3><table class="unitlist" id="war-units"></table><h3>出来事</h3><ol class="log" id="war-log"></ol>` : ''}
     ${mode !== 'watch' ? `<h3>操作</h3><table class="keys">
       <tr><td>左クリック</td><td>隊を選ぶ（Shiftで追加、Ctrl＋ドラッグで範囲）</td></tr>
       <tr><td>右クリック（地面）</td><td>移動。道幅に合わせて列になり、着いたら横隊</td></tr>
@@ -949,7 +957,7 @@ function render() {
       <p class="note">選んでいる間は右ドラッグが命令になる（視点の回転は中ボタンドラッグ）。命令の前に予定の道と「ここで列が細る」所を地図に出す。</p>` : ''}
     <p class="note">兵は一人ずつ体力・士気・スタミナ・踏ん張りを持つ（戦線実験室 V6 の作り）。前列が倒れたり逃げたりすると同じ列の後ろが詰め、疲れた前列は後ろの元気な兵と入れ替わる。士気は周りの味方に伝わり、踏ん張りが尽きた兵から一人ずつ逃げ出す。攻める側の、戦っていない後列は厚みを保ったまま横へ広がって回り込む。騎馬の突撃は、構えた槍の列なら受け止め、崩れかけた列は乱れる。</p>
     <p class="note">兵は一人ずつ動くが、選ぶのも命じるのも隊単位。兵科は槍足軽・鉄砲・騎馬（弓は保留）。鉄砲は止まって向いてから撃つ。堀・土塁は普通の移動では越えず、「強襲」を命じた歩兵だけが前から少しずつ越える。本丸に寄せ手が入り城方がいなくなると城の支配が移る。</p>
-    ${mode === 'watch' ? `<label class="check"><input type="checkbox" id="war-auto" ${autoCam ? 'checked' : ''}>出来事の場所へ視点を寄せる</label>` : ''}
+    ${mode === 'watch' && !army?.lab ? `<label class="check"><input type="checkbox" id="war-auto" ${autoCam ? 'checked' : ''}>出来事の場所へ視点を寄せる</label>` : ''}
     <p class="note">未決のため作り込んでいないもの：出陣に命令枠を使うか、戦役の月またぎ、撤退・勝敗の規則、包囲と兵糧、支城を取った後の扱い、和議。戦闘の数式は見た目の確認用の仮置き。</p></div></div>`;
   const au = $('war-auto');
   if (au) au.onchange = (e) => { autoCam = e.target.checked; };
