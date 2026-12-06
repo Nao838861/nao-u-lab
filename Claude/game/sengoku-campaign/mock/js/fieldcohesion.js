@@ -59,6 +59,13 @@ function direction(from, to) {
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 
+// 正面で交戦できる兵が、その場で命令に応じられる度合い。
+export function frontEffort(s, order, time) {
+  if (!order || s.st >= 2 || s.withdraw || s.swap > time || s.stun > 0) return 0;
+  const ready = Math.max(0, Math.min(1, (s.m - .36) / .32, (s.nerve - .12) / .40, (s.energy - .12) / .48));
+  return order === 'press' ? ready : order === 'yield' ? -ready : 0;
+}
+
 // 双方が接触距離を保ったまま、力の差に応じて接触点そのものを移動させる。
 export function pushFront(s, u, enemy, enemyUnit, dt, time) {
   const contest = enemy?.type === 'foot' && s.st < 2 && !s.withdraw && s.swap <= time &&
@@ -68,6 +75,10 @@ export function pushFront(s, u, enemy, enemyUnit, dt, time) {
     const own = u.cmd.k, other = enemyUnit.cmd.k;
     const mobility = own === 'brace' || other === 'brace' ? .15 : own === 'hold' || other === 'hold' ? .35 : 1;
     drive = mobility * Math.max(-14, Math.min(14, (s.frontForce - enemy.frontForce) * 18));
+    // 譲る兵は自分で一歩下がる。相手も退いている場合や待機中なら、その場を追わせない。
+    const giving = Math.min(0, s.frontEffort || 0);
+    drive += 7 * giving;
+    if (!giving && own === 'attack') drive -= 7 * Math.min(0, enemy.frontEffort || 0);
   }
   s.pushSpeed += (drive - s.pushSpeed) * dt * (contest ? 1.8 : 4);
   return contest ? s.pushSpeed : 0;

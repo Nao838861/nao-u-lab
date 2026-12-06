@@ -157,10 +157,27 @@ PATCHES = [
     s.wave=s.alarmTime>=2.4;
    }
    s.localResult=Math.tanh"""),
-    ("s.localFlight=flow/mass;", """if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
-     +.85*s.localResult+.13*momentum/mass;
+    ("const fleeing=[];", "const fleeing=[];for(const u of units){u.yieldPace=0;u.frontActing=0;}"),
+    ("s.localFlight=flow/mass;", """const unit=units[s.u], intent=unit.cmd.frontOrder;
+   const opponent=front&&intent&&s.contactId!=null?soldiers[s.contactId]:null;
+   const facing=opponent?.type==='foot'&&opponent.st<2&&
+    (opponent.x-s.x)*Math.cos(unit.a)+(opponent.y-s.y)*Math.sin(unit.a)>0;
+   s.frontEffort=facing?frontEffort(s,intent,time):0;
+   if(s.frontEffort<0){
+    if(rearBlocked(s,unit))s.frontEffort=0;
+    else unit.yieldPace-=s.frontEffort/Math.max(1,unit.stats.ties);
+   }
+   if(s.frontEffort)unit.frontActing++;
+   if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
+     +.85*s.localResult+.13*momentum/mass+.65*Math.max(0,s.frontEffort);
    s.localFlight=flow/mass;"""),
-    ("const load=.087*pace*pace+", "const load=(opt.cohesion?.009*Math.max(0,s.pushSpeed):0)+.087*pace*pace+"),
+    ("const load=.087*pace*pace+", "const load=(opt.cohesion?.009*Math.max(0,s.pushSpeed)+.075*Math.max(0,s.frontEffort||0):0)+.087*pace*pace+"),
+    ("if(c.k!=='hold'&&c.k!=='brace'&&d>range){", """if(c.frontOrder==='yield'&&(c.yielding||u.stats.ties)){
+    c.yielding=true;
+    const back=4*dt*Math.min(1,u.yieldPace||0);
+    u.x=clip(u.x-Math.cos(u.a)*back,10,W-10);
+    u.y=clip(u.y-Math.sin(u.a)*back,opt.bankY==null?12:bankAt(u.x,opt.bankY)+3,H-12);
+   }else if(c.k!=='hold'&&c.k!=='brace'&&d>range){"""),
     ("s.vy=(d?dy/d*mv:0)+clip(sepY*20,-32,32);", """s.vy=(d?dy/d*mv:0)+clip(sepY*20,-32,32);
    if(opt.cohesion&&s.type==='foot'){
     const push=pushFront(s,u,danger?enemy:null,danger?units[enemy.u]:null,dt,time);
@@ -357,7 +374,7 @@ body = body.replace(original_crowd, '''  crowd.resolve(soldiers,W,H);
 
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
-imports = "import { updateCohesion, rally, pushFront, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';\n"
+imports = "import { updateCohesion, rally, pushFront, frontEffort, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';\n"
 imports += "import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';\n"
 imports += "import { startMountedFlight, settleMounted, regroupMountedUnit, avoidFoot } from './fieldcavalry.js';\n"
 imports += "import { bankAt } from './fieldriver.js';\n"

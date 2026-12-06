@@ -1,6 +1,6 @@
 // 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。
 // 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
-import { updateCohesion, rally, pushFront, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';
+import { updateCohesion, rally, pushFront, frontEffort, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';
 import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';
 import { startMountedFlight, settleMounted, regroupMountedUnit, avoidFoot } from './fieldcavalry.js';
 import { bankAt } from './fieldriver.js';
@@ -267,7 +267,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   if(lossEvents.length&&lossEvents[0].end<time){let i=0;while(i<lossEvents.length&&lossEvents[i].end<time)i++;lossEvents.splice(0,i);}
   for(const e of lossGrid)e.length=0;
   for(const e of lossEvents)lossGrid[key(e.x,e.y)].push(e);
-  const fleeing=[];
+  const fleeing=[];for(const u of units){u.yieldPace=0;u.frontActing=0;}
   for(const s of soldiers){
    if(s.st>=2)continue;
    const front=opt.cohesion&&s.type==='foot'&&s.inContact;
@@ -302,8 +302,18 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     s.wave=s.alarmTime>=2.4;
    }
    s.localResult=Math.tanh(pulse/mass*2.2+lossBalance*.22);
+   const unit=units[s.u], intent=unit.cmd.frontOrder;
+   const opponent=front&&intent&&s.contactId!=null?soldiers[s.contactId]:null;
+   const facing=opponent?.type==='foot'&&opponent.st<2&&
+    (opponent.x-s.x)*Math.cos(unit.a)+(opponent.y-s.y)*Math.sin(unit.a)>0;
+   s.frontEffort=facing?frontEffort(s,intent,time):0;
+   if(s.frontEffort<0){
+    if(rearBlocked(s,unit))s.frontEffort=0;
+    else unit.yieldPace-=s.frontEffort/Math.max(1,unit.stats.ties);
+   }
+   if(s.frontEffort)unit.frontActing++;
    if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
-     +.85*s.localResult+.13*momentum/mass;
+     +.85*s.localResult+.13*momentum/mass+.65*Math.max(0,s.frontEffort);
    s.localFlight=flow/mass;
    s.localSupport=support/mass;
    const danger=s.inContact||s.enemyPresence>.30;
@@ -389,7 +399,12 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const aiChase=opening&&ai[u.side]&&u.stats.ties===0;
    const range=engagement?(u.type==='gun'?(aiChase&&time-Math.max(u.lastShot||0,c.issued)>7?26:63):(aiChase?11:target&&target.type==='horse'?27:40)):1;
    if(engagement&&d>2&&u.stats.ties<2&&d<=range){const a=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(a-u.a),Math.cos(a-u.a));u.a+=clip(diff,-dt,dt);}
-   if(c.k!=='hold'&&c.k!=='brace'&&d>range){
+   if(c.frontOrder==='yield'&&(c.yielding||u.stats.ties)){
+    c.yielding=true;
+    const back=4*dt*Math.min(1,u.yieldPace||0);
+    u.x=clip(u.x-Math.cos(u.a)*back,10,W-10);
+    u.y=clip(u.y-Math.sin(u.a)*back,opt.bankY==null?12:bankAt(u.x,opt.bankY)+3,H-12);
+   }else if(c.k!=='hold'&&c.k!=='brace'&&d>range){
     let v=(u.type==='horse'?(runup?69:53):(runup?34:24))*dt;
     if(u.stats.ties>u.n*.16)v*=runup?(u.type==='horse'?.88:.70):.47;
     v=Math.min(v,d-range);
@@ -492,7 +507,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    // Fatigue follows movement/exertion and actual actions, not the number of enemies.
    const stride=Math.hypot(s.vx,s.vy)/(s.type==='horse'?67:30);
    const pace=clip(stride,0,1.25), working=danger&&!s.withdraw&&s.swap<=time;
-   const load=(opt.cohesion?.009*Math.max(0,s.pushSpeed):0)+.087*pace*pace+(working?.095:0)+(s.work||0);
+   const load=(opt.cohesion?.009*Math.max(0,s.pushSpeed)+.075*Math.max(0,s.frontEffort||0):0)+.087*pace*pace+(working?.095:0)+(s.work||0);
    const rest=.225*(1-clip(pace/.75,0,1))*(working?.10:1);
    if(s.marchFatigue>0)s.marchFatigue=Math.max(0,s.marchFatigue-rest*.035*dt);
    s.energy=clip(s.energy+(rest-load*(1.13-.27*u.training))*dt,0,1-(s.marchFatigue||0));

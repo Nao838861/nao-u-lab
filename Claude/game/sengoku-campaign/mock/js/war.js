@@ -860,6 +860,7 @@ function renderDock() {
     dockBuilt = army.units.length;
     el.innerHTML = `${mine.length ? `<div class="cards" id="cards">${mine.map((u) => `<button class="ucard" data-u="${army.units.indexOf(u)}" style="--c:${u.color}"><b></b><small></small><span class="mb"><i></i></span><span class="tagb"></span></button>`).join('')}</div>
       <div class="cmdbar" id="cmdbar">
+        ${army.orderFront ? '<label title="正面の歩兵と交戦中、余力のある兵が応じる。押し続けるとスタミナを消耗する">交戦方針 <select data-front-order><option value="normal">通常</option><option value="press">押し込む</option><option value="yield">耐えて後退</option></select></label>' : ''}
         <button data-c="stop">停止<small>S</small></button><button data-c="hold">持ち場<small>H</small></button><button data-c="brace">構える<small>B</small></button>
         <button data-c="storm">強襲…</button><button data-c="teppo">鉄砲を分離</button><button data-c="kiba">騎馬を分離</button></div>` : ''}
       <div class="enemy-chip" id="enemy-chip"></div>`;
@@ -869,6 +870,10 @@ function renderDock() {
       b.ondblclick = () => followUnit(u);
       b.oncontextmenu = (e) => { e.preventDefault(); showMenu(u, e.clientX, e.clientY - 200); };
     });
+    const frontOrder = el.querySelector('[data-front-order]');
+    if (frontOrder) frontOrder.onchange = () => {
+      for (const u of sel) army.orderFront(u, frontOrder.value);
+    };
     el.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => {
       const c = b.dataset.c;
       if (!sel.length) { note2('先に隊を選ぶ（カードをクリック）'); return; }
@@ -894,6 +899,18 @@ function renderDock() {
   const cb = $('cmdbar');
   if (cb) {
     const s0 = sel[0];
+    const frontOrder = cb.querySelector('[data-front-order]');
+    if (frontOrder) {
+      const foot = sel.filter(army.canOrderFront);
+      frontOrder.disabled = !foot.length;
+      const orders = foot.map(u => army.lab.sim.units[army.units.indexOf(u)].cmd.frontOrder || 'normal');
+      const value = new Set(orders).size > 1 ? '' : orders[0] || 'normal';
+      const state = foot.map(u => army.units.indexOf(u)).join(',') + '/' + value;
+      if (frontOrder.dataset.state !== state) {
+        frontOrder.value = value;
+        frontOrder.dataset.state = state;
+      }
+    }
     cb.querySelector('[data-c=teppo]').disabled = !s0 || !army.canSplit(s0, 'teppo');
     cb.querySelector('[data-c=kiba]').disabled = !s0 || !army.canSplit(s0, 'kiba');
     cb.querySelector('[data-c=storm]').disabled = !sel.some((u) => army.body(u) === 'foot');

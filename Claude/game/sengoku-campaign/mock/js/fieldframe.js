@@ -10,7 +10,7 @@ export function packFieldFrame(sim, buffer, seen) {
     dst[i++] = s.st | (s.fatal ? 8 : 0) | (s.engaged ? 16 : 0) | (s.regrouping ? 32 : 0) | (s.chasing ? 64 : 0);
   }
   const units = sim.units.map(u => ({
-    ax: u.ax, ay: u.ay, a: u.a, cmd: { k: u.cmd.k, target: u.cmd.target }, ready: u.ready,
+    ax: u.ax, ay: u.ay, a: u.a, cmd: { k: u.cmd.k, target: u.cmd.target, frontOrder: u.cmd.frontOrder }, frontActing: u.frontActing, ready: u.ready,
     reset: !!u.reset, mountedAssembly: !!u.mountedAssembly, retiring: !!u.retiring, releasedAt: u.releasedAt, firstBreak: u.firstBreak, rallied: u.rallied,
     breakWave: !!u.breakWave, reengaged: u.reengaged, pursuing: u.pursuing, facingRout: u.facingRout, relieving: u.relieving, positionLabel: u.positionLabel, stats: u.stats,
   }));

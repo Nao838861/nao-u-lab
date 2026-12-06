@@ -31,6 +31,10 @@ try {
             const command = { kind: tick ? 'attack' : 'brace', id: 0, target: 1 };
             applyLabOrder(reference, command); runner.order(command);
           }
+          if (tick === 135 || tick === 210 || tick === 235) {
+            const command = { kind: 'front', id: 0, intent: tick === 135 ? 'press' : tick === 210 ? 'yield' : 'normal' };
+            applyLabOrder(reference, command); runner.order(command);
+          }
           if (fail && tick === 150) {
             if (delivered !== tick) throw Error('復元前にWorkerで進行していない');
             worker.dispatchEvent(new Event('error'));
@@ -44,6 +48,8 @@ try {
             throw Error('固定刻みが同期版と不一致 ' + JSON.stringify({
               tick, received, delivered, actual: view.time, expected: reference.time, fail,
             }));
+          if (view.units[0].cmd.frontOrder !== reference.units[0].cmd.frontOrder ||
+              view.units[0].frontActing !== reference.units[0].frontActing) throw Error('交戦方針または応じた人数の不一致');
           if (tick % 30 === 0 || reference.finished) {
             if (JSON.stringify(view.stats()) !== JSON.stringify(reference.stats())) throw Error('集計の不一致');
             if (reference.units.some((u, i) => view.units[i].pursuing !== u.pursuing)) throw Error('追撃人数の不一致');

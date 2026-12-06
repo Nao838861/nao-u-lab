@@ -71,7 +71,8 @@ export function createLabArmy(opt) {
         const v = Math.hypot(s.vx, s.vy) * PX / SEC;
         m.amp[k] += ((v > 0.25 ? 0.55 : 0) - m.amp[k]) * 0.3;
         // 追撃から列へ戻る間も敵を向く。実際に追う兵や逃げる兵は走る方向を向く。
-        const useVelocity = s.st === 2 || (v > 0.35 && (!su.facingRout || s.chasing || s.engaged));
+        const steppingBack = su.cmd.frontOrder === 'yield' && s.vx * Math.cos(su.a) + s.vy * Math.sin(su.a) < 0;
+        const useVelocity = s.st === 2 || (!steppingBack && v > 0.35 && (!su.facingRout || s.chasing || s.engaged));
         m.face[k] = useVelocity ? Math.atan2(s.vx, s.vy) : formationFace;
         m.busy[k] = s.flash > 0 ? 1 : 0;
         if (s.flash > 0.1 && s.engaged && Math.random() < 0.02) battleFx('dust', x, heightAt(x, z), z, 0, 0, T);
@@ -96,6 +97,7 @@ export function createLabArmy(opt) {
       }
       if (alive && su.mountedAssembly) au.stateText = regrouping || st.good > running ? '再集結' : '退避';
       if (alive && su.retiring) au.stateText = '撤退';
+      if (st.good && su.cmd.frontOrder) au.stateText += (su.cmd.frontOrder === 'press' ? '・押し込み' : '・後退中') + (su.frontActing || 0) + '人';
       if (alive && su.positionLabel) au.stateText += '・' + su.positionLabel;
       if (su.relieving && !sim.finished) au.stateText += '・後列交代' + su.relieving + '組';
       if (su.pursuing && !sim.finished) au.stateText += '・追撃' + su.pursuing + '人';
@@ -197,6 +199,10 @@ export function createLabArmy(opt) {
   army.orderAttack = (u, target) => order({ kind: 'attack', id: uid(u), target: uid(target) });
   army.orderStop = u => order({ kind: 'stop', id: uid(u) });
   army.orderBrace = u => order({ kind: 'brace', id: uid(u) });
+  if (opt.sim) {
+    army.canOrderFront = u => u.ctrl === 'player' && u.alive > 0 && initial.units[uid(u)].type === 'foot';
+    army.orderFront = (u, intent) => army.canOrderFront(u) && order({ kind: 'front', id: uid(u), intent });
+  }
   army.canSplit = () => false;
   army.split = () => null;
   army.orderStorm = () => false;
