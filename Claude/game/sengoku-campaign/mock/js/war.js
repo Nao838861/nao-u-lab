@@ -329,7 +329,6 @@ const LAB_PLACES = {
 };
 let labPreset = 'qualityEqual', labPlace = 'oguchi', labScale = 1, labSeed = 13057;
 function startLab(replaySpeed) {
-  const sameField = army?.lab?.settings?.place === labPlace;
   if (army) reset();
   clearLines();
   const P = LAB[labPreset], [cx, cz] = LAB_PLACES[labPlace].at();
@@ -352,11 +351,9 @@ function startLab(replaySpeed) {
   renderBar();
   W.cancelFly();
   W.setFollow(null);
-  if (!sameField) {
-    const view = frontView ? W.view(cx, cz, 135 * Math.sqrt(labScale), 1.35, Math.PI / 2)
-      : W.view(cx, cz + 30, big ? 420 : 220, .8, .2);
-    W.jumpTo(view);
-  }
+  const view = frontView ? W.view(cx, cz, 135 * Math.sqrt(labScale), 1.35, Math.PI / 2)
+    : W.view(cx, cz + 30, big ? 420 : 220, .8, .2);
+  W.jumpTo(view);
   showLabPanel(true);
   updateLabPanel();
 }

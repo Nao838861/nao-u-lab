@@ -669,7 +669,16 @@ function camFrom(v) {
     t.z + Math.cos(v.yaw) * Math.cos(v.pitch) * v.dist);
   return { t, p };
 }
-export function jumpTo(v) { const { t, p } = camFrom(v); controls.target.copy(t); camera.position.copy(p); controls.update(); }
+export function jumpTo(v) {
+  // 直前のドラッグの慣性を使い切ってから、新しい視点を置く。
+  if (controls.enableDamping) {
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+  }
+  const { t, p } = camFrom(v);
+  controls.target.copy(t); camera.position.copy(p); controls.update();
+}
 export function flyTo(v, dur = 2) {
   const { t, p } = camFrom(v);
   fly = { t0: performance.now(), dur: dur * 1000, ft: controls.target.clone(), fp: camera.position.clone(), tt: t, tp: p,
