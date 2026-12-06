@@ -4,7 +4,18 @@ import { FIELD_PRESETS, fieldBattle } from '../js/fieldscenarios.js';
 
 const scale = Number(process.argv[2] ?? 1), seed = Number(process.argv[3] ?? 13057);
 const sim = fieldBattle(FIELD_PRESETS.cannae, scale, seed);
-const [horse, north, center, south, , romanHorse, , legion] = sim.units;
+const blue = sim.units.filter(u => !u.side), red = sim.units.filter(u => u.side);
+const [horse, north, center, south] = blue, [romanHorse, , legion] = red;
+const frontX = u => Math.max(...u.troops.map(s => s.x));
+const arc = blue.filter(u => u.arcOffset != null).sort((a,b) => a.arcOffset-b.arcOffset);
+assert.equal(arc.length, 7);
+for (let i = 0; i < 3; i++) {
+  assert.ok(frontX(arc[i]) < frontX(arc[i+1]));
+  assert.ok(frontX(arc[6-i]) < frontX(arc[5-i]));
+}
+assert.ok(frontX(north) < frontX(arc[0]) && frontX(south) < frontX(arc[6]));
+assert.equal(red.filter(u => u.romanRow != null).length, 9);
+assert.ok(horse.n > blue[4].n * 2);
 let withdrawalX;
 const events = {};
 const mark = name => { events[name] ??= Math.round(sim.time * 10) / 10; };
@@ -22,8 +33,8 @@ for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
   }
   if (romanHorse.firstBreak && romanHorse.stats.good <= romanHorse.n / 2) mark('対面騎兵壊走');
   if (events['対面騎兵壊走'] && horse.cmd.k === 'move' && horse.ax > legion.ax &&
-      horse.ay >= legion.ay - 100 * Math.sqrt(scale)) mark('背後へ横断');
-  if (events['背後へ横断'] && horse.cmd.k === 'charge' && horse.cmd.target === legion.id && horse.ax > legion.ax)
+      horse.ay >= sim.H / 2 - 100 * Math.sqrt(scale)) mark('背後へ横断');
+  if (events['背後へ横断'] && horse.cmd.k === 'charge' && red.some(v => v.id === horse.cmd.target && v.file === 1) && horse.ax > legion.ax)
     mark('背後から突撃');
   if (events['背後から突撃']) {
     const contacts = horse.troops.filter(s => {

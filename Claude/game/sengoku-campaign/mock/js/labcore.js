@@ -1,14 +1,15 @@
 // 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。
 // 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
-import { updateCohesion, underWave, rally, pushFront, moraleEdge } from './fieldcohesion.js';
+import { updateCohesion, rally, pushFront, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';
 import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';
 import { startMountedFlight, settleMounted, regroupMountedUnit, avoidFoot } from './fieldcavalry.js';
+import { bankAt } from './fieldriver.js';
 import { SensingGrid, CrowdGrid } from './fieldgrid.js';
 import { ROUTE_VALUES, routeSnapshot, sampleRoute } from './fieldroute.js';
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
  const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);
- const nerveWearScale=opt.cohesion ? .5 : 1;
+ const nerveWearScale=opt.cohesion ? .28 : 1;
  const shots=[], impacts=[], cohortWaves=[0,0], retargets=[0,0], horseResets=[0,0]; let decision=null,finished=false,firstImpactAt=null,opening=false,horseRepeats=0; let refills=[0,0], flankPeak=0, impactsFired=0,impactsHeld=0,impactsBroken=0,leadPush=0; let shotsFired=0,shotMorale=0,killBoosts=0;
  let time=0, seed=opt.seed??13057, deaths=[0,0], wounded=[0,0], routed=[0,0], rotations=[0,0], blocked=[0,0], ai=[mode!=='manual',mode!=='manual'], escaped=[0,0], peak=[0,0], breaks={}, done={};
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -73,7 +74,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   }
  }
  function note(msg,at){log.unshift({time,msg,at});if(log.length>18)log.pop()}
- function order(i,k,x=units[i].ax,y=units[i].ay,target=null){const u=units[i];if(!u)return;const v=units[target];let a=null,goalX=x,goalY=y;if(k==='charge'){if(v){x=v.ax;y=v.ay;}goalX=x;goalY=y;a=Math.atan2(y-u.ay,x-u.ax);const through=u.type==='horse'?79:45;x+=Math.cos(a)*through;y+=Math.sin(a)*through;}if(k==='brace'){a=Math.atan2(y-u.ay,x-u.ax);u.x=u.ax;u.y=u.ay;}u.cmd={k,x:clip(x,10,W-10),y:clip(y,12,H-12),target,a,issued:time,goalX,goalY};}
+ function order(i,k,x=units[i].ax,y=units[i].ay,target=null){const u=units[i];if(!u)return;const v=units[target];let a=null,goalX=x,goalY=y;if(k==='charge'){if(v){x=v.ax;y=v.ay;}goalX=x;goalY=y;a=Math.atan2(y-u.ay,x-u.ax);const through=u.type==='horse'?79:45;x+=Math.cos(a)*through;y+=Math.sin(a)*through;}if(k==='brace'){a=Math.atan2(y-u.ay,x-u.ax);u.x=u.ax;u.y=u.ay;}u.cmd={k,x:clip(x,10,W-10),y:clip(y,opt.bankY==null?12:bankAt(x,opt.bankY)+3,H-12),target,a,issued:time,goalX,goalY};}
  function tactic(){
   const openingOrder=(i,...args)=>{if(ai[units[i].side])order(i,...args)};
   const once=(key,t,fn)=>{if(!done[key]&&time>=t){done[key]=true;fn()}};
@@ -250,7 +251,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
  }
 
 
- function hitWith(v,s,amount){v.hit+=amount;s.dealt=(s.dealt||0)+Math.min(v.hp,amount);s.work=Math.min(.22,(s.work||0)+.095);if(amount>v.creditHit){v.creditHit=amount;v.credit=s;}}
+ function hitWith(v,s,amount){if(opt.cohesion)amount*=injuryFactor(v.m0??v.m);v.hit+=amount;s.dealt=(s.dealt||0)+Math.min(v.hp,amount);s.work=Math.min(.22,(s.work||0)+.095);if(amount>v.creditHit){v.creditHit=amount;v.credit=s;}}
  function rearBlocked(s,u){
    const ax=Math.cos(u.a),ay=Math.sin(u.a);let denied=false;
    near(s,30,o=>{
@@ -275,10 +276,12 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const pulse=r[k],mass=r[k+1],support=r[k+2],flow=r[k+3],backing=r[k+4],momentum=r[k+5];
    const ownMoodSum=r[k+6],foeMoodSum=r[k+7],foeMass=r[k+8],ownFlight=r[k+9],foeFlight=r[k+10];
    const nearestAhead=r[k+11],sideOfLeader=r[k+12];
-   let lossBalance=0;
+   let lossBalance=0, ownLoss=0;
    if(lossEvents.length)near(s,32,o=>{
     const w=1-Math.hypot(o.x-s.x,o.y-s.y)/32;
-    if(w>0)lossBalance+=(o.side===s.side?-1:1)*w*clip((o.end-time)/3.1,0,1);
+    if(w>0){const seen=w*clip((o.end-time)/3.1,0,1);
+     lossBalance+=(o.side===s.side?-seen:seen);if(o.side===s.side)ownLoss+=seen;
+    }
    },lossGrid);
    if(follow){
     const gap=nearestAhead<14?nearestAhead-(s.type==='horse'?8.5:6.7):0;
@@ -288,9 +291,15 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     s.yieldSide+=(giveWay-s.yieldSide)*.38;
    }
    if(opt.cohesion){
-    const edge=moraleEdge(ownMoodSum/mass,foeMoodSum,foeMass,ownFlight,foeFlight);
+    const edge=moraleEdge(s.m,foeMoodSum,foeMass);
+    s.seenRetreat=Math.max(0,foeFlight/(1+foeMass)-ownFlight/mass);
     const response=foeMass > 0 ? .23 : .06;
     s.moraleEdge+=(edge-s.moraleEdge)*response;
+    s.witnessedLoss=Math.min(2,ownLoss);
+    const neighborMood=mass>1?(ownMoodSum-visibleMorale(s))/(mass-1):1;
+    const exposed=ownFlight>.8 || (mass>2&&neighborMood<.36&&ownLoss>.45);
+    s.alarmTime=clip((s.alarmTime||0)+(exposed?4:-8)*dt,0,3);
+    s.wave=s.alarmTime>=2.4;
    }
    s.localResult=Math.tanh(pulse/mass*2.2+lossBalance*.22);
    if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
@@ -301,7 +310,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const unsafe=(danger?.31:0)+(s.inContact?.15:0)+Math.max(0,-s.localResult)*.38+s.localFlight*.84-s.localSupport*.77;
    if(s.nerve<=.015&&s.m<.40&&s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15)))fleeing.push(s);
   }
-  for(const s of fleeing){s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;s.flee=0;s.withdraw=false;routed[s.side]++;}
+  for(const s of fleeing){s.scattered=!!s.wave;s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;s.flee=0;s.withdraw=false;routed[s.side]++;}
  }
 
  function fillRanks(){
@@ -402,7 +411,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   advanceSoldiers();
  }
  function advanceSoldiers(){
-  for(const s of soldiers){s.hit=0;s.dealt=0;s.shock=0;s.vx0=s.vx;s.vy0=s.vy;s.engaged0=s.engaged;s.m0=s.m;s.e0=s.energy;s.credit=null;s.creditHit=0;
+  for(const s of soldiers){s.hit=0;s.dealt=0;s.shock=0;s.vx0=s.vx;s.vy0=s.vy;s.engaged0=s.engaged;s.contactId0=s.contactId;s.m0=s.m;s.e0=s.energy;s.credit=null;s.creditHit=0;
    if(s.st<3){
     const q=sensing.slot[s.id];
     sensing.mood[q]=s.m0;sensing.cover[q]=s.engaged0 ? .16+.51*s.e0+.33*s.m0 : 0;
@@ -417,7 +426,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     (u.cmd.k==='attack'||u.cmd.k==='charge')&&opponent?.stats.fall>0&&opponent.stats.fall>=2*opponent.stats.good;
    s.chasing=false;
    let runner=null,runnerDist=29*29;
-   let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, horseFriends=0, footAvoid=0, hosts=0, hostUnit=null, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
+   let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, horseFriends=0, footAvoid=0, relieved=0, hosts=0, hostUnit=null, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
    const selfX=s.x,selfY=s.y,selfMood=s.m0;
    const left=Math.max(0,Math.floor((selfX-29)/C)),right=Math.min(cols,Math.floor((selfX+29)/C)+1);
    const firstRow=Math.max(0,Math.floor((selfY-29)/C))*cols;
@@ -434,9 +443,8 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
         if(s.mountedFlight&&o.u===s.u)horseFriends++;
         if(o.st===2)panic++;else {
        friends++;
-       if(s.st===2&&u.breakWave&&o.u!==s.u&&!o.withdraw&&o.m0>.48&&o.nerve>.30){
-        const host=units[o.u];
-        if(!host.breakWave&&host.stats.good>host.stats.n*.55){hosts++;hostUnit=host;}
+       if(s.scattered&&!o.withdraw&&!o.engaged0&&o.m0>.48&&o.nerve>.30){
+        hosts++;hostUnit=units[o.u];
        }
       }}
       if(o.st<2&&d<24*24&&sensing.cover[q]){coverForce+=(1-Math.sqrt(d)/24)*sensing.cover[q];}
@@ -455,7 +463,8 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
         breachHere=Math.max(breachHere,w*2.25);
        }
       }
-      if(d<16*16){const f=(ca*x+sa*y)/(Math.sqrt(d)||1);pressure++;const w=1-Math.sqrt(d)/16;pushMass+=w;enemyDrive+=w*(.23+.47*o.m0+.30*o.e0);if(f<.28){threatened+=f<-.4?1.65:.85;sx+=x;sy+=y}}
+      if(d<16*16){const f=(ca*x+sa*y)/(Math.sqrt(d)||1);pressure++;const w=1-Math.sqrt(d)/16;pushMass+=w;enemyDrive+=w*(.23+.47*o.m0+.30*o.e0);if(f<.28){const helped=opt.cohesion&&o.contactId0!=null&&seesRelief(s,o,soldiers[o.contactId0]);
+        if(helped)relieved++;threatened+=(f<-.4?1.65:.85)*(helped?.35:1);sx+=x;sy+=y}}
      }
      const min=(s.type==='horse'||o.type==='horse')?5.7:4.6;
      if(d<min*min){const l=Math.sqrt(d)||.001,k=(min-l)/l;sepX-=x*k;sepY-=y*k;contacts++;}
@@ -464,7 +473,8 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const danger=enemy&&dist<100;
    s.inContact=!!danger;
    if(opt.cohesion){
-    s.contactUnit=danger?enemy.u:null;s.wave=underWave(s,u,time);
+    s.contactUnit=danger?enemy.u:null;s.contactId=danger?enemy.id:null;
+    s.localRelief=relieved>0;
     if(s.st===2)s.returnedToLine=false;
     if(danger&&s.returnedToLine){s.returnedToLine=false;u.reengaged=(u.reengaged||0)+1;}
    }
@@ -512,15 +522,15 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     s.breachThreat=Math.max(breachHere,Math.max(0,(s.breachThreat||0)-dt*.65));
     const grief=.22*adverse+.16*flight+.31*s.breachThreat;
     const loss=tactical+grief+(danger?.017+fatigue*.082:0)+Math.max(.48-s.hp,0)*.055;
-    const canSettle=!danger&&adverse<.22&&enemyEdge<.08&&flight<.16&&s.breachThreat<.12;
+    const canSettle=!danger&&adverse<.22&&(enemyEdge<.08||(opt.cohesion&&s.withdraw&&!pressure))&&flight<.16&&s.breachThreat<.12;
     s.enemyPresence=presence;
-    s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08;
+    s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08||s.seenRetreat>.15;
     s.nearMorale=weight?clip(shared/weight*.17,-.074,.043):0;
     const upward=(.55+.90*u.valour)*(.102*favorable+.028*support);
     const recovery=canSettle?Math.max(0,s.base-s.m)*.185:0;
     const returnToBase=canSettle?Math.max(0,s.m-s.base)*.050:0;
-    const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
-    let dm=-fieldLoss+s.moraleEdge*.26+s.nearMorale+upward+recovery-returnToBase-loss*(1.10-.20*u.training);
+    const fieldLoss=opt.cohesion?(.10*rear*presence+.24*(s.witnessedLoss||0)+(s.wave?.23:0)):0;
+    let dm=-fieldLoss+s.moraleEdge*(pressure?.16:.06)+.55*(s.seenRetreat||0)+s.nearMorale+upward+recovery-returnToBase-loss*(1.10-.20*u.training);
     if(!s.canRecover)dm=Math.min(dm,0);
     s.m=clip(s.m+dm*dt,0,1);
     const strain=adverse+rear*presence+Math.max(0,s.give-.65)*.42+flight;
@@ -535,10 +545,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     }
     // Resolve is a slow memory of bad morale, not directly hit by nearby casualty counts.
     const low=clip((.59-s.m)/.59,0,1);
-    const wearing=low*low*((s.wave?1.4:0)+.12+.31*presence+.12*adverse+.15*flight+.24*s.breachThreat)*(1.22-.42*u.command-.18*u.training);
+    const wearing=low*low*((s.wave?.65:0)+.12+.31*presence+.12*adverse+.15*flight+.24*s.breachThreat)*(1.22-.42*u.command-.18*u.training);
     s.calmFor=canSettle&&s.m>.56?(s.calmFor||0)+dt:0;
     const healing=s.calmFor>3.5?.010*(.75+.45*u.command):0;
-    s.nerve=clip(s.nerve+(healing-wearing*nerveWearScale)*dt,0,1);
+    s.nerve=clip(s.nerve+(healing-wearing*nerveWearScale*(opt.cohesion?1-.45*clip(support*2,0,1):1))*dt,0,1);
     if(s.withdraw||s.m<.46||s.stun>.05)s.st=1;
     else if(s.m>.53)s.st=0;
    }
@@ -727,6 +737,9 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   }
   // Resolve crowd penetration in both armies (short bounded spatial passes, not rigid unit boxes).
   crowd.resolve(soldiers,W,H);
+  if(opt.bankY!=null)for(const s of soldiers)if(s.st<3&&s.y<opt.bankY+20){
+   s.y=Math.max(s.y,bankAt(s.x,opt.bankY)+2);
+  }
  }
  function stats(){return {time,cohortWaves:[...cohortWaves],decision,finished,opening,retargets:[...retargets],horseResets:[...horseResets],horseRepeats,refills:[...refills],flankPeak,deaths:[...deaths],wounded:[...wounded],routed:[...routed],rotations:[...rotations],shotsFired,shotMorale,killBoosts,impactsFired,impactsHeld,impactsBroken,leadPush,blocked:[...blocked],escaped:[...escaped],peak:[...peak],breaks:{...breaks},units:units.map(u=>({name:u.name,...u.stats}))};}
  aggregate();

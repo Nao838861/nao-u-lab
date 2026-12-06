@@ -338,6 +338,7 @@ function startLab(replaySpeed) {
   const background = sim?.soldiers.length >= 3000 ? { preset: P, scale: labScale, seed: labSeed } : null;
   army = createLabArmy({ mode: P.mode, sim, background, cx, cz, colors: [BLUE, RED], playSide });
   army.lab.settings = { preset: labPreset, place: labPlace, scale: labScale, seed: labSeed };
+  army.lab.compactLabels = playSide < 0 && P.orders === 'cannae';
   army.lab.sideNames = P.sideNames;
   army.lab.title = big && labScale !== 1 ? `${P.name}（兵数×${labScale}）` : P.name;
   army.log(`野戦テスト：${army.lab.title}（${LAB_PLACES[labPlace].name}）`, { x: cx, z: cz });
@@ -354,7 +355,7 @@ function startLab(replaySpeed) {
   W.setFollow(null);
   // 横長の画面では、長い結果表の横に両翼を収める。
   const viewZ = cz + (P.viewOffsetZ || 0) * Math.sqrt(labScale) * Math.max(0, Math.min(1, innerWidth / innerHeight - .8));
-  const view = frontView ? W.view(cx, viewZ, P.viewDistance * Math.sqrt(labScale), 1.35, Math.PI / 2)
+  const view = frontView ? W.view(cx, viewZ, P.viewDistance * Math.sqrt(labScale), 1.35, P.viewYaw ?? Math.PI / 2)
     : W.view(cx, cz + 30, big ? 420 : 220, .8, .2);
   W.jumpTo(view);
   showLabPanel(true);
@@ -366,6 +367,7 @@ function showLabPanel(on) {
   if (!labEl) { labEl = document.createElement('div'); labEl.className = 'lab-panel paper ui'; $('province').appendChild(labEl); }
   labEl.hidden = !on;
   if (!on) return;
+  labEl.classList.toggle('many-units', army.lab.compactLabels);
   lastLabRows = '';
   const settings = army.lab.settings;
   const compare = LAB[settings.preset].compare;
@@ -734,6 +736,10 @@ function ensureLabels() {
     L.el.addEventListener('dblclick', () => followUnit(u));
     L.el.addEventListener('contextmenu', (e) => { e.preventDefault(); if (u.ctrl === 'player') showMenu(u, e.clientX, e.clientY); else if (sel.length) { for (const s of sel) { const p = findPath(s.center.x, s.center.z, u.center.x, u.center.z); if (p) army.orderAttack(s, u, p); } note2(`${u.name}隊を攻めよ`); } });
     L.el.style.background = u.color;
+    if (army.lab?.compactLabels) {
+      L.el.classList.add('compact-unit');
+      L.el.title = u.name;
+    }
     if (u.ctrl === 'player') L.el.classList.add('mine');
     unitLabels[i] = L;
   });
@@ -806,7 +812,8 @@ function tick(dt) {
     const labelX = army.lab?.frontView ? c.x + (u.side ? 1 : -1) * 16 : c.x;
     L.p.set(labelX, W.heightAt(labelX, c.z) + 14, c.z);
     L.visible = u.alive > 0 && u.state !== 'safe';
-    const html = `<span class="officer-with-face">${face(u.name)}<span>${u.name}<small>${Math.round(u.alive * (1 - (u.routShare || 0)))}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}</small></span></span><span class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, u.morale)) * 100)}%"></i></span>`;
+    const html = army.lab?.compactLabels ? u.name.split('・').at(-1)
+      : `<span class="officer-with-face">${face(u.name)}<span>${u.name}<small>${Math.round(u.alive * (1 - (u.routShare || 0)))}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}</small></span></span><span class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, u.morale)) * 100)}%"></i></span>`;
     if (L.html !== html) { L.el.innerHTML = html; L.html = html; }
   });
   if (sel.some((u) => !u.alive || u.state === 'safe')) setSel(sel.filter((u) => u.alive && u.state !== 'safe'));

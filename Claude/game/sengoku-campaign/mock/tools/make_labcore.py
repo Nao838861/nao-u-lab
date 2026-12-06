@@ -28,7 +28,7 @@ PATCHES = [
     ("a:side?Math.PI:0,type,", "a:a0??(side?Math.PI:0),type,"),
     (":{},profiles[side]);", ":{},profiles[side],prof);"),
     # 4. 逃げる方向。野戦では戦場の端に達すると離脱。個別指定がある場合は時間でも打ち切る。
-    (" const shots=[],", " const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);\n const nerveWearScale=opt.cohesion ? .5 : 1;\n const shots=[],"),
+    (" const shots=[],", " const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);\n const nerveWearScale=opt.cohesion ? .28 : 1;\n const shots=[],"),
     ("let fx=s.side?1:-1,fy=s.scatter*.31;", "const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;"),
     ("if(s.st===2&&(s.side?s.x>W-91:s.x<91)){",
      "if((s.st===2||q.retiring)&&(q.retreat||q.retiring?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){"),
@@ -133,7 +133,11 @@ PATCHES = [
    const pulse=r[k],mass=r[k+1],support=r[k+2],flow=r[k+3],backing=r[k+4],momentum=r[k+5];
    const ownMoodSum=r[k+6],foeMoodSum=r[k+7],foeMass=r[k+8],ownFlight=r[k+9],foeFlight=r[k+10];
    const nearestAhead=r[k+11],sideOfLeader=r[k+12];
-   let lossBalance=0;"""),
+   let lossBalance=0, ownLoss=0;"""),
+    ("if(w>0)lossBalance+=(o.side===s.side?-1:1)*w*clip((o.end-time)/3.1,0,1);",
+     """if(w>0){const seen=w*clip((o.end-time)/3.1,0,1);
+     lossBalance+=(o.side===s.side?-seen:seen);if(o.side===s.side)ownLoss+=seen;
+    }"""),
     ("s.localResult=Math.tanh", """if(follow){
     const gap=nearestAhead<14?nearestAhead-(s.type==='horse'?8.5:6.7):0;
     const adjust=gap<-.8?gap+.8:Math.max(0,gap-1.5);
@@ -142,9 +146,15 @@ PATCHES = [
     s.yieldSide+=(giveWay-s.yieldSide)*.38;
    }
    if(opt.cohesion){
-    const edge=moraleEdge(ownMoodSum/mass,foeMoodSum,foeMass,ownFlight,foeFlight);
+    const edge=moraleEdge(s.m,foeMoodSum,foeMass);
+    s.seenRetreat=Math.max(0,foeFlight/(1+foeMass)-ownFlight/mass);
     const response=foeMass > 0 ? .23 : .06;
     s.moraleEdge+=(edge-s.moraleEdge)*response;
+    s.witnessedLoss=Math.min(2,ownLoss);
+    const neighborMood=mass>1?(ownMoodSum-visibleMorale(s))/(mass-1):1;
+    const exposed=ownFlight>.8 || (mass>2&&neighborMood<.36&&ownLoss>.45);
+    s.alarmTime=clip((s.alarmTime||0)+(exposed?4:-8)*dt,0,3);
+    s.wave=s.alarmTime>=2.4;
    }
    s.localResult=Math.tanh"""),
     ("s.localFlight=flow/mass;", """if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
@@ -158,17 +168,21 @@ PATCHES = [
    }"""),
     ("s.inContact=!!danger;", """s.inContact=!!danger;
    if(opt.cohesion){
-    s.contactUnit=danger?enemy.u:null;s.wave=underWave(s,u,time);
+    s.contactUnit=danger?enemy.u:null;s.contactId=danger?enemy.id:null;
+    s.localRelief=relieved>0;
     if(s.st===2)s.returnedToLine=false;
     if(danger&&s.returnedToLine){s.returnedToLine=false;u.reengaged=(u.reengaged||0)+1;}
    }"""),
     # 同じ近傍走査で、壊走兵を受け入れられる別部隊の兵を数える。
-    ("friends=0, panic=0", "friends=0, horseFriends=0, footAvoid=0, hosts=0, hostUnit=null, panic=0"),
+    ("friends=0, panic=0", "friends=0, horseFriends=0, footAvoid=0, relieved=0, hosts=0, hostUnit=null, panic=0"),
+    ("s.engaged0=s.engaged;s.m0=s.m;", "s.engaged0=s.engaged;s.contactId0=s.contactId;s.m0=s.m;"),
+    ("threatened+=f<-.4?1.65:.85;sx+=x;sy+=y",
+     """const helped=opt.cohesion&&o.contactId0!=null&&seesRelief(s,o,soldiers[o.contactId0]);
+       if(helped)relieved++;threatened+=(f<-.4?1.65:.85)*(helped?.35:1);sx+=x;sy+=y"""),
     ("if(o.st===2)panic++;else friends++", """if(o.st===2)panic++;else {
       friends++;
-      if(s.st===2&&u.breakWave&&o.u!==s.u&&!o.withdraw&&o.m0>.48&&o.nerve>.30){
-       const host=units[o.u];
-       if(!host.breakWave&&host.stats.good>host.stats.n*.55){hosts++;hostUnit=host;}
+      if(s.scattered&&!o.withdraw&&!o.engaged0&&o.m0>.48&&o.nerve>.30){
+       hosts++;hostUnit=units[o.u];
       }
      }"""),
     ("s.safe=pressure?0:s.safe+dt;", """s.safe=pressure?0:s.safe+dt;
@@ -192,13 +206,15 @@ PATCHES = [
     }
     else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}
     else if(s.safe>.35&&s.nearShelter)speed*=.45;"""),
-    ("s.nerve=0;s.st=2;s.safe=0;", "s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;"),
-    ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
-    let dm=-fieldLoss+s.moraleEdge*.26+s.nearMorale+"""),
-    ("s.canRecover=canSettle||favorable>.12&&adverse===0;", "s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08;"),
+    ("s.nerve=0;s.st=2;s.safe=0;", "s.scattered=!!s.wave;s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;"),
+    ("function hitWith(v,s,amount){v.hit+=amount;", "function hitWith(v,s,amount){if(opt.cohesion)amount*=injuryFactor(v.m0??v.m);v.hit+=amount;"),
+    ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?(.10*rear*presence+.24*(s.witnessedLoss||0)+(s.wave?.23:0)):0;
+    let dm=-fieldLoss+s.moraleEdge*(pressure?.16:.06)+.55*(s.seenRetreat||0)+s.nearMorale+"""),
+    ("adverse<.22&&enemyEdge<.08&&flight<.16", "adverse<.22&&(enemyEdge<.08||(opt.cohesion&&s.withdraw&&!pressure))&&flight<.16"),
+    ("s.canRecover=canSettle||favorable>.12&&adverse===0;", "s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08||s.seenRetreat>.15;"),
     ("if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26))", "if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26||s.wave))"),
-    ("const wearing=low*low*(", "const wearing=low*low*((s.wave?1.4:0)+"),
-    ("(healing-wearing)*dt", "(healing-wearing*nerveWearScale)*dt"),
+    ("const wearing=low*low*(", "const wearing=low*low*((s.wave?.65:0)+"),
+    ("(healing-wearing)*dt", "(healing-wearing*nerveWearScale*(opt.cohesion?1-.45*clip(support*2,0,1):1))*dt"),
     ("s.withdraw&&unsafe>.28&&(danger||s.localFlight>.15)", "s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15))"),
     ("s.hp-=s.hit;", "s.hp-=s.hit*(opt.injuryScale??1);"),
     # 長い行軍で残った疲れは休息で徐々に抜け、回復できるスタミナの上限が戻る。
@@ -255,6 +271,7 @@ PATCHES = [
     tx=s.x+100*u.retiring[0];ty=s.y+100*u.retiring[1];
    } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){"""),
     ("  return u;", "  if(opt.cohesion&&type==='horse')u.mountedHome={x,y};\n  return u;"),
+    ("y:clip(y,12,H-12)", "y:clip(y,opt.bankY==null?12:bankAt(x,opt.bankY)+3,H-12)"),
     ("function setAI(side,on){ai[side]=!!on}", """function setAI(side,on){
   ai[side]=!!on;
   if(!on)for(const u of units)if(u.side===side&&u.mountedHome){u.retiring=null;u.mountedAssembly=null;}
@@ -333,13 +350,17 @@ original_crowd = """  for(let p=0;p<3;p++){
   }"""
 if body.count(original_crowd) != 1:
     sys.exit('押し合いの原式が変更された。fieldgrid.js の倍精度計算と照合すること')
-body = body.replace(original_crowd, '  crowd.resolve(soldiers,W,H);')
+body = body.replace(original_crowd, '''  crowd.resolve(soldiers,W,H);
+  if(opt.bankY!=null)for(const s of soldiers)if(s.st<3&&s.y<opt.bankY+20){
+   s.y=Math.max(s.y,bankAt(s.x,opt.bankY)+2);
+  }''')
 
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
-imports = "import { updateCohesion, underWave, rally, pushFront, moraleEdge } from './fieldcohesion.js';\n"
+imports = "import { updateCohesion, rally, pushFront, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';\n"
 imports += "import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';\n"
 imports += "import { startMountedFlight, settleMounted, regroupMountedUnit, avoidFoot } from './fieldcavalry.js';\n"
+imports += "import { bankAt } from './fieldriver.js';\n"
 imports += "import { SensingGrid, CrowdGrid } from './fieldgrid.js';\n"
 imports += "import { ROUTE_VALUES, routeSnapshot, sampleRoute } from './fieldroute.js';\n"
 open(OUT, 'w', encoding='utf-8').write(head + imports + 'export ' + body + '\n')

@@ -41,54 +41,95 @@ function cannae() {
   const sector = (name, n, columns, forward, lateral, type = 'foot') => ({
     name, n, columns, type, at: [forward, lateral], forward: true, alignFront: true,
   });
-  return [
-    [sector('ハスドルバル騎兵', 600, 18, 0, -532, 'horse'), sector('北翼', 1050, 45, 0, -303),
-     sector('中央', 1900, 45, 55, 0), sector('南翼', 1050, 45, 0, 303),
-     sector('ヌミディア騎兵', 400, 18, 0, 532, 'horse')],
-    [sector('北の騎兵', 300, 18, 0, -532, 'horse'), sector('北翼', 2000, 37, 0, -248),
-     sector('中央', 3000, 37, 0, 0), sector('南翼', 2000, 37, 0, 248),
-     sector('南の騎兵', 300, 18, 0, 532, 'horse')],
-  ];
+  const arc = [270, 330, 395, 610, 395, 330, 270].map((n, i) => {
+    const offset = i - 3, lateral = offset * 95;
+    const name = offset ? (offset < 0 ? '左' : '右') + '弧' + Math.abs(offset) : '中央突出部';
+    return { ...sector(name, n, 14, 145 - 14 * offset ** 2, lateral), arcOffset: offset };
+  });
+  const rows = [[760, 960, 760], [730, 840, 730], [720, 780, 720]].map((counts, row) =>
+    counts.map((n, i) => ({ ...sector(['川側', '中央', '平野側'][i] + ['前列', '中列', '後列'][row],
+      n, 32, -row * 210, (i - 1) * 222), romanRow: row, file: i })));
+  return [[
+    sector('ハスドルバル騎兵', 700, 18, 0, -550, 'horse'), sector('左翼重装歩兵', 700, 13, -60, -364),
+    arc[3], sector('右翼重装歩兵', 700, 13, -60, 364), sector('ヌミディア騎兵', 300, 18, 0, 550, 'horse'),
+    ...arc.filter(d => d.arcOffset !== 0),
+  ], [
+    sector('川側騎兵', 250, 16, 0, -550, 'horse'), ...rows[0],
+    sector('平野側騎兵', 350, 18, 0, 550, 'horse'), ...rows[1], ...rows[2],
+  ]];
 }
 
 // カンネーの観戦用の指揮。各局面は実際の接触・壊走・到着を待ち、兵は通常命令で動く。
 function setCannaeOrders(sim, scale) {
-  const [horse, north, center, south, numidians, romanHorse, , legion, , alliedHorse] = sim.units;
+  const [horse, north, center, south, numidians] = sim.units.filter(u => !u.side);
+  const [romanHorse, , legion, , alliedHorse] = sim.units.filter(u => u.side);
+  const rearLegion = sim.units.find(u => u.romanRow === 2 && u.file === 1);
+  const romanFoot = sim.units.filter(u => u.romanRow != null);
   const spacing = Math.sqrt(scale);
   let centerPhase = 'advance', horsePhase = 'duel', waypoint;
   const note = (u, text) => sim.note(text, [u.ax, u.ay]);
   const attack = (u, v) => {
     if (u.cmd.k !== 'attack' || u.cmd.target !== v.id) sim.order(u.id, 'attack', 0, 0, v.id);
   };
-  center.scenarioOrder = () => {
-    if (centerPhase === 'advance' && center.stats.ties > 0) {
-      sim.order(center.id, 'move', center.ax - 165 * spacing, center.ay);
-      center.cmd.facing = 0;
-      centerPhase = 'yield';
-      note(center, 'カルタゴ中央が正面を保って後退');
-    }
-    if (centerPhase === 'yield' && center.ax <= center.cmd.x + 18 * spacing) {
-      sim.order(center.id, 'brace', legion.ax, legion.ay);
-      centerPhase = 'hold';
-    }
-    if (centerPhase === 'hold' && (legion.firstBreak || !legion.stats.good)) centerPhase = 'done';
-    return centerPhase === 'yield' || centerPhase === 'hold';
-  };
+  for (const u of sim.units.filter(v => v.arcOffset != null)) {
+    let phase = 'advance';
+    const laneY = u.ay, advanceX = u.ax + 215;
+    u.scenarioOrder = () => {
+      if (phase === 'advance') {
+        if (u.stats.ties) {
+          sim.order(u.id, 'move', u.ax - (285 - 67 * Math.abs(u.arcOffset)) * spacing, laneY);
+          u.cmd.facing = 0;
+          phase = 'yield';
+          if (u === center) note(u, 'カルタゴ中央が正面を保って後退');
+        } else if (u.cmd.k === 'hold') sim.order(u.id, 'move', advanceX, laneY);
+        else if (u.ax >= advanceX - 15) return false;
+      } else if (phase === 'yield' && u.ax <= u.cmd.x + 20 * spacing) {
+        sim.order(u.id, 'brace', legion.ax, legion.ay);
+        phase = 'hold';
+      } else if (phase === 'hold' && (legion.firstBreak || !legion.stats.good)) phase = 'done';
+      if (u === center) centerPhase = phase;
+      return phase !== 'done';
+    };
+  }
+  // ローマの後段は前段が進んで空いた場所を埋める。初手から同じ敵の一点を目指さない。
+  for (const u of sim.units.filter(v => v.romanRow != null)) {
+    const ahead = sim.units.find(v => v.romanRow === u.romanRow - 1 && v.file === u.file);
+    const startX = ahead?.ax, laneY = u.ay, advanceX = u.ax - 300;
+    let released = false;
+    u.scenarioOrder = () => {
+      if (released) return false;
+      if (u.stats.ties || u.ax < advanceX + 18) { released = true; return false; }
+      if (ahead && startX - ahead.ax < 58 * spacing && !ahead.stats.ties && ahead.stats.good) return true;
+      if (u.cmd.k === 'hold') sim.order(u.id, 'move', advanceX, laneY);
+      return true;
+    };
+  }
   for (const wing of [north, south]) wing.scenarioOrder = () => {
-    if (centerPhase === 'advance' || centerPhase === 'done' || center.ax > wing.ax || !legion.stats.good) return false;
+    if (centerPhase === 'advance' && !wing.stats.ties) return true;
+    if (centerPhase === 'done' || !legion.stats.good) return false;
     attack(wing, legion);
     return true;
   };
-  // ヌミディア隊は対面を引き受ける。開幕の一斉突撃と、歩兵への自動転進を避ける。
+  // 平野側の前哨は間を置いて向き合う。川側の転進時、ローマは自翼へ退く命令を受ける。
+  // 個人を壊走状態にはしない。交戦・離脱・再集結はその後の実際の接触で決まる。
+  const screen = (u, direction) => {
+    const x = u.mountedHome.x + direction * 116 * spacing;
+    if (u.cmd.k !== 'move' || u.cmd.goalX !== x) sim.order(u.id, 'move', x, u.mountedHome.y);
+    return true;
+  };
   numidians.scenarioOrder = () => {
     if (!alliedHorse.stats.n) return false;
+    if (horsePhase === 'duel' || horsePhase === 'outside') return screen(numidians, 1);
     attack(numidians, alliedHorse);
     return true;
   };
+  let southRetired = false;
   alliedHorse.scenarioOrder = () => {
-    if (horsePhase !== 'duel' || alliedHorse.firstBreak || !numidians.stats.good) return false;
-    attack(alliedHorse, numidians);
-    return true;
+    if (southRetired || alliedHorse.firstBreak || !numidians.stats.good) return false;
+    if (horsePhase === 'duel' || horsePhase === 'outside') return screen(alliedHorse, -1);
+    if (alliedHorse.ax < alliedHorse.mountedHome.x + 82 * spacing) return screen(alliedHorse, 1);
+    southRetired = true;
+    return false;
   };
   const moveHorse = (x, y) => {
     sim.order(horse.id, 'move', x, y);
@@ -106,30 +147,32 @@ function setCannaeOrders(sim, scale) {
     if (horsePhase === 'duel') {
       if (!romanHorse.firstBreak || romanHorse.stats.good > romanHorse.n * .5) return false;
       horse.reset = null;
-      moveHorse(legion.ax + 160 * spacing, horse.ay);
+      moveHorse(Math.max(legion.ax + 160 * spacing, rearLegion.ax - 65 * spacing), horse.mountedHome.y);
       horsePhase = 'outside';
       note(horse, 'ハスドルバル騎兵が追撃を切り上げる');
     } else if ((horsePhase === 'outside' || horsePhase === 'cross') && horse.cmd !== waypoint) {
       moveHorse(waypoint.x, waypoint.y);
     } else if (horsePhase === 'outside' && arrived()) {
-      moveHorse(waypoint.x, legion.ay + 20 * spacing);
+      moveHorse(waypoint.x, sim.H / 2 + 20 * spacing);
       horsePhase = 'cross';
-    } else if (horsePhase === 'cross' && arrived()) {
+    } else if (horsePhase === 'cross' && (arrived() ||
+        (Math.abs(horse.ay - waypoint.y) < 110 * spacing && horse.ax > rearLegion.ax))) {
       // 中央の後退後、ローマ歩兵が味方と接触したところで観戦の次の局面へ進む。
-      if (legion.stats.good > legion.stats.n * .3 && [north, center, south].some(u => u.stats.good)) {
+      if (romanFoot.some(u => u.stats.good) && [north, center, south].some(u => u.stats.good)) {
         const pocket = center.ax < Math.min(north.ax, south.ax) || centerPhase === 'hold' || centerPhase === 'done';
-        if (!pocket || !legion.stats.ties) {
+        if (!pocket || !romanFoot.some(u => u.stats.ties)) {
           if (sim.time - waypoint.issued < 16) return true;
           horsePhase = 'done';
           return false;
         }
-        sim.order(horse.id, 'charge', 0, 0, legion.id);
-        note(horse, 'ハスドルバル騎兵がローマ中央の後方から突撃');
+        const target = rearLegion.stats.good ? rearLegion : romanFoot.find(u => u.stats.good && u.file === 1) || romanFoot.find(u => u.stats.good);
+        sim.order(horse.id, 'charge', 0, 0, target.id);
+        note(horse, 'ハスドルバル騎兵がローマ歩兵の後方から突撃');
       }
       horsePhase = 'charge';
     } else if (horsePhase === 'charge') {
       if (horse.cmd.k === 'charge' && !horse.cmd.contact && !arrived() &&
-          legion.stats.good > 0 && sim.time - horse.cmd.issued < 18) return true;
+          sim.units[horse.cmd.target]?.stats.good && sim.time - horse.cmd.issued < 18) return true;
       horsePhase = 'done';
     }
     return horsePhase !== 'done';
@@ -173,7 +216,7 @@ export const FIELD_PRESETS = {
   bigCavBrace: { group: 'big', compare: 'bigCav', name: '騎馬150 vs 槍500・構えあり', text: '同じ位置から同じ騎馬を、蒼が構えて受ける', units: [[{ n: 500, stay: true, brace: true }], [{ n: 150, type: 'horse', at: [145, 0] }]] },
   lineFront: { group: 'big', compare: 'lineWrap', name: '650対650・正面', text: '朱の三隊が正面から動く。蒼の別働二隊は後方で待つ', units: wings(false, false) },
   lineWrap: { group: 'big', compare: 'lineRelief', name: '650対650・半包囲', text: '朱の両翼が蒼の中央の横から始まる', units: wings(true, false) },
-  lineRelief: { group: 'big', compare: 'lineFront', name: '650対650・反包囲', text: '同じ半包囲に対し、蒼の別働二隊が朱の両翼の外から動く', units: wings(true, true) },
+  lineRelief: { group: 'big', compare: 'lineFront', name: '650対650・蒼の側面救援', text: '朱に挟まれた蒼の中央を、蒼の別働二隊が外側から救援する', units: wings(true, true) },
   lineGap: { group: 'big', compare: 'big', name: '500対500・中央に切れ目', text: '蒼の左右の列の間に隙間がある。同じ兵数のつながった横隊と比較', units: [[{ n: 500, gap: 15 }], [{ n: 500 }]] },
   wingTrialWait: { group: 'big', compare: 'wingTrialJoin', name: '650対800・別働隊が待機', text: '蒼の中央400と別働二隊各125。朱の三隊800人を迎える', openingHint: '下のカードで北の別働隊を選び、この表の「朱・北翼」を押す。南も同様。Spaceで再開。', blueAttacks: [], units: wings(true, true, 400, 200, [0, 265]) },
   wingTrialJoin: { group: 'big', compare: 'wingTrialWait', name: '650対800・別働隊が参加', text: '同じ盤面で蒼の別働二隊に攻撃命令を出して始める', openingHint: '別働二隊に攻撃命令が出ている。命令は変更可能。Spaceで再開。', blueAttacks: [[1, 1], [2, 2]], units: wings(true, true, 400, 200, [0, 265]) },
@@ -183,8 +226,8 @@ export const FIELD_PRESETS = {
     units: marathon(true), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
   marathonAuto: { group: 'era', compare: 'marathon', name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
     units: marathon(false), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
-  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], orders: 'cannae', text: 'カルタゴ5000人とローマ7600人。押されて下がる中央と、川側の騎兵がローマ歩兵の後ろへ回る動きを観戦する',
-    units: cannae(), viewDistance: 460, viewOffsetZ: -78, reportOrder: [0, 5, 1, 6, 2, 7, 3, 8, 4, 9] },
+  cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], orders: 'cannae', text: 'カルタゴ5000人とローマ7600人。川沿いの騎兵、弧を描く中央と両端の重装歩兵に、ローマ歩兵の三列が向き合う',
+    units: cannae(), viewDistance: 490, viewOffsetZ: 85, viewYaw: -Math.PI / 2 },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
   bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
   wearyMarch: { compare: 'big', group: 'era', name: '中世・長い行軍のあと', text: '歩兵500対500。蒼だけが長い行軍で疲れて到着する', units: [[{ n: 500, fatigue: .72 }], [{ n: 500 }]] },
@@ -199,8 +242,11 @@ export const FIELD_PRESETS = {
 };
 
 export function fieldBattle(preset, scale = 1, seed = 13057) {
-  const FW = 2600, FH = 1800;
-  const sim = battle('custom', {}, { W: FW, H: FH, seed, injuryScale: 0.45, cohesion: true, sideNames: preset.sideNames });
+  const expansion = preset.orders === 'cannae' ? Math.max(1, Math.sqrt(scale)) : 1;
+  const FW = Math.ceil(2600 * expansion), FH = Math.ceil(1800 * expansion);
+  const bankY = preset.orders === 'cannae' ? FH / 2 - 655 * Math.sqrt(scale) : undefined;
+  const sim = battle('custom', {}, { W: FW, H: FH, seed, injuryScale: 0.45, cohesion: true, sideNames: preset.sideNames, bankY });
+  sim.bankY = bankY;
   // 大きな隊：中心から左右へ 170px（34m）ずつ離して向かい合わせる。at は [前へ（敵側へ）, 横] のずれ（px）
   const braced = [];
   preset.units.forEach((list, side) => list.forEach((d, index) => {
@@ -217,6 +263,16 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     const faction = preset.sideNames?.[side] ?? (side ? '朱' : '蒼');
     const name = faction + '・' + (d.name || role + number) + (d.elite ? '・精鋭' : '');
     const u = sim.spawn(name, side, x, y, n, cols, type, a, d.elite ? ELITE : undefined);
+    if (d.romanRow != null) { u.romanRow = d.romanRow; u.file = d.file; }
+    if (d.arcOffset != null) {
+      u.arcOffset = d.arcOffset;
+      // 隣の隊の前列につながる傾き。持ち場と初期実座標を同じ量だけずらす。
+      for (const soldier of u.troops) {
+        const offset = -28 / 95 * d.arcOffset * soldier.l;
+        soldier.d += offset;
+        soldier.x += offset * 6.7;
+      }
+    }
     if (d.wornCenter) {
       const wings = u.troops.slice(0, cols).map(s => s.l).filter(l => Math.abs(l) > cols * .15);
       const firstRank = u.troops[0].d, lastRank = u.troops.at(-1).d;

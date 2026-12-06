@@ -7,11 +7,21 @@ export function visibleMorale(s) {
   return s.withdraw ? .65 * s.m : s.m;
 }
 
-export function moraleEdge(ownMood, foeSum, foeMass, ownFlight, foeFlight) {
-  if (!foeMass || Math.max(ownFlight, foeFlight) < 1.5) return 0;
-  const foeMood = foeSum / foeMass;
-  const strain = Math.min(1, Math.max(0, (.62 - Math.min(ownMood, foeMood)) * 4));
-  return (ownMood - foeMood) * strain * foeMass / (foeMass + 1);
+export function moraleEdge(ownMood, foeSum, foeMass) {
+  return foeMass ? (ownMood - foeSum / foeMass) * foeMass / (foeMass + 1) : 0;
+}
+
+// すでに当たった一撃だけに適用する。隊の平均士気や所属隊の位置判定は参照しない。
+export function injuryFactor(mood) {
+  return 1 + .55 * Math.max(0, (.65 - mood) / .65);
+}
+
+export function seesRelief(s, enemy, ally) {
+  if (!ally || ally === s || ally.side !== s.side || ally.st >= 2) return false;
+  const ax = ally.x - enemy.x, ay = ally.y - enemy.y;
+  const sx = s.x - enemy.x, sy = s.y - enemy.y;
+  const distance = Math.hypot(ax, ay);
+  return distance > 0 && distance < 12 && ax*sx + ay*sy < .35 * distance * Math.hypot(sx, sy);
 }
 
 function splitShare(troops) {
@@ -78,11 +88,6 @@ export function updateCohesion(units, time, note) {
     const bearings = enemies.map(v => direction(u, v)), front = [Math.cos(u.a), Math.sin(u.a)];
     const cross = bearings.some((v, i) => bearings.slice(i + 1).some(w => dot(v, w) < .35));
     const flank = bearings.some(v => dot(v, front) < .45);
-    // 相手側にも別方向から味方が接触したら、囲みの効果が緩む。
-    const relief = enemies.length > 0 && units.some(v =>
-      v.side !== u.side && Math.hypot(v.ax - u.ax, v.ay - u.ay) < CELL + 6 * (Math.sqrt(u.stats.good) + Math.sqrt(v.stats.good)) &&
-      dot(direction(u, v), front) < .55 && foes[v.id].some(ally =>
-        ally !== u && dot(direction(v, u), direction(v, ally)) < .35));
     const disconnected = enemies.length > 0 && splitShare(u.troops) > .16;
     u.splitTime = disconnected ? (u.splitTime || 0) + .5 : 0;
     const split = u.splitTime >= 1;
@@ -90,29 +95,30 @@ export function updateCohesion(units, time, note) {
       u.firstSplit = time;
       note(u.name + 'の隊列が分断された', [u.ax, u.ay]);
     }
-    let shaken = 0, holding = 0, impact = 0, weak = null, edgeSum = 0, witnesses = 0;
+    let shaken = 0, holding = 0, impact = 0, relieved = 0, weak = null, edgeSum = 0, witnesses = 0;
     for (const s of u.troops) if (s.st < 2) {
       if (s.m < .43 || (s.withdraw && s.nerve < .38)) shaken++;
       if (!s.withdraw && s.m >= .50 && s.nerve >= .45) holding++;
       if (s.impactUntil > time || s.breachThreat > .4) impact++;
+      if (s.localRelief) relieved++;
       if (s.inContact && (!weak || s.nerve < weak.nerve)) weak = s;
       if (s.inContact) { edgeSum += s.moraleEdge || 0; witnesses++; }
     }
     const shock = impact >= Math.max(2, u.stats.good * .015);
     const wrap = cross && bearings.length >= 3;
-    u.positionLabel = relief ? '反包囲' : wrap ? '包囲' : cross ? '挟撃' : flank ? '側背' : split ? '分断' : shock ? '突撃の衝撃' : '';
+    const relief = relieved >= 2;
+    u.positionLabel = relief ? '側面に味方の救援' : wrap ? '包囲を受ける' : cross ? '挟撃を受ける' : flank ? '側背から接敵' : split ? '分断' : shock ? '突撃の衝撃' : '';
     if (relief && u.firstReliefAt == null) {
       u.firstReliefAt = time;
-      note(u.name + 'の反包囲が成立し、横からの圧力が弱まった', [u.ax, u.ay]);
+      note(u.name + 'の側面で味方が敵を引き受けた', [u.ax, u.ay]);
     }
-    u.positionPressure = (relief ? .25 : 1) * (wrap ? .24 : cross ? .18 : flank ? .11 : 0) + (split ? .10 : 0) + (shock ? .12 : 0);
-    // 個人の後退が隊列に穴を開けたときだけ、隊規模の波及が始まる。
+    // 個々の後退を観戦表示と指揮用に集計する。判定を兵の士気には戻さない。
     const flight = u.stats.fall / live;
-    const strain = shaken / live + 1.7 * flight + .55 * (u.stats.de / u.n) + u.positionPressure - (relief ? .15 : 0);
+    const strain = shaken / live + 1.7 * flight + .55 * (u.stats.de / u.n);
     const frontEdge = edgeSum / Math.max(1, witnesses);
     const unstable = enemies.length && (shaken + u.stats.fall) / live > .075 && strain > .37 && frontEdge < .06;
     u.unsteadyTime = Math.max(0, (u.unsteadyTime || 0) + (unstable ? .5 : -1));
-    // 踏みとどまる兵が多い間は、局所の動揺が持続して初めて残りの列に波及する。
+    // 踏みとどまる兵が多い間は、長く動揺が続いてから隊の崩れとして記録する。
     const endurance = 1.5 + 10 * holding / live;
     if (!u.breakWave && u.unsteadyTime >= endurance && weak) {
       u.breakWave = { x: weak.x, y: weak.y, time };
@@ -134,7 +140,7 @@ function updateRallyPoints(units) {
   if (!units.some(u => !u.mountedHome && u.stats.fall > 0)) return;
   const bySide = [new Map(), new Map()];
   for (const u of units) {
-    if (u.breakWave || u.stats.good <= u.stats.n * .55) continue;
+    if (!u.stats.good) continue;
     const cells = bySide[u.side];
     for (const s of u.troops) {
       if (s.st >= 2 || s.withdraw || s.inContact || s.enemyPresence > .12 || s.m < .5 || s.nerve < .35) continue;
@@ -163,25 +169,17 @@ function updateRallyPoints(units) {
   }
 }
 
-// 崩れた箇所から隣の列へ順に伝わる。別の隊には味方の逃走を見た兵を通じて伝わる。
-export function underWave(s, u, time) {
-  const w = u.breakWave;
-  if (!w || s.recoveredWave === w) return false;
-  const r = 20 + 90 * (time - w.time);
-  return (s.x - w.x) ** 2 + (s.y - w.y) ** 2 < r * r;
-}
-
 export function rally(s, u, friends, danger, dt, hosts = 0, mountedReady = false) {
-  const supported = !!u.breakWave && (s.mountedFlight ? mountedReady : hosts >= 2) && !danger;
+  const supported = !!s.scattered && (s.mountedFlight ? mountedReady : hosts >= 2) && !danger;
   s.shelteredFor = supported ? (s.shelteredFor || 0) + dt : 0;
-  s.rallying = s.mountedFlight ? mountedReady : supported || (!u.breakWave && !danger && friends >= 2);
+  s.rallying = s.mountedFlight ? mountedReady : supported || (!s.scattered && !danger && friends >= 2);
   if (!s.rallying) return;
   if (supported && s.shelteredFor < 2) return;
   // 味方のそばで足を止める → スタミナ → 士気 → 踏ん張りの順に戻る。
   if (s.energy > .20) s.m = Math.min(s.base, s.m + dt * .24);
   if (s.m > .45) s.nerve = Math.min(1, s.nerve + dt * .20);
   if (s.safe > 1 && s.nerve >= .20 && s.m >= .48) {
-    if (supported) s.recoveredWave = u.breakWave;
+    if (supported) s.recoveredWave = true;
     u.rallySeconds = (u.rallySeconds || 0) + s.flee;
     s.returnedToLine = true;
     s.rallyPoint = null; s.regrouping = false;

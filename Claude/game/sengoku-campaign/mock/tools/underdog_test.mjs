@@ -20,7 +20,8 @@ const pairs = [
 
 function finish(sim) {
   sim.setAI(0, false);
-  while (!sim.finished && sim.time < 150) sim.step();
+  // 局所的な退却と再集合を繰り返す試合にも決着までの時間を与える。
+  while (!sim.finished && sim.time < 360) sim.step();
   assert.ok(sim.finished, '未決着');
   const { decision, escaped, wounded, deaths } = sim.stats();
   return { decision, escaped, wounded, deaths };

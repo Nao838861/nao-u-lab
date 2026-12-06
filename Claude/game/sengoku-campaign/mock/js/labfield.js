@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { battle } from './labcore.js';
 import { Army, battleFx } from './army.js';
-import { heightAt } from './world.js';
+import { heightAt, scene } from './world.js';
+import { bankAt } from './fieldriver.js';
 import { createFieldRunner } from './fieldrunner.js';
 import { applyLabOrder } from './laborders.js';
 
@@ -158,8 +159,31 @@ export function createLabArmy(opt) {
   if (runner) {
     motion.x.set(m.x); motion.z.set(m.z); motion.face.set(m.face); motion.phase.set(m.phase);
     army.motion = motion;
+  }
+  let river;
+  if (initial.bankY != null) {
+    const vertices = [], indices = [];
+    for (let i = 0; i <= Math.ceil(W / 52); i++) {
+      const x = Math.min(W, i * 52), bank = bankAt(x, initial.bankY);
+      for (const y of [bank, bank - 96]) {
+        const [gx, gz] = toGame(x, y);
+        vertices.push(gx, heightAt(gx, gz) + .45, gz);
+      }
+      if (i) { const j = 2 * i; indices.push(j-2,j-1,j, j,j-1,j+1); }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    geometry.setIndex(indices);
+    river = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x548899, side: THREE.DoubleSide }));
+    scene.add(river);
+  }
+  if (runner || river) {
     const dispose = army.dispose.bind(army);
-    army.dispose = () => { runner.dispose(); dispose(); };
+    army.dispose = () => {
+      runner?.dispose();
+      if (river) { scene.remove(river); river.geometry.dispose(); river.material.dispose(); }
+      dispose();
+    };
   }
 
   // 命令：合戦の画面からの命令を実験室の order() へ渡す

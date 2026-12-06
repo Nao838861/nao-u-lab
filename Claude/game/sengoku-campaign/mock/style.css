@@ -85,6 +85,8 @@ button:focus-visible { outline: 2px solid var(--shu); outline-offset: 2px; }
 .tag.field { border: 1px dashed #8d2a17; background: #fff4e6dd; color: #8d2a17; padding: 2px 7px; font-size: 12px; font-weight: 700; }
 .tag.unit { font: 700 12px var(--mincho); padding: 2px 7px 3px; border-radius: 2px; color: #fff; box-shadow: 0 2px 6px #0006; pointer-events: auto; cursor: pointer; }
 .tag.unit small { display: block; font: 400 10px var(--sans); opacity: .9; }
+.tag.unit.compact-unit { font-size: 10px; padding: 1px 3px; }
+.lab-panel.many-units { max-height: 48vh; }
 .tag.unit .bar { display: block; height: 3px; background: #0005; margin-top: 2px; }
 .tag.unit .bar i { display: block; height: 100%; background: #fff; }
 .tag.change { background: #f5c04a; color: #2a1d08; padding: 2px 7px; border-radius: 10px; font-size: 12px; font-weight: 700; }

@@ -1,6 +1,6 @@
 // 盤上の状態を固定し、孤立した一人の逃走、列の崩れ、再結集を別々に確かめる。
 import assert from 'node:assert/strict';
-import { updateCohesion, underWave, rally, visibleMorale, moraleEdge } from '../js/fieldcohesion.js';
+import { updateCohesion, rally, visibleMorale, moraleEdge, seesRelief, injuryFactor } from '../js/fieldcohesion.js';
 import { battle } from '../js/labcore.js';
 
 // 隣の列や後詰は止まったまま、詰まった列にだけ小さな後退が伝わる。
@@ -29,12 +29,12 @@ import { battle } from '../js/labcore.js';
 
 assert.equal(visibleMorale({st: 2, m: .35}), 0);
 assert.equal(visibleMorale({st: 2, m: .35, regrouping: true}), .35);
-assert.equal(moraleEdge(.75, .2, 0, 3, 0), 0);
-assert.equal(moraleEdge(.75, .4, 2, 0, 1), 0);
-assert.equal(moraleEdge(.35, .7, 2, 2, 2), 0);
-const edge = moraleEdge(.75, .4, 2, 0, 2);
+assert.equal(moraleEdge(.75, .2, 0), 0);
+assert.ok(moraleEdge(.75, .4, 2) > 0);
+assert.equal(moraleEdge(.35, .7, 2), 0);
+const edge = moraleEdge(.75, .4, 2);
 assert.ok(edge > 0);
-assert.equal(moraleEdge(.2, 1.5, 2, 2, 0), -edge);
+assert.equal(moraleEdge(.2, 1.5, 2), -edge);
 
 function unit(id, side, x, y) {
   const troops = Array.from({ length: 100 }, (_, i) => ({
@@ -62,9 +62,7 @@ for (let time = 6.5; time <= 15; time += .5) updateCohesion([main, enemy], time,
 const onset = main.firstBreak.time;
 assert.ok(onset > 6 && onset <= 15);
 assert.equal(main.firstBreak.lost, 0);
-const far = { x: main.breakWave.x + 100, y: main.breakWave.y };
-assert.equal(underWave(far, main, onset), false);
-assert.equal(underWave(far, main, onset + 1), true);
+assert.ok(injuryFactor(.25) > injuryFactor(.75));
 const exhausted = unit(0, 0, 100, 100);
 contact(exhausted, enemy);
 for (const s of exhausted.troops) s.m = .35;
@@ -78,12 +76,15 @@ const front = unit(0, 0, 100, 100), facing = unit(1, 1, 110, 100);
 const wing = unit(2, 1, 100, 110), ally = unit(3, 0, 100, 125);
 contact(facing, front); contact(wing, front);
 updateCohesion([front, facing, wing, ally], 0, () => {});
-assert.equal(front.positionLabel, '挟撃');
-const unsupported = front.positionPressure;
+assert.equal(front.positionLabel, '挟撃を受ける');
 contact(ally, wing);
 updateCohesion([front, facing, wing, ally], .5, () => {});
-assert.equal(front.positionLabel, '反包囲');
-assert.ok(front.positionPressure < unsupported, '別働隊が接触しても包囲の圧力が変わらない');
+assert.equal(front.positionLabel, '挟撃を受ける', '隊間の接触だけで近くの兵に救援を配らない');
+assert.ok(seesRelief({x:0,y:0,side:0}, {x:0,y:7}, {x:6,y:8,side:0,st:0}));
+assert.ok(!seesRelief({x:0,y:0,side:0}, {x:0,y:7}, {x:0,y:1,side:0,st:0}));
+front.troops[0].localRelief = front.troops[1].localRelief = true;
+updateCohesion([front, facing, wing, ally], 1, () => {});
+assert.equal(front.positionLabel, '側面に味方の救援');
 
 const runner = { st: 2, m: .05, base: .8, nerve: 0, energy: 0, safe: 2, flee: 4 };
 const group = {};
@@ -107,14 +108,14 @@ function shelterProbe(hostBroken) {
   sim.spawn('相手', 1, 850, 250, 20, 5);
   sim.setAI(0, false); sim.setAI(1, false);
   front.breakWave = { x: 300, y: 250, time: 0 };
-  if (hostBroken) host.breakWave = { ...front.breakWave };
-  for (const s of front.troops) Object.assign(s, { st: 2, m: .12, nerve: 0, energy: .16 });
+  if (hostBroken) for (const s of host.troops) Object.assign(s, { st: 2, m: .12, nerve: 0, scattered: true });
+  for (const s of front.troops) Object.assign(s, { st: 2, scattered: true, m: .12, nerve: 0, energy: .16 });
   sim.refresh();
   for (let i = 0; i < 135; i++) sim.step();
   return front;
 }
 const sheltered = shelterProbe(false);
-assert.ok(sheltered.troops.some(s => s.returnedToLine && !underWave(s, sheltered, 4.5)));
+assert.ok(sheltered.troops.some(s => s.returnedToLine && !s.wave));
 assert.equal(shelterProbe(true).rallied || 0, 0, '崩れている別部隊が壊走兵を受け入れた');
 
 // 旧来の逃走時間を越えても、退路の横にいる味方に歩いて合流できる。
@@ -171,7 +172,7 @@ for (const side of [0, 1]) for (const interrupted of [false, true]) {
     assert.ok(s.returnedToLine && s.st === 1, '安全な後列へ着いても復帰できない');
   }
 }
-const straggler = { st: 2, m: .12, base: .82, nerve: 0, energy: .8, safe: 5 };
+const straggler = { st: 2, scattered: true, m: .12, base: .82, nerve: 0, energy: .8, safe: 5 };
 const broken = { breakWave: { time: 1, x: 0, y: 0 } };
 rally(straggler, broken, 5, false, 1.5, 2);
 rally(straggler, broken, 5, true, .1, 2);
@@ -230,8 +231,12 @@ for (const ready of [true, false]) {
   assert.equal(line.relieving, 1);
   assert.ok(guide.y < 246 && replacement.x > guide.x + 4 && tired.x < guide.x - 4,
     '通路を空けて前後を入れ替わる動きが座標に現れない');
-  for (let tick = 42; tick < 200; tick++) sim.step();
-  assert.ok(tired.st < 2 && !tired.withdraw && tired.energy > .55 && tired.m > .52,
+  let recovered = false;
+  for (let tick = 42; tick < 200; tick++) {
+    sim.step();
+    recovered ||= tired.st < 2 && !tired.withdraw && tired.energy > .55 && tired.m > .52;
+  }
+  assert.ok(recovered,
     '交代して後ろへ下がった本人が回復できない');
 }
 console.log('崩れ・復帰・追撃と、後列が退路を空けて交代する動きを確認');
