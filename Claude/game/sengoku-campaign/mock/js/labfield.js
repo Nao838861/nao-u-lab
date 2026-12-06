@@ -41,6 +41,7 @@ export function createLabArmy(opt) {
       const au = army.units[ui];
       let alive = 0, dead = 0, wounded = 0, escaped = 0, running = 0, regrouping = 0;
       let energy = 0, nerve = 0, morale = 0;
+      const formationFace = Math.atan2(Math.cos(su.a), Math.sin(su.a));
       su.troops.forEach((s, j) => {
         const k = base[ui] + j;
         if (s.st >= 3) {
@@ -68,9 +69,9 @@ export function createLabArmy(opt) {
         m.phase[k] += moved * (s.type === 'horse' ? 2.2 : 3.6);
         const v = Math.hypot(s.vx, s.vy) * PX / SEC;
         m.amp[k] += ((v > 0.25 ? 0.55 : 0) - m.amp[k]) * 0.3;
-        // 向き：走っている兵は進む向き、それ以外は隊の向き（打ち合う兵は相手へ向く分を実験室が速度に持っている）
-        const fa = v > 0.35 || s.st === 2 ? Math.atan2(s.vx, s.vy) : Math.atan2(Math.cos(su.a), Math.sin(su.a));
-        m.face[k] = fa;
+        // 追撃から列へ戻る間も敵を向く。実際に追う兵や逃げる兵は走る方向を向く。
+        const useVelocity = s.st === 2 || (v > 0.35 && (!su.facingRout || s.chasing || s.engaged));
+        m.face[k] = useVelocity ? Math.atan2(s.vx, s.vy) : formationFace;
         m.busy[k] = s.flash > 0 ? 1 : 0;
         if (s.flash > 0.1 && s.engaged && Math.random() < 0.02) battleFx('dust', x, heightAt(x, z), z, 0, 0, T);
       });

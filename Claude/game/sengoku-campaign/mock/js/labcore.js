@@ -22,7 +22,7 @@ export function battle(mode='early',profiles={},opt={}){
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,chasing:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -105,8 +105,14 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
  function near(s,r,fn,cells=grid){const ix=Math.floor(s.x/C),iy=Math.floor(s.y/C), m=Math.ceil(r/C);for(let yy=Math.max(0,iy-m);yy<=iy+m;yy++)for(let xx=Math.max(0,ix-m);xx<=Math.min(cols-1,ix+m);xx++){const q=cells[yy*cols+xx];if(q)for(const o of q)if(o!==s)fn(o)}}
  function aggregate(){
   for(const u of units){
+   let flightX=0,flightY=0,runners=0;
    let x=0,y=0,n=0,good=0,fall=0,m=0,h=0,de=0,esc=0,ties=0;
-   for(const s of u.troops){if(s.st===3){de++;continue}if(s.st===4){esc++;continue}m+=s.m;h+=s.hp;n++;if(s.st===2){fall++;continue}x+=s.x;y+=s.y;good++;if(s.inContact)ties++}
+   for(const s of u.troops){if(s.st===3){de++;continue}if(s.st===4){esc++;continue}m+=s.m;h+=s.hp;n++;if(s.st===2){
+     if(opt.cohesion&&!s.regrouping){flightX+=s.x;flightY+=s.y;runners++;}
+     fall++;continue;
+    }x+=s.x;y+=s.y;good++;if(s.inContact)ties++}
+   u.flightX=runners?flightX/runners:null;
+   u.flightY=runners?flightY/runners:null;
    if(good){u.ax=x/good;u.ay=y/good;}
    u.stats={n,good,fall,m:n?m/n:0,h:n?h/n:0,de,esc,ties};
    if(fall>=Math.ceil(u.n*.19)&&!(u.id in breaks)){breaks[u.id]=time;note(u.name+'で壊走が広がる')}
@@ -358,7 +364,12 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    if(c.k==='attack'&&target&&!target.stats.good&&!routedTarget){c.k='hold';c.x=u.ax;c.y=u.ay;u.x=u.ax;u.y=u.ay;}
    if(c.k==='attack'&&target){c.x=routedTarget?u.x:target.ax;c.y=routedTarget?u.y:target.ay;}
    const dx=c.x-u.x,dy=c.y-u.y,d=Math.hypot(dx,dy), engagement=c.k==='attack', runup=c.k==='charge';
-   const toward=c.k==='brace'?c.a:runup?c.a:null;
+   let toward=c.k==='brace'?c.a:runup?c.a:null;
+   u.facingRout=!!(routedTarget&&engagement);
+   if(u.facingRout&&target.flightX!=null){
+    const fx=target.flightX-u.ax,fy=target.flightY-u.ay;
+    if(fx*fx+fy*fy>9)toward=Math.atan2(fy,fx);
+   }
    if(toward!==null){const dif=Math.atan2(Math.sin(toward-u.a),Math.cos(toward-u.a));u.a+=clip(dif,-1.5*dt,1.5*dt);}
    u.ready=clip(u.ready+(c.k==='brace'?1.03:-1.8)*dt,0,1);
    const aiChase=opening&&ai[u.side]&&u.stats.ties===0;
@@ -382,6 +393,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const opponent=units[u.cmd.target];
    const canPursue=opt.cohesion&&s.st===0&&!s.withdraw&&s.swap<=time&&s.type!=='gun'&&
     (u.cmd.k==='attack'||u.cmd.k==='charge')&&opponent?.stats.fall>0&&opponent.stats.fall>=2*opponent.stats.good;
+   s.chasing=false;
    let runner=null,runnerDist=29*29;
    let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, hosts=0, hostUnit=null, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
    near(s,29,o=>{
@@ -614,7 +626,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    else if(runner&&s.st===0){
     const slotX=u.x+ca*lead*spacing-sa*lane*spacing,slotY=u.y+sa*lead*spacing+ca*lane*spacing;
     if((runner.x-slotX)**2+(runner.y-slotY)**2<=150*150){
-     tx=runner.x;ty=runner.y;speed*=1.17;u.pursuing++;
+     tx=runner.x;ty=runner.y;speed*=1.17;s.chasing=true;u.pursuing++;
     }
    }
    if(passing&&!danger&&s.st===0&&s.cool<=0&&u.cmd.k==='attack'){

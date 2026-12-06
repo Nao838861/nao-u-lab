@@ -51,6 +51,14 @@ PATCHES = [
       }"""),
     ("(u.stay&&u.stats.ties===0)", "(u.stay&&(u.stats.ties===0||u.cmd.k==='brace'))"),
     # 壊走した攻撃対象は野戦に残っている間だけ有効。隊の基準位置は進めず、近くの兵が追う。
+    ("let x=0,y=0,n=0,good=0,fall=0,", "let flightX=0,flightY=0,runners=0;\n   let x=0,y=0,n=0,good=0,fall=0,"),
+    ("if(s.st===2){fall++;continue}", """if(s.st===2){
+     if(opt.cohesion&&!s.regrouping){flightX+=s.x;flightY+=s.y;runners++;}
+     fall++;continue;
+    }"""),
+    ("if(good){u.ax=x/good;", """u.flightX=runners?flightX/runners:null;
+   u.flightY=runners?flightY/runners:null;
+   if(good){u.ax=x/good;"""),
     ("if(!foes.length){u.reset=null;", """if(!foes.length){
     if(opt.cohesion&&current?.stats.fall&&(old.k==='attack'||old.k==='charge'))continue;
     u.reset=null;"""),
@@ -60,9 +68,16 @@ PATCHES = [
    if(routedTarget&&c.k==='charge')c.k='attack';"""),
     ("if(c.k==='attack'&&target&&!target.stats.good)", "if(c.k==='attack'&&target&&!target.stats.good&&!routedTarget)"),
     ("c.x=target.ax;c.y=target.ay;", "c.x=routedTarget?u.x:target.ax;c.y=routedTarget?u.y:target.ay;"),
+    ("const toward=c.k==='brace'?c.a:runup?c.a:null;", """let toward=c.k==='brace'?c.a:runup?c.a:null;
+   u.facingRout=!!(routedTarget&&engagement);
+   if(u.facingRout&&target.flightX!=null){
+    const fx=target.flightX-u.ax,fy=target.flightY-u.ay;
+    if(fx*fx+fy*fy>9)toward=Math.atan2(fy,fx);
+   }"""),
     ("let passing=null,passingDist=75;", """const opponent=units[u.cmd.target];
    const canPursue=opt.cohesion&&s.st===0&&!s.withdraw&&s.swap<=time&&s.type!=='gun'&&
     (u.cmd.k==='attack'||u.cmd.k==='charge')&&opponent?.stats.fall>0&&opponent.stats.fall>=2*opponent.stats.good;
+   s.chasing=false;
    let runner=null,runnerDist=29*29;
    let passing=null,passingDist=75;"""),
     ("else if(o.st===2){if(d<passingDist)", """else if(o.st===2){
@@ -71,7 +86,7 @@ PATCHES = [
     ("if(passing&&!danger", """else if(runner&&s.st===0){
     const slotX=u.x+ca*lead*spacing-sa*lane*spacing,slotY=u.y+sa*lead*spacing+ca*lane*spacing;
     if((runner.x-slotX)**2+(runner.y-slotY)**2<=150*150){
-     tx=runner.x;ty=runner.y;speed*=1.17;u.pursuing++;
+     tx=runner.x;ty=runner.y;speed*=1.17;s.chasing=true;u.pursuing++;
     }
    }
    if(passing&&!danger"""),
@@ -187,7 +202,7 @@ PATCHES = [
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,chasing:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,

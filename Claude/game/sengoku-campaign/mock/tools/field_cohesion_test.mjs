@@ -129,7 +129,7 @@ assert.equal(straggler.m, .12, '敵に中断された休息を持ち越した');
 // 全員が逃走した直後にも攻撃命令が有効で、近くの兵だけが陣形を離れて戻る。
 for (const order of ['attack', 'charge', 'hold', 'brace']) {
   const sim = battle('custom', {}, { cohesion: true });
-  const u = sim.spawn('味方', 0, 300, 220, 10, 5);
+  const u = sim.spawn('味方', 0, 300, 220, 10, 5, 'foot', Math.PI / 2);
   const foe = sim.spawn('相手', 1, 319, 220, 10, 5);
   foe.retreat = [1, 0];
   for (const s of foe.troops) Object.assign(s, { st: 2, nerve: 0, m: .15 });
@@ -143,6 +143,15 @@ for (const order of ['attack', 'charge', 'hold', 'brace']) {
     distance = Math.max(distance, u.ax - start);
     if (tick === 30 && order === 'charge') sim.order(u.id, 'hold', u.ax, u.ay);
     if (tick > 30 && order === 'charge') assert.equal(u.pursuing, 0, '停止後も追撃が続いた');
+    if (order === 'attack' && tick === 200) {
+      const running = foe.troops.filter(s => s.st === 2 && !s.regrouping);
+      assert.ok(running.length && !foe.stats.good && !u.pursuing && u.facingRout);
+      const x = running.reduce((sum, s) => sum + s.x, 0) / running.length;
+      const y = running.reduce((sum, s) => sum + s.y, 0) / running.length;
+      const expected = Math.atan2(y - u.ay, x - u.ax);
+      assert.ok(Math.cos(u.a - expected) > .99, '追撃を終えた隊が逃走兵の方を向いていない');
+    }
+    if (tick > 30 && order !== 'attack') assert.ok(!u.facingRout, '停止・構えを追撃の向きで上書きした');
   }
   if (order === 'attack') {
     assert.ok(peak > 0 && distance > 50, '隊の表示だけ変わり、逃げる敵を追っていない');
