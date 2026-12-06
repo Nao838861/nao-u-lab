@@ -1,0 +1,51 @@
+// 起動中の通常の観戦画面を計測。node tools/field_fps.mjs [幅 高さ 計測秒数 開始実験室秒]
+import puppeteer from 'puppeteer';
+const [width = 1600, height = 900, seconds = 8, after = 0] = process.argv.slice(2).map(Number);
+if (![width, height].every(v => Number.isInteger(v) && v > 0) ||
+    !Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(after) || after < 0) {
+  throw Error('幅と高さは正の整数、計測時間は正の秒数、開始時刻は0以上の秒数で指定');
+}
+const browser = await puppeteer.launch({ headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
+try {
+  const page = await browser.newPage();
+  await page.setViewport({ width, height });
+  page.on('pageerror', e => console.error(e.message));
+  await page.goto('http://localhost:8001/sengoku-campaign/mock/?owari=1&lab=sekigaharaLate&mode=watch', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(async after => {
+    const a = (await import('./js/war.js')).debug();
+    return a?.lab?.contactAt > 0 && a.lab.sim.time >= after;
+  }, { timeout: 240000 }, after);
+  const result = await page.evaluate(async seconds => {
+    const army = (await import('./js/war.js')).debug();
+    const { renderer } = await import('./js/world.js');
+    const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+    const totals = {};
+    let rendered = 0;
+    for (const [obj, key, label] of [[army, 'step', 'step'], [army, 'render', 'soldiers'], [renderer, 'render', 'scene']]) {
+      const original = obj[key]; totals[label] = 0;
+      obj[key] = function (...args) { const t = performance.now(); try { return original.apply(this, args); } finally { totals[label] += performance.now() - t; if (label === 'scene') rendered++; } };
+    }
+    const frames = [];
+    let last = await new Promise(requestAnimationFrame), start = last;
+    const startGame = army.t;
+    rendered = 0;
+    for (const label of Object.keys(totals)) totals[label] = 0;
+    while (last - start < seconds * 1000 && !army.over) {
+      const now = await new Promise(requestAnimationFrame);
+      frames.push(now - last); last = now;
+    }
+    frames.sort((a,b) => a-b);
+    if (!frames.length) throw Error('指定時刻に戦闘が終了している');
+    const round = x => +x.toFixed(2);
+    return { gpu: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null,
+      soldiers: army.men.n, viewport: [innerWidth,innerHeight], pixels: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      frames: frames.length, rendered, fps: round(1000*rendered/(last-start)),
+      medianMs: round(frames[Math.floor(frames.length*.5)]), p95Ms: round(frames[Math.floor(frames.length*.95)]),
+      startLab: round(startGame/4), endLab: round(army.t/4), gameSeconds: round(army.t-startGame),
+      over20ms: frames.filter(ms => ms > 20).length,
+      cpuMs: Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,round(v/frames.length)])),
+      calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+  }, seconds);
+  console.log(JSON.stringify(result));
+  if (result.soldiers !== 6000 || result.gameSeconds <= 0) throw Error('6000人の戦闘が進行していない');
+} finally { await browser.close(); }

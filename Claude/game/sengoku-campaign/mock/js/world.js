@@ -156,6 +156,42 @@ function loadWater() {
   };
   img.src = window.OW_WATER;
 }
+// 頂点・法線・UVは一枚の地形のまま共有し、描画する三角形の範囲だけを区画に分ける。
+// 区画ごとの包囲球で視野外を除ける。国全体を見る時にも境界の縫い目はできない。
+function terrainTiles(geo, material) {
+  const group = new THREE.Group(), pos = geo.attributes.position;
+  const src = geo.index.array, sorted = new src.constructor(src.length);
+  const indices = new THREE.BufferAttribute(sorted, 1);
+  const span = 128;
+  let offset = 0;
+  for (let z = 0; z < DH - 1; z += span) for (let x = 0; x < DW - 1; x += span) {
+    const endX = Math.min(x + span, DW - 1), endZ = Math.min(z + span, DH - 1);
+    const first = offset;
+    let low = Infinity, high = -Infinity;
+    for (let row = z; row <= endZ; row++) {
+      for (let col = x; col <= endX; col++) {
+        const h = pos.getY(row * DW + col);
+        low = Math.min(low, h); high = Math.max(high, h);
+      }
+      if (row === endZ) break;
+      const start = (row * (DW - 1) + x) * 6, length = (endX - x) * 6;
+      sorted.set(src.subarray(start, start + length), offset);
+      offset += length;
+    }
+    const tile = new THREE.BufferGeometry();
+    for (const [key, attr] of Object.entries(geo.attributes)) tile.setAttribute(key, attr);
+    tile.setIndex(indices); tile.setDrawRange(first, offset - first);
+    tile.boundingBox = new THREE.Box3(
+      new THREE.Vector3(pos.getX(z * DW + x), low, pos.getZ(z * DW + x)),
+      new THREE.Vector3(pos.getX(endZ * DW + endX), high, pos.getZ(endZ * DW + endX)));
+    tile.boundingSphere = tile.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const mesh = new THREE.Mesh(tile, material);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  geo.setIndex(indices);
+  return group;
+}
 export function buildTerrain() {
   const geo = new THREE.PlaneGeometry(SX, SZ, DW - 1, DH - 1);
   geo.rotateX(-Math.PI / 2);
@@ -171,8 +207,7 @@ export function buildTerrain() {
   loadWater();
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   applyGround(mat, groundU, { SX, SZ, cell: GRID.cell, gw: GRID.w, gh: GRID.h });
-  terrain = new THREE.Mesh(geo, mat);
-  terrain.receiveShadow = true;
+  terrain = terrainTiles(geo, mat);
   scene.add(terrain);
   // 地図の外：地図と重ならない四枚の板（重なると遠景で深度が競る）。外の国は暗く沈める。
   const outMat = new THREE.MeshLambertMaterial({ color: 0x46503c });
@@ -530,7 +565,12 @@ export function buildGridOverlay() {
         #include <colorspace_fragment>
       }`,
   });
-  gridMesh = new THREE.Mesh(terrainGeo, gridMat);
+  gridMesh = new THREE.Group();
+  for (const tile of terrain.children) {
+    const overlay = new THREE.Mesh(tile.geometry, gridMat);
+    overlay.renderOrder = 4;
+    gridMesh.add(overlay);
+  }
   gridMesh.renderOrder = 4;
   gridMesh.visible = false;
   scene.add(gridMesh);

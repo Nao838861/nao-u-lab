@@ -6,15 +6,19 @@ import * as THREE from 'three';
 import { battle } from './labcore.js';
 import { Army, battleFx } from './army.js';
 import { heightAt } from './world.js';
+import { createFieldRunner } from './fieldrunner.js';
+import { applyLabOrder } from './laborders.js';
 
 export const PX = 0.2, SEC = 4;
 const MIX = { foot: [['yari', .95], ['hata', .05]], horse: [['kiba', 1]], gun: [['teppo', 1]] };
 
 // opt.sim は配置済みの大きな隊。実験室の9状況は opt.mode から作る。
 export function createLabArmy(opt) {
-  const sim = opt.sim || battle(opt.mode, opt.profiles || {});
+  const initial = opt.sim || battle(opt.mode, opt.profiles || {});
+  if (opt.playSide >= 0) initial.setAI(opt.playSide, false);
+  const runner = opt.background && createFieldRunner(initial, opt.background, opt.playSide);
+  const sim = runner ? runner.view : initial;
   const { W, H } = sim;
-  if (opt.playSide >= 0) sim.setAI(opt.playSide, false);
   const toGame = (x, y) => [opt.cx + (x - W / 2) * PX, opt.cz + (y - H / 2) * PX];
   const toLab = (x, z) => [(x - opt.cx) / PX + W / 2, (z - opt.cz) / PX + H / 2];
 
@@ -27,6 +31,9 @@ export function createLabArmy(opt) {
   const seenImpact = new WeakSet(), seenShot = new WeakSet();
   const seenLog = new WeakSet();
   let acc = 0;
+  const motion = runner ? { x: new Float32Array(m.n), z: new Float32Array(m.n),
+    face: new Float32Array(m.n), phase: new Float32Array(m.n), alpha: 1 } : null;
+  let lastFrame = performance.now(), blendMs = 16;
 
   function sync() {
     const T = army.time;
@@ -101,6 +108,28 @@ export function createLabArmy(opt) {
   // 国マップの時間で進める（合戦の画面は army.step(秒) を呼ぶ）
   army.step = (dt, deadline = Infinity) => {
     if (sim.finished) return;
+    if (runner) {
+      const now = performance.now();
+      if (runner.advance(dt / SEC)) {
+        for (let k = 0; k < m.n; k++) {
+          motion.x[k] += (m.x[k] - motion.x[k]) * motion.alpha;
+          motion.z[k] += (m.z[k] - motion.z[k]) * motion.alpha;
+          motion.face[k] += (m.face[k] - motion.face[k]) * motion.alpha;
+          motion.phase[k] += (m.phase[k] - motion.phase[k]) * motion.alpha;
+        }
+        blendMs = Math.max(1, Math.min(120, now - lastFrame));
+        lastFrame = now;
+        army.t = sim.time * SEC;
+        army.lab.contactAt = sim.contactAt == null ? null : sim.contactAt * SEC;
+        army.over = sim.finished;
+        sync();
+        // ±πの境目でも直前に表示した向きから短い方へ回す。
+        for (let k = 0; k < m.n; k++)
+          motion.face[k] += Math.round((m.face[k] - motion.face[k]) / (2 * Math.PI)) * (2 * Math.PI);
+      }
+      motion.alpha = sim.finished ? 1 : Math.min(1, (now - lastFrame) / blendMs);
+      return;
+    }
     acc += dt / SEC;
     let n = 0;
     while (acc >= sim.dt && !sim.finished && n < 40) {
@@ -115,18 +144,24 @@ export function createLabArmy(opt) {
   };
   army.time = performance.now() / 1000;
   sync();
+  if (runner) {
+    motion.x.set(m.x); motion.z.set(m.z); motion.face.set(m.face); motion.phase.set(m.phase);
+    army.motion = motion;
+    const dispose = army.dispose.bind(army);
+    army.dispose = () => { runner.dispose(); dispose(); };
+  }
 
   // 命令：合戦の画面からの命令を実験室の order() へ渡す
   const uid = (u) => army.units.indexOf(u);
-  const nearestFoe = (u) => sim.units.filter((v) => v.side !== u.side && v.stats.good).sort((a, b) => Math.hypot(a.ax - u.ax, a.ay - u.ay) - Math.hypot(b.ax - u.ax, b.ay - u.ay))[0];
-  army.orderMove = (u, path) => { const p = path[path.length - 1]; const [x, y] = toLab(p.x, p.z); sim.order(uid(u), 'move', x, y); return true; };
-  army.orderAttack = (u, target) => {
-    const su = sim.units[uid(u)], tv = sim.units[uid(target)];
-    if (su.type === 'horse') { if (!su.wedge) sim.wedge(su.id, true); sim.order(su.id, 'charge', 0, 0, tv.id); } else sim.order(su.id, 'attack', 0, 0, tv.id);
+  function order(command) {
+    if (runner) runner.order(command);
+    if (!runner || sim.time === 0) applyLabOrder(initial, command);
     return true;
-  };
-  army.orderStop = (u) => { const su = sim.units[uid(u)]; su.x = su.ax; su.y = su.ay; sim.order(su.id, 'hold', su.ax, su.ay); };
-  army.orderBrace = (u) => { const su = sim.units[uid(u)], f = nearestFoe(su); sim.order(su.id, 'brace', f ? f.ax : su.ax + Math.cos(su.a) * 50, f ? f.ay : su.ay + Math.sin(su.a) * 50); };
+  }
+  army.orderMove = (u, path) => { const p = path[path.length - 1], [x, y] = toLab(p.x, p.z); return order({ kind: 'move', id: uid(u), x, y }); };
+  army.orderAttack = (u, target) => order({ kind: 'attack', id: uid(u), target: uid(target) });
+  army.orderStop = u => order({ kind: 'stop', id: uid(u) });
+  army.orderBrace = u => order({ kind: 'brace', id: uid(u) });
   army.canSplit = () => false;
   army.split = () => null;
   army.orderStorm = () => false;

@@ -214,6 +214,7 @@ export class Army {
       col.set(u.color).multiplyScalar(0.92 + ((i * 37) % 17) / 100);
       this.meshes[m.role[i]].mesh.setColorAt(m.slotInMesh[i], col);
     }
+    for (const { mesh } of Object.values(this.meshes)) mesh.instanceColor.needsUpdate = true;
     this.fallen = new THREE.InstancedMesh(FALLEN.clone(), unitMat, N);
     this.fallen.geometry.setAttribute('aGait', new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2));
     this.fallen.count = 0; this.fallen.receiveShadow = true; this.fallen.frustumCulled = false;
@@ -968,17 +969,28 @@ export class Army {
     return y;
   }
   render() {
-    const m = this.men, d = new THREE.Object3D();
+    const m = this.men, motion = this.motion;
     if (!m) return;
     for (let k = 0; k < m.n; k++) {
       const M = this.meshes[m.role[k]], i = m.slotInMesh[k];
-      if (!m.alive[k]) { d.position.set(0, -999, 0); d.scale.setScalar(0); d.updateMatrix(); M.mesh.setMatrixAt(i, d.matrix); continue; }
-      m.y[k] = this.groundY(m.x[k], m.z[k]);
-      d.position.set(m.x[k], m.y[k], m.z[k]); d.rotation.set(0, m.face[k], 0); d.scale.setScalar(1); d.updateMatrix();
-      M.mesh.setMatrixAt(i, d.matrix);
-      M.gait.array[i * 2] = m.phase[k]; M.gait.array[i * 2 + 1] = m.amp[k];
+      const matrix = M.mesh.instanceMatrix.array, j = i * 16;
+      if (!m.alive[k]) {
+        matrix[j] = matrix[j+2] = matrix[j+5] = matrix[j+8] = matrix[j+10] = 0;
+        matrix[j+13] = -999;
+        continue;
+      }
+      const x = motion ? motion.x[k] + (m.x[k] - motion.x[k]) * motion.alpha : m.x[k];
+      const z = motion ? motion.z[k] + (m.z[k] - motion.z[k]) * motion.alpha : m.z[k];
+      m.y[k] = this.groundY(x, z);
+      // 各インスタンスは垂直軸の回転と平行移動だけ。残りは作成時の単位行列。
+      const heading = motion ? motion.face[k] + (m.face[k] - motion.face[k]) * motion.alpha : m.face[k];
+      const sin = Math.sin(heading), cos = Math.cos(heading);
+      matrix[j] = matrix[j+10] = cos; matrix[j+2] = -sin; matrix[j+8] = sin; matrix[j+5] = 1;
+      matrix[j+12] = x; matrix[j+13] = m.y[k]; matrix[j+14] = z;
+      M.gait.array[i * 2] = motion ? motion.phase[k] + (m.phase[k] - motion.phase[k]) * motion.alpha : m.phase[k];
+      M.gait.array[i * 2 + 1] = m.amp[k];
     }
-    for (const { mesh, gait } of Object.values(this.meshes)) { mesh.instanceMatrix.needsUpdate = true; gait.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    for (const { mesh, gait } of Object.values(this.meshes)) { mesh.instanceMatrix.needsUpdate = true; gait.needsUpdate = true; }
     puffs.m.uniforms.uTime.value = this.time;
     puffs.m.uniforms.uScale.value = innerHeight * 0.9;
     if (puffs.dirty) { for (const a of ['position', 'aVel', 'aInfo', 'aCol']) puffs.g.attributes[a].needsUpdate = true; puffs.dirty = false; }

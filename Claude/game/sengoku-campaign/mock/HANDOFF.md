@@ -72,6 +72,10 @@ node tools/shot.mjs "?owari=1&tab=war&battle=1&entry=mikawa&mode=watch&speed=240
 
 ### 4.0 野戦テストと戦線実験室 V6
 
+合計3000人以上の野戦は `fieldworker.js` が通常の `fieldBattle()` を固定刻みで進める。兵を動かすルールの正本は引き続き `labcore.js` と `fieldcohesion.js`。同期実験は従来どおり `fieldBattle()` で行う。大軍の画面の `debug().lab.sim` は描画用の読み取りデータで、個人の戦闘計算を直接進める用途には同期実験を使う。
+
+命令は `laborders.js` を小規模戦と共有する。画面に新しい兵の値が必要になった場合は、転送形式の `fieldframe.js` と受け側の `labfield.js` に追加する。Workerが中断した場合は、同じ乱数と受理済みの命令を使って表示済みの時刻まで復元する。再戦・終了でWorkerを破棄する。`node tools/field_worker_test.mjs` は、実ブラウザで同期版との照合と途中の復元を終局まで確認する。
+
 時代別・大きな隊のプリセットは `js/fieldscenarios.js` にあり、ブラウザと `tools/field_trials.mjs` が共有する。直近の調整結果は [大きな隊の設計・試験記録](design_log.md) を参照。下の基準測定は調整前の値。現在の関ケ原見立ては標準3000対3000、各軍五隊。
 
 大きな隊と時代別の場面では `js/fieldcohesion.js` が接触した隊の位置と前列の動揺を調べ、列が崩れる起点を記録する。逃走・死傷・再結集は各兵の状態で決まる。実験室9状況にはこの追加規則を適用しない。変更時には `node tools/field_cohesion_test.mjs`（規則単体）、`node tools/field_trials.mjs lineFront,lineWrap,lineRelief 1 13057,823,97`（同数比較）、`node tools/labcore_parity.mjs`（V6照合）を実行する。

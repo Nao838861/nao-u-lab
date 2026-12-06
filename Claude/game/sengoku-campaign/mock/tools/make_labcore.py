@@ -73,6 +73,18 @@ PATCHES = [
     u.releasedAt=time;note(u.name+'が待機を終えて動く');
    }
    const current=units[u.cmd.target], old=u.cmd;"""),
+    # 初めて退いた兵、衝突した兵などで属性の追加順がばらつくと、全員の反復アクセスが遅くなる。
+    # 値は従来の未設定時と同じ。新しい属性をこの一覧に追加しなくても戦闘ルールは動く。
+    ("const s={id:soldiers.length", """const s={
+    vx0:undefined,vy0:undefined,e0:undefined,m0:undefined,engaged0:undefined,
+    hit:undefined,dealt:undefined,shock:undefined,work:undefined,exchange:undefined,
+    inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
+    localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
+    calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
+    withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
+    fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
+    lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
+    marchFatigue:undefined,fatal:undefined,id:soldiers.length"""),
     # 大きな戦場はほとんどが空きマス。前回兵がいたマスだけを空にする。
     ("function build(){for(const g of grid)g.length=0;for(const s of soldiers)if(s.st<3)grid[key(s.x,s.y)].push(s)}",
      """const occupied=[];

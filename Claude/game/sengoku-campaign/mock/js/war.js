@@ -335,7 +335,8 @@ function startLab() {
   const playSide = mode === 'attack' ? 0 : mode === 'defend' ? 1 : -1;
   const big = !P.mode;
   const sim = big ? fieldBattle(P, labScale, labSeed) : undefined;
-  army = createLabArmy({ mode: P.mode, sim, cx, cz, colors: [BLUE, RED], playSide });
+  const background = sim?.soldiers.length >= 3000 ? { preset: P, scale: labScale, seed: labSeed } : null;
+  army = createLabArmy({ mode: P.mode, sim, background, cx, cz, colors: [BLUE, RED], playSide });
   army.lab.settings = { preset: labPreset, place: labPlace, scale: labScale, seed: labSeed };
   army.lab.title = big && labScale !== 1 ? `${P.name}（兵数×${labScale}）` : P.name;
   army.log(`野戦テスト：${army.lab.title}（${LAB_PLACES[labPlace].name}）`, { x: cx, z: cz });

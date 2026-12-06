@@ -13,7 +13,16 @@ export function battle(mode='early',profiles={},opt={}){
   Object.assign(u,{training:.52,command:.52,valour:.52,baseMood:.83},mode==='quality'&&side===1?{training:.88,command:.86,valour:.86,baseMood:.93}:{},profiles[side],prof);
   for(let i=0;i<n;i++){
    const r=Math.floor(i/cols), c=i%cols, rowCount=Math.min(cols,n-r*cols), d=(Math.ceil(n/cols)-1)*.5-r, l=c-(rowCount-1)*.5, spacing=type==='horse'?8.5:6.7;
-   const s={id:soldiers.length,u:u.id,side,type,x:x+Math.cos(u.a)*d*spacing-Math.sin(u.a)*l*spacing,y:y+Math.sin(u.a)*d*spacing+Math.cos(u.a)*l*spacing,d,l,hp:1,m:clip(u.baseMood-.062+rand()*.124,0,1),base:clip(u.baseMood-.039+rand()*.078,0,1),st:0,cool:rand()*.8,flash:0,flee:0,stun:0,strain:0,energy:.88+((i*53)%100)/900,nerve:clip(.70+((i*41)%100)/480+(u.training-.52)*.12+(u.baseMood-.83)*.11,0,1),withdraw:false,withdrawDepth:0,settledFor:0,canRecover:true,swap:0,swapDir:0,nextSwap:0,engaged:false,give:0,impactUntil:0,kickX:0,kickY:0,reliefBlocked:false,nearMorale:0,credit:null,creditHit:0,scatter:((i*73)%101)/100-.5,vx:0,vy:0,safe:0,ax:x,ay:y};
+   const s={
+    vx0:undefined,vy0:undefined,e0:undefined,m0:undefined,engaged0:undefined,
+    hit:undefined,dealt:undefined,shock:undefined,work:undefined,exchange:undefined,
+    inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
+    localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
+    calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
+    withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
+    fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
+    lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
+    marchFatigue:undefined,fatal:undefined,id:soldiers.length,u:u.id,side,type,x:x+Math.cos(u.a)*d*spacing-Math.sin(u.a)*l*spacing,y:y+Math.sin(u.a)*d*spacing+Math.cos(u.a)*l*spacing,d,l,hp:1,m:clip(u.baseMood-.062+rand()*.124,0,1),base:clip(u.baseMood-.039+rand()*.078,0,1),st:0,cool:rand()*.8,flash:0,flee:0,stun:0,strain:0,energy:.88+((i*53)%100)/900,nerve:clip(.70+((i*41)%100)/480+(u.training-.52)*.12+(u.baseMood-.83)*.11,0,1),withdraw:false,withdrawDepth:0,settledFor:0,canRecover:true,swap:0,swapDir:0,nextSwap:0,engaged:false,give:0,impactUntil:0,kickX:0,kickY:0,reliefBlocked:false,nearMorale:0,credit:null,creditHit:0,scatter:((i*73)%101)/100-.5,vx:0,vy:0,safe:0,ax:x,ay:y};
    soldiers.push(s);u.troops.push(s);u.laneMax=Math.max(u.laneMax,Math.abs(l));
   }
   return u;
