@@ -32,11 +32,15 @@ try {
     const frames = [];
     let last = await new Promise(requestAnimationFrame), start = last;
     const startGame = army.t;
+    let lastGame = startGame, updates = 0, stalled = 0, lastAlpha = army.motion?.alpha;
     rendered = 0;
     for (const label of Object.keys(totals)) totals[label] = 0;
     while (last - start < seconds * 1000 && !army.over) {
       const now = await new Promise(requestAnimationFrame);
       frames.push(now - last); last = now;
+      if (army.t !== lastGame) updates++;
+      else if (army.motion?.alpha === 1 && lastAlpha === 1) stalled++;
+      lastGame = army.t; lastAlpha = army.motion?.alpha;
     }
     frames.sort((a,b) => a-b);
     if (!frames.length) throw Error('指定時刻に戦闘が終了している');
@@ -46,10 +50,14 @@ try {
       frames: frames.length, rendered, fps: round(1000*rendered/(last-start)),
       medianMs: round(frames[Math.floor(frames.length*.5)]), p95Ms: round(frames[Math.floor(frames.length*.95)]),
       startLab: round(startGame/4), endLab: round(army.t/4), gameSeconds: round(army.t-startGame),
+      updates, stalled,
       over20ms: frames.filter(ms => ms > 20).length,
       cpuMs: Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,round(v/frames.length)])),
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
   }, seconds);
+  const session = await browser.target().createCDPSession();
+  const { targetInfos } = await session.send('Target.getTargets');
+  result.routeWorkers = targetInfos.filter(t => t.type === 'worker' && t.url.endsWith('/fieldrouteworker.js')).length;
   console.log(JSON.stringify(result));
   if (result.soldiers !== expected || result.gameSeconds <= 0) throw Error(preset + ' の兵数または時計の進行が不正');
 } finally { await browser.close(); }

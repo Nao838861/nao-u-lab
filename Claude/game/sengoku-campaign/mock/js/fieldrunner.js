@@ -23,7 +23,11 @@ export function createFieldRunner(initial, options, playSide) {
   }
   try {
     worker = new Worker(new URL('./fieldworker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data }) => { if (data.ready) ready = true; else pending = data; };
+    worker.onmessage = ({ data }) => {
+      if (data.failed) recover();
+      else if (data.ready) ready = true;
+      else pending = data;
+    };
     worker.onerror = recover;
     worker.onmessageerror = recover;
     worker.postMessage({ kind: 'init', ...options, playSide });

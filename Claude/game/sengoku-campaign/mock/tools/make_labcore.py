@@ -115,40 +115,22 @@ PATCHES = [
     if(s.relief.role==='advance')u.relieving++;
    } else if(s.withdraw){
     speed"""),
-    # 歩兵の押し合い。同じ時点の近傍から後列の支えと直前の勢いを集める。
-    ("let pulse=s.exchange||0, mass=1", """const front=opt.cohesion&&s.type==='foot'&&s.inContact;
-   const heading=units[s.u].a, nx=front?Math.cos(heading):0, ny=front?Math.sin(heading):0;
-   let backing=0, momentum=0;
-   let pulse=s.exchange||0, mass=1"""),
-    ("let backing=0, momentum=0;", """let backing=0, momentum=0;
+    # 近傍の読み取りは fieldroute.js。元の規則が変わったらパッチ照合で検出する。
+    ("""   let pulse=s.exchange||0, mass=1, support=0, flow=0, lossBalance=0;
+   near(s,27,o=>{
+    if(o.side!==s.side)return;
+    const w=(1-Math.hypot(o.x-s.x,o.y-s.y)/27)*(o.u===s.u?1:.65);if(w<=0)return;
+    mass+=w;
+    if(o.st===2){flow+=w;return;}
+    pulse+=(o.exchange||0)*w;
+    support+=clip((o.nerve-.24)*1.4,0,1)*clip((o.m-.35)*2,0,1)*w;
+   });""", """   const front=opt.cohesion&&s.type==='foot'&&s.inContact;
    const follow=opt.cohesion&&!s.inContact;
-   const fx=follow?Math.cos(heading):0,fy=follow?Math.sin(heading):0;
-   let nearestAhead=14,sideOfLeader=0;
-   let ownMoodSum=opt.cohesion?visibleMorale(s):0, foeMoodSum=0, foeMass=0, foeFlight=0, ownFlight=0;"""),
-    ("if(o.side!==s.side)return;\n    const w=(1-Math.hypot(o.x-s.x,o.y-s.y)/27)", """if(o.side!==s.side){
-     if(opt.cohesion){
-      const w=1-Math.hypot(o.x-s.x,o.y-s.y)/27;
-      if(w>0){
-       foeMass+=w;foeMoodSum+=w*visibleMorale(o);
-       if(o.st===2&&!o.regrouping)foeFlight+=w;
-      }
-     }
-     return;
-    }
-    const w=(1-Math.hypot(o.x-s.x,o.y-s.y)/27)"""),
-    ("mass+=w;\n    if(o.st===2)", """mass+=w;
-    if(follow){
-     const dx=o.x-s.x,dy=o.y-s.y,ahead=dx*fx+dy*fy;
-     const side=dy*fx-dx*fy;
-     if(o.u===s.u&&o.st<2&&ahead>1&&ahead<nearestAhead&&Math.abs(side)<3.6){
-      nearestAhead=ahead;sideOfLeader=side;
-     }
-    }
-    if(opt.cohesion){
-     ownMoodSum+=w*visibleMorale(o);
-     if(o.st===2&&!o.regrouping)ownFlight+=w;
-    }
-    if(o.st===2)"""),
+   const k=sensing.slot[s.id]*ROUTE_VALUES, r=routeValues;
+   const pulse=r[k],mass=r[k+1],support=r[k+2],flow=r[k+3],backing=r[k+4],momentum=r[k+5];
+   const ownMoodSum=r[k+6],foeMoodSum=r[k+7],foeMass=r[k+8],ownFlight=r[k+9],foeFlight=r[k+10];
+   const nearestAhead=r[k+11],sideOfLeader=r[k+12];
+   let lossBalance=0;"""),
     ("s.localResult=Math.tanh", """if(follow){
     const gap=nearestAhead<14?nearestAhead-(s.type==='horse'?8.5:6.7):0;
     const adjust=gap<-.8?gap+.8:Math.max(0,gap-1.5);
@@ -162,12 +144,6 @@ PATCHES = [
     s.moraleEdge+=(edge-s.moraleEdge)*response;
    }
    s.localResult=Math.tanh"""),
-    ("pulse+=(o.exchange||0)*w;", """pulse+=(o.exchange||0)*w;
-    if(front&&!o.withdraw){
-     const behind=(s.x-o.x)*nx+(s.y-o.y)*ny;
-     backing+=w*clip(behind/8,0,1)*(.25+.45*o.energy+.30*o.nerve);
-     momentum+=w*o.pushSpeed;
-    }"""),
     ("s.localFlight=flow/mass;", """if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
      +.85*s.localResult+.13*momentum/mass;
    s.localFlight=flow/mass;"""),
@@ -260,15 +236,81 @@ PATCHES = [
   }
  }"""),
 ]
-for a, b in PATCHES:
-    n = body.count(a)
+def replace_once(source, a, b):
+    n = source.count(a)
     if n != 1:
         sys.exit(f'patch not found exactly once ({n}): {a[:60]}')
-    body = body.replace(a, b)
+    return source.replace(a, b)
+
+for a, b in PATCHES:
+    body = replace_once(body, a, b)
+
+# 主走査は円内の兵を元のセル順で読む。元のコールバックの戦闘判定をそのまま使う。
+opening = '   near(s,29,o=>{\n    const x=o.x-s.x,y=o.y-s.y,d=x*x+y*y;\n'
+start = body.index(opening)
+end = body.index('\n   });', start)
+inner = body[start + len(opening):end]
+if 'return' in inner:
+    sys.exit('近傍走査の早期returnを確認すること')
+# 不変の属性と刻み先頭の士気・支援力を連続メモリから読む。逃走・復帰は元の兵の最新値を見る。
+inner = inner.replace('o.side===s.side', 'sensing.side[q]===s.side').replace('o.u===s.u', 'sensing.unit[q]===s.u')
+inner = inner.replace('o.m0-s.m0', 'sensing.mood[q]-selfMood').replace('enemyMood+=w*o.m0', 'enemyMood+=w*sensing.mood[q]')
+inner = inner.replace('o.engaged0){coverForce+=(1-Math.sqrt(d)/24)*(.16+.51*o.e0+.33*o.m0)', 'sensing.cover[q]){coverForce+=(1-Math.sqrt(d)/24)*sensing.cover[q]')
+inner = inner.replace('if(d<23*23){if(o.st===2)', 'if(s.st===2&&d<23*23){if(o.st===2)')
+body = body[:start] + """   const selfX=s.x,selfY=s.y,selfMood=s.m0;
+   const left=Math.max(0,Math.floor((selfX-29)/C)),right=Math.min(cols,Math.floor((selfX+29)/C)+1);
+   const firstRow=Math.max(0,Math.floor((selfY-29)/C))*cols;
+   const endRow=Math.min(count,(Math.floor((selfY+29)/C)+1)*cols);
+   for(let row=firstRow;row<endRow;row+=cols){
+    for(let q=sensing.start[row+left],end=sensing.start[row+right];q<end;q++){
+     const x=sensing.x[q]-selfX,y=sensing.y[q]-selfY,d=x*x+y*y;
+     if(d>29*29)continue;
+     const o=sensing.members[q];
+     if(o===s)continue;
+""" + '\n'.join(' ' + line for line in inner.splitlines()) + '\n    }\n   }' + body[end+7:]
+
+body = replace_once(body, ' const occupied=[];', ' const sensing=new SensingGrid(count),crowd=new CrowdGrid(cols,count,C);\n const occupied=[];')
+body = replace_once(body, '  build();\n  if(Math.round(time*30)%4', '  build();\n  sensing.rebuild(grid,soldiers.length);\n  if(Math.round(time*30)%4')
+body = replace_once(body, 's.creditHit=0;}', '''s.creditHit=0;
+   if(s.st<3){
+    const q=sensing.slot[s.id];
+    sensing.mood[q]=s.m0;sensing.cover[q]=s.engaged0 ? .16+.51*s.e0+.33*s.m0 : 0;
+   }
+  }''')
+# 同期呼び出しは従来通り。大規模野戦のWorkerだけが集計の完了を待って残りの刻みに進む。
+body = replace_once(body, ' function step(){', ' let routeValues=new Float64Array(0);\n function step(pool){')
+body = replace_once(body, '  if(Math.round(time*30)%4===0)routeLocal();', """  if(Math.round(time*30)%4===0){
+   const input=routeSnapshot(sensing,units,opt.cohesion,cols,C);
+   if(routeValues.length<input.count*ROUTE_VALUES)routeValues=new Float64Array(soldiers.length*ROUTE_VALUES);
+   if(pool?.run){
+    const ready=pool.run(input,routeValues);
+    if(ready)return ready.then(()=>{routeLocal();advanceSoldiers();});
+   }else sampleRoute(input,0,input.count,routeValues);
+   routeLocal();
+  }
+  advanceSoldiers();
+ }
+ function advanceSoldiers(){""")
+original_crowd = """  for(let p=0;p<3;p++){
+   build();
+   for(const s of soldiers)if(s.st<3)near(s,6,o=>{
+    if(o.id<=s.id)return;
+    const x=o.x-s.x,y=o.y-s.y,d=x*x+y*y,m=(s.type==='horse'||o.type==='horse')?5.45:4.35;
+    if(d>=m*m)return;
+    const l=Math.sqrt(d);if(l<.0001){s.x=clip(s.x-.29,2,W-2);o.x=clip(o.x+.29,2,W-2);return;}
+    const k=(m-l)*.50/l;
+    s.x=clip(s.x-x*k,2,W-2);s.y=clip(s.y-y*k,2,H-2);o.x=clip(o.x+x*k,2,W-2);o.y=clip(o.y+y*k,2,H-2);
+   });
+  }"""
+if body.count(original_crowd) != 1:
+    sys.exit('押し合いの原式が変更された。fieldgrid.js の倍精度計算と照合すること')
+body = body.replace(original_crowd, '  crowd.resolve(soldiers,W,H);')
 
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
-imports = "import { updateCohesion, underWave, rally, pushFront, visibleMorale, moraleEdge } from './fieldcohesion.js';\n"
+imports = "import { updateCohesion, underWave, rally, pushFront, moraleEdge } from './fieldcohesion.js';\n"
 imports += "import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';\n"
+imports += "import { SensingGrid, CrowdGrid } from './fieldgrid.js';\n"
+imports += "import { ROUTE_VALUES, routeSnapshot, sampleRoute } from './fieldroute.js';\n"
 open(OUT, 'w', encoding='utf-8').write(head + imports + 'export ' + body + '\n')
 print('wrote', OUT, len(body), 'chars')

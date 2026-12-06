@@ -788,7 +788,7 @@ function tick(dt) {
   if (!paused && !army.over) autoSpeed(dt);
   if (!paused && !army.over && army.lab) {
     // 6000人の計算中にもカメラと命令を受け付ける。実際に進んだ分だけ時計を送る。
-    army.step(dt * speed, performance.now() + 12);
+    army.step(dt * speed, performance.now() + 12, dt);
   } else if (!paused && !army.over) {
     // 敵から離れた行軍中は1回の計算で2秒進め、1フレームの計算は4回まで（重い時はゲームの進みを遅らせ、画面は止めない）
     const maxStep = AUTO.near ? 0.5 : 2.0, g = dt * speed;

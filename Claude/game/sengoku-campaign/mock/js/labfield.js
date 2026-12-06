@@ -33,7 +33,7 @@ export function createLabArmy(opt) {
   let acc = 0;
   const motion = runner ? { x: new Float32Array(m.n), z: new Float32Array(m.n),
     face: new Float32Array(m.n), phase: new Float32Array(m.n), alpha: 1 } : null;
-  let lastFrame = performance.now(), blendMs = 16;
+  let renderClock = 0, lastFrame = 0, blendMs = 16, lastCall = performance.now();
 
   function sync() {
     const T = army.time;
@@ -112,10 +112,12 @@ export function createLabArmy(opt) {
   }
 
   // 国マップの時間で進める（合戦の画面は army.step(秒) を呼ぶ）
-  army.step = (dt, deadline = Infinity) => {
+  army.step = (dt, deadline = Infinity, renderDelta) => {
     if (sim.finished) return;
     if (runner) {
       const now = performance.now();
+      renderClock += renderDelta == null ? Math.min(100, now - lastCall) : renderDelta * 1000;
+      lastCall = now;
       if (runner.advance(dt / SEC)) {
         for (let k = 0; k < m.n; k++) {
           motion.x[k] += (m.x[k] - motion.x[k]) * motion.alpha;
@@ -123,8 +125,9 @@ export function createLabArmy(opt) {
           motion.face[k] += (m.face[k] - motion.face[k]) * motion.alpha;
           motion.phase[k] += (m.phase[k] - motion.phase[k]) * motion.alpha;
         }
-        blendMs = Math.max(1, Math.min(120, now - lastFrame));
-        lastFrame = now;
+        // 戦闘計算の配信間隔に合わせる。次の結果を待つ間も前回の位置から滑らかに進める。
+        blendMs = Math.max(16, blendMs * .85, renderClock - lastFrame + 16);
+        lastFrame = renderClock;
         army.t = sim.time * SEC;
         army.lab.contactAt = sim.contactAt == null ? null : sim.contactAt * SEC;
         army.over = sim.finished;
@@ -133,7 +136,7 @@ export function createLabArmy(opt) {
         for (let k = 0; k < m.n; k++)
           motion.face[k] += Math.round((m.face[k] - motion.face[k]) / (2 * Math.PI)) * (2 * Math.PI);
       }
-      motion.alpha = sim.finished ? 1 : Math.min(1, (now - lastFrame) / blendMs);
+      motion.alpha = sim.finished ? 1 : Math.min(1, (renderClock - lastFrame) / blendMs);
       return;
     }
     acc += dt / SEC;

@@ -3,10 +3,8 @@ import puppeteer from 'puppeteer';
 const browser = await puppeteer.launch({ headless: true });
 try {
   const page = await browser.newPage();
-  await page.setRequestInterception(true);
-  page.on('request', req => req.isNavigationRequest()
-    ? req.respond({ contentType: 'text/html', body: '<!doctype html>' }) : req.continue());
-  await page.goto('http://localhost:8001/sengoku-campaign/mock/');
+  // 同一オリジンの軽い文書から起動し、Workerのモジュール読み込みにも通常のHTTPを使う。
+  await page.goto('http://localhost:8001/sengoku-campaign/mock/style.css');
   console.log(await page.evaluate(async () => {
     const { fieldBattle } = await import('./js/fieldscenarios.js');
     const { createFieldRunner } = await import('./js/fieldrunner.js');
@@ -43,7 +41,9 @@ try {
           while (!received && performance.now() < deadline) { await next(); received = runner.advance(0); }
           const view = runner.view;
           if (!received || view.time !== reference.time || view.finished !== reference.finished)
-            throw Error('固定刻みが同期版と不一致 ' + tick);
+            throw Error('固定刻みが同期版と不一致 ' + JSON.stringify({
+              tick, received, delivered, actual: view.time, expected: reference.time, fail,
+            }));
           if (tick % 30 === 0 || reference.finished) {
             if (JSON.stringify(view.stats()) !== JSON.stringify(reference.stats())) throw Error('集計の不一致');
             if (reference.units.some((u, i) => view.units[i].pursuing !== u.pursuing)) throw Error('追撃人数の不一致');
@@ -63,6 +63,44 @@ try {
         if (!fail && delivered !== Math.round(reference.time / reference.dt)) throw Error('Workerで終局に達していない');
       } finally { runner.dispose(); }
     }
-    return 'Worker・途中の命令・同期版への復帰を終局まで照合';
+    // カンネーと同じ補助Workerを実際に起動する。1本が計算中に失われてもその区間を回収する。
+    const { FIELD_PRESETS } = await import('./js/fieldscenarios.js');
+    const { createRoutePool } = await import('./js/fieldroutepool.js');
+    const helpers = [];
+    let replies = 0;
+    window.Worker = class extends NativeWorker {
+      constructor(...args) {
+        super(...args);
+        helpers.push(this);
+        this.addEventListener('message', () => replies++);
+      }
+    };
+    const pool = createRoutePool(2);
+    try {
+      const a = fieldBattle(FIELD_PRESETS.cannae, 1, 13057), b = fieldBattle(FIELD_PRESETS.cannae, 1, 13057);
+      // 短い試験でも敵と逃走兵の寄与が発生するよう、同じ位置に接触中の小集団を置く。
+      for (const sim of [a, b]) {
+        const blue = sim.units.find(u => !u.side && u.type === 'foot').troops;
+        const red = sim.units.find(u => u.side && u.type === 'foot').troops;
+        for (let i=0; i<12; i++) {
+          red[i].x = blue[i].x + 6;
+          red[i].y = blue[i].y;
+          if (i % 3 === 0) { red[i].st = 2; red[i].m = .15; }
+        }
+        sim.refresh();
+      }
+      for (let tick=1; tick<=12; tick++) {
+        a.step();
+        const ready = b.step(pool);
+        if (tick === 8) helpers[0].dispatchEvent(new Event('error', { cancelable: true }));
+        if (ready) await ready;
+        if (JSON.stringify(a.stats()) !== JSON.stringify(b.stats())) throw Error('並列集計の不一致');
+        for (const s of a.soldiers) for (const key of ['x','y','m','energy','nerve','localResult','localSupport','rankPressure','moraleEdge','frontForce']) {
+          if (s[key] !== b.soldiers[s.id][key]) throw Error('補助Workerの計算値の不一致 ' + [tick,s.id,key]);
+        }
+      }
+      if (helpers.length !== 2 || replies !== 4) throw Error('補助Workerの分担・障害時の継続を確認できない');
+    } finally { pool.dispose(); window.Worker = NativeWorker; }
+    return 'Worker・途中の命令・終局と、12600人の並列集計・補助Worker障害時の一致を確認';
   }));
 } finally { await browser.close(); }
