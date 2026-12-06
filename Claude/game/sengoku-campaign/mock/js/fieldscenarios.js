@@ -18,6 +18,14 @@ function camp(assemblyTime) {
   ];
 }
 
+// マラトン見立て。人数はゲーム用に各軍3000人にそろえる。
+function marathon(columns) {
+  return [[1250, 500, 1250], [700, 1600, 700]].map(counts =>
+    counts.map((n, i) => ({
+      name: ['北翼', '中央', '南翼'][i], n, columns, at: [0, (i - 1) * 390], forward: true,
+    })));
+}
+
 function rallyField(offset) {
   return [
     [{ name: '先陣', n: 120, stay: true, fatigue: .68, forward: true },
@@ -48,8 +56,8 @@ function wings(wrapped, rescue, redCenter = 300, redWing = 175, reserveAt = [-10
 }
 
 export const FIELD_PRESETS = {
-  frontEven: { group: 'big', compare: 'frontWornCenter', name: '戦線の押し引き・互角', text: '歩兵500対500。横一列の中央と両端で、接触線の進み方を比べる', units: [[{ n: 500 }], [{ n: 500 }]] },
-  frontWornCenter: { group: 'big', compare: 'frontEven', name: '戦線の押し引き・中央が薄い', text: '同じ500対500。蒼は両翼に後列を寄せ、中央を消耗した三列がつないでいる', units: [[{ n: 500, wornCenter: true }], [{ n: 500 }]] },
+  frontEven: { group: 'big', viewDistance: 135, compare: 'frontWornCenter', name: '戦線の押し引き・互角', text: '歩兵500対500。横一列の中央と両端で、接触線の進み方を比べる', units: [[{ n: 500 }], [{ n: 500 }]] },
+  frontWornCenter: { group: 'big', viewDistance: 135, compare: 'frontEven', name: '戦線の押し引き・中央が薄い', text: '同じ500対500。蒼は両翼に後列を寄せ、中央を消耗した三列がつないでいる', units: [[{ n: 500, wornCenter: true }], [{ n: 500 }]] },
   rallyNear: { group: 'big', compare: 'rallyFar', name: '再集結・後詰が後方', text: '疲れた蒼の先陣120人が朱240人を迎える。蒼の後詰180人は先陣の後ろで待つ', units: rallyField(0) },
   rallyFar: { group: 'big', compare: 'rallyNear', name: '再集結・後詰が離れている', text: '同じ隊・命令で、後詰の位置だけが横に離れる。先陣の復帰と再交戦を比べる', units: rallyField(300) },
   // 大きな隊（国マップの規模）
@@ -69,6 +77,10 @@ export const FIELD_PRESETS = {
   wingTrialJoin: { group: 'big', compare: 'wingTrialWait', name: '650対800・別働隊が参加', text: '同じ盤面で蒼の別働二隊に攻撃命令を出して始める', openingHint: '別働二隊に攻撃命令が出ている。命令は変更可能。Spaceで再開。', blueAttacks: [[1, 1], [2, 2]], units: wings(true, true, 400, 200, [0, 265]) },
   bigGuns: { group: 'big', name: '鉄砲と槍 vs 槍', text: '蒼は鉄砲150と槍400、朱は槍600', units: [[{ n: 150, type: 'gun', at: [30, -220] }, { n: 400 }], [{ n: 600 }]] },
   ancient: { group: 'era', name: '古代・平原の会戦', text: '各軍二隊、合計1400人。同じ練度の歩兵が横に並ぶ', units: [0, 1].map(() => [{ name: '北の隊', n: 350, at: [0, -140] }, { name: '南の隊', n: 350, at: [0, 140] }]) },
+  marathon: { group: 'era', compare: 'marathonAuto', name: 'マラトン見立て・隊の横幅をそろえる', text: '3000対3000。各隊の正面は56人。蒼は両翼、朱は中央の列が深い',
+    units: marathon(56), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
+  marathonAuto: { group: 'era', compare: 'marathon', name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
+    units: marathon(), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
   bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
   wearyMarch: { compare: 'big', group: 'era', name: '中世・長い行軍のあと', text: '歩兵500対500。蒼だけが長い行軍で疲れて到着する', units: [[{ n: 500, fatigue: .72 }], [{ n: 500 }]] },
@@ -92,7 +104,9 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     const spacing = d.forward ? Math.sqrt(scale) : 1;
     const x = FW / 2 + sg * (170 - fw * spacing), y = FH / 2 + lat * spacing;
     const a = d.forward ? (side ? Math.PI : 0) : Math.atan2(FH / 2 - y, FW / 2 - x - sg * 170);
-    const type = d.type || 'foot', cols = type === 'horse' ? Math.round(Math.sqrt(n * 1.2)) : Math.round(Math.sqrt(n * 3.2));
+    const type = d.type || 'foot';
+    const cols = d.columns ? Math.max(1, Math.round(d.columns * Math.sqrt(scale)))
+      : Math.round(Math.sqrt(n * (type === 'horse' ? 1.2 : 3.2)));
     const number = list.length > 1 && type === 'foot' ? ['一', '二', '三'][index] : '';
     const role = { horse: '騎馬', gun: '鉄砲', foot: '歩兵' }[type];
     const name = (side ? '朱・' : '蒼・') + (d.name || role + number) + (d.elite ? '・精鋭' : '');

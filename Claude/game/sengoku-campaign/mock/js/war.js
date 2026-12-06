@@ -342,7 +342,7 @@ function startLab(replaySpeed) {
   army.log(`野戦テスト：${army.lab.title}（${LAB_PLACES[labPlace].name}）`, { x: cx, z: cz });
   lastEv = 0; paused = playSide === 0 && !!P.openingHint; dockBuilt = 0;
   PV.setBattleDock(true);
-  const frontView = labPreset === 'frontEven' || labPreset === 'frontWornCenter';
+  const frontView = !!P.viewDistance;
   army.lab.frontView = frontView;
   speed = frontView ? (replaySpeed ?? 4) : 10;
   Object.assign(AUTO, { near: true, prev: null, userSet: true, calm: 0, t: 0 });
@@ -351,7 +351,7 @@ function startLab(replaySpeed) {
   renderBar();
   W.cancelFly();
   W.setFollow(null);
-  const view = frontView ? W.view(cx, cz, 135 * Math.sqrt(labScale), 1.35, Math.PI / 2)
+  const view = frontView ? W.view(cx, cz, P.viewDistance * Math.sqrt(labScale), 1.35, Math.PI / 2)
     : W.view(cx, cz + 30, big ? 420 : 220, .8, .2);
   W.jumpTo(view);
   showLabPanel(true);
@@ -393,7 +393,10 @@ function updateLabPanel() {
   const elapsed = Math.floor(army.t - contactAt);
   const since = contactAt === null ? '会敵前' : `会敵から ${Math.floor(elapsed / 60)}分${String(elapsed % 60).padStart(2, '0')}秒`;
   const planning = paused && army.t === 0 && mode === 'attack' && LAB[army.lab.settings.preset].openingHint;
-  const rows = army.units.map((u, i) => {
+  const reportOrder = LAB[army.lab.settings.preset].reportOrder;
+  const rows = army.units.map((_, row) => {
+    const i = reportOrder?.[row] ?? row;
+    const u = army.units[i];
     const lost = u.dead + u.wounded, run = u.alive - u.steady - u.regrouping;
     const first = u.firstBreak;
     const broke = first ? `<small class="break-note">崩れ始め　${first.cause}・死傷${Math.round(first.lost / first.total * 100)}%</small>` : '';
