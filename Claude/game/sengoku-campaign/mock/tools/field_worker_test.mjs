@@ -47,6 +47,7 @@ try {
           if (tick % 30 === 0 || reference.finished) {
             if (JSON.stringify(view.stats()) !== JSON.stringify(reference.stats())) throw Error('集計の不一致');
             if (reference.units.some((u, i) => view.units[i].pursuing !== u.pursuing)) throw Error('追撃人数の不一致');
+            if (reference.units.some((u, i) => view.units[i].relieving !== u.relieving)) throw Error('後列交代の組数が不一致');
             for (const s of reference.soldiers) {
               const drawn = view.soldiers[s.id];
               if (!!drawn.regrouping !== !!s.regrouping) throw Error('再集結状態の転送値の不一致');

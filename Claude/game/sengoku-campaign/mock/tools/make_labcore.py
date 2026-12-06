@@ -76,6 +76,20 @@ PATCHES = [
    }
    if(passing&&!danger"""),
     ("aggregate();outcome();", "aggregate();if(opt.cohesion&&Math.round(time*30)%15===1)updateCohesion(units,time,note);outcome();"),
+    ("build();fillRanks();rotateRanks();", """build();fillRanks();rotateRanks();
+   if(opt.cohesion)for(const u of units)rotations[u.side]+=arrangeRearRelief(u,time,near,rearBlocked);"""),
+    ("u.pursuing=0;", "u.pursuing=0;u.relieving=0;"),
+    ("let tx=u.x+ca*lead", """if(s.relief&&(s.swap<=time||s.st>=2||u.cmd.k==='move')){
+    if(s.relief.role==='rest'&&s.withdraw){s.withdrawOriginX=s.x;s.withdrawOriginY=s.y;s.withdrawAt=time;}
+    s.relief=null;s.swap=0;
+   }
+   let tx=u.x+ca*lead"""),
+    ("} else if(s.withdraw){\n    speed", """} else if(s.relief){
+    const offset=reliefOffset(s,time);
+    tx=s.relief.x-sa*offset;ty=s.relief.y+ca*offset;
+    if(s.relief.role==='advance')u.relieving++;
+   } else if(s.withdraw){
+    speed"""),
     # 歩兵の押し合い。同じ時点の近傍から後列の支えと直前の勢いを集める。
     ("let pulse=s.exchange||0, mass=1", """const front=opt.cohesion&&s.type==='foot'&&s.inContact;
    const heading=units[s.u].a, nx=front?Math.cos(heading):0, ny=front?Math.sin(heading):0;
@@ -146,7 +160,7 @@ PATCHES = [
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -175,5 +189,6 @@ for a, b in PATCHES:
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
 imports = "import { updateCohesion, underWave, rally, pushFront } from './fieldcohesion.js';\n"
+imports += "import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';\n"
 open(OUT, 'w', encoding='utf-8').write(head + imports + 'export ' + body + '\n')
 print('wrote', OUT, len(body), 'chars')

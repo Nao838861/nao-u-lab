@@ -1,6 +1,7 @@
 // 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。
 // 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
 import { updateCohesion, underWave, rally, pushFront } from './fieldcohesion.js';
+import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
  const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);
@@ -20,7 +21,7 @@ export function battle(mode='early',profiles={},opt={}){
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,relief:null,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -327,10 +328,11 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   if(Math.round(time*30)%3===1){aggregate();if(opt.cohesion&&Math.round(time*30)%15===1)updateCohesion(units,time,note);outcome();if(finished)return;}
   if(!opening&&openingReady()){opening=true;if(mode!=='manual'&&!done.manual)note('初動を終え、両軍が状況に合わせて動く');}
   if(opening&&(ai[0]||ai[1])&&Math.round(time*30)%24===1)auto();
-  if(Math.round(time*30)%9===0){build();fillRanks();rotateRanks();}
+  if(Math.round(time*30)%9===0){build();fillRanks();rotateRanks();
+   if(opt.cohesion)for(const u of units)rotations[u.side]+=arrangeRearRelief(u,time,near,rearBlocked);}
   for(const u of units){
    const c=u.cmd, target=units[c.target];
-   u.pursuing=0;
+   u.pursuing=0;u.relieving=0;
    const routedTarget=opt.cohesion&&target?.stats.fall>0&&!target.stats.good;
    if(routedTarget&&c.k==='charge')c.k='attack';
    if(c.k==='attack'&&target&&!target.stats.good&&!routedTarget){c.k='hold';c.x=u.ax;c.y=u.ay;u.x=u.ax;u.y=u.ay;}
@@ -473,6 +475,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
 
    const pushing=u.cmd.k==='charge';
    const lead=u.wedge?s.wd:s.d, lane=u.wedge?s.wl:s.l;
+   if(s.relief&&(s.swap<=time||s.st>=2||u.cmd.k==='move')){
+    if(s.relief.role==='rest'&&s.withdraw){s.withdrawOriginX=s.x;s.withdrawOriginY=s.y;s.withdrawAt=time;}
+    s.relief=null;s.swap=0;
+   }
    let tx=u.x+ca*lead*spacing-sa*lane*spacing,ty=u.y+sa*lead*spacing+ca*lane*spacing;
    // Only the uncommitted shoulders feed the open side. Keep the center in depth.
    const laneMax=u.wedge?u.wedgeLaneMax:u.laneMax;
@@ -518,6 +524,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){
     const [rx,ry]=norm(u.reset.x-s.x,u.reset.y-s.y);
     tx=s.x+rx*38;ty=s.y+ry*38;speed*=.93;
+   } else if(s.relief){
+    const offset=reliefOffset(s,time);
+    tx=s.relief.x-sa*offset;ty=s.relief.y+ca*offset;
+    if(s.relief.role==='advance')u.relieving++;
    } else if(s.withdraw){
     speed*=.52;
     const depth=clip((time-s.withdrawAt)*9,0,12.5);

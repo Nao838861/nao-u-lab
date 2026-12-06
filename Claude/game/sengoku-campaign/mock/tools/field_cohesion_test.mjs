@@ -141,4 +141,28 @@ for (const order of ['attack', 'charge', 'hold', 'brace']) {
   } else if (order === 'charge') assert.ok(peak > 0);
   else assert.equal(peak, 0, '待機・構えの命令を破って追撃した');
 }
-console.log('崩れ・反包囲・復帰、壊走中の味方との区別、休息の中断を確認');
+// 前の一人が下がる間に真後ろの兵が横へよけ、斜め後ろの一人が前を引き受ける。
+for (const ready of [true, false]) {
+  const sim = battle('custom', {}, { cohesion: true });
+  const line = sim.spawn('列', 0, 350, 250, 3, 3);
+  sim.spawn('相手', 1, 365, 250, 1, 1);
+  sim.setAI(0, false); sim.setAI(1, false);
+  const [tired, guide, replacement] = line.troops;
+  for (const [s, d, l, energy] of [[tired, 1, 0, .18], [guide, 0, 0, .25], [replacement, -1, 1, ready ? .95 : .25]])
+    Object.assign(s, { d, l, energy, x: line.x + d*6.7, y: line.y + l*6.7 });
+  Object.assign(tired, { withdraw: true, withdrawAt: 0, withdrawOriginX: tired.x, withdrawOriginY: tired.y, m: .35 });
+  sim.refresh();
+  for (let tick = 0; tick < 42; tick++) sim.step();
+  if (!ready) {
+    assert.equal(line.rearAssists || 0, 0, '後列に余力がないのに交代した');
+    continue;
+  }
+  assert.equal(line.rearAssists, 1);
+  assert.equal(line.relieving, 1);
+  assert.ok(guide.y < 246 && replacement.x > guide.x + 4 && tired.x < guide.x - 4,
+    '通路を空けて前後を入れ替わる動きが座標に現れない');
+  for (let tick = 42; tick < 200; tick++) sim.step();
+  assert.ok(tired.st < 2 && !tired.withdraw && tired.energy > .55 && tired.m > .52,
+    '交代して後ろへ下がった本人が回復できない');
+}
+console.log('崩れ・復帰・追撃と、後列が退路を空けて交代する動きを確認');
