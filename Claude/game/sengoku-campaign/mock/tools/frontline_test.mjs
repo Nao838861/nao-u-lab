@@ -50,11 +50,15 @@ for (const name of (process.argv[2] || 'frontEven,frontWornCenter').split(',')) 
       assert.ok(u.troops.some(s => Math.abs(s.y - sim.H / 2) < 15), '開始時にすでに中央が空いている');
     }
     const rows = [];
-    let gapSeconds = 0, longestGap = 0;
+    let gapSeconds = 0, longestGap = 0, contact = null, rout = null, measuringLine = true;
     for (let tick = 1; !sim.finished && sim.time < 60; tick++) {
       sim.step();
-      if (sim.units.some(u => u.stats.good < .6 * u.n)) break;
-      if (tick % 30 === 0) {
+      if (contact === null && sim.units.some(u => u.stats.ties > 0)) contact = sim.time;
+      const routed = sim.units.find(u => u.stats.n + u.stats.esc > 0 &&
+        u.stats.fall + u.stats.esc >= .6 * (u.stats.n + u.stats.esc));
+      if (routed) { rout = sim.time; break; }
+      if (sim.units.some(u => u.stats.good < .6 * u.n)) measuringLine = false;
+      if (measuringLine && tick % 30 === 0) {
         const line = sample(sim);
         rows.push({ time: Math.round(sim.time), line });
         gapSeconds = centerOpen(sim, line) ? gapSeconds + 1 : 0;
@@ -68,13 +72,18 @@ for (const name of (process.argv[2] || 'frontEven,frontWornCenter').split(',')) 
       }
     }
     const reversal = Math.max(...Array.from({ length: 7 }, (_, k) => backtrack(rows.map(r => r.line[k]))));
+    const splitAt = sim.units[0].firstSplit;
+    const fromContact = contact != null && rout != null ? rout - contact : null;
+    const afterSplit = splitAt != null && rout != null ? rout - splitAt : null;
     console.log(name, seed, { bendM: +bend.toFixed(2), reversalM: +reversal.toFixed(2), longestGap,
-      splitAt: sim.units[0].firstSplit?.toFixed(1) });
+      splitAt: splitAt?.toFixed(1), contactToRout: fromContact?.toFixed(1), splitToRout: afterSplit?.toFixed(1) });
     if ([13057, 823, 97].includes(seed)) {
       if (name === 'frontEven') {
         assert.ok(bend > 2 && reversal > 1.3, '接触線が直線のまま、または一方向にしか動かない');
+        assert.ok(fromContact > 19, '互角の隊が押し引きを続ける前に壊走した');
       } else if (name === 'frontWornCenter') {
         assert.ok(longestGap >= 2 && sim.units[0].firstSplit != null, '両翼が持ちこたえている間に中央が割れない');
+        assert.ok(afterSplit > 7, '中央の分断がすぐに隊全体の壊走になった');
       }
     }
     if (process.env.FRONT_TRACE) for (const row of rows) console.log(row.time, row.line.map(x => x?.toFixed(1) ?? '-').join(' '));

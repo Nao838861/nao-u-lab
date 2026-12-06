@@ -88,7 +88,9 @@ export function createLabArmy(opt) {
       au.state = !alive ? 'gone' : !st.good ? 'rout' : st.ties > 0 ? 'fight' : k === 'hold' || k === 'brace' ? 'hold' : 'deploy';
       au.stateText = !alive ? (st.esc ? '退いた' : '壊滅') : !st.good ? '敗走' : st.ties > 0 ? (k === 'charge' ? '突撃・交戦' : '交戦')
         : k === 'charge' ? '突撃' : k === 'attack' ? '前進' : k === 'move' ? '移動' : k === 'brace' ? (su.ready > .7 ? '構え' : '構え中') : su.reset ? '整列' : su.waitUntil && su.releasedAt == null && sim.ai[su.side] ? '命令待ち' : '待機';
-      if (alive && su.breakWave) au.stateText = '総崩れ';
+      if (alive && su.breakWave) {
+        au.stateText = running + escaped >= (alive + escaped) / 2 ? '総崩れ' : '動揺';
+      }
       if (alive && su.positionLabel) au.stateText += '・' + su.positionLabel;
     });
     for (const h of sim.impacts) if (!seenImpact.has(h)) { seenImpact.add(h); const [x, z] = toGame(h.x, h.y); army.impacts.push({ x, z, buckles: h.buckles, t: performance.now() / 1000 }); }

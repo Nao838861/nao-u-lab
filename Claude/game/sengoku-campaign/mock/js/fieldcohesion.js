@@ -77,9 +77,10 @@ export function updateCohesion(units, time, note) {
       u.firstSplit = time;
       note(u.name + 'の隊列が分断された', [u.ax, u.ay]);
     }
-    let shaken = 0, impact = 0, weak = null;
+    let shaken = 0, holding = 0, impact = 0, weak = null;
     for (const s of u.troops) if (s.st < 2) {
       if (s.m < .43 || (s.withdraw && s.nerve < .38)) shaken++;
+      if (!s.withdraw && s.m >= .50 && s.nerve >= .45) holding++;
       if (s.impactUntil > time || s.breachThreat > .4) impact++;
       if (s.inContact && (!weak || s.nerve < weak.nerve)) weak = s;
     }
@@ -96,7 +97,9 @@ export function updateCohesion(units, time, note) {
     const strain = shaken / live + 1.7 * flight + .55 * (u.stats.de / u.n) + u.positionPressure - (relief ? .15 : 0);
     const unstable = enemies.length && (shaken + u.stats.fall) / live > .075 && strain > .37;
     u.unsteadyTime = Math.max(0, (u.unsteadyTime || 0) + (unstable ? .5 : -1));
-    if (!u.breakWave && u.unsteadyTime >= 1.5 && weak) {
+    // 踏みとどまる兵が多い間は、局所の動揺が持続して初めて残りの列に波及する。
+    const endurance = 1.5 + 10 * holding / live;
+    if (!u.breakWave && u.unsteadyTime >= endurance && weak) {
       u.breakWave = { x: weak.x, y: weak.y, time };
       u.firstBreak ??= { time, lost: u.stats.de, total: u.n, cause: u.positionLabel || '前列の動揺' };
       note(u.name + 'の列が崩れた（' + (u.positionLabel || '前列の動揺') + '、死傷' + Math.round(100*u.stats.de/u.n) + '%）', [weak.x, weak.y]);

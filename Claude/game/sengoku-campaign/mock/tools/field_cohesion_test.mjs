@@ -23,14 +23,22 @@ for (const time of [0, .5, 1, 1.5]) updateCohesion([main, enemy], time, () => {}
 assert.ok(!main.breakWave, '一人の逃走で隊全体が崩れた');
 
 for (const s of main.troops.slice(0, 40)) s.m = .35;
-for (const time of [2, 2.5, 3]) updateCohesion([main, enemy], time, () => {});
-assert.equal(main.firstBreak.time, 3);
+for (let time = 2; time <= 6; time += .5) updateCohesion([main, enemy], time, () => {});
+assert.ok(!main.breakWave, '過半の兵に余力がある隊が最初の動揺ですぐ総崩れになった');
+for (let time = 6.5; time <= 15; time += .5) updateCohesion([main, enemy], time, () => {});
+const onset = main.firstBreak.time;
+assert.ok(onset > 6 && onset <= 15);
 assert.equal(main.firstBreak.lost, 0);
 const far = { x: main.breakWave.x + 100, y: main.breakWave.y };
-assert.equal(underWave(far, main, 3), false);
-assert.equal(underWave(far, main, 4), true);
+assert.equal(underWave(far, main, onset), false);
+assert.equal(underWave(far, main, onset + 1), true);
+const exhausted = unit(0, 0, 100, 100);
+contact(exhausted, enemy);
+for (const s of exhausted.troops) s.m = .35;
+for (const time of [0, .5, 1]) updateCohesion([exhausted, enemy], time, () => {});
+assert.ok(exhausted.breakWave, '隊全体が動揺しても崩れが広がらない');
 for (const s of main.troops) { s.contactUnit = null; s.inContact = false; }
-for (let time = 3.5; time <= 8; time += .5) updateCohesion([main, enemy], time, () => {});
+for (let time = 15.5; time <= 20; time += .5) updateCohesion([main, enemy], time, () => {});
 assert.equal(main.breakWave, null, '敵と離れても残存部隊が持ち直せない');
 
 const front = unit(0, 0, 100, 100), facing = unit(1, 1, 110, 100);

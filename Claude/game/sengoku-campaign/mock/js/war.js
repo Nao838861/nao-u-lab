@@ -328,7 +328,7 @@ const LAB_PLACES = {
   paddy: { name: '清洲の南（田）', at: () => { const c = K.CASTLES.find((q) => q.id === 'kiyosu'); return [c.x + 250, c.z + 1300]; } },
 };
 let labPreset = 'qualityEqual', labPlace = 'oguchi', labScale = 1, labSeed = 13057;
-function startLab() {
+function startLab(replaySpeed) {
   if (army) reset();
   clearLines();
   const P = LAB[labPreset], [cx, cz] = LAB_PLACES[labPlace].at();
@@ -342,13 +342,14 @@ function startLab() {
   army.log(`野戦テスト：${army.lab.title}（${LAB_PLACES[labPlace].name}）`, { x: cx, z: cz });
   lastEv = 0; paused = playSide === 0 && !!P.openingHint; dockBuilt = 0;
   PV.setBattleDock(true);
-  speed = 10; Object.assign(AUTO, { near: true, prev: null, userSet: true, calm: 0, t: 0 });
+  const frontView = labPreset === 'frontEven' || labPreset === 'frontWornCenter';
+  army.lab.frontView = frontView;
+  speed = frontView ? (replaySpeed ?? 4) : 10;
+  Object.assign(AUTO, { near: true, prev: null, userSet: true, calm: 0, t: 0 });
   $('battle-bar').hidden = false;
   setSel(paused ? [army.units[0]] : []);
   renderBar();
   // 国マップを開いた直後の「清洲へ寄る」より後に飛ぶ
-  const frontView = labPreset === 'frontEven' || labPreset === 'frontWornCenter';
-  army.lab.frontView = frontView;
   setTimeout(() => {
     W.setFollow(null);
     const view = frontView ? W.view(cx, cz, 135 * Math.sqrt(labScale), 1.35, Math.PI / 2)
@@ -373,7 +374,7 @@ function showLabPanel(on) {
     <div class="row"><button class="pill" data-lab-again>もう一度</button>${compare ? `<button class="pill" data-lab-compare>${LAB[compare].name.split('・').at(-1)}と比較</button>` : ''}<button class="pill" data-lab-close>やめる</button></div>`;
   function replay(preset) {
     labPreset = preset; labPlace = settings.place; labScale = settings.scale; labSeed = settings.seed;
-    startLab();
+    startLab(army.lab.frontView ? speed : undefined);
   }
   labEl.querySelector('[data-lab-again]').onclick = () => replay(settings.preset);
   if (compare) labEl.querySelector('[data-lab-compare]').onclick = () => replay(compare);
@@ -823,8 +824,9 @@ function hhmm(t) { const s = clockT0 + t, h = Math.floor(s / 3600), m = Math.flo
 function renderBar() {
   const el = $('battle-bar');
   if (!army) return;
+  const rates = army.lab?.frontView ? [1, 4, 10, 30, 60, 120, 240, 480] : [10, 30, 60, 120, 240, 480];
   el.innerHTML = `<span class="clock">${hhmm(army.t)}</span>
-    <div class="row">${[10, 30, 60, 120, 240, 480].map((v) => `<button class="pill ${v === speed && !paused ? 'on' : ''}" data-speed="${v}">×${v}</button>`).join('')}</div>
+    <div class="row">${rates.map((v) => `<button class="pill ${v === speed && !paused ? 'on' : ''}" data-speed="${v}">×${v}</button>`).join('')}</div>
     <div class="row"><button class="pill ${paused ? 'on' : ''}" data-pause style="flex:1">${paused ? '▶ 再開' : '❚❚ 止める'}</button><button class="pill" data-open>記録</button></div>`;
   el.querySelectorAll('[data-speed]').forEach((b) => b.onclick = () => { speed = +b.dataset.speed; paused = false; if (AUTO.near) AUTO.userSet = true; renderBar(); });
   el.querySelector('[data-pause]').onclick = () => { paused = !paused; renderBar(); };
