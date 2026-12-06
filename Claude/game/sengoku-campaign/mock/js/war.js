@@ -339,25 +339,28 @@ function startLab() {
   army.lab.settings = { preset: labPreset, place: labPlace, scale: labScale, seed: labSeed };
   army.lab.title = big && labScale !== 1 ? `${P.name}（兵数×${labScale}）` : P.name;
   army.log(`野戦テスト：${army.lab.title}（${LAB_PLACES[labPlace].name}）`, { x: cx, z: cz });
-  lastEv = 0; paused = false; dockBuilt = 0;
+  lastEv = 0; paused = playSide === 0 && !!P.openingHint; dockBuilt = 0;
   PV.setBattleDock(true);
   speed = 10; Object.assign(AUTO, { near: true, prev: null, userSet: true, calm: 0, t: 0 });
   $('battle-bar').hidden = false;
-  setSel([]);
+  setSel(paused ? [army.units[0]] : []);
+  renderBar();
   // 国マップを開いた直後の「清洲へ寄る」より後に飛ぶ
   setTimeout(() => { W.setFollow(null); W.flyTo(W.view(cx, cz + 30, big ? 420 : 220, 0.8, 0.2), 2.0); }, 900);
   showLabPanel(true);
   updateLabPanel();
 }
 // 結果の一覧（右上）：人数・死傷・逃げた割合・士気、会敵からの時間
-let labEl;
+let labEl, lastLabRows;
 function showLabPanel(on) {
   if (!labEl) { labEl = document.createElement('div'); labEl.className = 'lab-panel paper ui'; $('province').appendChild(labEl); }
   labEl.hidden = !on;
   if (!on) return;
+  lastLabRows = '';
   const settings = army.lab.settings;
   const compare = LAB[settings.preset].compare;
-  labEl.innerHTML = `<h4>野戦テスト <small></small></h4>
+  const hint = paused && army.t === 0 ? LAB[settings.preset].openingHint : '';
+  labEl.innerHTML = `<h4>野戦テスト <small></small></h4>${hint ? `<p data-opening-hint>${hint}</p>` : ''}
     <table class="unitlist"><thead><tr><th>隊</th><th>踏みとどまる</th><th>死傷</th><th>逃走中</th><th>離脱</th><th title="逃走から味方の列に戻った延べ人数">復帰</th><th title="踏みとどまる兵の平均スタミナ">余力</th><th>士気</th><th>踏ん張り</th><th>状態</th></tr></thead><tbody></tbody></table>
     <div class="row"><button class="pill" data-lab-again>もう一度</button>${compare ? `<button class="pill" data-lab-compare>${LAB[compare].name.split('・').at(-1)}と比較</button>` : ''}<button class="pill" data-lab-close>やめる</button></div>`;
   function replay(preset) {
@@ -367,23 +370,40 @@ function showLabPanel(on) {
   labEl.querySelector('[data-lab-again]').onclick = () => replay(settings.preset);
   if (compare) labEl.querySelector('[data-lab-compare]').onclick = () => replay(compare);
   labEl.querySelector('[data-lab-close]').onclick = () => { showLabPanel(false); reset(); };
+  labEl.querySelector('tbody').onclick = e => {
+    const b = e.target.closest('[data-lab-target]');
+    if (!b) return;
+    if (!sel.length) { note2('先に自分の隊を選んでください'); return; }
+    const target = army.units[Number(b.dataset.labTarget)];
+    for (const u of sel) army.orderAttack(u, target);
+    updateLabPanel();
+  };
 }
 function updateLabPanel() {
   if (!labEl || labEl.hidden || !army) return;
+  if (army.t > 0) labEl.querySelector('[data-opening-hint]')?.remove();
   const contactAt = army.lab.contactAt;
   const elapsed = Math.floor(army.t - contactAt);
   const since = contactAt === null ? '会敵前' : `会敵から ${Math.floor(elapsed / 60)}分${String(elapsed % 60).padStart(2, '0')}秒`;
-  const rows = army.units.map((u) => {
+  const planning = paused && army.t === 0 && mode === 'attack' && LAB[army.lab.settings.preset].openingHint;
+  const rows = army.units.map((u, i) => {
     const lost = u.dead + u.wounded, run = u.alive - u.steady;
     const first = u.firstBreak;
     const broke = first ? `<small class="break-note">崩れ始め　${first.cause}・死傷${Math.round(first.lost / first.total * 100)}%</small>` : '';
     const pct = value => value == null ? '—' : Math.round(value * 100) + '%';
-    return `<tr><td><span class="chip" style="background:${u.color}"></span>${u.name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(u.steady ? u.morale : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${army.stateName(u)}</td></tr>`;
+    let state = army.stateName(u);
+    if (planning && u.ctrl === 'player') {
+      const cmd = army.lab.sim.units[i].cmd;
+      state = cmd.k === 'attack' ? '攻撃 → ' + army.units[cmd.target].name
+        : ({ hold: '待機', brace: '構える', move: '移動', charge: '突撃' }[cmd.k] || state);
+    }
+    const name = planning && u.side === 1 ? `<button class="pill" data-lab-target="${i}" title="選択中の蒼の隊に攻撃を命じる">${u.name}</button>` : u.name;
+    return `<tr><td><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(u.steady ? u.morale : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
   }).join('');
   const decision = army.lab.sim.stats().decision;
   const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : decision ? '・朱の勝利' : '・蒼の勝利';
   labEl.querySelector('h4 small').textContent = army.lab.title + '・' + since + outcome;
-  labEl.querySelector('tbody').innerHTML = rows;
+  if (rows !== lastLabRows) { labEl.querySelector('tbody').innerHTML = rows; lastLabRows = rows; }
 }
 function reset() {
   if (labEl) labEl.hidden = true;

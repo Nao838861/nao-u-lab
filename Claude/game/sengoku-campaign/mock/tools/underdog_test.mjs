@@ -1,0 +1,42 @@
+// 少数側の初手だけを変えた比較。通常画面の命令と同じ入力で再現する。
+import assert from 'node:assert/strict';
+import { FIELD_PRESETS, fieldBattle } from '../js/fieldscenarios.js';
+
+const pairs = [
+  ['outnumberAdvance', 'outnumber', sim => {
+    const u = sim.units[0];
+    u.x = u.ax; u.y = u.ay;
+    sim.order(u.id, 'hold', u.ax, u.ay);
+  }],
+  ['wingTrialWait', 'wingTrialJoin', sim => {
+    sim.order(1, 'attack', 0, 0, 4);
+    sim.order(2, 'attack', 0, 0, 5);
+  }],
+  ['bannockburnHold', 'bannockburnBrace', sim => {
+    const foe = sim.units[1];
+    sim.order(0, 'brace', foe.ax, foe.ay);
+  }],
+];
+
+function finish(sim) {
+  sim.setAI(0, false);
+  while (!sim.finished && sim.time < 150) sim.step();
+  assert.ok(sim.finished, '未決着');
+  return sim.stats().decision;
+}
+
+for (const [before, after, issueOrder] of pairs) {
+  const baseline = fieldBattle(FIELD_PRESETS[before]), replay = fieldBattle(FIELD_PRESETS[after]);
+  assert.equal(FIELD_PRESETS[before].compare, after);
+  assert.equal(FIELD_PRESETS[after].compare, before);
+  assert.deepEqual(baseline.soldiers, replay.soldiers, '兵の初期位置・状態が異なる');
+  const counts = [0, 0];
+  for (const u of baseline.units) counts[u.side] += u.n;
+  assert.ok(counts[0] < counts[1], '操作側が数的に劣勢であること');
+  assert.equal(finish(baseline), 1, before);
+  assert.equal(finish(replay), 0, after);
+  const manual = fieldBattle(FIELD_PRESETS[before]);
+  issueOrder(manual);
+  assert.equal(finish(manual), 0, '初手を手動で変更して勝てること');
+  console.log(before + ' → ' + after, counts.join(' 対 '), '朱勝利 → 蒼勝利、手動命令でも蒼勝利');
+}

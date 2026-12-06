@@ -17,14 +17,23 @@ function camp(assemblyTime) {
   ];
 }
 
-function wings(wrapped, rescue) {
+// バノックバーン見立て。同じ三隊を使い、蒼の最初の命令だけを変える。
+function bannockburn(brace) {
+  return [
+    [{ name: '槍隊', n: 500, stay: true, brace }],
+    [{ name: '騎馬隊', n: 200, type: 'horse', at: [145, 0] },
+     { name: '後続の歩兵', n: 400, at: [-200, 0], waitUntil: 18 }],
+  ];
+}
+
+function wings(wrapped, rescue, redCenter = 300, redWing = 175) {
   return [
     [{ name: '中央', n: 400, stay: true }, ...[-1, 1].map((sign, i) => ({
       name: ['北の別働隊', '南の別働隊'][i], n: 125,
       at: rescue ? [-100, sign * 245] : [-250, sign * 330], waitUntil: rescue ? 0 : 24,
     }))],
-    [{ name: '中央', n: 300 }, ...[-1, 1].map((sign, i) => ({
-      name: ['北翼', '南翼'][i], n: 175, at: [wrapped ? 325 : -140, sign * 205],
+    [{ name: '中央', n: redCenter }, ...[-1, 1].map((sign, i) => ({
+      name: ['北翼', '南翼'][i], n: redWing, at: [wrapped ? 325 : -140, sign * 205],
     }))],
   ];
 }
@@ -33,7 +42,8 @@ export const FIELD_PRESETS = {
   // 大きな隊（国マップの規模）
   big: { compare: 'wearyMarch', group: 'big', name: '500対500', text: '槍の横隊どうし。両方が攻める', units: [[{ n: 500 }], [{ n: 500 }]] },
   bigElite: { group: 'big', name: '500対500・朱が精鋭', text: '同数で、朱は練度・士気・指揮が高い', units: [[{ n: 500 }], [{ n: 500, elite: true }]] },
-  outnumber: { group: 'big', name: '倍の敵', text: '蒼500が待ち、朱1000が攻める', units: [[{ n: 500, stay: true }], [{ n: 1000 }]] },
+  outnumber: { group: 'big', compare: 'outnumberAdvance', name: '倍の敵・待機', text: '蒼500は待機し、朱1000が前進する。接触時の両軍の余力を比べる', openingHint: '蒼500の初手は待機。朱の名札を右クリックすると前進。Spaceで再開。', blueAttacks: [], units: [[{ n: 500, stay: true }], [{ n: 1000 }]] },
+  outnumberAdvance: { group: 'big', compare: 'outnumber', name: '倍の敵・前進', text: '同じ500対1000。蒼にも前進を命じ、両軍が中央で接触する', openingHint: '蒼には攻撃命令が出ている。Sで停止に変更できる。Spaceで再開。', blueAttacks: [[0, 0]], units: [[{ n: 500, stay: true }], [{ n: 1000 }]] },
   envelop: { group: 'big', name: '三方から囲まれる', text: '蒼450が待つ。朱は正面と両脇の3隊', units: [[{ n: 450, stay: true }], [{ n: 450 }, { n: 300, at: [80, -330] }, { n: 300, at: [80, 330] }]] },
   flank: { group: 'big', name: '側面を突く', text: '正面の押し合いに、朱の別働隊が横から', units: [[{ n: 500 }], [{ n: 500, stay: true }, { n: 250, at: [40, 450] }]] },
   bigCav: { group: 'big', compare: 'bigCavBrace', name: '騎馬150 vs 槍500・構えなし', text: '朱の騎馬が助走して蒼の待機列に接触する', units: [[{ n: 500, stay: true }], [{ n: 150, type: 'horse', at: [145, 0] }]] },
@@ -42,8 +52,12 @@ export const FIELD_PRESETS = {
   lineWrap: { group: 'big', compare: 'lineRelief', name: '650対650・半包囲', text: '朱の両翼が蒼の中央の横から始まる', units: wings(true, false) },
   lineRelief: { group: 'big', compare: 'lineFront', name: '650対650・反包囲', text: '同じ半包囲に対し、蒼の別働二隊が朱の両翼の外から動く', units: wings(true, true) },
   lineGap: { group: 'big', compare: 'big', name: '500対500・中央に切れ目', text: '蒼の左右の列の間に隙間がある。同じ兵数のつながった横隊と比較', units: [[{ n: 500, gap: 15 }], [{ n: 500 }]] },
+  wingTrialWait: { group: 'big', compare: 'wingTrialJoin', name: '650対800・別働隊が待機', text: '蒼の中央400と別働二隊各125。朱の三隊800人を迎える', openingHint: '下のカードで北の別働隊を選び、この表の「朱・北翼」を押す。南も同様。Spaceで再開。', blueAttacks: [], units: wings(true, true, 400, 200) },
+  wingTrialJoin: { group: 'big', compare: 'wingTrialWait', name: '650対800・別働隊が参加', text: '同じ盤面で蒼の別働二隊に攻撃命令を出して始める', openingHint: '別働二隊に攻撃命令が出ている。命令は変更可能。Spaceで再開。', blueAttacks: [[1, 1], [2, 2]], units: wings(true, true, 400, 200) },
   bigGuns: { group: 'big', name: '鉄砲と槍 vs 槍', text: '蒼は鉄砲150と槍400、朱は槍600', units: [[{ n: 150, type: 'gun', at: [30, -220] }, { n: 400 }], [{ n: 600 }]] },
   ancient: { group: 'era', name: '古代・平原の会戦', text: '各軍二隊、合計1400人。同じ練度の歩兵が横に並ぶ', units: [0, 1].map(() => [{ name: '北の隊', n: 350, at: [0, -140] }, { name: '南の隊', n: 350, at: [0, 140] }]) },
+  bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
+  bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
   wearyMarch: { compare: 'big', group: 'era', name: '中世・長い行軍のあと', text: '歩兵500対500。蒼だけが長い行軍で疲れて到着する', units: [[{ n: 500, fatigue: .72 }], [{ n: 500 }]] },
   okehazamaReady: { compare: 'okehazama', group: 'era', name: '桶狭間見立て・本隊が揃う', text: '蒼600に対し、朱の先陣350と本隊450が初めから動く', units: camp(0) },
   okehazama: { compare: 'okehazamaReady', group: 'era', name: '桶狭間見立て・準備の差', text: '同じ600対800。朱の本隊450がまだ集結を待っている', units: camp(36) },
@@ -86,5 +100,11 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     u.retreat = side ? [1, 0] : [-1, 0];
   }));
   sim.refresh();
+  // 比較用の蒼は初手の命令を維持する。通常のプレイヤー操作でいつでも上書きできる。
+  if (preset.blueAttacks !== undefined) {
+    sim.setAI(0, false);
+    const blue = sim.units.filter(u => u.side === 0), red = sim.units.filter(u => u.side === 1);
+    for (const [from, to] of preset.blueAttacks) sim.order(blue[from].id, 'attack', 0, 0, red[to].id);
+  }
   return sim;
 }
