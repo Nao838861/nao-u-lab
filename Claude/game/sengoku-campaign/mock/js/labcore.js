@@ -3,6 +3,7 @@
 import { updateCohesion, underWave, rally, pushFront } from './fieldcohesion.js';
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
+ const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);
  const shots=[], impacts=[], cohortWaves=[0,0], retargets=[0,0], horseResets=[0,0]; let decision=null,finished=false,firstImpactAt=null,opening=false,horseRepeats=0; let refills=[0,0], flankPeak=0, impactsFired=0,impactsHeld=0,impactsBroken=0,leadPush=0; let shotsFired=0,shotMorale=0,killBoosts=0;
  let time=0, seed=opt.seed??13057, deaths=[0,0], wounded=[0,0], routed=[0,0], rotations=[0,0], blocked=[0,0], ai=[mode!=='manual',mode!=='manual'], escaped=[0,0], peak=[0,0], breaks={}, done={};
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -19,7 +20,7 @@ export function battle(mode='early',profiles={},opt={}){
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,frontForce:1,pushSpeed:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -267,7 +268,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const unsafe=(danger?.31:0)+(s.inContact?.15:0)+Math.max(0,-s.localResult)*.38+s.localFlight*.84-s.localSupport*.77;
    if(s.nerve<=.015&&s.m<.40&&s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15)))fleeing.push(s);
   }
-  for(const s of fleeing){s.nerve=0;s.st=2;s.safe=0;s.flee=0;s.withdraw=false;routed[s.side]++;}
+  for(const s of fleeing){s.nerve=0;s.st=2;s.rallyPoint=null;s.regrouping=false;s.safe=0;s.flee=0;s.withdraw=false;routed[s.side]++;}
  }
 
  function fillRanks(){
@@ -499,7 +500,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    if(s.st===2){
     const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;
     if(threatened){let [ex,ey]=norm(-sx,-sy);fx+=ex*.62;fy+=ey*.62}
-    tx=s.x+fx*100;ty=s.y+fy*100;speed*=1.17;if(s.rallying){tx=s.x;ty=s.y;}
+    tx=s.x+fx*100;ty=s.y+fy*100;speed*=1.17;
+    s.regrouping=s.rallying||!!(s.rallyPoint&&s.safe>=2);
+    if(s.rallying){tx=s.x;ty=s.y;}
+    else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}
    } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){
     const [rx,ry]=norm(u.reset.x-s.x,u.reset.y-s.y);
     tx=s.x+rx*38;ty=s.y+ry*38;speed*=.93;
@@ -604,7 +608,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    if(s.shock)s.m=clip(s.m-s.shock*(1.08-.15*q.training-.12*q.command),0,1);
    if(s.hit){s.hp-=s.hit*(opt.injuryScale??1);s.flash=.15;if(s.hp<=0){lossEvents.push({x:s.x,y:s.y,side:s.side,end:time+3.1});s.hp=0;s.st=3;if(s.credit&&s.credit.st<2){s.credit.m=clip(s.credit.m+.028*(.55+.90*units[s.credit.u].valour),0,1);s.credit.cheer=time+.70;killBoosts++;}s.fatal=((Math.imul(s.id+17,97)>>>0)%101)<(s.flee>0?38:29);(s.fatal?deaths:wounded)[s.side]++;continue}}
    s.x=clip(s.x+(s.vx+clip(s.kickX,-95,95))*dt,2,W-2);s.y=clip(s.y+(s.vy+clip(s.kickY,-95,95))*dt,2,H-2);
-   if(s.st===2&&(units[s.u].retreat?(s.flee>(opt.escapeAfter||25)||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){s.st=4;escaped[s.side]++}
+   if(s.st===2&&(units[s.u].retreat?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){s.st=4;escaped[s.side]++}
   }
   // Resolve crowd penetration in both armies (short bounded spatial passes, not rigid unit boxes).
   for(let p=0;p<3;p++){

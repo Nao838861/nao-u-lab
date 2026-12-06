@@ -370,7 +370,7 @@ function showLabPanel(on) {
   const compare = LAB[settings.preset].compare;
   const hint = paused && army.t === 0 ? LAB[settings.preset].openingHint : '';
   labEl.innerHTML = `<h4>野戦テスト <small></small></h4>${hint ? `<p data-opening-hint>${hint}</p>` : ''}
-    <table class="unitlist"><thead><tr><th>隊</th><th>踏みとどまる</th><th>死傷</th><th>逃走中</th><th>離脱</th><th title="列に戻った延べ人数／その後ふたたび敵と接触した延べ人数">復帰／再交戦</th><th title="踏みとどまる兵の平均スタミナ">余力</th><th>士気</th><th>踏ん張り</th><th>状態</th></tr></thead><tbody></tbody></table>
+    <table class="unitlist"><thead><tr><th>隊</th><th>踏みとどまる</th><th>死傷</th><th title="逃げている人数／味方に向かうか、その場で休んでいる人数">逃走中／再集結中</th><th>離脱</th><th title="列に戻った延べ人数／その後ふたたび敵と接触した延べ人数">復帰／再交戦</th><th title="踏みとどまる兵の平均スタミナ">余力</th><th>士気</th><th>踏ん張り</th><th>状態</th></tr></thead><tbody></tbody></table>
     <div class="row"><button class="pill" data-lab-again>もう一度</button>${compare ? `<button class="pill" data-lab-compare>${LAB[compare].name.split('・').at(-1)}と比較</button>` : ''}<button class="pill" data-lab-close>やめる</button></div>`;
   function replay(preset) {
     labPreset = preset; labPlace = settings.place; labScale = settings.scale; labSeed = settings.seed;
@@ -396,7 +396,7 @@ function updateLabPanel() {
   const since = contactAt === null ? '会敵前' : `会敵から ${Math.floor(elapsed / 60)}分${String(elapsed % 60).padStart(2, '0')}秒`;
   const planning = paused && army.t === 0 && mode === 'attack' && LAB[army.lab.settings.preset].openingHint;
   const rows = army.units.map((u, i) => {
-    const lost = u.dead + u.wounded, run = u.alive - u.steady;
+    const lost = u.dead + u.wounded, run = u.alive - u.steady - u.regrouping;
     const first = u.firstBreak;
     const broke = first ? `<small class="break-note">崩れ始め　${first.cause}・死傷${Math.round(first.lost / first.total * 100)}%</small>` : '';
     const pct = value => value == null ? '—' : Math.round(value * 100) + '%';
@@ -407,7 +407,7 @@ function updateLabPanel() {
         : ({ hold: '待機', brace: '構える', move: '移動', charge: '突撃' }[cmd.k] || state);
     }
     const name = planning && u.side === 1 ? `<button class="pill" data-lab-target="${i}" title="選択中の蒼の隊に攻撃を命じる">${u.name}</button>` : u.name;
-    return `<tr><td><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}／${u.reengaged}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(u.steady ? u.morale : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
+    return `<tr><td><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}／${u.regrouping}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}／${u.reengaged}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(u.steady ? u.morale : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
   }).join('');
   const decision = army.lab.sim.stats().decision;
   const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : decision ? '・朱の勝利' : '・蒼の勝利';
@@ -902,7 +902,13 @@ function renderUnits() {
   const el = $('war-units');
   if (!el || !army) return;
   const B = { foot: '歩', kiba: '騎', teppo: '鉄' };
-  el.innerHTML = army.units.map((u, i) => `<tr data-u="${i}" class="${u.ctrl === 'player' ? 'mine' : ''} ${sel.includes(u) ? 'sel' : ''}"><td><span class="chip" style="background:${u.color}"></span> ${face(u.name)}${u.name}${u.ctrl === 'player' ? ` <span class="body">${B[army.body(u)]}</span>` : ''}</td><td class="n" title="討死${u.dead || 0}・負傷${u.wounded || 0}">${u.alive}/${u.n0}${u.routShare > 0.02 ? `<small class="rt">逃${Math.round(u.routShare * u.alive)}</small>` : ''}</td><td class="st">${army.stateName(u)}${u.holdGround ? '・持' : ''}</td></tr>`).join('');
+  const retreatCount = u => {
+    if (!(u.routShare > .02)) return '';
+    const regrouping = u.regrouping || 0;
+    const fleeing = Math.round(u.routShare * u.alive) - regrouping;
+    return `<small class="rt">${[fleeing && '逃' + fleeing, regrouping && '再集結' + regrouping].filter(Boolean).join('・')}</small>`;
+  };
+  el.innerHTML = army.units.map((u, i) => `<tr data-u="${i}" class="${u.ctrl === 'player' ? 'mine' : ''} ${sel.includes(u) ? 'sel' : ''}"><td><span class="chip" style="background:${u.color}"></span> ${face(u.name)}${u.name}${u.ctrl === 'player' ? ` <span class="body">${B[army.body(u)]}</span>` : ''}</td><td class="n" title="討死${u.dead || 0}・負傷${u.wounded || 0}">${u.alive}/${u.n0}${retreatCount(u)}</td><td class="st">${army.stateName(u)}${u.holdGround ? '・持' : ''}</td></tr>`).join('');
   el.querySelectorAll('tr.mine').forEach((tr) => tr.onclick = (e) => { const u = army.units[+tr.dataset.u]; setSel(e.shiftKey ? [...sel, u] : [u]); });
   el.querySelectorAll('tr').forEach((tr) => tr.ondblclick = () => followUnit(army.units[+tr.dataset.u]));
   const log = $('war-log');

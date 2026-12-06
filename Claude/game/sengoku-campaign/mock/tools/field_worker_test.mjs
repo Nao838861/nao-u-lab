@@ -48,6 +48,7 @@ try {
             if (JSON.stringify(view.stats()) !== JSON.stringify(reference.stats())) throw Error('集計の不一致');
             for (const s of reference.soldiers) {
               const drawn = view.soldiers[s.id];
+              if (!!drawn.regrouping !== !!s.regrouping) throw Error('再集結状態の転送値の不一致');
               for (const key of ['x', 'y', 'vx', 'vy', 'st', 'nerve', 'energy', 'm']) {
                 if (drawn[key] !== Math.fround(s[key])) throw Error('兵の転送値の不一致 ' + [tick, s.id, key]);
               }

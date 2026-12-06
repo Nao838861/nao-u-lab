@@ -27,10 +27,11 @@ PATCHES = [
     ("function spawn(name,side,x,y,n,cols,type='foot'){", "function spawn(name,side,x,y,n,cols,type='foot',a0,prof){"),
     ("a:side?Math.PI:0,type,", "a:a0??(side?Math.PI:0),type,"),
     (":{},profiles[side]);", ":{},profiles[side],prof);"),
-    # 4. 逃げる方向：隊に retreat=[x,y]（単位ベクトル）があればその向きへ。逃げ切りは opt.escapeAfter 秒か戦場の端
+    # 4. 逃げる方向。野戦では戦場の端に達すると離脱。個別指定がある場合は時間でも打ち切る。
+    (" const shots=[],", " const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);\n const shots=[],"),
     ("let fx=s.side?1:-1,fy=s.scatter*.31;", "const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;"),
     ("if(s.st===2&&(s.side?s.x>W-91:s.x<91)){",
-     "if(s.st===2&&(units[s.u].retreat?(s.flee>(opt.escapeAfter||25)||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){"),
+     "if(s.st===2&&(units[s.u].retreat?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){"),
     # 5. 待つ隊（u.stay）は、敵と触れるまで自分から攻めに出ない
     ("if(!ai[u.side]||!u.stats.good)continue;", "if(!ai[u.side]||!u.stats.good||(u.stay&&u.stats.ties===0))continue;"),
     # 6. 外から隊を足すための spawn と、出来事の note を返す
@@ -92,7 +93,11 @@ PATCHES = [
       u.breakWave.host=hostUnit.name;note(u.name+'の兵が'+hostUnit.name+'のそばで再集結を始めた',[s.x,s.y]);
      }
     }"""),
-    ("ty=s.y+fy*100;speed*=1.17;", "ty=s.y+fy*100;speed*=1.17;if(s.rallying){tx=s.x;ty=s.y;}"),
+    ("ty=s.y+fy*100;speed*=1.17;", """ty=s.y+fy*100;speed*=1.17;
+    s.regrouping=s.rallying||!!(s.rallyPoint&&s.safe>=2);
+    if(s.rallying){tx=s.x;ty=s.y;}
+    else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}"""),
+    ("s.nerve=0;s.st=2;s.safe=0;", "s.nerve=0;s.st=2;s.rallyPoint=null;s.regrouping=false;s.safe=0;"),
     ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
     let dm=-fieldLoss+s.nearMorale+"""),
     ("if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26))", "if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26||s.wave))"),
@@ -116,7 +121,7 @@ PATCHES = [
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,frontForce:1,pushSpeed:0,
+    shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,frontForce:1,pushSpeed:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,

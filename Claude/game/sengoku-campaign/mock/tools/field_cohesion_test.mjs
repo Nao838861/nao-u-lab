@@ -83,6 +83,34 @@ function shelterProbe(hostBroken) {
 const sheltered = shelterProbe(false);
 assert.ok(sheltered.troops.some(s => s.returnedToLine && !underWave(s, sheltered, 4.5)));
 assert.equal(shelterProbe(true).rallied || 0, 0, '崩れている別部隊が壊走兵を受け入れた');
+
+// 旧来の逃走時間を越えても、退路の横にいる味方に歩いて合流できる。
+function checkReturnRoute(side, hasHost) {
+  const sim = battle('custom', {}, { cohesion: true });
+  const rear = side ? 1 : -1;
+  const front = sim.spawn('先陣', side, 550, 250, 1, 1);
+  front.retreat = [rear, 0];
+  front.breakWave = { x: 550, y: 250, time: 0 };
+  const s = front.troops[0];
+  Object.assign(s, { st: 2, m: .12, nerve: 0, energy: .16, flee: 24 });
+  if (hasHost) sim.spawn('後詰', side, 550 + rear * 90, 335, 30, 6);
+  sim.spawn('相手', 1 - side, 550 - rear * 300, 250, 20, 5);
+  sim.setAI(0, false); sim.setAI(1, false); sim.refresh();
+  let turned = false;
+  const startY = s.y;
+  while (s.st === 2 && sim.time < 60) {
+    sim.step();
+    if (s.regrouping && s.y > startY + 30) turned = true;
+  }
+  if (hasHost) {
+    assert.ok(turned && s.returnedToLine && s.st === 1, '退路を外れて後詰に合流できない');
+    assert.equal(front.rallied, 1);
+  } else {
+    assert.equal(s.st, 4);
+    assert.ok(side ? s.x > sim.W - 91 : s.x < 91, '退路の途中で離脱扱いになった');
+  }
+}
+for (const side of [0, 1]) for (const hasHost of [false, true]) checkReturnRoute(side, hasHost);
 const straggler = { st: 2, m: .12, base: .82, nerve: 0, energy: .8, safe: 5 };
 const broken = { breakWave: { time: 1, x: 0, y: 0 } };
 rally(straggler, broken, 5, false, 1.5, 2);

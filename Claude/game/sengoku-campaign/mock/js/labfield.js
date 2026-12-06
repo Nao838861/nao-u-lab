@@ -39,7 +39,7 @@ export function createLabArmy(opt) {
     const T = army.time;
     sim.units.forEach((su, ui) => {
       const au = army.units[ui];
-      let alive = 0, dead = 0, wounded = 0, escaped = 0, running = 0;
+      let alive = 0, dead = 0, wounded = 0, escaped = 0, running = 0, regrouping = 0;
       let energy = 0, nerve = 0, morale = 0;
       su.troops.forEach((s, j) => {
         const k = base[ui] + j;
@@ -58,7 +58,7 @@ export function createLabArmy(opt) {
           return;
         }
         alive++;
-        if (s.st === 2) running++;
+        if (s.st === 2) { running++; if (s.regrouping) regrouping++; }
         else { energy += s.energy; nerve += s.nerve; morale += s.m; }
         const [x, z] = toGame(s.x, s.y), moved = Math.hypot(x - m.x[k], z - m.z[k]);
         m.x[k] = x; m.z[k] = z;
@@ -78,6 +78,7 @@ export function createLabArmy(opt) {
       const st = su.stats;
       if (st.good) { const [x, z] = toGame(su.ax, su.ay); au.center.x = x; au.center.z = z; }
       au.routShare = alive ? running / alive : 0; au.steady = alive - running;
+      au.regrouping = regrouping;
       au.morale = au.steady ? morale / au.steady : 0;
       au.nerve = au.steady ? nerve / au.steady : null;
       au.rallied = su.rallied || 0; au.firstBreak = su.firstBreak;

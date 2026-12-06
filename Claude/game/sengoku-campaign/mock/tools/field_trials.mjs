@@ -4,6 +4,7 @@ import { FIELD_PRESETS, fieldBattle } from '../js/fieldscenarios.js';
 
 const [names = 'big,wearyMarch,ancient,okehazamaReady,okehazama,sekigaharaEarly,sekigaharaLate,relief', size = '1', seeds = '13057'] = process.argv.slice(2);
 const scale = Number(size);
+const rallyTimes = {};
 assert.ok([.5, 1, 2].includes(scale), '兵数倍率は0.5・1・2');
 for (const name of names.split(',')) {
   assert.ok(Object.hasOwn(FIELD_PRESETS, name), '未登録の場面 ' + name);
@@ -12,12 +13,25 @@ for (const name of names.split(',')) {
     assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff, '乱数の初期値が不正');
     const sim = fieldBattle(FIELD_PRESETS[name], scale, seed);
     const sizes = [0, 0], atContact = [], firstContact = [null, null];
+    const fled = new Uint8Array(sim.soldiers.length), everFled = [0, 0], peakFleeing = [0, 0];
     let steadyAt34 = null;
+    let quarterBack = null;
     const routWindows = sim.units.map(() => ({}));
     const positions = sim.units.map(() => new Set());
     for (const u of sim.units) sizes[u.side] += u.n;
     while (!sim.finished && sim.time < 300) {
       sim.step();
+      const fleeing = [0, 0];
+      for (const s of sim.soldiers) if (s.st === 2) {
+        if (!fled[s.id]) { fled[s.id] = 1; everFled[s.side]++; }
+        if (!s.regrouping) fleeing[s.side]++;
+      }
+      for (const side of [0, 1]) peakFleeing[side] = Math.max(peakFleeing[side], fleeing[side]);
+      if (name === 'rallyNear' || name === 'rallyFar') {
+        const front = sim.units[0];
+        if (front.firstBreak && quarterBack === null &&
+            front.troops.filter(s => s.recoveredWave).length >= front.n / 4) quarterBack = sim.time;
+      }
       if (!steadyAt34 && sim.time >= 34) steadyAt34 = sim.units.map(u => u.stats.good);
       for (const u of sim.units) {
         const record = routWindows[u.id], q = u.stats;
@@ -32,6 +46,9 @@ for (const name of names.split(',')) {
     const st = sim.stats();
     const lost = st.deaths.map((n, i) => n + st.wounded[i]);
     const active = [0, 0];
+    for (const s of sim.soldiers) if (s.st === 4)
+      assert.ok(s.x < 91 || s.x > sim.W - 91 || s.y < 40 || s.y > sim.H - 40,
+        '野戦の内側で時間経過だけによる離脱が発生');
     // 人数が多いほど欠員や二重計上を見落としやすいので、終局で一人ずつ確認する。
     for (let side = 0; side < 2; side++) {
       const alive = sim.soldiers.filter(s => s.side === side && s.st < 3).length;
@@ -39,7 +56,7 @@ for (const name of names.split(',')) {
       active[side] = sim.units.filter(u => u.side === side).reduce((sum, u) => sum + u.stats.good, 0);
     }
     console.log(JSON.stringify({ name, scale, seed, sizes, win: st.decision, finished: st.finished,
-      time: +sim.time.toFixed(1), lost, escaped: st.escaped, rotations: st.rotations, atContact,
+      time: +sim.time.toFixed(1), lost, everFled, peakFleeing, escaped: st.escaped, rotations: st.rotations, atContact,
       steadyAt34, release: sim.units.map(u => u.releasedAt == null ? null : +u.releasedAt.toFixed(1)),
       routWindows, breaks: sim.units.map(u => u.firstBreak), rallied: sim.units.map(u => u.rallied || 0),
       positions: positions.map(set => [...set]), reengaged: sim.units.map(u => u.reengaged || 0),
@@ -56,8 +73,11 @@ for (const name of names.split(',')) {
     if (scale === 1 && seed === 13057 && (name === 'rallyNear' || name === 'rallyFar')) {
       const front = sim.units[0];
       assert.ok(front.firstBreak && routWindows[0].t60, '先陣が集団で壊走する場面を再現できない');
-      assert.equal((front.rallied || 0) > 0, name === 'rallyNear', '後詰の位置と先陣の再集結が対応していない');
-      assert.equal((front.reengaged || 0) > 0, name === 'rallyNear', '再集結した先陣の再交戦を確認できない');
+      if (name === 'rallyNear') {
+        assert.ok(quarterBack !== null && front.reengaged > 0, '後方の味方に合流した先陣が戦線に戻れない');
+      }
+      rallyTimes[name] = quarterBack ?? Infinity;
+      console.log(name, '先陣の4分の1が再集結した時刻', quarterBack?.toFixed(1) ?? '未到達');
     }
     for (const u of sim.units.filter(u => u.waitUntil)) {
       assert.ok(u.releasedAt != null, '後詰の初動がない');
@@ -65,3 +85,5 @@ for (const name of names.split(',')) {
     }
   }
 }
+if ('rallyNear' in rallyTimes && 'rallyFar' in rallyTimes)
+  assert.ok(rallyTimes.rallyNear < rallyTimes.rallyFar, '後詰が近くても早く合流できない');

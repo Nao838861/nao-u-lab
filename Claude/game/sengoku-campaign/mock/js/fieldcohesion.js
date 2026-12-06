@@ -111,6 +111,38 @@ export function updateCohesion(units, time, note) {
       }
     }
   }
+  updateRallyPoints(units);
+}
+
+// 戦える味方が実際に集まり、敵から離れている区画を半秒ごとに探す。
+function updateRallyPoints(units) {
+  if (!units.some(u => u.stats.fall > 0)) return;
+  const bySide = [new Map(), new Map()];
+  for (const u of units) {
+    if (u.breakWave || u.stats.good <= u.stats.n * .55) continue;
+    const cells = bySide[u.side];
+    for (const s of u.troops) {
+      if (s.st >= 2 || s.withdraw || s.inContact || s.enemyPresence > .12 || s.m < .5 || s.nerve < .35) continue;
+      const key = Math.floor(s.x / CELL) + 4096 * Math.floor(s.y / CELL);
+      let cell = cells.get(key);
+      if (!cell) { cell = { x: 0, y: 0, n: 0 }; cells.set(key, cell); }
+      cell.x += s.x; cell.y += s.y; cell.n++;
+    }
+  }
+  const points = bySide.map(cells => [...cells.values()].filter(p => p.n >= 4));
+  for (const side of points) for (const p of side) { p.x /= p.n; p.y /= p.n; }
+  for (const u of units) for (const s of u.troops) {
+    if (s.st !== 2) continue;
+    s.rallyPoint = null;
+    if (s.safe < 2 || s.flee < 3) continue;
+    // 敵から離れ続けた兵は視野を広げ、隣の隊まで戻れる。接敵すると近場から探し直す。
+    const reach = 160 + Math.min(900, Math.max(0, s.safe - 4) * 48);
+    let best = reach * reach;
+    for (const p of points[u.side]) {
+      const d = (p.x - s.x) ** 2 + (p.y - s.y) ** 2;
+      if (d < best) { s.rallyPoint = p; best = d; }
+    }
+  }
 }
 
 // 崩れた箇所から隣の列へ順に伝わる。別の隊には味方の逃走を見た兵を通じて伝わる。
@@ -134,6 +166,7 @@ export function rally(s, u, friends, danger, dt, hosts = 0) {
     if (supported) s.recoveredWave = u.breakWave;
     u.rallySeconds = (u.rallySeconds || 0) + s.flee;
     s.returnedToLine = true;
+    s.rallyPoint = null; s.regrouping = false;
     s.st = 1; s.rallying = false; s.withdraw = false; s.safe = 0; s.flee = 0; s.give = 0;
     u.rallied = (u.rallied || 0) + 1;
   }
