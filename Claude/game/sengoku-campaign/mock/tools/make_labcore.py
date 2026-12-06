@@ -28,7 +28,7 @@ PATCHES = [
     ("a:side?Math.PI:0,type,", "a:a0??(side?Math.PI:0),type,"),
     (":{},profiles[side]);", ":{},profiles[side],prof);"),
     # 4. 逃げる方向。野戦では戦場の端に達すると離脱。個別指定がある場合は時間でも打ち切る。
-    (" const shots=[],", " const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);\n const shots=[],"),
+    (" const shots=[],", " const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);\n const nerveWearScale=opt.cohesion ? .5 : 1;\n const shots=[],"),
     ("let fx=s.side?1:-1,fy=s.scatter*.31;", "const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;"),
     ("if(s.st===2&&(s.side?s.x>W-91:s.x<91)){",
      "if(s.st===2&&(units[s.u].retreat?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){"),
@@ -167,6 +167,7 @@ PATCHES = [
     ("s.canRecover=canSettle||favorable>.12&&adverse===0;", "s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08;"),
     ("if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26))", "if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26||s.wave))"),
     ("const wearing=low*low*(", "const wearing=low*low*((s.wave?1.4:0)+"),
+    ("(healing-wearing)*dt", "(healing-wearing*nerveWearScale)*dt"),
     ("s.withdraw&&unsafe>.28&&(danger||s.localFlight>.15)", "s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15))"),
     ("s.hp-=s.hit;", "s.hp-=s.hit*(opt.injuryScale??1);"),
     # 長い行軍で残った疲れは休息で徐々に抜け、回復できるスタミナの上限が戻る。

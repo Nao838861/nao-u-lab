@@ -5,6 +5,7 @@ import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
  const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);
+ const nerveWearScale=opt.cohesion ? .5 : 1;
  const shots=[], impacts=[], cohortWaves=[0,0], retargets=[0,0], horseResets=[0,0]; let decision=null,finished=false,firstImpactAt=null,opening=false,horseRepeats=0; let refills=[0,0], flankPeak=0, impactsFired=0,impactsHeld=0,impactsBroken=0,leadPush=0; let shotsFired=0,shotMorale=0,killBoosts=0;
  let time=0, seed=opt.seed??13057, deaths=[0,0], wounded=[0,0], routed=[0,0], rotations=[0,0], blocked=[0,0], ai=[mode!=='manual',mode!=='manual'], escaped=[0,0], peak=[0,0], breaks={}, done={};
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -487,7 +488,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     const wearing=low*low*((s.wave?1.4:0)+.12+.31*presence+.12*adverse+.15*flight+.24*s.breachThreat)*(1.22-.42*u.command-.18*u.training);
     s.calmFor=canSettle&&s.m>.56?(s.calmFor||0)+dt:0;
     const healing=s.calmFor>3.5?.010*(.75+.45*u.command):0;
-    s.nerve=clip(s.nerve+(healing-wearing)*dt,0,1);
+    s.nerve=clip(s.nerve+(healing-wearing*nerveWearScale)*dt,0,1);
     if(s.withdraw||s.m<.46||s.stun>.05)s.st=1;
     else if(s.m>.53)s.st=0;
    }
