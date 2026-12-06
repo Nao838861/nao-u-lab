@@ -2,6 +2,7 @@
 // 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
 import { updateCohesion, underWave, rally, pushFront, moraleEdge } from './fieldcohesion.js';
 import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';
+import { startMountedFlight, settleMounted, regroupMountedUnit, avoidFoot } from './fieldcavalry.js';
 import { SensingGrid, CrowdGrid } from './fieldgrid.js';
 import { ROUTE_VALUES, routeSnapshot, sampleRoute } from './fieldroute.js';
 export function battle(mode='early',profiles={},opt={}){
@@ -39,6 +40,7 @@ export function battle(mode='early',profiles={},opt={}){
    }
    soldiers.push(s);u.troops.push(s);u.laneMax=Math.max(u.laneMax,Math.abs(l));
   }
+  if(opt.cohesion&&type==='horse')u.mountedHome={x,y};
   return u;
  }
 
@@ -120,23 +122,30 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    let x=0,y=0,n=0,good=0,fall=0,m=0,h=0,de=0,esc=0,ties=0;
    for(const s of u.troops){if(s.st===3){de++;continue}if(s.st===4){esc++;continue}m+=s.m;h+=s.hp;n++;if(s.st===2){
      if(opt.cohesion&&!s.regrouping){flightX+=s.x;flightY+=s.y;runners++;}
+     if(u.mountedAssembly||u.retiring){x+=s.x;y+=s.y;}
      fall++;continue;
     }x+=s.x;y+=s.y;good++;if(s.inContact)ties++}
    u.flightX=runners?flightX/runners:null;
    u.flightY=runners?flightY/runners:null;
-   if(good){u.ax=x/good;u.ay=y/good;}
+   if((u.mountedAssembly||u.retiring)&&n){u.ax=x/n;u.ay=y/n;}
+   else if(good){u.ax=x/good;u.ay=y/good;}
    u.stats={n,good,fall,m:n?m/n:0,h:n?h/n:0,de,esc,ties};
    if(fall>=Math.ceil(u.n*.19)&&!(u.id in breaks)){breaks[u.id]=time;note(u.name+'で壊走が広がる')}
   }
   for(let i=0;i<2;i++){const s=units.filter(u=>u.side===i).reduce((a,u)=>a+u.stats.fall,0);peak[i]=Math.max(peak[i],s)}
  }
 
- function setAI(side,on){ai[side]=!!on}
+ function setAI(side,on){
+  ai[side]=!!on;
+  if(!on)for(const u of units)if(u.side===side&&u.mountedHome){u.retiring=null;u.mountedAssembly=null;}
+ }
  function auto(){
   const claimed=units.map(()=>0);
   for(const u of units){const v=units[u.cmd.target];if(u.stats.good&&v?.stats.good&&u.side!==v.side)claimed[v.id]+=u.stats.good;}
   for(const u of units){
-   if(!ai[u.side]||!u.stats.good||(u.stay&&(u.stats.ties===0||u.cmd.k==='brace')))continue;
+   if(!ai[u.side])continue;
+   if(u.mountedHome&&u.stats.n&&regroupMountedUnit(u,time,order,W,H))continue;
+   if(!u.stats.good||(u.stay&&(u.stats.ties===0||u.cmd.k==='brace')))continue;
    if(u.scenarioOrder?.())continue;
    if(u.waitUntil!=null&&u.releasedAt==null){
     if(time<u.waitUntil&&!u.stats.ties)continue;
@@ -408,7 +417,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     (u.cmd.k==='attack'||u.cmd.k==='charge')&&opponent?.stats.fall>0&&opponent.stats.fall>=2*opponent.stats.good;
    s.chasing=false;
    let runner=null,runnerDist=29*29;
-   let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, hosts=0, hostUnit=null, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
+   let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, horseFriends=0, footAvoid=0, hosts=0, hostUnit=null, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
    const selfX=s.x,selfY=s.y,selfMood=s.m0;
    const left=Math.max(0,Math.floor((selfX-29)/C)),right=Math.min(cols,Math.floor((selfX+29)/C)+1);
    const firstRow=Math.max(0,Math.floor((selfY-29)/C))*cols;
@@ -419,7 +428,11 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
      if(d>29*29)continue;
      const o=sensing.members[q];
      if(o===s)continue;
-     if(sensing.side[q]===s.side){if(s.st===2&&d<23*23){if(o.st===2)panic++;else {
+     if(sensing.side[q]===s.side){
+       if(s.mountedFlight&&o.type==='foot'&&o.st<2)footAvoid+=avoidFoot(s.mountedFlight,s,units[o.u],x,y);
+       if(s.st===2&&d<23*23){
+        if(s.mountedFlight&&o.u===s.u)horseFriends++;
+        if(o.st===2)panic++;else {
        friends++;
        if(s.st===2&&u.breakWave&&o.u!==s.u&&!o.withdraw&&o.m0>.48&&o.nerve>.30){
         const host=units[o.u];
@@ -479,7 +492,9 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    if(s.st===2){s.flee+=dt;s.safe=pressure?0:s.safe+dt;
     if(opt.cohesion){
      if(pressure){s.rallyPoint=null;s.nearShelter=false;}
-     rally(s,u,friends,pressure>0,dt,hosts);
+     if(s.type==='horse'&&!s.mountedFlight)startMountedFlight(s,u);
+     const mountedReady=s.mountedFlight&&settleMounted(s,u,horseFriends,enemyWeight>0,dt);
+     rally(s,u,friends,pressure>0,dt,hosts,mountedReady);
      if(s.st===1&&u.breakWave&&hostUnit&&!u.breakWave.host){
       u.breakWave.host=hostUnit.name;note(u.name+'の兵が'+hostUnit.name+'のそばで再集結を始めた',[s.x,s.y]);
      }
@@ -584,8 +599,16 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     tx=s.x+fx*100;ty=s.y+fy*100;speed*=1.17;
     s.regrouping=s.rallying||!!s.rallyPoint;
     if(s.rallying){tx=s.x;ty=s.y;}
+    else if(s.mountedFlight){
+     const p=s.mountedFlight, side=clip(footAvoid,-1,1);
+     const dx=p.x-s.x,dy=p.y-s.y,len=Math.max(1,Math.hypot(dx,dy)/45);
+     tx=s.x+dx/len*(1-Math.abs(side))-p.ry*side*45;
+     ty=s.y+dy/len*(1-Math.abs(side))+p.rx*side*45;
+    }
     else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}
     else if(s.safe>.35&&s.nearShelter)speed*=.45;
+   } else if(u.retiring){
+    tx=s.x+100*u.retiring[0];ty=s.y+100*u.retiring[1];
    } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){
     const [rx,ry]=norm(u.reset.x-s.x,u.reset.y-s.y);
     tx=s.x+rx*38;ty=s.y+ry*38;speed*=.93;
@@ -700,7 +723,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    if(s.shock)s.m=clip(s.m-s.shock*(1.08-.15*q.training-.12*q.command),0,1);
    if(s.hit){s.hp-=s.hit*(opt.injuryScale??1);s.flash=.15;if(s.hp<=0){lossEvents.push({x:s.x,y:s.y,side:s.side,end:time+3.1});s.hp=0;s.st=3;if(s.credit&&s.credit.st<2){s.credit.m=clip(s.credit.m+.028*(.55+.90*units[s.credit.u].valour),0,1);s.credit.cheer=time+.70;killBoosts++;}s.fatal=((Math.imul(s.id+17,97)>>>0)%101)<(s.flee>0?38:29);(s.fatal?deaths:wounded)[s.side]++;continue}}
    s.x=clip(s.x+(s.vx+clip(s.kickX,-95,95))*dt,2,W-2);s.y=clip(s.y+(s.vy+clip(s.kickY,-95,95))*dt,2,H-2);
-   if(s.st===2&&(units[s.u].retreat?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){s.st=4;escaped[s.side]++}
+   if((s.st===2||q.retiring)&&(q.retreat||q.retiring?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){s.st=4;escaped[s.side]++}
   }
   // Resolve crowd penetration in both armies (short bounded spatial passes, not rigid unit boxes).
   crowd.resolve(soldiers,W,H);

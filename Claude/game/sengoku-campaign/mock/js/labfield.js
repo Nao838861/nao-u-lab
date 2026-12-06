@@ -77,7 +77,7 @@ export function createLabArmy(opt) {
       });
       au.alive = alive; au.dead = dead; au.wounded = wounded; au.escaped = escaped;
       const st = su.stats;
-      if (st.good) { const [x, z] = toGame(su.ax, su.ay); au.center.x = x; au.center.z = z; }
+      if (st.good || (alive && (su.mountedAssembly || su.retiring))) { const [x, z] = toGame(su.ax, su.ay); au.center.x = x; au.center.z = z; }
       au.routShare = alive ? running / alive : 0; au.steady = alive - running;
       au.regrouping = regrouping;
       au.morale = au.steady ? morale / au.steady : 0;
@@ -93,6 +93,8 @@ export function createLabArmy(opt) {
       if (alive && su.breakWave) {
         au.stateText = running + escaped >= (alive + escaped) / 2 ? '総崩れ' : '動揺';
       }
+      if (alive && su.mountedAssembly) au.stateText = regrouping || st.good > running ? '再集結' : '退避';
+      if (alive && su.retiring) au.stateText = '撤退';
       if (alive && su.positionLabel) au.stateText += '・' + su.positionLabel;
       if (su.relieving && !sim.finished) au.stateText += '・後列交代' + su.relieving + '組';
       if (su.pursuing && !sim.finished) au.stateText += '・追撃' + su.pursuing + '人';

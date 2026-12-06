@@ -31,7 +31,7 @@ PATCHES = [
     (" const shots=[],", " const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);\n const nerveWearScale=opt.cohesion ? .5 : 1;\n const shots=[],"),
     ("let fx=s.side?1:-1,fy=s.scatter*.31;", "const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;"),
     ("if(s.st===2&&(s.side?s.x>W-91:s.x<91)){",
-     "if(s.st===2&&(units[s.u].retreat?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){"),
+     "if((s.st===2||q.retiring)&&(q.retreat||q.retiring?(s.flee>escapeAfter||s.x<91||s.x>W-91||s.y<40||s.y>H-40):(s.side?s.x>W-91:s.x<91))){"),
     # 5. 待つ隊（u.stay）は、敵と触れるまで自分から攻めに出ない
     ("if(!ai[u.side]||!u.stats.good)continue;", "if(!ai[u.side]||!u.stats.good||(u.stay&&u.stats.ties===0))continue;"),
     # 6. 外から隊を足すための spawn と、出来事の note を返す
@@ -55,11 +55,13 @@ PATCHES = [
     ("let x=0,y=0,n=0,good=0,fall=0,", "let flightX=0,flightY=0,runners=0;\n   let x=0,y=0,n=0,good=0,fall=0,"),
     ("if(s.st===2){fall++;continue}", """if(s.st===2){
      if(opt.cohesion&&!s.regrouping){flightX+=s.x;flightY+=s.y;runners++;}
+     if(u.mountedAssembly||u.retiring){x+=s.x;y+=s.y;}
      fall++;continue;
     }"""),
     ("if(good){u.ax=x/good;", """u.flightX=runners?flightX/runners:null;
    u.flightY=runners?flightY/runners:null;
-   if(good){u.ax=x/good;"""),
+   if((u.mountedAssembly||u.retiring)&&n){u.ax=x/n;u.ay=y/n;}
+   else if(good){u.ax=x/good;"""),
     ("if(!foes.length){u.reset=null;", """if(!foes.length){
     if(opt.cohesion&&current?.stats.fall&&(old.k==='attack'||old.k==='charge'))continue;
     u.reset=null;"""),
@@ -161,7 +163,7 @@ PATCHES = [
     if(danger&&s.returnedToLine){s.returnedToLine=false;u.reengaged=(u.reengaged||0)+1;}
    }"""),
     # 同じ近傍走査で、壊走兵を受け入れられる別部隊の兵を数える。
-    ("friends=0, panic=0", "friends=0, hosts=0, hostUnit=null, panic=0"),
+    ("friends=0, panic=0", "friends=0, horseFriends=0, footAvoid=0, hosts=0, hostUnit=null, panic=0"),
     ("if(o.st===2)panic++;else friends++", """if(o.st===2)panic++;else {
       friends++;
       if(s.st===2&&u.breakWave&&o.u!==s.u&&!o.withdraw&&o.m0>.48&&o.nerve>.30){
@@ -172,7 +174,9 @@ PATCHES = [
     ("s.safe=pressure?0:s.safe+dt;", """s.safe=pressure?0:s.safe+dt;
     if(opt.cohesion){
      if(pressure){s.rallyPoint=null;s.nearShelter=false;}
-     rally(s,u,friends,pressure>0,dt,hosts);
+     if(s.type==='horse'&&!s.mountedFlight)startMountedFlight(s,u);
+     const mountedReady=s.mountedFlight&&settleMounted(s,u,horseFriends,enemyWeight>0,dt);
+     rally(s,u,friends,pressure>0,dt,hosts,mountedReady);
      if(s.st===1&&u.breakWave&&hostUnit&&!u.breakWave.host){
       u.breakWave.host=hostUnit.name;note(u.name+'の兵が'+hostUnit.name+'のそばで再集結を始めた',[s.x,s.y]);
      }
@@ -180,6 +184,12 @@ PATCHES = [
     ("ty=s.y+fy*100;speed*=1.17;", """ty=s.y+fy*100;speed*=1.17;
     s.regrouping=s.rallying||!!s.rallyPoint;
     if(s.rallying){tx=s.x;ty=s.y;}
+    else if(s.mountedFlight){
+     const p=s.mountedFlight, side=clip(footAvoid,-1,1);
+     const dx=p.x-s.x,dy=p.y-s.y,len=Math.max(1,Math.hypot(dx,dy)/45);
+     tx=s.x+dx/len*(1-Math.abs(side))-p.ry*side*45;
+     ty=s.y+dy/len*(1-Math.abs(side))+p.rx*side*45;
+    }
     else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}
     else if(s.safe>.35&&s.nearShelter)speed*=.45;"""),
     ("s.nerve=0;s.st=2;s.safe=0;", "s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;"),
@@ -239,6 +249,16 @@ PATCHES = [
     # シナリオの命令も通常AIと同じ頻度で、自動操作中の隊だけに出す。
     ("   if(u.waitUntil!=null&&u.releasedAt==null){",
      "   if(u.scenarioOrder?.())continue;\n   if(u.waitUntil!=null&&u.releasedAt==null){"),
+    ("if(!ai[u.side]||!u.stats.good||", "if(!ai[u.side])continue;\n   if(u.mountedHome&&u.stats.n&&regroupMountedUnit(u,time,order,W,H))continue;\n   if(!u.stats.good||"),
+    ("   } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){",
+     """   } else if(u.retiring){
+    tx=s.x+100*u.retiring[0];ty=s.y+100*u.retiring[1];
+   } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){"""),
+    ("  return u;", "  if(opt.cohesion&&type==='horse')u.mountedHome={x,y};\n  return u;"),
+    ("function setAI(side,on){ai[side]=!!on}", """function setAI(side,on){
+  ai[side]=!!on;
+  if(!on)for(const u of units)if(u.side===side&&u.mountedHome){u.retiring=null;u.mountedAssembly=null;}
+ }"""),
     # 後ずさりする移動命令は正面を保ったまま、通常の速さで持ち場を移す。
     ("delta=Math.atan2(Math.sin(a-u.a),Math.cos(a-u.a));",
      "facing=c.facing??a, delta=Math.atan2(Math.sin(facing-u.a),Math.cos(facing-u.a));"),
@@ -264,6 +284,8 @@ inner = inner.replace('o.side===s.side', 'sensing.side[q]===s.side').replace('o.
 inner = inner.replace('o.m0-s.m0', 'sensing.mood[q]-selfMood').replace('enemyMood+=w*o.m0', 'enemyMood+=w*sensing.mood[q]')
 inner = inner.replace('o.engaged0){coverForce+=(1-Math.sqrt(d)/24)*(.16+.51*o.e0+.33*o.m0)', 'sensing.cover[q]){coverForce+=(1-Math.sqrt(d)/24)*sensing.cover[q]')
 inner = inner.replace('if(d<23*23){if(o.st===2)', 'if(s.st===2&&d<23*23){if(o.st===2)')
+inner = inner.replace('if(o.st===2)panic++;', '\n       if(s.mountedFlight&&o.u===s.u)horseFriends++;\n       if(o.st===2)panic++;')
+inner = inner.replace('if(sensing.side[q]===s.side){', "if(sensing.side[q]===s.side){\n      if(s.mountedFlight&&o.type==='foot'&&o.st<2)footAvoid+=avoidFoot(s.mountedFlight,s,units[o.u],x,y);\n      ")
 body = body[:start] + """   const selfX=s.x,selfY=s.y,selfMood=s.m0;
    const left=Math.max(0,Math.floor((selfX-29)/C)),right=Math.min(cols,Math.floor((selfX+29)/C)+1);
    const firstRow=Math.max(0,Math.floor((selfY-29)/C))*cols;
@@ -317,6 +339,7 @@ head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
 imports = "import { updateCohesion, underWave, rally, pushFront, moraleEdge } from './fieldcohesion.js';\n"
 imports += "import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';\n"
+imports += "import { startMountedFlight, settleMounted, regroupMountedUnit, avoidFoot } from './fieldcavalry.js';\n"
 imports += "import { SensingGrid, CrowdGrid } from './fieldgrid.js';\n"
 imports += "import { ROUTE_VALUES, routeSnapshot, sampleRoute } from './fieldroute.js';\n"
 open(OUT, 'w', encoding='utf-8').write(head + imports + 'export ' + body + '\n')

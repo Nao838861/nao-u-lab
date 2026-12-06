@@ -131,7 +131,7 @@ export function updateCohesion(units, time, note) {
 
 // 戦える味方が実際に集まり、敵から離れている区画を半秒ごとに探す。
 function updateRallyPoints(units) {
-  if (!units.some(u => u.stats.fall > 0)) return;
+  if (!units.some(u => !u.mountedHome && u.stats.fall > 0)) return;
   const bySide = [new Map(), new Map()];
   for (const u of units) {
     if (u.breakWave || u.stats.good <= u.stats.n * .55) continue;
@@ -147,7 +147,7 @@ function updateRallyPoints(units) {
   const points = bySide.map(cells => [...cells.values()].filter(p => p.n >= 4));
   for (const side of points) for (const p of side) { p.x /= p.n; p.y /= p.n; }
   for (const u of units) for (const s of u.troops) {
-    if (s.st !== 2) continue;
+    if (s.st !== 2 || u.mountedHome) continue;
     s.rallyPoint = null;
     s.nearShelter = false;
     if (s.safe < .35) continue;
@@ -171,10 +171,10 @@ export function underWave(s, u, time) {
   return (s.x - w.x) ** 2 + (s.y - w.y) ** 2 < r * r;
 }
 
-export function rally(s, u, friends, danger, dt, hosts = 0) {
-  const supported = !!u.breakWave && hosts >= 2 && !danger;
+export function rally(s, u, friends, danger, dt, hosts = 0, mountedReady = false) {
+  const supported = !!u.breakWave && (s.mountedFlight ? mountedReady : hosts >= 2) && !danger;
   s.shelteredFor = supported ? (s.shelteredFor || 0) + dt : 0;
-  s.rallying = supported || (!u.breakWave && !danger && friends >= 2);
+  s.rallying = s.mountedFlight ? mountedReady : supported || (!u.breakWave && !danger && friends >= 2);
   if (!s.rallying) return;
   if (supported && s.shelteredFor < 2) return;
   // 味方のそばで足を止める → スタミナ → 士気 → 踏ん張りの順に戻る。
@@ -185,6 +185,7 @@ export function rally(s, u, friends, danger, dt, hosts = 0) {
     u.rallySeconds = (u.rallySeconds || 0) + s.flee;
     s.returnedToLine = true;
     s.rallyPoint = null; s.regrouping = false;
+    if (s.mountedFlight) s.mountedFlight = null;
     s.st = 1; s.rallying = false; s.withdraw = false; s.safe = 0; s.flee = 0; s.give = 0;
     u.rallied = (u.rallied || 0) + 1;
   }

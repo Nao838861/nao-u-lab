@@ -55,7 +55,7 @@ function cannae() {
 function setCannaeOrders(sim, scale) {
   const [horse, north, center, south, numidians, romanHorse, , legion, , alliedHorse] = sim.units;
   const spacing = Math.sqrt(scale);
-  let centerPhase = 'advance', horsePhase = 'duel';
+  let centerPhase = 'advance', horsePhase = 'duel', waypoint;
   const note = (u, text) => sim.note(text, [u.ax, u.ay]);
   const attack = (u, v) => {
     if (u.cmd.k !== 'attack' || u.cmd.target !== v.id) sim.order(u.id, 'attack', 0, 0, v.id);
@@ -79,11 +79,20 @@ function setCannaeOrders(sim, scale) {
     attack(wing, legion);
     return true;
   };
-  // 敗走した対面の騎兵を引き受ける隊は、隣の歩兵へ自動で乗り換えない。
+  // ヌミディア隊は対面を引き受ける。開幕の一斉突撃と、歩兵への自動転進を避ける。
   numidians.scenarioOrder = () => {
-    if (!alliedHorse.firstBreak || !alliedHorse.stats.n) return false;
+    if (!alliedHorse.stats.n) return false;
     attack(numidians, alliedHorse);
     return true;
+  };
+  alliedHorse.scenarioOrder = () => {
+    if (horsePhase !== 'duel' || alliedHorse.firstBreak || !numidians.stats.good) return false;
+    attack(alliedHorse, numidians);
+    return true;
+  };
+  const moveHorse = (x, y) => {
+    sim.order(horse.id, 'move', x, y);
+    waypoint = horse.cmd;
   };
   // 到着は隊の実位置で判定。長い縦隊の末尾まで一点に集まる必要はない。
   const arrived = () => {
@@ -97,14 +106,23 @@ function setCannaeOrders(sim, scale) {
     if (horsePhase === 'duel') {
       if (!romanHorse.firstBreak || romanHorse.stats.good > romanHorse.n * .5) return false;
       horse.reset = null;
-      sim.order(horse.id, 'move', legion.ax + 380 * spacing, horse.ay);
+      moveHorse(legion.ax + 160 * spacing, horse.ay);
       horsePhase = 'outside';
       note(horse, 'ハスドルバル騎兵が追撃を切り上げる');
+    } else if ((horsePhase === 'outside' || horsePhase === 'cross') && horse.cmd !== waypoint) {
+      moveHorse(waypoint.x, waypoint.y);
     } else if (horsePhase === 'outside' && arrived()) {
-      sim.order(horse.id, 'move', horse.cmd.x, legion.ay + 145 * spacing);
+      moveHorse(waypoint.x, legion.ay + 20 * spacing);
       horsePhase = 'cross';
     } else if (horsePhase === 'cross' && arrived()) {
-      if (legion.stats.good) {
+      // 中央の後退後、ローマ歩兵が味方と接触したところで観戦の次の局面へ進む。
+      if (legion.stats.good > legion.stats.n * .3 && [north, center, south].some(u => u.stats.good)) {
+        const pocket = center.ax < Math.min(north.ax, south.ax) || centerPhase === 'hold' || centerPhase === 'done';
+        if (!pocket || !legion.stats.ties) {
+          if (sim.time - waypoint.issued < 16) return true;
+          horsePhase = 'done';
+          return false;
+        }
         sim.order(horse.id, 'charge', 0, 0, legion.id);
         note(horse, 'ハスドルバル騎兵がローマ中央の後方から突撃');
       }

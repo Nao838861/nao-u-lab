@@ -11,7 +11,7 @@ export function packFieldFrame(sim, buffer, seen) {
   }
   const units = sim.units.map(u => ({
     ax: u.ax, ay: u.ay, a: u.a, cmd: { k: u.cmd.k, target: u.cmd.target }, ready: u.ready,
-    reset: !!u.reset, releasedAt: u.releasedAt, firstBreak: u.firstBreak, rallied: u.rallied,
+    reset: !!u.reset, mountedAssembly: !!u.mountedAssembly, retiring: !!u.retiring, releasedAt: u.releasedAt, firstBreak: u.firstBreak, rallied: u.rallied,
     breakWave: !!u.breakWave, reengaged: u.reengaged, pursuing: u.pursuing, facingRout: u.facingRout, relieving: u.relieving, positionLabel: u.positionLabel, stats: u.stats,
   }));
   function fresh(list) {
