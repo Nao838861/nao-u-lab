@@ -9,8 +9,10 @@ const sim = fieldBattle(FIELD_PRESETS[name], 1, Number(rawSeed));
 const blue = sim.units.filter(u => !u.side), red = sim.units.filter(u => u.side);
 for (const side of [blue, red]) assert.equal(side.reduce((sum, u) => sum + u.n, 0), 3000);
 for (const u of sim.units) {
-  const expected = name === 'marathon' ? 56 : Math.round(Math.sqrt(u.n * 3.2));
+  const expected = name === 'marathon' ? (u.n >= 1000 ? 52 : 60) : Math.round(Math.sqrt(u.n * 3.2));
   assert.equal(u.troops.filter(s => s.d === u.troops[0].d).length, expected);
+  const front = u.troops[0].x;
+  assert.ok(Math.abs(Math.abs(front - sim.W / 2) - 170) < 1e-6, '隊列の深さで出発線がずれた');
 }
 const lanes = blue.map((u, i) => ({ units: [u, red[i]], y: u.ay, front: null }));
 const halfWidth = Math.abs(lanes[1].y - lanes[0].y) / 2;
