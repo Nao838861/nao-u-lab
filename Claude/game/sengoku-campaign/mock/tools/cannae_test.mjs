@@ -16,12 +16,24 @@ for (let i = 0; i < 3; i++) {
 assert.ok(frontX(north) < frontX(arc[0]) && frontX(south) < frontX(arc[6]));
 assert.equal(red.filter(u => u.romanRow != null).length, 9);
 assert.ok(horse.n > blue[4].n * 2);
+const span = key => Math.max(...sim.soldiers.map(s => s[key])) - Math.min(...sim.soldiers.map(s => s[key]));
+if (scale === 1) assert.ok(span('y') >= 1.95 * span('x'), '開幕の戦場は奥行きの約二倍の幅');
+const reserves = red.filter(u => u.romanRow > 0);
+const infantryContacts = new Map(reserves.map(u => [u.id, new Set()]));
 let withdrawalX;
 const events = {};
 const mark = name => { events[name] ??= Math.round(sim.time * 10) / 10; };
 for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
   sim.step();
   if (tick % 6 !== 0) continue;
+  if (sim.time <= 40) for (const u of reserves) {
+    if (blue.some(v => v.type === 'foot' && v.stats.good)) {
+      assert.notEqual(sim.units[u.cmd.target]?.type, 'horse', u.name + 'が歩兵戦を離れて騎兵を目標にした');
+    }
+    for (const s of u.troops) {
+      if (s.st < 2 && s.inContact && sim.units[s.contactUnit]?.type === 'foot') infantryContacts.get(u.id).add(s.id);
+    }
+  }
   if (center.cmd.facing === 0) withdrawalX ??= center.ax;
   if (center.stats.good > center.n / 2 && withdrawalX - center.ax > 85 * Math.sqrt(scale) &&
       center.ax < Math.min(north.ax, south.ax)) mark('中央後退');
@@ -36,7 +48,7 @@ for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
       horse.ay >= sim.H / 2 - 100 * Math.sqrt(scale)) mark('背後へ横断');
   if (events['背後へ横断'] && horse.cmd.k === 'charge' && red.some(v => v.id === horse.cmd.target && v.file === 1) && horse.ax > legion.ax)
     mark('背後から突撃');
-  if (events['背後から突撃']) {
+  if (events['背後から突撃'] && !events['ローマ歩兵後方で接触']) {
     const contacts = horse.troops.filter(s => {
       const other = sim.units[s.contactUnit];
       return s.st < 2 && s.inContact && other?.side === legion.side && other.type === 'foot' && s.x > other.ax;
@@ -44,10 +56,11 @@ for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
     if (contacts.length >= 3) {
       mark('ローマ歩兵後方で接触');
       console.log('接触相手', [...new Set(contacts.map(s => sim.units[s.contactUnit].name))]);
-      break;
     }
   }
+  if (events['ローマ歩兵後方で接触'] && sim.time >= 40) break;
 }
-console.log({ scale, seed, events });
+console.log({ scale, seed, events, reserveFootContacts: reserves.map(u => infantryContacts.get(u.id).size) });
+for (const u of reserves) assert.ok(infantryContacts.get(u.id).size >= u.n * .05, u.name + 'の歩兵戦への参加');
 for (const event of ['中央後退', 'ローマ前列進入', '対面騎兵壊走', '背後へ横断', '背後から突撃', 'ローマ歩兵後方で接触'])
   assert.ok(events[event], event);

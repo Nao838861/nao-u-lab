@@ -37,25 +37,26 @@ function rallyField(offset) {
 }
 
 // ポリュビオス第3巻の概数を1/10にした野戦参加兵。ローマの陣営に残った歩兵は除く。
+const CANNAE_ARC_PITCH = 162;
 function cannae() {
   const sector = (name, n, columns, forward, lateral, type = 'foot') => ({
     name, n, columns, type, at: [forward, lateral], forward: true, alignFront: true,
   });
   const arc = [270, 330, 395, 610, 395, 330, 270].map((n, i) => {
-    const offset = i - 3, lateral = offset * 95;
+    const offset = i - 3, lateral = offset * CANNAE_ARC_PITCH;
     const name = offset ? (offset < 0 ? '左' : '右') + '弧' + Math.abs(offset) : '中央突出部';
-    return { ...sector(name, n, 14, 145 - 14 * offset ** 2, lateral), arcOffset: offset };
+    return { ...sector(name, n, 24, 145 - 14 * offset ** 2, lateral), arcOffset: offset };
   });
   const rows = [[760, 960, 760], [730, 840, 730], [720, 780, 720]].map((counts, row) =>
     counts.map((n, i) => ({ ...sector(['川側', '中央', '平野側'][i] + ['前列', '中列', '後列'][row],
-      n, 32, -row * 210, (i - 1) * 222), romanRow: row, file: i })));
+      n, 54, -row * 148, (i - 1) * 367), romanRow: row, file: i })));
   return [[
-    sector('ハスドルバル騎兵', 700, 18, 0, -550, 'horse'), sector('左翼重装歩兵', 700, 13, -60, -364),
-    arc[3], sector('右翼重装歩兵', 700, 13, -60, 364), sector('ヌミディア騎兵', 300, 18, 0, 550, 'horse'),
+    sector('ハスドルバル騎兵', 700, 30, 0, -900, 'horse'), sector('左翼重装歩兵', 700, 21, -60, -624),
+    arc[3], sector('右翼重装歩兵', 700, 21, -60, 624), sector('ヌミディア騎兵', 300, 30, 0, 900, 'horse'),
     ...arc.filter(d => d.arcOffset !== 0),
   ], [
-    sector('川側騎兵', 250, 16, 0, -550, 'horse'), ...rows[0],
-    sector('平野側騎兵', 350, 18, 0, 550, 'horse'), ...rows[1], ...rows[2],
+    sector('川側騎兵', 250, 26, 0, -900, 'horse'), ...rows[0],
+    sector('平野側騎兵', 350, 30, 0, 900, 'horse'), ...rows[1], ...rows[2],
   ]];
 }
 
@@ -92,14 +93,31 @@ function setCannaeOrders(sim, scale) {
     };
   }
   // ローマの後段は前段が進んで空いた場所を埋める。初手から同じ敵の一点を目指さない。
+  const opposingFoot = sim.units.filter(v => v.side === center.side && v.type === 'foot');
   for (const u of sim.units.filter(v => v.romanRow != null)) {
     const ahead = sim.units.find(v => v.romanRow === u.romanRow - 1 && v.file === u.file);
-    const startX = ahead?.ax, laneY = u.ay, advanceX = u.ax - 300;
+    const laneY = u.ay, advanceX = u.ax - 300;
     let released = false;
     u.scenarioOrder = () => {
+      if (ahead) {
+        if (!released && ahead.cmd.k === 'hold' && !ahead.stats.ties && ahead.stats.good) return true;
+        released = true;
+        // 自分の列の正面を受け持つ。通りがかった騎兵への応戦は個々の兵に任せる。
+        const current = sim.units[u.cmd.target];
+        const score = v => Math.hypot(u.ax - v.ax, 1.5 * (laneY - v.ay)) - (v === current ? 45 * spacing : 0);
+        let target;
+        for (const v of opposingFoot) {
+          if (v.stats.good && (!target || score(v) < score(target))) target = v;
+        }
+        if (!target) return false;
+        if (!ahead.stats.ties && ahead.stats.good && u.ax - ahead.ax > 75 * spacing) {
+          const x = ahead.ax + 58 * spacing;
+          if (u.cmd.k !== 'move' || Math.abs(u.cmd.x - x) > 15 * spacing) sim.order(u.id, 'move', x, laneY);
+        } else attack(u, target);
+        return true;
+      }
       if (released) return false;
       if (u.stats.ties || u.ax < advanceX + 18) { released = true; return false; }
-      if (ahead && startX - ahead.ax < 58 * spacing && !ahead.stats.ties && ahead.stats.good) return true;
       if (u.cmd.k === 'hold') sim.order(u.id, 'move', advanceX, laneY);
       return true;
     };
@@ -147,6 +165,8 @@ function setCannaeOrders(sim, scale) {
     if (horsePhase === 'duel') {
       if (!romanHorse.firstBreak || romanHorse.stats.good > romanHorse.n * .5) return false;
       horse.reset = null;
+      // 移動命令の目的地は隊の中心。先頭基準の突撃隊形を解き、元の持ち場に歩いて戻す。
+      if (horse.wedge) sim.wedge(horse.id, false);
       moveHorse(Math.max(legion.ax + 160 * spacing, rearLegion.ax - 65 * spacing), horse.mountedHome.y);
       horsePhase = 'outside';
       note(horse, 'ハスドルバル騎兵が追撃を切り上げる');
@@ -227,7 +247,7 @@ export const FIELD_PRESETS = {
   marathonAuto: { group: 'era', compare: 'marathon', name: 'マラトン見立て・通常の隊形', text: '同じ兵数・練度・命令。人数の多い隊ほど横にも広がる通常の隊形と比べる',
     units: marathon(false), viewDistance: 340, reportOrder: [0, 3, 1, 4, 2, 5] },
   cannae: { group: 'era', name: 'カンネー見立て・兵数1/10', sideNames: ['カルタゴ', 'ローマ'], orders: 'cannae', text: 'カルタゴ5000人とローマ7600人。川沿いの騎兵、弧を描く中央と両端の重装歩兵に、ローマ歩兵の三列が向き合う',
-    units: cannae(), viewDistance: 490, viewOffsetZ: 85, viewYaw: -Math.PI / 2 },
+    units: cannae(), viewDistance: 620, viewOffsetZ: 154, viewYaw: -Math.PI / 2 },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
   bannockburnBrace: { group: 'era', compare: 'bannockburnHold', name: 'バノックバーン見立て・構える', text: '同じ500対600。蒼の槍隊に最初から「構える」を命じる', openingHint: '蒼の槍隊は構える命令を受領済み。「再開」で開始。Sで停止に変更できる。', units: bannockburn(true) },
   wearyMarch: { compare: 'big', group: 'era', name: '中世・長い行軍のあと', text: '歩兵500対500。蒼だけが長い行軍で疲れて到着する', units: [[{ n: 500, fatigue: .72 }], [{ n: 500 }]] },
@@ -243,8 +263,8 @@ export const FIELD_PRESETS = {
 
 export function fieldBattle(preset, scale = 1, seed = 13057) {
   const expansion = preset.orders === 'cannae' ? Math.max(1, Math.sqrt(scale)) : 1;
-  const FW = Math.ceil(2600 * expansion), FH = Math.ceil(1800 * expansion);
-  const bankY = preset.orders === 'cannae' ? FH / 2 - 655 * Math.sqrt(scale) : undefined;
+  const FW = Math.ceil(2600 * expansion), FH = Math.ceil((preset.orders === 'cannae' ? 2520 : 1800) * expansion);
+  const bankY = preset.orders === 'cannae' ? FH / 2 - 1064 * Math.sqrt(scale) : undefined;
   const sim = battle('custom', {}, { W: FW, H: FH, seed, injuryScale: 0.45, cohesion: true, sideNames: preset.sideNames, bankY });
   sim.bankY = bankY;
   // 大きな隊：中心から左右へ 170px（34m）ずつ離して向かい合わせる。at は [前へ（敵側へ）, 横] のずれ（px）
@@ -268,7 +288,7 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
       u.arcOffset = d.arcOffset;
       // 隣の隊の前列につながる傾き。持ち場と初期実座標を同じ量だけずらす。
       for (const soldier of u.troops) {
-        const offset = -28 / 95 * d.arcOffset * soldier.l;
+        const offset = -28 / CANNAE_ARC_PITCH * d.arcOffset * soldier.l;
         soldier.d += offset;
         soldier.x += offset * 6.7;
       }
