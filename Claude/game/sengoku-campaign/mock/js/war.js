@@ -354,22 +354,11 @@ let labEl;
 function showLabPanel(on) {
   if (!labEl) { labEl = document.createElement('div'); labEl.className = 'lab-panel paper ui'; $('province').appendChild(labEl); }
   labEl.hidden = !on;
-}
-function updateLabPanel() {
-  if (!labEl || labEl.hidden || !army) return;
-  const contactAt = army.lab.contactAt;
-  const elapsed = Math.floor(army.t - contactAt);
-  const since = contactAt === null ? '会敵前' : `会敵から ${Math.floor(elapsed / 60)}分${String(elapsed % 60).padStart(2, '0')}秒`;
-  const rows = army.units.map((u) => {
-    const lost = u.dead + u.wounded, run = u.alive - u.steady;
-    return `<tr><td><span class="chip" style="background:${u.color}"></span>${u.name}</td><td class="n">${u.steady}</td><td class="n">${lost}<small>（${Math.round(lost / u.n0 * 100)}%）</small></td><td class="n">${run}</td><td class="n">${u.escaped}</td><td class="n">${u.energy == null ? '—' : Math.round(100 * u.energy) + '%'}</td><td class="n">${(u.morale || 0).toFixed(2)}</td><td class="st">${army.stateName(u)}</td></tr>`;
-  }).join('');
+  if (!on) return;
   const settings = army.lab.settings;
   const compare = LAB[settings.preset].compare;
-  const decision = army.lab.sim.stats().decision;
-  const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : decision ? '・朱の勝利' : '・蒼の勝利';
-  labEl.innerHTML = `<h4>野戦テスト <small>${army.lab.title}・${since}${outcome}</small></h4>
-    <table class="unitlist"><tr><th>隊</th><th>踏みとどまる</th><th>死傷</th><th>逃走中</th><th>離脱</th><th title="踏みとどまる兵の平均スタミナ">余力</th><th>士気</th><th>状態</th></tr>${rows}</table>
+  labEl.innerHTML = `<h4>野戦テスト <small></small></h4>
+    <table class="unitlist"><thead><tr><th>隊</th><th>踏みとどまる</th><th>死傷</th><th>逃走中</th><th>離脱</th><th title="逃走から味方の列に戻った延べ人数">復帰</th><th title="踏みとどまる兵の平均スタミナ">余力</th><th>士気</th><th>踏ん張り</th><th>状態</th></tr></thead><tbody></tbody></table>
     <div class="row"><button class="pill" data-lab-again>もう一度</button>${compare ? `<button class="pill" data-lab-compare>${LAB[compare].name.split('・').at(-1)}と比較</button>` : ''}<button class="pill" data-lab-close>やめる</button></div>`;
   function replay(preset) {
     labPreset = preset; labPlace = settings.place; labScale = settings.scale; labSeed = settings.seed;
@@ -378,6 +367,23 @@ function updateLabPanel() {
   labEl.querySelector('[data-lab-again]').onclick = () => replay(settings.preset);
   if (compare) labEl.querySelector('[data-lab-compare]').onclick = () => replay(compare);
   labEl.querySelector('[data-lab-close]').onclick = () => { showLabPanel(false); reset(); };
+}
+function updateLabPanel() {
+  if (!labEl || labEl.hidden || !army) return;
+  const contactAt = army.lab.contactAt;
+  const elapsed = Math.floor(army.t - contactAt);
+  const since = contactAt === null ? '会敵前' : `会敵から ${Math.floor(elapsed / 60)}分${String(elapsed % 60).padStart(2, '0')}秒`;
+  const rows = army.units.map((u) => {
+    const lost = u.dead + u.wounded, run = u.alive - u.steady;
+    const first = u.firstBreak;
+    const broke = first ? `<small class="break-note">崩れ始め　${first.cause}・死傷${Math.round(first.lost / first.total * 100)}%</small>` : '';
+    const pct = value => value == null ? '—' : Math.round(value * 100) + '%';
+    return `<tr><td><span class="chip" style="background:${u.color}"></span>${u.name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(u.steady ? u.morale : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${army.stateName(u)}</td></tr>`;
+  }).join('');
+  const decision = army.lab.sim.stats().decision;
+  const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : decision ? '・朱の勝利' : '・蒼の勝利';
+  labEl.querySelector('h4 small').textContent = army.lab.title + '・' + since + outcome;
+  labEl.querySelector('tbody').innerHTML = rows;
 }
 function reset() {
   if (labEl) labEl.hidden = true;
@@ -741,7 +747,10 @@ function tick(dt) {
   tick.lab = (tick.lab || 0) + dt;
   if (tick.lab > 0.5) { tick.lab = 0; updateLabPanel(); }
   if (!paused && !army.over) autoSpeed(dt);
-  if (!paused && !army.over) {
+  if (!paused && !army.over && army.lab) {
+    // 6000人の計算中にもカメラと命令を受け付ける。実際に進んだ分だけ時計を送る。
+    army.step(dt * speed, performance.now() + 12);
+  } else if (!paused && !army.over) {
     // 敵から離れた行軍中は1回の計算で2秒進め、1フレームの計算は4回まで（重い時はゲームの進みを遅らせ、画面は止めない）
     const maxStep = AUTO.near ? 0.5 : 2.0, g = dt * speed;
     const n = Math.min(4, Math.ceil(g / maxStep)), h = Math.min(maxStep, g / n);

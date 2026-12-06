@@ -1,0 +1,112 @@
+// 大きな隊の野戦用。接触中の隊だけを盤上の隣接関係として扱う。
+// 兵を飛ばしたり兵数を減らしたりせず、ここで求めた圧力を士気へ渡す。
+const CELL = 52;
+
+function splitShare(troops) {
+  const cells = new Map();
+  for (const s of troops) if (s.st < 2) {
+    const key = Math.floor(s.x / CELL) + 4096 * Math.floor(s.y / CELL);
+    cells.set(key, (cells.get(key) || 0) + 1);
+  }
+  let total = 0, largest = 0;
+  for (const key of [...cells.keys()]) {
+    if (!cells.has(key)) continue;
+    const queue = [key];
+    let size = 0;
+    while (queue.length) {
+      const k = queue.pop(), count = cells.get(k);
+      if (!count) continue;
+      cells.delete(k);
+      size += count;
+      for (const offset of [-4097,-4096,-4095,-1,1,4095,4096,4097]) {
+        if (cells.has(k + offset)) queue.push(k + offset);
+      }
+    }
+    largest = Math.max(largest, size);
+    total += size;
+  }
+  return total ? 1 - largest / total : 0;
+}
+
+function direction(from, to) {
+  const dx = to.ax - from.ax, dy = to.ay - from.ay;
+  const length = Math.hypot(dx, dy) || 1;
+  return [dx / length, dy / length];
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+
+export function updateCohesion(units, time, note) {
+  const links = units.map(() => new Map());
+  for (const u of units) {
+    for (const s of u.troops) if (s.st < 2 && s.contactUnit != null) {
+      links[u.id].set(s.contactUnit, (links[u.id].get(s.contactUnit) || 0) + 1);
+      links[s.contactUnit].set(u.id, (links[s.contactUnit].get(u.id) || 0) + 1);
+    }
+  }
+  const foes = units.map(u => [...links[u.id]].filter(([id, n]) => n >= 2 && units[id].stats.good > 0).map(([id]) => units[id]));
+  for (const u of units) {
+    const live = u.stats.n, enemies = foes[u.id];
+    if (!live) continue;
+    const bearings = enemies.map(v => direction(u, v)), front = [Math.cos(u.a), Math.sin(u.a)];
+    const cross = bearings.some((v, i) => bearings.slice(i + 1).some(w => dot(v, w) < .35));
+    const flank = bearings.some(v => dot(v, front) < .45);
+    // 相手側にも別方向から味方が接触したら、囲みの効果が緩む。
+    const relief = enemies.length > 0 && units.some(v =>
+      v.side !== u.side && Math.hypot(v.ax - u.ax, v.ay - u.ay) < CELL + 6 * (Math.sqrt(u.stats.good) + Math.sqrt(v.stats.good)) &&
+      dot(direction(u, v), front) < .55 && foes[v.id].some(ally =>
+        ally !== u && dot(direction(v, u), direction(v, ally)) < .35));
+    const split = enemies.length > 0 && splitShare(u.troops) > .16;
+    let shaken = 0, impact = 0, weak = null;
+    for (const s of u.troops) if (s.st < 2) {
+      if (s.m < .43 || (s.withdraw && s.nerve < .38)) shaken++;
+      if (s.impactUntil > time || s.breachThreat > .4) impact++;
+      if (s.inContact && (!weak || s.nerve < weak.nerve)) weak = s;
+    }
+    const shock = impact >= Math.max(2, u.stats.good * .015);
+    const wrap = cross && bearings.length >= 3;
+    u.positionLabel = relief ? '反包囲' : wrap ? '包囲' : cross ? '挟撃' : flank ? '側背' : split ? '分断' : shock ? '突撃の衝撃' : '';
+    if (relief && u.firstReliefAt == null) {
+      u.firstReliefAt = time;
+      note(u.name + 'の反包囲が成立し、横からの圧力が弱まった', [u.ax, u.ay]);
+    }
+    u.positionPressure = (relief ? .25 : 1) * (wrap ? .24 : cross ? .18 : flank ? .11 : 0) + (split ? .10 : 0) + (shock ? .12 : 0);
+    // 個人の後退が隊列に穴を開けたときだけ、隊規模の波及が始まる。
+    const flight = u.stats.fall / live;
+    const strain = shaken / live + 1.7 * flight + .55 * (u.stats.de / u.n) + u.positionPressure - (relief ? .15 : 0);
+    const unstable = enemies.length && (shaken + u.stats.fall) / live > .075 && strain > .37;
+    u.unsteadyTime = Math.max(0, (u.unsteadyTime || 0) + (unstable ? .5 : -1));
+    if (!u.breakWave && u.unsteadyTime >= 1.5 && weak) {
+      u.breakWave = { x: weak.x, y: weak.y, time };
+      u.firstBreak ??= { time, lost: u.stats.de, total: u.n, cause: u.positionLabel || '前列の動揺' };
+      note(u.name + 'の列が崩れた（' + (u.positionLabel || '前列の動揺') + '、死傷' + Math.round(100*u.stats.de/u.n) + '%）', [weak.x, weak.y]);
+    }
+    if (u.breakWave) {
+      u.quiet = enemies.length || u.stats.good < live * .55 ? 0 : (u.quiet || 0) + .5;
+      if (u.quiet >= 5 && u.stats.good > u.n * .25) {
+        u.breakWave = null; u.quiet = 0; u.unsteadyTime = 0; note(u.name + 'が列を立て直した', [u.ax, u.ay]);
+      }
+    }
+  }
+}
+
+// 崩れた箇所から隣の列へ順に伝わる。別の隊には味方の逃走を見た兵を通じて伝わる。
+export function underWave(s, u, time) {
+  const w = u.breakWave;
+  if (!w) return false;
+  const r = 20 + 90 * (time - w.time);
+  return (s.x - w.x) ** 2 + (s.y - w.y) ** 2 < r * r;
+}
+
+export function rally(s, u, friends, danger, dt) {
+  s.rallying = !danger && friends >= 2 && !u.breakWave;
+  if (!s.rallying) return;
+  // 味方のそばで足を止める → スタミナ → 士気 → 踏ん張りの順に戻る。
+  if (s.energy > .20) s.m = Math.min(s.base, s.m + dt * .24);
+  if (s.m > .45) s.nerve = Math.min(1, s.nerve + dt * .20);
+  if (s.safe > 1 && s.nerve >= .20 && s.m >= .48) {
+    u.rallySeconds = (u.rallySeconds || 0) + s.flee;
+    s.returnedToLine = true;
+    s.st = 1; s.rallying = false; s.withdraw = false; s.safe = 0; s.flee = 0; s.give = 0;
+    u.rallied = (u.rallied || 0) + 1;
+  }
+}

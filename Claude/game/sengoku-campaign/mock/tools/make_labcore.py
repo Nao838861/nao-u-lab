@@ -36,7 +36,33 @@ PATCHES = [
     # 6. 外から隊を足すための spawn と、出来事の note を返す
     ("return {W,H,units,soldiers,", "return {spawn,note,refresh:aggregate,W,H,units,soldiers,"),
     # 大きな隊の対照実験。実験室9状況の既定値は原作と同じ。
+    ("function note(msg){log.unshift({time,msg});", "function note(msg,at){log.unshift({time,msg,at});"),
     ("seed=13057,", "seed=opt.seed??13057,"),
+    # 壊走中の兵が再結集する可能性があるため、両軍の退避が終わってから勝敗を確定。
+    ("if(decision===null&&(!active[0]||!active[1]))",
+     "if(decision===null&&(!active[0]||!active[1])&&(!opt.cohesion||running[0]+running[1]===0))"),
+    ("const through=c.contact&&ahead", """const checked=opt.cohesion&&(c.held||0)>=Math.max(2,Math.ceil(body.length*.12));
+   const through=!checked&&c.contact&&ahead"""),
+    ("if(!through&&old.stats.good", "if(!checked&&!through&&old.stats.good"),
+    ("if(horse&&!buckles&&prepared>.65)s.checkedUntil=time+.85;", """if(horse&&!buckles&&prepared>.65){
+       s.checkedUntil=time+.85;
+       if(opt.cohesion&&pushing){u.cmd.held=(u.cmd.held||0)+1;s.shock+=shock*.25;}
+      }"""),
+    ("(u.stay&&u.stats.ties===0)", "(u.stay&&(u.stats.ties===0||u.cmd.k==='brace'))"),
+    ("aggregate();outcome();", "aggregate();if(opt.cohesion&&Math.round(time*30)%15===1)updateCohesion(units,time,note);outcome();"),
+    ("s.inContact=!!danger;", """s.inContact=!!danger;
+   if(opt.cohesion){
+    s.contactUnit=danger?enemy.u:null;s.wave=underWave(s,u,time);
+    if(s.st===2)s.returnedToLine=false;
+    if(danger&&s.returnedToLine){s.returnedToLine=false;u.reengaged=(u.reengaged||0)+1;}
+   }"""),
+    ("s.safe=pressure?0:s.safe+dt;", "s.safe=pressure?0:s.safe+dt;if(opt.cohesion)rally(s,u,friends,pressure>0,dt);"),
+    ("ty=s.y+fy*100;speed*=1.17;", "ty=s.y+fy*100;speed*=1.17;if(s.rallying){tx=s.x;ty=s.y;}"),
+    ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
+    let dm=-fieldLoss+s.nearMorale+"""),
+    ("if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26))", "if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26||s.wave))"),
+    ("const wearing=low*low*(", "const wearing=low*low*((s.wave?1.4:0)+"),
+    ("s.withdraw&&unsafe>.28&&(danger||s.localFlight>.15)", "s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15))"),
     ("s.hp-=s.hit;", "s.hp-=s.hit*(opt.injuryScale??1);"),
     # 長い行軍で残った疲れは休息で徐々に抜け、回復できるスタミナの上限が戻る。
     ("s.energy=clip(s.energy+(rest-load*(1.13-.27*u.training))*dt,0,1);",
@@ -51,8 +77,10 @@ PATCHES = [
     ("function build(){for(const g of grid)g.length=0;for(const s of soldiers)if(s.st<3)grid[key(s.x,s.y)].push(s)}",
      """const occupied=[];
  function build(){
-  for(const cell of occupied)cell.length=0;
-  occupied.length=0;
+  while(occupied.length){
+   const cell=occupied.pop();
+   while(cell.length)cell.pop();
+  }
   for(const s of soldiers)if(s.st<3){
    const cell=grid[key(s.x,s.y)];
    if(!cell.length)occupied.push(cell);
@@ -68,5 +96,6 @@ for a, b in PATCHES:
 
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
-open(OUT, 'w', encoding='utf-8').write(head + 'export ' + body + '\n')
+imports = "import { updateCohesion, underWave, rally } from './fieldcohesion.js';\n"
+open(OUT, 'w', encoding='utf-8').write(head + imports + 'export ' + body + '\n')
 print('wrote', OUT, len(body), 'chars')

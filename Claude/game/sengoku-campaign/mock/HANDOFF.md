@@ -72,7 +72,9 @@ node tools/shot.mjs "?owari=1&tab=war&battle=1&entry=mikawa&mode=watch&speed=240
 
 ### 4.0 野戦テストと戦線実験室 V6
 
-時代別・大きな隊のプリセットは `js/fieldscenarios.js` にあり、ブラウザと `tools/field_trials.mjs` が共有する。直近の調整結果は [大きな隊の設計・試験記録](design_log.md) を参照。下の基準測定は調整前の値。
+時代別・大きな隊のプリセットは `js/fieldscenarios.js` にあり、ブラウザと `tools/field_trials.mjs` が共有する。直近の調整結果は [大きな隊の設計・試験記録](design_log.md) を参照。下の基準測定は調整前の値。現在の関ケ原見立ては標準3000対3000、各軍五隊。
+
+大きな隊と時代別の場面では `js/fieldcohesion.js` が接触した隊の位置と前列の動揺を調べ、列が崩れる起点を記録する。逃走・死傷・再結集は各兵の状態で決まる。実験室9状況にはこの追加規則を適用しない。変更時には `node tools/field_cohesion_test.mjs`（規則単体）、`node tools/field_trials.mjs lineFront,lineWrap,lineRelief 1 13057,823,97`（同数比較）、`node tools/labcore_parity.mjs`（V6照合）を実行する。
 
 - `js/labcore.js` は実験室の `battle()` を `tools/make_labcore.py` で写したもの。手で編集しない。実験室が更新されたら作り直し、`node tools/labcore_parity.mjs` で9つの状況が完全に一致するか確かめる。
 - `js/labfield.js` は実験室の兵を国マップの兵（army.js の描画）へ写し、合戦の画面からの命令を実験室の `order()` へ渡す。1px＝0.2m、実験室の1秒＝国マップの4秒。

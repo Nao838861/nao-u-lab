@@ -278,9 +278,11 @@ body.storming #view canvas { cursor: crosshair; }
 /* 野戦テスト */
 .lab-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
 .lab-opts .entry-opt { margin: 0; }
-.lab-panel { position: absolute; right: 16px; top: calc(70px * var(--ui)); width: 430px; padding: 8px 12px 10px; z-index: 5; }
+.lab-panel { position: absolute; right: 16px; top: calc(70px * var(--ui)); width: min(620px, calc(100% - 32px)); max-height: 72vh; overflow: auto; padding: 8px 12px 10px; z-index: 5; }
 .lab-panel h4 { margin: 0 0 6px; font: 700 14px var(--mincho); }
 .lab-panel h4 small { font-weight: 500; color: var(--ink2); margin-left: 6px; }
 .lab-panel th { font-size: 10px; font-weight: 500; color: var(--ink2); text-align: right; }
 .lab-panel th:first-child { text-align: left; }
 .lab-panel td small { color: var(--ink2); font-size: 10px; }
+
+.lab-panel .break-note { display: block; white-space: nowrap; }

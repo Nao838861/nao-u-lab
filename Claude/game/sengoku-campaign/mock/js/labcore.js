@@ -1,5 +1,6 @@
 // 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。
 // 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
+import { updateCohesion, underWave, rally } from './fieldcohesion.js';
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
  const shots=[], impacts=[], cohortWaves=[0,0], retargets=[0,0], horseResets=[0,0]; let decision=null,finished=false,firstImpactAt=null,opening=false,horseRepeats=0; let refills=[0,0], flankPeak=0, impactsFired=0,impactsHeld=0,impactsBroken=0,leadPush=0; let shotsFired=0,shotMorale=0,killBoosts=0;
@@ -46,7 +47,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    row++;
   }
  }
- function note(msg){log.unshift({time,msg});if(log.length>18)log.pop()}
+ function note(msg,at){log.unshift({time,msg,at});if(log.length>18)log.pop()}
  function order(i,k,x=units[i].ax,y=units[i].ay,target=null){const u=units[i];if(!u)return;const v=units[target];let a=null,goalX=x,goalY=y;if(k==='charge'){if(v){x=v.ax;y=v.ay;}goalX=x;goalY=y;a=Math.atan2(y-u.ay,x-u.ax);const through=u.type==='horse'?79:45;x+=Math.cos(a)*through;y+=Math.sin(a)*through;}if(k==='brace'){a=Math.atan2(y-u.ay,x-u.ax);u.x=u.ax;u.y=u.ay;}u.cmd={k,x:clip(x,10,W-10),y:clip(y,12,H-12),target,a,issued:time,goalX,goalY};}
  function tactic(){
   const openingOrder=(i,...args)=>{if(ai[units[i].side])order(i,...args)};
@@ -78,8 +79,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
  let grid=Array.from({length:count},()=>[]); const lossGrid=Array.from({length:count},()=>[]),lossEvents=[];
  const occupied=[];
  function build(){
-  for(const cell of occupied)cell.length=0;
-  occupied.length=0;
+  while(occupied.length){
+   const cell=occupied.pop();
+   while(cell.length)cell.pop();
+  }
   for(const s of soldiers)if(s.st<3){
    const cell=grid[key(s.x,s.y)];
    if(!cell.length)occupied.push(cell);
@@ -103,7 +106,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   const claimed=units.map(()=>0);
   for(const u of units){const v=units[u.cmd.target];if(u.stats.good&&v?.stats.good&&u.side!==v.side)claimed[v.id]+=u.stats.good;}
   for(const u of units){
-   if(!ai[u.side]||!u.stats.good||(u.stay&&u.stats.ties===0))continue;
+   if(!ai[u.side]||!u.stats.good||(u.stay&&(u.stats.ties===0||u.cmd.k==='brace')))continue;
    if(u.waitUntil!=null&&u.releasedAt==null){
     if(time<u.waitUntil&&!u.stats.ties)continue;
     u.releasedAt=time;note(u.name+'が待機を終えて動く');
@@ -151,8 +154,9 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const line=(c.contactLine??(c.goalX*f+c.goalY*g));
    let ahead=0;
    for(const s of body)if(s.x*f+s.y*g>line+25)ahead++;
-   const through=c.contact&&ahead>=Math.max(1,Math.ceil(body.length*.52));
-   if(!through&&old.stats.good&&time-c.issued<7.9&&Math.hypot(c.x-u.ax,c.y-u.ay)>18)return true;
+   const checked=opt.cohesion&&(c.held||0)>=Math.max(2,Math.ceil(body.length*.12));
+   const through=!checked&&c.contact&&ahead>=Math.max(1,Math.ceil(body.length*.52));
+   if(!checked&&!through&&old.stats.good&&time-c.issued<7.9&&Math.hypot(c.x-u.ax,c.y-u.ay)>18)return true;
    const across=through?1:-1, travel=through?65:108;
    const x=clip((through?u.ax:old.ax)+f*across*travel,30,W-30);
    const y=clip((through?u.ay:old.ay)+g*across*travel,35,H-35);
@@ -190,7 +194,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
  function outcome(){
   const active=[0,0],running=[0,0];
   for(const u of units){active[u.side]+=u.stats.good;running[u.side]+=u.stats.fall;}
-  if(decision===null&&(!active[0]||!active[1])){
+  if(decision===null&&(!active[0]||!active[1])&&(!opt.cohesion||running[0]+running[1]===0)){
    decision=active[0]?0:active[1]?1:-1;
    note(decision<0?'双方が戦闘を継続できない':(decision?'朱軍':'蒼軍')+'の勝利。抵抗する敵部隊がいなくなった');
   }
@@ -241,7 +245,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    s.localSupport=support/mass;
    const danger=s.inContact||s.enemyPresence>.30;
    const unsafe=(danger?.31:0)+(s.inContact?.15:0)+Math.max(0,-s.localResult)*.38+s.localFlight*.84-s.localSupport*.77;
-   if(s.nerve<=.015&&s.m<.40&&s.withdraw&&unsafe>.28&&(danger||s.localFlight>.15))fleeing.push(s);
+   if(s.nerve<=.015&&s.m<.40&&s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15)))fleeing.push(s);
   }
   for(const s of fleeing){s.nerve=0;s.st=2;s.safe=0;s.flee=0;s.withdraw=false;routed[s.side]++;}
  }
@@ -297,7 +301,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   while(shots.length&&shots[0].end<time)shots.shift();
   while(impacts.length&&impacts[0].end<time)impacts.shift();
   if(!opening&&!done.manual&&mode!=='manual'&&mode!=='custom')tactic();
-  if(Math.round(time*30)%3===1){aggregate();outcome();if(finished)return;}
+  if(Math.round(time*30)%3===1){aggregate();if(opt.cohesion&&Math.round(time*30)%15===1)updateCohesion(units,time,note);outcome();if(finished)return;}
   if(!opening&&openingReady()){opening=true;if(mode!=='manual'&&!done.manual)note('初動を終え、両軍が状況に合わせて動く');}
   if(opening&&(ai[0]||ai[1])&&Math.round(time*30)%24===1)auto();
   if(Math.round(time*30)%9===0){build();fillRanks();rotateRanks();}
@@ -352,6 +356,11 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    });
    const danger=enemy&&dist<100;
    s.inContact=!!danger;
+   if(opt.cohesion){
+    s.contactUnit=danger?enemy.u:null;s.wave=underWave(s,u,time);
+    if(s.st===2)s.returnedToLine=false;
+    if(danger&&s.returnedToLine){s.returnedToLine=false;u.reengaged=(u.reengaged||0)+1;}
+   }
    if(danger&&u.cmd.k==='charge'&&enemy.u===u.cmd.target&&!u.cmd.contact){
     const a=Math.cos(u.cmd.a),b=Math.sin(u.cmd.a),v=units[enemy.u];
     const ranks=v.troops.filter(o=>o.st<2).map(o=>o.x*a+o.y*b).sort((x,y)=>x-y);
@@ -373,7 +382,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    s.work=(s.work||0)*.84;
    s.kickX*=.87;s.kickY*=.87;
    s.cool-=dt;s.stun=Math.max(0,s.stun-dt);s.flash=Math.max(0,s.flash-dt);
-   if(s.st===2){s.flee+=dt;s.safe=pressure?0:s.safe+dt;}
+   if(s.st===2){s.flee+=dt;s.safe=pressure?0:s.safe+dt;if(opt.cohesion)rally(s,u,friends,pressure>0,dt);}
    else{
     const result=s.localResult||0, flight=s.localFlight||0, support=s.localSupport||0;
     const ownMood=s.m0+(weight?shared/weight*.53:0);
@@ -394,13 +403,14 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     const upward=(.55+.90*u.valour)*(.102*favorable+.028*support);
     const recovery=canSettle?Math.max(0,s.base-s.m)*.185:0;
     const returnToBase=canSettle?Math.max(0,s.m-s.base)*.050:0;
-    let dm=s.nearMorale+upward+recovery-returnToBase-loss*(1.10-.20*u.training);
+    const fieldLoss=opt.cohesion?((danger||presence>.2)?(u.positionPressure||0)*.9:0)+(s.wave?.52:0):0;
+    let dm=-fieldLoss+s.nearMorale+upward+recovery-returnToBase-loss*(1.10-.20*u.training);
     if(!s.canRecover)dm=Math.min(dm,0);
     s.m=clip(s.m+dm*dt,0,1);
     const strain=adverse+rear*presence+Math.max(0,s.give-.65)*.42+flight;
     s.strain=clip(s.strain+(strain-.34)*dt,0,5);
     if(s.reliefBlocked&&danger&&s.energy<.27&&!s.reportedBlocked){s.reportedBlocked=true;blocked[s.side]++;}
-    if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26)){
+    if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26||s.wave)){
      if(!s.withdraw){s.settledFor=0;s.withdrawAt=time;s.withdrawOriginX=s.x;s.withdrawOriginY=s.y;}s.withdraw=true;
     }
     if(s.withdraw){
@@ -409,7 +419,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     }
     // Resolve is a slow memory of bad morale, not directly hit by nearby casualty counts.
     const low=clip((.59-s.m)/.59,0,1);
-    const wearing=low*low*(.12+.31*presence+.12*adverse+.15*flight+.24*s.breachThreat)*(1.22-.42*u.command-.18*u.training);
+    const wearing=low*low*((s.wave?1.4:0)+.12+.31*presence+.12*adverse+.15*flight+.24*s.breachThreat)*(1.22-.42*u.command-.18*u.training);
     s.calmFor=canSettle&&s.m>.56?(s.calmFor||0)+dt:0;
     const healing=s.calmFor>3.5?.010*(.75+.45*u.command):0;
     s.nerve=clip(s.nerve+(healing-wearing)*dt,0,1);
@@ -457,7 +467,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    if(s.st===2){
     const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;
     if(threatened){let [ex,ey]=norm(-sx,-sy);fx+=ex*.62;fy+=ey*.62}
-    tx=s.x+fx*100;ty=s.y+fy*100;speed*=1.17;
+    tx=s.x+fx*100;ty=s.y+fy*100;speed*=1.17;if(s.rallying){tx=s.x;ty=s.y;}
    } else if(u.type==='horse'&&u.reset?.stage==='move'&&danger){
     const [rx,ry]=norm(u.reset.x-s.x,u.reset.y-s.y);
     tx=s.x+rx*38;ty=s.y+ry*38;speed*=.93;
@@ -504,7 +514,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
       enemy.shock+=shock*(buckles?.19:.11);enemy.give=clip(enemy.give+shock*(buckles?1.1:.48),0,2.4);
       const burst=shock*(buckles?(horse?68:53):18);
       enemy.kickX+=vx*burst;enemy.kickY+=vy*burst;
-      if(horse&&!buckles&&prepared>.65)s.checkedUntil=time+.85;
+      if(horse&&!buckles&&prepared>.65){
+       s.checkedUntil=time+.85;
+       if(opt.cohesion&&pushing){u.cmd.held=(u.cmd.held||0)+1;s.shock+=shock*.25;}
+      }
       const recoil=shock*(buckles?12:31+prepared*55);
       s.kickX-=vx*recoil;s.kickY-=vy*recoil;
       if(buckles){enemy.stun=Math.max(enemy.stun,1.0);enemy.impactUntil=time+.53;}
