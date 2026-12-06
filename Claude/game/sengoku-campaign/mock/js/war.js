@@ -503,7 +503,6 @@ function unitAt(cx, cy) {
   }
   return best;
 }
-const impactTags = [];
 let drag = null, stormMode = false, prevT = 0, boxEl = null;
 function setupInput() {
   const view = $('view'), el = W.renderer.domElement;
@@ -811,14 +810,6 @@ function tick(dt) {
   });
   if (sel.some((u) => !u.alive || u.state === 'safe')) setSel(sel.filter((u) => u.alive && u.state !== 'safe'));
   updateRings();
-  // 突撃の衝撃：受け止めた／列が乱れた
-  const now2 = performance.now() / 1000;
-  while (army.impacts.length) {
-    const h = army.impacts.shift();
-    const L = W.addLabel(h.buckles ? '列が乱れた' : '受け止めた', 'impact' + (h.buckles ? ' bad' : ''), h.x, W.heightAt(h.x, h.z) + 5, h.z, { group: 'unit' });
-    impactTags.push({ L, end: now2 + 2.2 });
-  }
-  for (let i = impactTags.length - 1; i >= 0; i--) if (impactTags[i].end < now2) { W.removeLabel(impactTags[i].L); impactTags.splice(i, 1); }
   while (lastEv < army.events.length) {
     const e = army.events[lastEv++];
     renderTicker();

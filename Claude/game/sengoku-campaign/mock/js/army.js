@@ -151,7 +151,7 @@ export class Army {
   static HIT = 0.5;
   constructor() {
     this.units = []; this.t = 0; this.men = null; this.events = []; this.over = false;
-    this.meshes = {}; this.fallen = null; this.time = 0; this.impacts = [];
+    this.meshes = {}; this.fallen = null; this.time = 0;
   }
   // def: {name, side, color, n, quality, path, s0, mode:'march'|'garrison'|'hold', ctrl:'player'|'ai', ...}
   addUnit(def) {
@@ -818,7 +818,6 @@ export class Army {
           const buckles = shock + .15 * (1 - m.energy[t]) + .11 * (1 - m.mor[t]) - .21 * ready * facing > .60;
           m.lastImpact[k] = this.t; m.lastRam[t] = this.t;
           const dx = (m.x[t] - m.x[k]) / d, dz = (m.z[t] - m.z[k]) / d;
-          this.impacts.push({ x: m.x[t], z: m.z[t], buckles, t: performance.now() / 1000 });
           m.mor[t] = Math.max(0, m.mor[t] - shock * (buckles ? .19 : .11));
           if (buckles) {
             for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const j of hash.get(((Math.floor(m.x[t] / cell) + a) * 73856093) ^ ((Math.floor(m.z[t] / cell) + b) * 19349663)) || []) {

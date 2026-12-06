@@ -28,7 +28,7 @@ export function createLabArmy(opt) {
   const m = army.men, base = [];
   { let k = 0; for (const u of army.units) { base.push(k); k += u.n; } }
   const fallenDummy = new THREE.Object3D(), col = new THREE.Color();
-  const seenImpact = new WeakSet(), seenShot = new WeakSet();
+  const seenShot = new WeakSet();
   const seenLog = new WeakSet();
   let acc = 0;
   const motion = runner ? { x: new Float32Array(m.n), z: new Float32Array(m.n),
@@ -97,7 +97,6 @@ export function createLabArmy(opt) {
       if (su.relieving && !sim.finished) au.stateText += '・後列交代' + su.relieving + '組';
       if (su.pursuing && !sim.finished) au.stateText += '・追撃' + su.pursuing + '人';
     });
-    for (const h of sim.impacts) if (!seenImpact.has(h)) { seenImpact.add(h); const [x, z] = toGame(h.x, h.y); army.impacts.push({ x, z, buckles: h.buckles, t: performance.now() / 1000 }); }
     for (const sh of sim.shots) if (!seenShot.has(sh)) {
       seenShot.add(sh);
       const [x, z] = toGame(sh.x1, sh.y1), [x2, z2] = toGame(sh.x2, sh.y2), d = Math.hypot(x2 - x, z2 - z) || 1;
