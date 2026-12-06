@@ -259,6 +259,8 @@ body.storming #view canvas { cursor: crosshair; }
   .mini-wrap { display: none; }
   .pop { bottom: 80px; }
 }
+.dock.battle { pointer-events: none; }
+.dock.battle > * { pointer-events: auto; }
 .dock.battle .modes button { padding: 6px 9px; }
 .dock.battle .modes button b { font-size: 13px; letter-spacing: .05em; }
 .dock.battle .modes button small { display: none; }
