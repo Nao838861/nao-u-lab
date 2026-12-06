@@ -347,7 +347,14 @@ function startLab() {
   setSel(paused ? [army.units[0]] : []);
   renderBar();
   // 国マップを開いた直後の「清洲へ寄る」より後に飛ぶ
-  setTimeout(() => { W.setFollow(null); W.flyTo(W.view(cx, cz + 30, big ? 420 : 220, 0.8, 0.2), 2.0); }, 900);
+  const frontView = labPreset === 'frontEven' || labPreset === 'frontWornCenter';
+  army.lab.frontView = frontView;
+  setTimeout(() => {
+    W.setFollow(null);
+    const view = frontView ? W.view(cx, cz, 135 * Math.sqrt(labScale), 1.35, Math.PI / 2)
+      : W.view(cx, cz + 30, big ? 420 : 220, .8, .2);
+    W.flyTo(view, 2);
+  }, 900);
   showLabPanel(true);
   updateLabPanel();
 }
@@ -783,7 +790,9 @@ function tick(dt) {
   army.units.forEach((u, i) => {
     const L = unitLabels[i];
     const c = u.center;
-    L.p.set(c.x, W.heightAt(c.x, c.z) + 14, c.z);
+    // 接触線を俯瞰する比較盤面では名札を各隊の後ろに置く。
+    const labelX = army.lab?.frontView ? c.x + (u.side ? 1 : -1) * 16 : c.x;
+    L.p.set(labelX, W.heightAt(labelX, c.z) + 14, c.z);
     L.visible = u.alive > 0 && u.state !== 'safe';
     const html = `<span class="officer-with-face">${face(u.name)}<span>${u.name}<small>${Math.round(u.alive * (1 - (u.routShare || 0)))}人・${army.stateName(u)}${u.holdGround ? '・持' : ''}</small></span></span><span class="bar"><i style="width:${Math.round(Math.max(0, Math.min(1, u.morale)) * 100)}%"></i></span>`;
     if (L.html !== html) { L.el.innerHTML = html; L.html = html; }

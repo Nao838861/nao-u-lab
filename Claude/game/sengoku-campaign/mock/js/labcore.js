@@ -1,6 +1,6 @@
 // 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。
 // 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。
-import { updateCohesion, underWave, rally } from './fieldcohesion.js';
+import { updateCohesion, underWave, rally, pushFront } from './fieldcohesion.js';
 export function battle(mode='early',profiles={},opt={}){
  const W=opt.W||1100,H=opt.H||640, units=[], soldiers=[], log=[], dt=1/30;
  const shots=[], impacts=[], cohortWaves=[0,0], retargets=[0,0], horseResets=[0,0]; let decision=null,finished=false,firstImpactAt=null,opening=false,horseRepeats=0; let refills=[0,0], flankPeak=0, impactsFired=0,impactsHeld=0,impactsBroken=0,leadPush=0; let shotsFired=0,shotMorale=0,killBoosts=0;
@@ -19,7 +19,7 @@ export function battle(mode='early',profiles={},opt={}){
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,
+    shelteredFor:0,recoveredWave:null,frontForce:1,pushSpeed:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -237,6 +237,9 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   const fleeing=[];
   for(const s of soldiers){
    if(s.st>=2)continue;
+   const front=opt.cohesion&&s.type==='foot'&&s.inContact;
+   const heading=units[s.u].a, nx=front?Math.cos(heading):0, ny=front?Math.sin(heading):0;
+   let backing=0, momentum=0;
    let pulse=s.exchange||0, mass=1, support=0, flow=0, lossBalance=0;
    near(s,27,o=>{
     if(o.side!==s.side)return;
@@ -244,6 +247,11 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     mass+=w;
     if(o.st===2){flow+=w;return;}
     pulse+=(o.exchange||0)*w;
+    if(front&&!o.withdraw){
+     const behind=(s.x-o.x)*nx+(s.y-o.y)*ny;
+     backing+=w*clip(behind/8,0,1)*(.25+.45*o.energy+.30*o.nerve);
+     momentum+=w*o.pushSpeed;
+    }
     support+=clip((o.nerve-.24)*1.4,0,1)*clip((o.m-.35)*2,0,1)*w;
    });
    if(lossEvents.length)near(s,32,o=>{
@@ -251,6 +259,8 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     if(w>0)lossBalance+=(o.side===s.side?-1:1)*w*clip((o.end-time)/3.1,0,1);
    },lossGrid);
    s.localResult=Math.tanh(pulse/mass*2.2+lossBalance*.22);
+   if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
+     +.85*s.localResult+.13*momentum/mass;
    s.localFlight=flow/mass;
    s.localSupport=support/mass;
    const danger=s.inContact||s.enemyPresence>.30;
@@ -391,7 +401,7 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    // Fatigue follows movement/exertion and actual actions, not the number of enemies.
    const stride=Math.hypot(s.vx,s.vy)/(s.type==='horse'?67:30);
    const pace=clip(stride,0,1.25), working=danger&&!s.withdraw&&s.swap<=time;
-   const load=.087*pace*pace+(working?.095:0)+(s.work||0);
+   const load=(opt.cohesion?.009*Math.max(0,s.pushSpeed):0)+.087*pace*pace+(working?.095:0)+(s.work||0);
    const rest=.225*(1-clip(pace/.75,0,1))*(working?.10:1);
    if(s.marchFatigue>0)s.marchFatigue=Math.max(0,s.marchFatigue-rest*.035*dt);
    s.energy=clip(s.energy+(rest-load*(1.13-.27*u.training))*dt,0,1-(s.marchFatigue||0));
@@ -583,6 +593,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const dx=tx-s.x,dy=ty-s.y,d=Math.hypot(dx,dy), mv=Math.min(speed,d*3.1);
    s.vx=(d?dx/d*mv:0)+clip(sepX*20,-32,32);
    s.vy=(d?dy/d*mv:0)+clip(sepY*20,-32,32);
+   if(opt.cohesion&&s.type==='foot'){
+    const push=pushFront(s,u,danger?enemy:null,danger?units[enemy.u]:null,dt,time);
+    s.vx+=ca*push;s.vy+=sa*push;
+   }
   }
   for(const s of soldiers){
    if(s.st>=3)continue;

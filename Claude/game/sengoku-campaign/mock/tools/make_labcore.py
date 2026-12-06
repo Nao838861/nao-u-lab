@@ -50,6 +50,26 @@ PATCHES = [
       }"""),
     ("(u.stay&&u.stats.ties===0)", "(u.stay&&(u.stats.ties===0||u.cmd.k==='brace'))"),
     ("aggregate();outcome();", "aggregate();if(opt.cohesion&&Math.round(time*30)%15===1)updateCohesion(units,time,note);outcome();"),
+    # 歩兵の押し合い。同じ時点の近傍から後列の支えと直前の勢いを集める。
+    ("let pulse=s.exchange||0, mass=1", """const front=opt.cohesion&&s.type==='foot'&&s.inContact;
+   const heading=units[s.u].a, nx=front?Math.cos(heading):0, ny=front?Math.sin(heading):0;
+   let backing=0, momentum=0;
+   let pulse=s.exchange||0, mass=1"""),
+    ("pulse+=(o.exchange||0)*w;", """pulse+=(o.exchange||0)*w;
+    if(front&&!o.withdraw){
+     const behind=(s.x-o.x)*nx+(s.y-o.y)*ny;
+     backing+=w*clip(behind/8,0,1)*(.25+.45*o.energy+.30*o.nerve);
+     momentum+=w*o.pushSpeed;
+    }"""),
+    ("s.localFlight=flow/mass;", """if(front)s.frontForce=.45*s.energy+.30*s.nerve+.25*s.m+.18*Math.min(5,backing)
+     +.85*s.localResult+.13*momentum/mass;
+   s.localFlight=flow/mass;"""),
+    ("const load=.087*pace*pace+", "const load=(opt.cohesion?.009*Math.max(0,s.pushSpeed):0)+.087*pace*pace+"),
+    ("s.vy=(d?dy/d*mv:0)+clip(sepY*20,-32,32);", """s.vy=(d?dy/d*mv:0)+clip(sepY*20,-32,32);
+   if(opt.cohesion&&s.type==='foot'){
+    const push=pushFront(s,u,danger?enemy:null,danger?units[enemy.u]:null,dt,time);
+    s.vx+=ca*push;s.vy+=sa*push;
+   }"""),
     ("s.inContact=!!danger;", """s.inContact=!!danger;
    if(opt.cohesion){
     s.contactUnit=danger?enemy.u:null;s.wave=underWave(s,u,time);
@@ -96,7 +116,7 @@ PATCHES = [
     inContact:undefined,contactUnit:undefined,enemyPresence:undefined,breachThreat:undefined,
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
-    shelteredFor:0,recoveredWave:null,
+    shelteredFor:0,recoveredWave:null,frontForce:1,pushSpeed:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
@@ -124,6 +144,6 @@ for a, b in PATCHES:
 
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
-imports = "import { updateCohesion, underWave, rally } from './fieldcohesion.js';\n"
+imports = "import { updateCohesion, underWave, rally, pushFront } from './fieldcohesion.js';\n"
 open(OUT, 'w', encoding='utf-8').write(head + imports + 'export ' + body + '\n')
 print('wrote', OUT, len(body), 'chars')

@@ -1,5 +1,6 @@
 // 大きな隊の配置・能力・初動を、観戦画面と比較試験で共有する。
 import { battle } from './labcore.js';
+import { applyLabOrder } from './laborders.js';
 
 const ELITE = { training: .88, command: .86, valour: .86, baseMood: .93 };
 
@@ -34,11 +35,11 @@ function bannockburn(brace) {
   ];
 }
 
-function wings(wrapped, rescue, redCenter = 300, redWing = 175) {
+function wings(wrapped, rescue, redCenter = 300, redWing = 175, reserveAt = [-100, 245]) {
   return [
     [{ name: '中央', n: 400, stay: true }, ...[-1, 1].map((sign, i) => ({
       name: ['北の別働隊', '南の別働隊'][i], n: 125,
-      at: rescue ? [-100, sign * 245] : [-250, sign * 330], waitUntil: rescue ? 0 : 24,
+      at: rescue ? [reserveAt[0], sign * reserveAt[1]] : [-250, sign * 330], waitUntil: rescue ? 0 : 24,
     }))],
     [{ name: '中央', n: redCenter }, ...[-1, 1].map((sign, i) => ({
       name: ['北翼', '南翼'][i], n: redWing, at: [wrapped ? 325 : -140, sign * 205],
@@ -47,6 +48,8 @@ function wings(wrapped, rescue, redCenter = 300, redWing = 175) {
 }
 
 export const FIELD_PRESETS = {
+  frontEven: { group: 'big', compare: 'frontWornCenter', name: '戦線の押し引き・互角', text: '歩兵500対500。横一列の中央と両端で、接触線の進み方を比べる', units: [[{ n: 500 }], [{ n: 500 }]] },
+  frontWornCenter: { group: 'big', compare: 'frontEven', name: '戦線の押し引き・中央が薄い', text: '同じ500対500。蒼は両翼に後列を寄せ、中央を消耗した三列がつないでいる', units: [[{ n: 500, wornCenter: true }], [{ n: 500 }]] },
   rallyNear: { group: 'big', compare: 'rallyFar', name: '再集結・後詰が後方', text: '疲れた蒼の先陣120人が朱240人を迎える。蒼の後詰180人は先陣の後ろで待つ', units: rallyField(0) },
   rallyFar: { group: 'big', compare: 'rallyNear', name: '再集結・後詰が離れている', text: '同じ隊・命令で、後詰の位置だけが横に離れる。先陣の復帰と再交戦を比べる', units: rallyField(300) },
   // 大きな隊（国マップの規模）
@@ -62,8 +65,8 @@ export const FIELD_PRESETS = {
   lineWrap: { group: 'big', compare: 'lineRelief', name: '650対650・半包囲', text: '朱の両翼が蒼の中央の横から始まる', units: wings(true, false) },
   lineRelief: { group: 'big', compare: 'lineFront', name: '650対650・反包囲', text: '同じ半包囲に対し、蒼の別働二隊が朱の両翼の外から動く', units: wings(true, true) },
   lineGap: { group: 'big', compare: 'big', name: '500対500・中央に切れ目', text: '蒼の左右の列の間に隙間がある。同じ兵数のつながった横隊と比較', units: [[{ n: 500, gap: 15 }], [{ n: 500 }]] },
-  wingTrialWait: { group: 'big', compare: 'wingTrialJoin', name: '650対800・別働隊が待機', text: '蒼の中央400と別働二隊各125。朱の三隊800人を迎える', openingHint: '下のカードで北の別働隊を選び、この表の「朱・北翼」を押す。南も同様。Spaceで再開。', blueAttacks: [], units: wings(true, true, 400, 200) },
-  wingTrialJoin: { group: 'big', compare: 'wingTrialWait', name: '650対800・別働隊が参加', text: '同じ盤面で蒼の別働二隊に攻撃命令を出して始める', openingHint: '別働二隊に攻撃命令が出ている。命令は変更可能。Spaceで再開。', blueAttacks: [[1, 1], [2, 2]], units: wings(true, true, 400, 200) },
+  wingTrialWait: { group: 'big', compare: 'wingTrialJoin', name: '650対800・別働隊が待機', text: '蒼の中央400と別働二隊各125。朱の三隊800人を迎える', openingHint: '下のカードで北の別働隊を選び、この表の「朱・北翼」を押す。南も同様。Spaceで再開。', blueAttacks: [], units: wings(true, true, 400, 200, [25, 265]) },
+  wingTrialJoin: { group: 'big', compare: 'wingTrialWait', name: '650対800・別働隊が参加', text: '同じ盤面で蒼の別働二隊に攻撃命令を出して始める', openingHint: '別働二隊に攻撃命令が出ている。命令は変更可能。Spaceで再開。', blueAttacks: [[1, 1], [2, 2]], units: wings(true, true, 400, 200, [25, 265]) },
   bigGuns: { group: 'big', name: '鉄砲と槍 vs 槍', text: '蒼は鉄砲150と槍400、朱は槍600', units: [[{ n: 150, type: 'gun', at: [30, -220] }, { n: 400 }], [{ n: 600 }]] },
   ancient: { group: 'era', name: '古代・平原の会戦', text: '各軍二隊、合計1400人。同じ練度の歩兵が横に並ぶ', units: [0, 1].map(() => [{ name: '北の隊', n: 350, at: [0, -140] }, { name: '南の隊', n: 350, at: [0, 140] }]) },
   bannockburnHold: { group: 'era', compare: 'bannockburnBrace', name: 'バノックバーン見立て・待機', text: '蒼の槍500に朱の騎馬200・歩兵400。蒼は通常の待機で始まる', openingHint: '蒼の槍隊を選択中。初手を決めて「再開」。Bで構える。', units: bannockburn(false) },
@@ -83,6 +86,7 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
   const FW = 2600, FH = 1800;
   const sim = battle('custom', {}, { W: FW, H: FH, seed, injuryScale: 0.45, cohesion: true });
   // 大きな隊：中心から左右へ 170px（34m）ずつ離して向かい合わせる。at は [前へ（敵側へ）, 横] のずれ（px）
+  const braced = [];
   preset.units.forEach((list, side) => list.forEach((d, index) => {
     const n = Math.max(10, Math.round(d.n * scale)), sg = side ? 1 : -1, [fw, lat] = d.at || [0, 0];
     const spacing = d.forward ? Math.sqrt(scale) : 1;
@@ -93,6 +97,22 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     const role = { horse: '騎馬', gun: '鉄砲', foot: '歩兵' }[type];
     const name = (side ? '朱・' : '蒼・') + (d.name || role + number) + (d.elite ? '・精鋭' : '');
     const u = sim.spawn(name, side, x, y, n, cols, type, a, d.elite ? ELITE : undefined);
+    if (d.wornCenter) {
+      const wings = u.troops.slice(0, cols).map(s => s.l).filter(l => Math.abs(l) > cols * .15);
+      const firstRank = u.troops[0].d, lastRank = u.troops.at(-1).d;
+      let moved = 0;
+      for (const s of u.troops) {
+        if (Math.abs(s.l) > cols * .15) continue;
+        if (s.d >= firstRank - 2) {
+          s.energy *= .28; s.marchFatigue = .72; s.nerve *= .48; s.m *= .65;
+        } else {
+          s.l = wings[moved % wings.length]; s.d = lastRank - 1 - Math.floor(moved / wings.length);
+          s.x = x + (Math.cos(a)*s.d - Math.sin(a)*s.l)*6.7;
+          s.y = y + (Math.sin(a)*s.d + Math.cos(a)*s.l)*6.7;
+          moved++;
+        }
+      }
+    }
     if (d.gap) for (const soldier of u.troops) {
       const shift = (soldier.l < 0 ? -1 : 1) * d.gap;
       soldier.l += shift;
@@ -101,7 +121,7 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
       u.laneMax = Math.max(u.laneMax, Math.abs(soldier.l));
     }
     if (d.stay) u.stay = true;
-    if (d.brace) sim.order(u.id, 'brace', x - sg * 100, y);
+    if (d.brace) braced.push(u.id);
     if (d.waitUntil) u.waitUntil = d.waitUntil;
     if (d.fatigue) for (const soldier of u.troops) {
       soldier.energy *= 1 - d.fatigue;
@@ -110,6 +130,7 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     u.retreat = side ? [1, 0] : [-1, 0];
   }));
   sim.refresh();
+  for (const id of braced) applyLabOrder(sim, { kind: 'brace', id });
   // 比較用の蒼は初手の命令を維持する。通常のプレイヤー操作でいつでも上書きできる。
   if (preset.blueAttacks !== undefined) {
     sim.setAI(0, false);

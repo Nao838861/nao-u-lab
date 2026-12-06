@@ -1,14 +1,14 @@
-// 大きな隊の野戦用。接触中の隊だけを盤上の隣接関係として扱う。
-// 兵を飛ばしたり兵数を減らしたりせず、ここで求めた圧力を士気へ渡す。
+// 大きな隊の野戦用。実際に接触した兵の押し引きと、隊列のつながりから生じる動揺を扱う。
 const CELL = 52;
 
 function splitShare(troops) {
+  const linkCell = 14; // 横隊の兵間隔は6.7。数列ぶん空いた切れ目を検出する。
   const cells = new Map();
   for (const s of troops) if (s.st < 2) {
-    const key = Math.floor(s.x / CELL) + 4096 * Math.floor(s.y / CELL);
+    const key = Math.floor(s.x / linkCell) + 4096 * Math.floor(s.y / linkCell);
     cells.set(key, (cells.get(key) || 0) + 1);
   }
-  let total = 0, largest = 0;
+  let total = 0, largest = 0, second = 0;
   for (const key of [...cells.keys()]) {
     if (!cells.has(key)) continue;
     const queue = [key];
@@ -22,10 +22,11 @@ function splitShare(troops) {
         if (cells.has(k + offset)) queue.push(k + offset);
       }
     }
-    largest = Math.max(largest, size);
+    if (size > largest) { second = largest; largest = size; }
+    else second = Math.max(second, size);
     total += size;
   }
-  return total ? 1 - largest / total : 0;
+  return total ? second / total : 0;
 }
 
 function direction(from, to) {
@@ -34,6 +35,20 @@ function direction(from, to) {
   return [dx / length, dy / length];
 }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+
+// 双方が接触距離を保ったまま、力の差に応じて接触点そのものを移動させる。
+export function pushFront(s, u, enemy, enemyUnit, dt, time) {
+  const contest = enemy?.type === 'foot' && s.st < 2 && !s.withdraw && s.swap <= time &&
+    u.cmd.k !== 'move' && Math.cos(u.a - enemyUnit.a) < -.5;
+  let drive = 0;
+  if (contest) {
+    const own = u.cmd.k, other = enemyUnit.cmd.k;
+    const mobility = own === 'brace' || other === 'brace' ? .15 : own === 'hold' || other === 'hold' ? .35 : 1;
+    drive = mobility * Math.max(-14, Math.min(14, (s.frontForce - enemy.frontForce) * 18));
+  }
+  s.pushSpeed += (drive - s.pushSpeed) * dt * (contest ? 1.8 : 4);
+  return contest ? s.pushSpeed : 0;
+}
 
 export function updateCohesion(units, time, note) {
   const links = units.map(() => new Map());
@@ -55,7 +70,13 @@ export function updateCohesion(units, time, note) {
       v.side !== u.side && Math.hypot(v.ax - u.ax, v.ay - u.ay) < CELL + 6 * (Math.sqrt(u.stats.good) + Math.sqrt(v.stats.good)) &&
       dot(direction(u, v), front) < .55 && foes[v.id].some(ally =>
         ally !== u && dot(direction(v, u), direction(v, ally)) < .35));
-    const split = enemies.length > 0 && splitShare(u.troops) > .16;
+    const disconnected = enemies.length > 0 && splitShare(u.troops) > .16;
+    u.splitTime = disconnected ? (u.splitTime || 0) + .5 : 0;
+    const split = u.splitTime >= 1;
+    if (split && u.firstSplit == null) {
+      u.firstSplit = time;
+      note(u.name + 'の隊列が分断された', [u.ax, u.ay]);
+    }
     let shaken = 0, impact = 0, weak = null;
     for (const s of u.troops) if (s.st < 2) {
       if (s.m < .43 || (s.withdraw && s.nerve < .38)) shaken++;
