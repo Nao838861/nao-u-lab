@@ -23,10 +23,18 @@ export function battle(mode='early',profiles={},opt={}){
     localFlight:undefined,localResult:undefined,localSupport:undefined,flank:undefined,
     calmFor:undefined,wave:undefined,rallying:undefined,returnedToLine:undefined,
     shelteredFor:0,recoveredWave:null,rallyPoint:null,regrouping:false,chasing:false,frontForce:1,pushSpeed:0,relief:null,moraleEdge:0,
+    stepRoom:0,rankPressure:0,yieldSide:0,spacingBias:0,lateralBias:0,
     withdrawAt:undefined,withdrawOriginX:undefined,withdrawOriginY:undefined,reportedBlocked:undefined,
     fillUntil:undefined,chargeDrive:undefined,checkedUntil:undefined,lastCharge:undefined,
     lastImpact:undefined,lastRam:undefined,cheer:undefined,wd:undefined,wl:undefined,
     marchFatigue:undefined,fatal:undefined,id:soldiers.length,u:u.id,side,type,x:x+Math.cos(u.a)*d*spacing-Math.sin(u.a)*l*spacing,y:y+Math.sin(u.a)*d*spacing+Math.cos(u.a)*l*spacing,d,l,hp:1,m:clip(u.baseMood-.062+rand()*.124,0,1),base:clip(u.baseMood-.039+rand()*.078,0,1),st:0,cool:rand()*.8,flash:0,flee:0,stun:0,strain:0,energy:.88+((i*53)%100)/900,nerve:clip(.70+((i*41)%100)/480+(u.training-.52)*.12+(u.baseMood-.83)*.11,0,1),withdraw:false,withdrawDepth:0,settledFor:0,canRecover:true,swap:0,swapDir:0,nextSwap:0,engaged:false,give:0,impactUntil:0,kickX:0,kickY:0,reliefBlocked:false,nearMorale:0,credit:null,creditHit:0,scatter:((i*73)%101)/100-.5,vx:0,vy:0,safe:0,ax:x,ay:y};
+   if(opt.cohesion){
+    // 初期の歩幅と横の間合いには個人差がある。戦闘の乱数列は進めない。
+    const mix=Math.imul(s.id+1,0x9e3779b1);
+    const hash=Math.imul(mix^(mix>>>16),0x85ebca6b)>>>0;
+    s.spacingBias=5*((hash>>>16)/65535-.5);
+    s.lateralBias=4.4*((hash&65535)/65535-.5);
+   }
    soldiers.push(s);u.troops.push(s);u.laneMax=Math.max(u.laneMax,Math.abs(l));
   }
   return u;
@@ -251,6 +259,9 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    const front=opt.cohesion&&s.type==='foot'&&s.inContact;
    const heading=units[s.u].a, nx=front?Math.cos(heading):0, ny=front?Math.sin(heading):0;
    let backing=0, momentum=0;
+   const follow=opt.cohesion&&!s.inContact;
+   const fx=follow?Math.cos(heading):0,fy=follow?Math.sin(heading):0;
+   let nearestAhead=14,sideOfLeader=0;
    let ownMoodSum=opt.cohesion?visibleMorale(s):0, foeMoodSum=0, foeMass=0, foeFlight=0, ownFlight=0;
    let pulse=s.exchange||0, mass=1, support=0, flow=0, lossBalance=0;
    near(s,27,o=>{
@@ -266,6 +277,13 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     }
     const w=(1-Math.hypot(o.x-s.x,o.y-s.y)/27)*(o.u===s.u?1:.65);if(w<=0)return;
     mass+=w;
+    if(follow){
+     const dx=o.x-s.x,dy=o.y-s.y,ahead=dx*fx+dy*fy;
+     const side=dy*fx-dx*fy;
+     if(o.u===s.u&&o.st<2&&ahead>1&&ahead<nearestAhead&&Math.abs(side)<3.6){
+      nearestAhead=ahead;sideOfLeader=side;
+     }
+    }
     if(opt.cohesion){
      ownMoodSum+=w*visibleMorale(o);
      if(o.st===2&&!o.regrouping)ownFlight+=w;
@@ -283,6 +301,13 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     const w=1-Math.hypot(o.x-s.x,o.y-s.y)/32;
     if(w>0)lossBalance+=(o.side===s.side?-1:1)*w*clip((o.end-time)/3.1,0,1);
    },lossGrid);
+   if(follow){
+    const gap=nearestAhead<14?nearestAhead-(s.type==='horse'?8.5:6.7):0;
+    const adjust=gap<-.8?gap+.8:Math.max(0,gap-1.5);
+    s.rankPressure+=(clip(adjust,-4,4)-s.rankPressure)*.38;
+    const giveWay=adjust<0?-Math.sign(sideOfLeader)*Math.min(1.5,-adjust*.5):0;
+    s.yieldSide+=(giveWay-s.yieldSide)*.38;
+   }
    if(opt.cohesion){
     const edge=moraleEdge(ownMoodSum/mass,foeMoodSum,foeMass,ownFlight,foeFlight);
     const response=foeMass > 0 ? .23 : .06;
@@ -512,6 +537,15 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     s.relief=null;s.swap=0;
    }
    let tx=u.x+ca*lead*spacing-sa*lane*spacing,ty=u.y+sa*lead*spacing+ca*lane*spacing;
+   // 非接触時は前の味方との間隔を見て持ち場を調整する。
+   if(opt.cohesion&&!enemy&&!runner&&s.st<2&&!s.withdraw&&!s.relief&&s.swap<=time&&!(s.fillUntil>time)){
+    s.stepRoom=Math.min(1,s.stepRoom+Math.hypot(s.vx,s.vy)*dt/14);
+    const depth=s.stepRoom*s.spacingBias+s.rankPressure,side=s.stepRoom*s.lateralBias+s.yieldSide;
+    tx+=ca*depth-sa*side;ty+=sa*depth+ca*side;
+    const dx=tx-s.x,dy=ty-s.y,dist=Math.hypot(dx,dy);
+    const slack=s.stepRoom*(1.2+.9*s.scatter);
+    if(dist>0){const keep=Math.max(0,1-slack/dist);tx=s.x+dx*keep;ty=s.y+dy*keep;}
+   }
    // Only the uncommitted shoulders feed the open side. Keep the center in depth.
    const laneMax=u.wedge?u.wedgeLaneMax:u.laneMax;
    const shoulder=Math.abs(lane)/Math.max(1,laneMax);

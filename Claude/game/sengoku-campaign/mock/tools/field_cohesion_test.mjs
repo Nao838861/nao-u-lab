@@ -3,6 +3,30 @@ import assert from 'node:assert/strict';
 import { updateCohesion, underWave, rally, visibleMorale, moraleEdge } from '../js/fieldcohesion.js';
 import { battle } from '../js/labcore.js';
 
+// 隣の列や後詰は止まったまま、詰まった列にだけ小さな後退が伝わる。
+{
+  const sim = battle('custom', {}, { cohesion: true });
+  const u = sim.spawn('歩兵', 0, 250, 250, 35, 7);
+  sim.spawn('待機', 1, 900, 250, 35, 7);
+  sim.setAI(0, false); sim.setAI(1, false); sim.refresh();
+  const step = ticks => { for (let i = 0; i < ticks; i++) sim.step(); };
+  step(30);
+  const front = u.troops[3], behind = u.troops[10], next = u.troops[17], far = u.troops[7];
+  const start = [behind.x, next.x, far.x];
+  front.d -= .53; front.x -= .53 * 6.7;
+  step(30);
+  const first = start[0] - behind.x, second = start[1] - next.x;
+  assert.ok(first > 1 && second > .05 && second < first);
+  assert.equal(far.x, start[2]);
+  sim.order(u.id, 'move', 380, 250);
+  step(180);
+  assert.ok(u.troops.some(s => Math.abs(s.y - u.y - s.l * 6.7) > 1.5));
+  step(250);
+  const stopped = u.troops.map(s => [s.x, s.y]);
+  step(60);
+  assert.ok(u.troops.every((s, i) => Math.hypot(s.x - stopped[i][0], s.y - stopped[i][1]) < .01));
+}
+
 assert.equal(visibleMorale({st: 2, m: .35}), 0);
 assert.equal(visibleMorale({st: 2, m: .35, regrouping: true}), .35);
 assert.equal(moraleEdge(.75, .2, 0, 3, 0), 0);
