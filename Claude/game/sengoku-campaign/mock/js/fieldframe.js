@@ -12,7 +12,7 @@ export function packFieldFrame(sim, buffer, seen) {
   const units = sim.units.map(u => ({
     ax: u.ax, ay: u.ay, a: u.a, cmd: { k: u.cmd.k, target: u.cmd.target }, ready: u.ready,
     reset: !!u.reset, releasedAt: u.releasedAt, firstBreak: u.firstBreak, rallied: u.rallied,
-    breakWave: !!u.breakWave, reengaged: u.reengaged, positionLabel: u.positionLabel, stats: u.stats,
+    breakWave: !!u.breakWave, reengaged: u.reengaged, pursuing: u.pursuing, positionLabel: u.positionLabel, stats: u.stats,
   }));
   function fresh(list) {
     const items = list.filter(e => !seen.has(e));

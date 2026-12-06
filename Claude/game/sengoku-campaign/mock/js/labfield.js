@@ -93,6 +93,7 @@ export function createLabArmy(opt) {
         au.stateText = running + escaped >= (alive + escaped) / 2 ? '総崩れ' : '動揺';
       }
       if (alive && su.positionLabel) au.stateText += '・' + su.positionLabel;
+      if (su.pursuing && !sim.finished) au.stateText += '・追撃' + su.pursuing + '人';
     });
     for (const h of sim.impacts) if (!seenImpact.has(h)) { seenImpact.add(h); const [x, z] = toGame(h.x, h.y); army.impacts.push({ x, z, buckles: h.buckles, t: performance.now() / 1000 }); }
     for (const sh of sim.shots) if (!seenShot.has(sh)) {

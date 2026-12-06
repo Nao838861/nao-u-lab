@@ -50,6 +50,31 @@ PATCHES = [
        if(opt.cohesion&&pushing){u.cmd.held=(u.cmd.held||0)+1;s.shock+=shock*.25;}
       }"""),
     ("(u.stay&&u.stats.ties===0)", "(u.stay&&(u.stats.ties===0||u.cmd.k==='brace'))"),
+    # 壊走した攻撃対象は野戦に残っている間だけ有効。隊の基準位置は進めず、近くの兵が追う。
+    ("if(!foes.length){u.reset=null;", """if(!foes.length){
+    if(opt.cohesion&&current?.stats.fall&&(old.k==='attack'||old.k==='charge'))continue;
+    u.reset=null;"""),
+    ("const c=u.cmd, target=units[c.target];", """const c=u.cmd, target=units[c.target];
+   u.pursuing=0;
+   const routedTarget=opt.cohesion&&target?.stats.fall>0&&!target.stats.good;
+   if(routedTarget&&c.k==='charge')c.k='attack';"""),
+    ("if(c.k==='attack'&&target&&!target.stats.good)", "if(c.k==='attack'&&target&&!target.stats.good&&!routedTarget)"),
+    ("c.x=target.ax;c.y=target.ay;", "c.x=routedTarget?u.x:target.ax;c.y=routedTarget?u.y:target.ay;"),
+    ("let passing=null,passingDist=75;", """const opponent=units[u.cmd.target];
+   const canPursue=opt.cohesion&&s.st===0&&!s.withdraw&&s.swap<=time&&s.type!=='gun'&&
+    (u.cmd.k==='attack'||u.cmd.k==='charge')&&opponent?.stats.fall>0&&opponent.stats.fall>=2*opponent.stats.good;
+   let runner=null,runnerDist=29*29;
+   let passing=null,passingDist=75;"""),
+    ("else if(o.st===2){if(d<passingDist)", """else if(o.st===2){
+     if(canPursue&&o.u===opponent.id&&!o.regrouping&&d<runnerDist){runner=o;runnerDist=d;}
+     if(d<passingDist)"""),
+    ("if(passing&&!danger", """else if(runner&&s.st===0){
+    const slotX=u.x+ca*lead*spacing-sa*lane*spacing,slotY=u.y+sa*lead*spacing+ca*lane*spacing;
+    if((runner.x-slotX)**2+(runner.y-slotY)**2<=150*150){
+     tx=runner.x;ty=runner.y;speed*=1.17;u.pursuing++;
+    }
+   }
+   if(passing&&!danger"""),
     ("aggregate();outcome();", "aggregate();if(opt.cohesion&&Math.round(time*30)%15===1)updateCohesion(units,time,note);outcome();"),
     # 歩兵の押し合い。同じ時点の近傍から後列の支えと直前の勢いを集める。
     ("let pulse=s.exchange||0, mass=1", """const front=opt.cohesion&&s.type==='foot'&&s.inContact;

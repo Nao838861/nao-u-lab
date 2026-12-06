@@ -124,7 +124,9 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
    }
    const current=units[u.cmd.target], old=u.cmd;
    const foes=units.filter(v=>v.side!==u.side&&v.stats.good>0);
-   if(!foes.length){u.reset=null;if(old.k!=='hold'){u.x=u.ax;u.y=u.ay;order(u.id,'hold',u.ax,u.ay);}continue;}
+   if(!foes.length){
+    if(opt.cohesion&&current?.stats.fall&&(old.k==='attack'||old.k==='charge'))continue;
+    u.reset=null;if(old.k!=='hold'){u.x=u.ax;u.y=u.ay;order(u.id,'hold',u.ax,u.ay);}continue;}
    if(mode==='late'&&u===blue[3]&&!u.released){
     const front=blue.slice(0,3);
     const threatened=front.some(v=>v.stats.good<v.n*.72||v.stats.ties>=3&&v.stats.m<.58);
@@ -328,8 +330,11 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   if(Math.round(time*30)%9===0){build();fillRanks();rotateRanks();}
   for(const u of units){
    const c=u.cmd, target=units[c.target];
-   if(c.k==='attack'&&target&&!target.stats.good){c.k='hold';c.x=u.ax;c.y=u.ay;u.x=u.ax;u.y=u.ay;}
-   if(c.k==='attack'&&target){c.x=target.ax;c.y=target.ay;}
+   u.pursuing=0;
+   const routedTarget=opt.cohesion&&target?.stats.fall>0&&!target.stats.good;
+   if(routedTarget&&c.k==='charge')c.k='attack';
+   if(c.k==='attack'&&target&&!target.stats.good&&!routedTarget){c.k='hold';c.x=u.ax;c.y=u.ay;u.x=u.ax;u.y=u.ay;}
+   if(c.k==='attack'&&target){c.x=routedTarget?u.x:target.ax;c.y=routedTarget?u.y:target.ay;}
    const dx=c.x-u.x,dy=c.y-u.y,d=Math.hypot(dx,dy), engagement=c.k==='attack', runup=c.k==='charge';
    const toward=c.k==='brace'?c.a:runup?c.a:null;
    if(toward!==null){const dif=Math.atan2(Math.sin(toward-u.a),Math.cos(toward-u.a));u.a+=clip(dif,-1.5*dt,1.5*dt);}
@@ -352,6 +357,10 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
   for(let j=0;j<soldiers.length;j++){
    const s=soldiers[parity?soldiers.length-1-j:j];if(s.st>=3)continue;
    const u=units[s.u],ca=Math.cos(u.a),sa=Math.sin(u.a),spacing=s.type==='horse'?8.5:6.7;
+   const opponent=units[u.cmd.target];
+   const canPursue=opt.cohesion&&s.st===0&&!s.withdraw&&s.swap<=time&&s.type!=='gun'&&
+    (u.cmd.k==='attack'||u.cmd.k==='charge')&&opponent?.stats.fall>0&&opponent.stats.fall>=2*opponent.stats.good;
+   let runner=null,runnerDist=29*29;
    let passing=null,passingDist=75;let enemy=null,dist=22*22, friends=0, hosts=0, hostUnit=null, panic=0, loss=0, pressure=0, threatened=0, sepX=0,sepY=0,contacts=0, sx=0,sy=0, shared=0,weight=0, enemyDrive=0,pushMass=0,coverForce=0,enemyMood=0,enemyWeight=0,breachHere=0;
    near(s,29,o=>{
     const x=o.x-s.x,y=o.y-s.y,d=x*x+y*y;
@@ -364,7 +373,9 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
      }}
      if(o.st<2&&d<24*24&&o.engaged0){coverForce+=(1-Math.sqrt(d)/24)*(.16+.51*o.e0+.33*o.m0);}
      if(o.st<2&&d<28*28){const w=(1-Math.sqrt(d)/28)*(o.u===s.u?1:.65);shared+=(o.m0-s.m0)*w;weight+=w;}}
-    else if(o.st===2){if(d<passingDist){passing=o;passingDist=d;}}else{
+    else if(o.st===2){
+     if(canPursue&&o.u===opponent.id&&!o.regrouping&&d<runnerDist){runner=o;runnerDist=d;}
+     if(d<passingDist){passing=o;passingDist=d;}}else{
      if(d<29*29){const w=1-Math.sqrt(d)/29;enemyWeight+=w;enemyMood+=w*o.m0;}
      if(d<dist){dist=d;enemy=o}
      if(o.type==='horse'&&d<27*27){
@@ -570,6 +581,12 @@ blue=[spawn('蒼・左翼',0,345,214,96,12),spawn('蒼・中央',0,345,310,81,11
     }
    }
 
+   else if(runner&&s.st===0){
+    const slotX=u.x+ca*lead*spacing-sa*lane*spacing,slotY=u.y+sa*lead*spacing+ca*lane*spacing;
+    if((runner.x-slotX)**2+(runner.y-slotY)**2<=150*150){
+     tx=runner.x;ty=runner.y;speed*=1.17;u.pursuing++;
+    }
+   }
    if(passing&&!danger&&s.st===0&&s.cool<=0&&u.cmd.k==='attack'){
     hitWith(passing,s,.085+rand()*.035);s.cool=.72+rand()*.42;s.flash=.12;
    }

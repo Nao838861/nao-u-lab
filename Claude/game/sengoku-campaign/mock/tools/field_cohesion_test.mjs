@@ -117,4 +117,28 @@ rally(straggler, broken, 5, false, 1.5, 2);
 rally(straggler, broken, 5, true, .1, 2);
 rally(straggler, broken, 5, false, 1.5, 2);
 assert.equal(straggler.m, .12, '敵に中断された休息を持ち越した');
+// 全員が逃走した直後にも攻撃命令が有効で、近くの兵だけが陣形を離れて戻る。
+for (const order of ['attack', 'charge', 'hold', 'brace']) {
+  const sim = battle('custom', {}, { cohesion: true });
+  const u = sim.spawn('味方', 0, 300, 220, 10, 5);
+  const foe = sim.spawn('相手', 1, 319, 220, 10, 5);
+  foe.retreat = [1, 0];
+  for (const s of foe.troops) Object.assign(s, { st: 2, nerve: 0, m: .15 });
+  sim.setAI(0, order === 'attack'); sim.setAI(1, false); sim.refresh();
+  sim.order(u.id, order, u.ax, u.ay, foe.id);
+  const start = u.ax;
+  let peak = 0, distance = 0;
+  for (let tick = 0; tick < 600 && !sim.finished; tick++) {
+    sim.step();
+    peak = Math.max(peak, u.pursuing);
+    distance = Math.max(distance, u.ax - start);
+    if (tick === 30 && order === 'charge') sim.order(u.id, 'hold', u.ax, u.ay);
+    if (tick > 30 && order === 'charge') assert.equal(u.pursuing, 0, '停止後も追撃が続いた');
+  }
+  if (order === 'attack') {
+    assert.ok(peak > 0 && distance > 50, '隊の表示だけ変わり、逃げる敵を追っていない');
+    assert.ok(Math.abs(u.ax - start) < 5, '敵が遠ざかっても元の列に戻らない');
+  } else if (order === 'charge') assert.ok(peak > 0);
+  else assert.equal(peak, 0, '待機・構えの命令を破って追撃した');
+}
 console.log('崩れ・反包囲・復帰、壊走中の味方との区別、休息の中断を確認');

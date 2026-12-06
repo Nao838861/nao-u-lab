@@ -46,6 +46,7 @@ try {
             throw Error('固定刻みが同期版と不一致 ' + tick);
           if (tick % 30 === 0 || reference.finished) {
             if (JSON.stringify(view.stats()) !== JSON.stringify(reference.stats())) throw Error('集計の不一致');
+            if (reference.units.some((u, i) => view.units[i].pursuing !== u.pursuing)) throw Error('追撃人数の不一致');
             for (const s of reference.soldiers) {
               const drawn = view.soldiers[s.id];
               if (!!drawn.regrouping !== !!s.regrouping) throw Error('再集結状態の転送値の不一致');
