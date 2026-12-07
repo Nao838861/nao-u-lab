@@ -1,9 +1,17 @@
-// node tools/cannae_test.mjs [兵数倍率] [乱数] [--finish]。観戦と同じ入口で隊の実位置と接触を調べる。
+// node tools/cannae_test.mjs [兵数倍率] [乱数] [--training=0.52] [--finish]
 import assert from 'node:assert/strict';
 import { FIELD_PRESETS, fieldBattle } from '../js/fieldscenarios.js';
 
-const [scale = 1, seed = 13057] = process.argv.slice(2).filter(arg => arg !== '--finish').map(Number);
-const sim = fieldBattle(FIELD_PRESETS.cannae, scale, seed);
+const args = process.argv.slice(2);
+const [scale = 1, seed = 13057] = args.filter(arg => !arg.startsWith('--')).map(Number);
+const preset = structuredClone(FIELD_PRESETS.cannae);
+const trainingArg = args.find(arg => arg.startsWith('--training='));
+if (trainingArg) {
+  const value = Number(trainingArg.slice('--training='.length));
+  assert.ok(Number.isFinite(value) && value >= 0 && value <= 1);
+  preset.units[1][0].training = value;
+}
+const sim = fieldBattle(preset, scale, seed);
 const blue = sim.units.filter(u => !u.side), red = sim.units.filter(u => u.side);
 const [horse, north, center, south] = blue, [romanHorse, , legion] = red;
 const frontX = u => Math.max(...u.troops.map(s => s.x));
@@ -26,6 +34,12 @@ const mark = name => { events[name] ??= Math.round(sim.time * 10) / 10; };
 for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
   sim.step();
   if (tick % 6 !== 0) continue;
+  const riders = romanHorse.troops;
+  if (riders.some(s => s.inContact)) mark('川側騎兵接触');
+  const inFlight = riders.filter(s => s.st === 2 || s.st === 4).length;
+  if (inFlight >= riders.length / 2) mark('川側騎兵の半数が壊走');
+  if (inFlight >= riders.length * .8) mark('川側騎兵の八割が壊走');
+  if (riders.every(s => s.st >= 3)) mark('川側騎兵の生存者が全員離脱');
   if (sim.time <= 40) for (const u of reserves) {
     if (blue.some(v => v.type === 'foot' && v.stats.good)) {
       assert.notEqual(sim.units[u.cmd.target]?.type, 'horse', u.name + 'が歩兵戦を離れて騎兵を目標にした');
@@ -62,9 +76,20 @@ for (let tick = 0; tick < 2400 && !sim.finished; tick++) {
   if (events['ローマ歩兵後方で接触'] && sim.time >= 40) break;
 }
 console.log({ scale, seed, events, reserveFootContacts: reserves.map(u => infantryContacts.get(u.id).size) });
+console.log('川側騎兵', { training: romanHorse.training, rallied: romanHorse.rallied || 0,
+  escaped: romanHorse.troops.filter(s => s.st === 4).length, casualties: romanHorse.troops.filter(s => s.st === 3).length });
+if (!trainingArg && scale === 1 && seed === 13057) {
+  assert.ok(events['川側騎兵の八割が壊走'] - events['川側騎兵接触'] < 7);
+  assert.ok(events['川側騎兵の生存者が全員離脱'] < 40);
+  assert.ok(romanHorse.troops.filter(s => s.st === 4).length >= romanHorse.n * .8);
+  assert.equal(romanHorse.rallied || 0, 0);
+}
 for (const u of reserves) assert.ok(infantryContacts.get(u.id).size >= u.n * .05, u.name + 'の歩兵戦への参加');
-for (const event of ['中央接触', '中央の兵が後退に応じる', '中央後退', 'ローマ前列進入', '対面騎兵壊走', '背後へ横断', '背後から突撃', 'ローマ歩兵後方で接触'])
+for (const event of ['中央接触', '中央の兵が後退に応じる', '中央後退', 'ローマ前列進入'])
   assert.ok(events[event], event);
+if (!trainingArg) {
+  for (const event of ['対面騎兵壊走', '背後へ横断', '背後から突撃', 'ローマ歩兵後方で接触']) assert.ok(events[event], event);
+}
 assert.ok(events['中央接触'] < events['中央の兵が後退に応じる'] &&
   events['中央の兵が後退に応じる'] < events['中央後退']);
 if (process.argv.includes('--finish')) {

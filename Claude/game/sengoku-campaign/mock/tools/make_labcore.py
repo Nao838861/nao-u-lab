@@ -26,7 +26,14 @@ PATCHES = [
     # 3. 隊の向き a0 と、隊ごとの能力値 prof
     ("function spawn(name,side,x,y,n,cols,type='foot'){", "function spawn(name,side,x,y,n,cols,type='foot',a0,prof){"),
     ("a:side?Math.PI:0,type,", "a:a0??(side?Math.PI:0),type,"),
-    (":{},profiles[side]);", ":{},profiles[side],prof);"),
+    (":{},profiles[side]);", """:{},profiles[side],prof);
+  u.training=Number.isFinite(u.training)?clip(u.training,0,1):.52;
+  const trainingGap=opt.cohesion ? .52-u.training : 0;
+  u.stressScale=1+trainingGap*(trainingGap>0?2:0.85);
+  u.nerveWear=1+trainingGap*(trainingGap>0?4:0.9);
+  u.abandoned=0;"""),
+    ("(u.training-.52)*.12", "(u.training-.52)*(opt.cohesion?.50:.12)"),
+    ("s.shock*(1.08-", "s.shock*q.stressScale*(1.08-"),
     # 4. 逃げる方向。野戦では戦場の端に達すると離脱。個別指定がある場合は時間でも打ち切る。
     (" const shots=[],", " const escapeAfter=opt.escapeAfter??(opt.cohesion?Infinity:25);\n const nerveWearScale=opt.cohesion ? .28 : 1;\n const shots=[],"),
     ("let fx=s.side?1:-1,fy=s.scatter*.31;", "const rv=units[s.u].retreat;let fx=rv?rv[0]:(s.side?1:-1),fy=(rv?rv[1]:0)+s.scatter*.31;"),
@@ -223,7 +230,9 @@ PATCHES = [
     }
     else if(s.regrouping){tx=s.rallyPoint.x;ty=s.rallyPoint.y;}
     else if(s.safe>.35&&s.nearShelter)speed*=.45;"""),
-    ("s.nerve=0;s.st=2;s.safe=0;", "s.scattered=!!s.wave;s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;"),
+    ("s.nerve=0;s.st=2;s.safe=0;", """const u=units[s.u];
+   if(opt.cohesion&&abandonsField(s,u.training)){s.leavingField=true;u.abandoned++;}
+   s.scattered=!!s.wave;s.nerve=0;s.st=2;s.rallyPoint=null;s.nearShelter=false;s.regrouping=false;s.safe=0;"""),
     ("function hitWith(v,s,amount){v.hit+=amount;", "function hitWith(v,s,amount){if(opt.cohesion)amount*=injuryFactor(v.m0??v.m);v.hit+=amount;"),
     ("let dm=s.nearMorale+", """const fieldLoss=opt.cohesion?(.10*rear*presence+.24*(s.witnessedLoss||0)+(s.wave?.23:0)):0;
     let dm=-fieldLoss+s.moraleEdge*(pressure?.16:.06)+.55*(s.seenRetreat||0)+s.nearMorale+"""),
@@ -231,7 +240,8 @@ PATCHES = [
     ("s.canRecover=canSettle||favorable>.12&&adverse===0;", "s.canRecover=canSettle||favorable>.12&&adverse===0||s.moraleEdge>.08||s.seenRetreat>.15;"),
     ("if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26))", "if((s.m<.37||s.nerve<.04)&&(presence>.20||adverse>.26||s.wave))"),
     ("const wearing=low*low*(", "const wearing=low*low*((s.wave?.65:0)+"),
-    ("(healing-wearing)*dt", "(healing-wearing*nerveWearScale*(opt.cohesion?1-.45*clip(support*2,0,1):1))*dt"),
+    ("(healing-wearing)*dt", "(healing-wearing*u.nerveWear*nerveWearScale*(opt.cohesion?1-.45*clip(support*2,0,1):1))*dt"),
+    ("if(!s.canRecover)dm=", "if(dm<0)dm*=u.stressScale;\n    if(!s.canRecover)dm="),
     ("s.withdraw&&unsafe>.28&&(danger||s.localFlight>.15)", "s.withdraw&&(s.wave||unsafe>.28&&(danger||s.localFlight>.15))"),
     ("s.hp-=s.hit;", "s.hp-=s.hit*(opt.injuryScale??1);"),
     # 長い行軍で残った疲れは休息で徐々に抜け、回復できるスタミナの上限が戻る。
@@ -318,7 +328,7 @@ inner = inner.replace('o.side===s.side', 'sensing.side[q]===s.side').replace('o.
 inner = inner.replace('o.m0-s.m0', 'sensing.mood[q]-selfMood').replace('enemyMood+=w*o.m0', 'enemyMood+=w*sensing.mood[q]')
 inner = inner.replace('o.engaged0){coverForce+=(1-Math.sqrt(d)/24)*(.16+.51*o.e0+.33*o.m0)', 'sensing.cover[q]){coverForce+=(1-Math.sqrt(d)/24)*sensing.cover[q]')
 inner = inner.replace('if(d<23*23){if(o.st===2)', 'if(s.st===2&&d<23*23){if(o.st===2)')
-inner = inner.replace('if(o.st===2)panic++;', '\n       if(s.mountedFlight&&o.u===s.u)horseFriends++;\n       if(o.st===2)panic++;')
+inner = inner.replace('if(o.st===2)panic++;', '\n       if(s.mountedFlight&&o.u===s.u&&!o.leavingField)horseFriends++;\n       if(o.st===2)panic++;')
 inner = inner.replace('if(sensing.side[q]===s.side){', "if(sensing.side[q]===s.side){\n      if(s.mountedFlight&&o.type==='foot'&&o.st<2)footAvoid+=avoidFoot(s.mountedFlight,s,units[o.u],x,y);\n      ")
 body = body[:start] + """   const selfX=s.x,selfY=s.y,selfMood=s.m0;
    const left=Math.max(0,Math.floor((selfX-29)/C)),right=Math.min(cols,Math.floor((selfX+29)/C)+1);
@@ -374,7 +384,7 @@ body = body.replace(original_crowd, '''  crowd.resolve(soldiers,W,H);
 
 head = ('// 戦線実験室 V6（../BATTLE_LAB_DOT_V6.html）の battle() の写し。tools/make_labcore.py で作る。手で編集しない。\n'
         '// 国マップ用の配置・待機・死傷倍率などの差分は make_labcore.py の PATCHES を参照。\n')
-imports = "import { updateCohesion, rally, pushFront, frontEffort, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';\n"
+imports = "import { updateCohesion, abandonsField, rally, pushFront, frontEffort, moraleEdge, injuryFactor, seesRelief, visibleMorale } from './fieldcohesion.js';\n"
 imports += "import { arrangeRearRelief, reliefOffset } from './fieldrelief.js';\n"
 imports += "import { startMountedFlight, settleMounted, regroupMountedUnit, avoidFoot } from './fieldcavalry.js';\n"
 imports += "import { bankAt } from './fieldriver.js';\n"

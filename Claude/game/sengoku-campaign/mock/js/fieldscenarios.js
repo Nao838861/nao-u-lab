@@ -119,7 +119,7 @@ function cannae() {
     arc[3], sector('右翼重装歩兵', 700, 21, -60, 624), sector('ヌミディア騎兵', 300, 30, 0, 900, 'horse'),
     ...arc.filter(d => d.arcOffset !== 0),
   ], [
-    sector('川側騎兵', 250, 26, 0, -900, 'horse'), ...rows[0],
+    { ...sector('川側騎兵', 250, 26, 0, -900, 'horse'), training: .12 }, ...rows[0],
     sector('平野側騎兵', 350, 30, 0, 900, 'horse'), ...rows[1], ...rows[2],
   ]];
 }
@@ -360,7 +360,9 @@ export function fieldBattle(preset, scale = 1, seed = 13057) {
     const role = { horse: '騎馬', gun: '鉄砲', foot: '歩兵' }[type];
     const faction = preset.sideNames?.[side] ?? (side ? '朱' : '蒼');
     const name = faction + '・' + (d.name || role + number) + (d.elite ? '・精鋭' : '');
-    const u = sim.spawn(name, side, x, y, n, cols, type, a, d.elite ? ELITE : undefined);
+    const profile = d.elite ? { ...ELITE } : {};
+    if (d.training != null) profile.training = d.training;
+    const u = sim.spawn(name, side, x, y, n, cols, type, a, profile);
     if (d.romanRow != null) { u.romanRow = d.romanRow; u.file = d.file; }
     if (d.arcOffset != null) {
       u.arcOffset = d.arcOffset;

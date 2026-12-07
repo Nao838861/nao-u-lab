@@ -18,14 +18,13 @@ export function avoidFoot(point, s, otherUnit, dx, dy) {
 export function settleMounted(s, u, neighbors, danger, dt) {
   const point = s.mountedFlight;
   const close = Math.hypot(point.x - s.x, point.y - s.y) < 32;
-  if (danger || !close) {
+  if (danger || !close || s.leavingField || u.retiring) {
     if (close) startMountedFlight(s, u);
     point.waited = 0;
     return false;
   }
   point.waited += dt;
-  // 再参加のあとに隊の大半を失った場合も、残り数騎で復帰を繰り返さず退き続ける。
-  const canForm = neighbors > 0 && !u.retiring;
+  const canForm = neighbors > 0;
   if (!canForm && point.waited > 4) startMountedFlight(s, u);
   return canForm && s.safe >= 1.5 && point.waited >= 1;
 }
@@ -33,7 +32,8 @@ export function settleMounted(s, u, neighbors, danger, dt) {
 // 自動操作の隊も、生き残った数騎の位置を隊の位置とみなして突撃を続けない。
 export function regroupMountedUnit(u, time, order, w, h) {
   if (u.retiring) return true;
-  if (u.rallied && u.stats.n < u.n * .25) {
+  if ((u.rallied && u.stats.n < u.n * .25) ||
+      (u.abandoned > u.n * .5 && u.stats.good <= u.n * .4)) {
     u.retiring = u.retreat || [u.side ? 1 : -1, 0];
     u.reset = null; u.mountedAssembly = null;
     order(u.id, 'move', u.ax + u.retiring[0] * w, u.ay + u.retiring[1] * h);
@@ -42,7 +42,7 @@ export function regroupMountedUnit(u, time, order, w, h) {
   if (!u.mountedAssembly) {
     if (u.stats.fall < Math.max(3, u.stats.n * .35)) return false;
     let x = 0, y = 0, count = 0;
-    for (const s of u.troops) if (s.st === 2 && s.mountedFlight) {
+    for (const s of u.troops) if (s.st === 2 && s.mountedFlight && !s.leavingField) {
       x += s.mountedFlight.x; y += s.mountedFlight.y; count++;
     }
     if (!count) return false;

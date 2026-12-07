@@ -167,7 +167,7 @@ function updateRallyPoints(units) {
     if (s.st !== 2 || u.mountedHome) continue;
     s.rallyPoint = null;
     s.nearShelter = false;
-    if (s.safe < .35) continue;
+    if (s.leavingField || s.safe < .35) continue;
     // 敵の圧力を抜けたら、まず見えている後列へ。近場に味方がいない兵は従来どおり退きながら探す。
     const reach = Math.min(1060, CELL * (1.5 + 2.5 * (s.safe - .35)));
     let best = reach * reach;
@@ -180,15 +180,24 @@ function updateRallyPoints(units) {
   }
 }
 
+// 踏ん張りが尽きて実際に逃げ始めた兵だけが判断する。無傷の後列には伝令のように伝わらない。
+export function abandonsField(s, training) {
+  const shock = .28 * Math.min(1, s.witnessedLoss || 0) + .28 * (s.wave ? 1 : 0)
+    + .35 * (s.localFlight || 0) + .24 * Math.max(0, .40 - s.m);
+  return shock > .08 + .88 * training + .21 * (s.localSupport || 0);
+}
+
 export function rally(s, u, friends, danger, dt, hosts = 0, mountedReady = false) {
+  if (s.leavingField) { s.rallying = false; return; }
   const supported = !!s.scattered && (s.mountedFlight ? mountedReady : hosts >= 2) && !danger;
   s.shelteredFor = supported ? (s.shelteredFor || 0) + dt : 0;
   s.rallying = s.mountedFlight ? mountedReady : supported || (!s.scattered && !danger && friends >= 2);
   if (!s.rallying) return;
   if (supported && s.shelteredFor < 2) return;
   // 味方のそばで足を止める → スタミナ → 士気 → 踏ん張りの順に戻る。
-  if (s.energy > .20) s.m = Math.min(s.base, s.m + dt * .24);
-  if (s.m > .45) s.nerve = Math.min(1, s.nerve + dt * .20);
+  const practice = 1 + .85 * ((u.training ?? .52) - .52);
+  if (s.energy > .20) s.m = Math.min(s.base, s.m + dt * .24 * practice);
+  if (s.m > .45) s.nerve = Math.min(1, s.nerve + dt * .20 * practice);
   if (s.safe > 1 && s.nerve >= .20 && s.m >= .48) {
     if (supported) s.recoveredWave = true;
     u.rallySeconds = (u.rallySeconds || 0) + s.flee;

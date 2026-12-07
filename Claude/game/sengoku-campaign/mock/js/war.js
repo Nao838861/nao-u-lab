@@ -413,8 +413,8 @@ function updateLabPanel() {
         : ({ hold: '待機', brace: '構える', move: '移動', charge: '突撃' }[cmd.k] || state);
     }
     const name = planning && u.side === 1 ? `<button class="pill" data-lab-target="${i}" title="選択中の${army.lab.sideNames?.[0] ?? '蒼'}の隊に攻撃を命じる">${u.name}</button>` : u.name;
-    const field = army.lab.sim.units[i].stats;
-    return `<tr><td><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}／${u.regrouping}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}／${u.reengaged}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(field.n ? field.m : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
+    const { stats: field, training } = army.lab.sim.units[i];
+    return `<tr><td title="訓練度 ${Math.round(training * 100)}／100。高いほど動揺に耐え、退いた後に立て直しやすい"><span class="chip" style="background:${u.color}"></span>${name}${broke}</td><td class="n">${u.steady}</td><td class="n">${lost}</td><td class="n">${run}／${u.regrouping}</td><td class="n">${u.escaped}</td><td class="n">${u.rallied}／${u.reengaged}</td><td class="n">${pct(u.energy)}</td><td class="n">${pct(field.n ? field.m : null)}</td><td class="n">${pct(u.nerve)}</td><td class="st">${state}</td></tr>`;
   }).join('');
   const decision = army.lab.sim.stats().decision;
   const outcome = decision === null ? '' : decision < 0 ? '・双方退却' : `・${army.lab.sideNames?.[decision] ?? (decision ? '朱' : '蒼')}の勝利`;
