@@ -1,0 +1,129 @@
+// 実ブラウザー（Chrome + Playwright）で キーを 打って、流れと 記録を 確かめる。
+// 使い方: node test_flow.mjs （serve.py で 8767 番に 配信し、.shots/ に 画面を 保存する）
+import {spawn} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const {chromium} = await import('file:///D:/AI/Nao_u_BOT/Claude/node_modules/playwright/index.mjs');
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const shots = path.join(here, '.shots'); fs.mkdirSync(shots, {recursive: true});
+const server = spawn('python', [path.join(here, 'serve.py'), '8767'], {stdio: 'ignore'});
+await new Promise(r => setTimeout(r, 1200));
+let fails = 0;
+const ok = (c, label) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${label}`); if (!c) fails++; };
+
+const browser = await chromium.launch({channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required']});
+const page = await browser.newPage({viewport: {width: 1280, height: 720}});
+const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+const audioReq = []; page.on('request', r => { if (r.url().includes('/audio/')) audioReq.push(r.url()); });
+const base = 'http://127.0.0.1:8767/index.html?t=6';
+await page.goto(base); await page.waitForTimeout(500);
+const shot = n => page.screenshot({path: path.join(shots, n + '.png')});
+const word = () => page.$eval('#word', e => e.dataset.w);
+const scene = () => page.evaluate(() => window.__typing.scene);
+
+// なまえなしでは 始まらない
+await page.keyboard.press('Space'); await page.waitForTimeout(200);
+ok(await scene() === 'title', 'なまえが ないと 始まらない');
+await page.fill('#nameIn', 'テスト'); await page.press('#nameIn', 'Enter'); await page.waitForTimeout(200);
+await page.click('[data-mode="see"]');
+await shot('01_title');
+await page.keyboard.press('Space'); await page.waitForTimeout(300);
+ok(await scene() === 'play', 'スペースで 開始');
+ok((await page.$eval('#tTxt', e => e.textContent)).includes('6'), '打つまで 時間は 止まっている');
+
+// 見て打つ：正しい キーで すすむ、ミスは その文字で 止まる
+let w = await word();
+await page.keyboard.press('Shift+Q'.includes(w[0]) ? 'z' : 'z');   // 始まる前の まちがいは 数えない
+ok(await page.evaluate(() => window.__typing.G.run.miss) === 0, '始まる前の ミスは 数えない');
+await page.keyboard.type(w[0].toLowerCase());
+const wrong = 'qxjz'.split('').find(c => c !== (w[1] || '').toLowerCase());
+await page.keyboard.press(wrong);
+const st = await page.evaluate(() => ({miss: window.__typing.G.run.miss, pos: window.__typing.G.cur.pos}));
+ok(st.miss === 1 && st.pos === 1, 'ミスは 1回 数えて その文字で 止まる');
+await page.keyboard.type(w.slice(1).toUpperCase());   // 大文字でも よい
+await page.waitForTimeout(100);
+ok(await page.evaluate(() => window.__typing.G.words.length) === 1, '大文字と小文字を 区別しない／単語を 打ちおえると 次へ');
+ok(audioReq.some(u => u.includes(`/audio/normal/${w.toLowerCase()}.mp3`)), '出題で 声を 読みこむ');
+// 打ちつづける
+for (let i = 0; i < 6; i++) { const x = await word(); const pos = await page.evaluate(() => window.__typing.G.cur.pos); await page.keyboard.type(x.slice(pos).toLowerCase(), {delay: 15}); }
+await shot('02_play_see');
+const sc = await page.evaluate(() => window.__typing.G.run.score);
+ok(sc > 30, `スコアが ふえる（${sc}）`);
+await page.waitForTimeout(6500);
+ok(await scene() === 'result', '時間が きれると 結果');
+await page.waitForTimeout(1400);
+await shot('03_result');
+const res = await page.$eval('#result', e => e.textContent);
+ok(res.includes('じょうずに 打てた') && res.includes('ミスした 1語'), '結果に じょうず／ミスの 2列');
+ok(res.includes('正かくさ') && res.includes('にがてな キー'), '結果に 正かくさ・にがてな キー');
+const saved = await page.evaluate(() => window.__typing.S.players['テスト']);
+ok(saved.best['elem/see'].score === sc, 'ベストを 保存');
+ok(saved.enaga === sc, 'シマエナガの 累計に 加える');
+ok(Object.keys(saved.titles).length > 0, `しょうごうを とる（${Object.keys(saved.titles).join(',')}）`);
+ok(res.includes('あたらしい しょうごう'), '結果に あたらしい しょうごう');
+// すぐの スペースは 無視、少し まって スペースで もう一回
+await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+ok(await scene() === 'title', 'Esc で タイトル');
+
+// 日本語だけ：英字を かくす、ミスで 正しい文字が 出る、2秒で ヒント
+await page.click('[data-mode="jp"]'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
+w = await word();
+const html0 = await page.$eval('#word', e => e.textContent);
+ok(/^_+$/.test(html0) && html0.length === w.length, '日本語だけ：文字数ぶんの 下線');
+ok(await page.$eval('#ja', e => !e.classList.contains('hidden')), '日本語だけ：意味を 出す');
+const before = await page.evaluate(() => (window.__said || []).length);
+await page.keyboard.type(w[0].toLowerCase());
+await page.keyboard.press(wrong === (w[1] || '').toLowerCase() ? 'q' : wrong);
+ok((await page.$eval('#word .cur', e => e.className)).includes('shown') && (await page.$eval('#word .cur', e => e.textContent)) === w[1], 'ミスすると 正しい文字が 赤く 出る');
+await page.keyboard.type(w[1].toLowerCase());
+if (w.length > 2) { await page.waitForTimeout(2300); ok((await page.$eval('#word .cur', e => e.className)).includes('hint'), '2秒 打たないと ヒント'); }
+await shot('04_play_jp');
+await page.keyboard.type(w.slice(2).toLowerCase()); await page.waitForTimeout(150);
+const said = await page.evaluate(b => (window.__said || []).slice(b), before);
+ok(said.length === 1 && said[0] === w, `日本語だけ：出題では 鳴らさず、打ちおえたら 声で 答え合わせ（${said.join(',')}）`);
+await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+
+// 声だけ：日本語を 出さない（同音語は 出す）
+await page.click('[data-mode="voice"]'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
+const vinfo = await page.evaluate(() => ({hom: !!window.__typing.G.cur.w.hom, hidden: document.querySelector('#ja').classList.contains('hidden')}));
+ok(vinfo.hom ? !vinfo.hidden : vinfo.hidden, `声だけ：日本語は ${vinfo.hom ? '同音語なので 出す' : '出さない'}`);
+// IME：「Process」キーで 注意を 出す
+await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Process', keyCode: 229, bubbles: true})));
+ok(await page.$eval('#ime', e => e.classList.contains('on')), 'IME の ままだと「えいすう に してね」');
+await shot('05_ime');
+const k0 = await word(); await page.keyboard.type(k0[0].toLowerCase());
+ok(!(await page.$eval('#ime', e => e.classList.contains('on'))), '英字が 来たら 注意を けす');
+// 長押しの 連続入力は 数えない
+const p0 = await page.evaluate(() => window.__typing.G.cur.pos);
+await page.evaluate(k => window.dispatchEvent(new KeyboardEvent('keydown', {key: k, repeat: true, bubbles: true})), (await word())[p0]?.toLowerCase() || 'a');
+ok(await page.evaluate(() => window.__typing.G.cur.pos) === p0, 'キーの 長押しは 数えない');
+await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+
+// たんご帳・しょうごう
+await page.click('#goBook'); await page.waitForTimeout(300);
+const book = await page.$eval('#book', e => e.textContent);
+ok(book.includes('にがて') && book.includes('れんしゅう中') && book.includes('じょうず'), 'たんご帳：3つに 分けて ならぶ');
+await shot('06_book');
+await page.keyboard.press('Escape'); await page.click('#goTitles'); await page.waitForTimeout(300);
+await shot('07_titles');
+const tcard = await page.$('[data-eq]'); await tcard.click(); await page.waitForTimeout(150);
+const eq = await page.evaluate(() => window.__typing.S.players['テスト'].equip);
+ok(!!eq, 'しょうごうを つける');
+ok(await page.$eval('#titles', e => e.textContent.includes('？？？')), 'ひみつの しょうごうは ？？？');
+await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+ok(await page.$eval('#title .equip', e => !!e.querySelector('.en') && !!e.querySelector('.ja')), 'タイトルに つけた しょうごう（英語名と 日本語名）');
+await page.reload(); await page.waitForTimeout(500);
+ok(await page.$eval('#nameIn', e => e.value) === 'テスト', 'リロードしても なまえと 記録が のこる');
+await shot('08_title_after');
+
+// iPad の 横置きくらいでも はみ出さない
+await page.setViewportSize({width: 1024, height: 768}); await page.waitForTimeout(200);
+const k = await page.$eval('#frame', e => e.getBoundingClientRect().width);
+ok(k <= 1024, `1024x768 で 枠が 画面に おさまる（${Math.round(k)}px）`);
+
+ok(!errs.length, `エラーなし ${errs.join(' | ')}`);
+await browser.close(); server.kill();
+console.log(fails ? `\n${fails}件 失敗` : '\nぜんぶ ok');
+process.exit(fails ? 1 : 0);

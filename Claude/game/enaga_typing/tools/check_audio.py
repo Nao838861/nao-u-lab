@@ -1,0 +1,34 @@
+"""作った発音を Whisper で聞き取り、同じ単語に聞こえるか確かめる。
+使い方: python tools/check_audio.py [--kind normal|slow] [--model small.en]
+結果は tools/audio_check_<kind>.json に保存し、聞き取りが違った語を表示する。
+同音語（"hom": true）と数字は、聞き取りが別のつづり（two→to、2）でも許す。
+"""
+import argparse, json, pathlib, re
+from faster_whisper import WhisperModel
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ap = argparse.ArgumentParser()
+ap.add_argument('--kind', default='normal')
+ap.add_argument('--model', default='small.en')
+a = ap.parse_args()
+
+words = []
+for f in sorted((ROOT / 'data').glob('words_*.json')):
+    words += json.loads(f.read_text(encoding='utf-8'))['words']
+NUM = {'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9', 'ten': '10',
+       'eleven': '11', 'twelve': '12', 'twenty': '20', 'thirty': '30', 'fifty': '50', 'hundred': '100'}
+model = WhisperModel(a.model, device='cpu', compute_type='int8')
+res, bad = {}, []
+for w in words:
+    key = w['w'].lower()
+    p = ROOT / 'audio' / a.kind / f'{key}.mp3'
+    if not p.exists():
+        bad.append((key, '(ファイルなし)')); continue
+    segs, _ = model.transcribe(str(p), language='en', beam_size=5, initial_prompt='A single English word.')
+    heard = re.sub(r"[^a-z0-9' ]", '', ' '.join(s.text for s in segs).lower()).strip()
+    ok = heard == key or heard.replace(' ', '') == key or heard == NUM.get(key) or heard in ('a ' + key, 'the ' + key)
+    res[key] = {'heard': heard, 'ok': ok}
+    if not ok and not w.get('hom'): bad.append((key, heard))
+(ROOT / 'tools' / f'audio_check_{a.kind}.json').write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding='utf-8')
+print(f'{a.kind}: {len(words)}語中 {len(words) - len(bad)}語が一致（同音語は許す）')
+for k, h in bad: print(f'  {k} → {h}')
