@@ -1,0 +1,1602 @@
+{
+ "dog": {
+  "heard": "dog",
+  "ok": true
+ },
+ "cat": {
+  "heard": "cat",
+  "ok": true
+ },
+ "bird": {
+  "heard": "bird",
+  "ok": true
+ },
+ "fish": {
+  "heard": "wish",
+  "ok": false
+ },
+ "rabbit": {
+  "heard": "rabbit",
+  "ok": true
+ },
+ "bear": {
+  "heard": "there",
+  "ok": false
+ },
+ "lion": {
+  "heard": "lion",
+  "ok": true
+ },
+ "tiger": {
+  "heard": "tiger",
+  "ok": true
+ },
+ "monkey": {
+  "heard": "monkey",
+  "ok": true
+ },
+ "elephant": {
+  "heard": "elephant",
+  "ok": true
+ },
+ "panda": {
+  "heard": "panda",
+  "ok": true
+ },
+ "horse": {
+  "heard": "horse",
+  "ok": true
+ },
+ "cow": {
+  "heard": "cow",
+  "ok": true
+ },
+ "pig": {
+  "heard": "peg",
+  "ok": false
+ },
+ "sheep": {
+  "heard": "sheep",
+  "ok": true
+ },
+ "mouse": {
+  "heard": "mouse",
+  "ok": true
+ },
+ "frog": {
+  "heard": "frog",
+  "ok": true
+ },
+ "duck": {
+  "heard": "duck",
+  "ok": true
+ },
+ "fox": {
+  "heard": "vox",
+  "ok": false
+ },
+ "owl": {
+  "heard": "owl",
+  "ok": true
+ },
+ "penguin": {
+  "heard": "penguin",
+  "ok": true
+ },
+ "koala": {
+  "heard": "koale",
+  "ok": false
+ },
+ "giraffe": {
+  "heard": "giraffe",
+  "ok": true
+ },
+ "zebra": {
+  "heard": "zebra",
+  "ok": true
+ },
+ "snake": {
+  "heard": "snake",
+  "ok": true
+ },
+ "dolphin": {
+  "heard": "dolphin",
+  "ok": true
+ },
+ "whale": {
+  "heard": "wail",
+  "ok": false
+ },
+ "turtle": {
+  "heard": "turtle",
+  "ok": true
+ },
+ "chicken": {
+  "heard": "chicken",
+  "ok": true
+ },
+ "ant": {
+  "heard": "ant",
+  "ok": true
+ },
+ "bee": {
+  "heard": "b",
+  "ok": false
+ },
+ "spider": {
+  "heard": "spider",
+  "ok": true
+ },
+ "butterfly": {
+  "heard": "butterfly",
+  "ok": true
+ },
+ "apple": {
+  "heard": "apple",
+  "ok": true
+ },
+ "banana": {
+  "heard": "banana",
+  "ok": true
+ },
+ "orange": {
+  "heard": "orange",
+  "ok": true
+ },
+ "grape": {
+  "heard": "great",
+  "ok": false
+ },
+ "lemon": {
+  "heard": "lemon",
+  "ok": true
+ },
+ "melon": {
+  "heard": "melon",
+  "ok": true
+ },
+ "peach": {
+  "heard": "piat",
+  "ok": false
+ },
+ "strawberry": {
+  "heard": "strawberry",
+  "ok": true
+ },
+ "cherry": {
+  "heard": "cherry",
+  "ok": true
+ },
+ "pineapple": {
+  "heard": "pineapple",
+  "ok": true
+ },
+ "tomato": {
+  "heard": "to maya",
+  "ok": false
+ },
+ "potato": {
+  "heard": "potato",
+  "ok": true
+ },
+ "carrot": {
+  "heard": "carrot",
+  "ok": true
+ },
+ "onion": {
+  "heard": "onion",
+  "ok": true
+ },
+ "cabbage": {
+  "heard": "cabbage",
+  "ok": true
+ },
+ "corn": {
+  "heard": "corn",
+  "ok": true
+ },
+ "mushroom": {
+  "heard": "mushroom",
+  "ok": true
+ },
+ "rice": {
+  "heard": "rice",
+  "ok": true
+ },
+ "bread": {
+  "heard": "bread",
+  "ok": true
+ },
+ "egg": {
+  "heard": "egg",
+  "ok": true
+ },
+ "milk": {
+  "heard": "milk",
+  "ok": true
+ },
+ "water": {
+  "heard": "water",
+  "ok": true
+ },
+ "juice": {
+  "heard": "jewish",
+  "ok": false
+ },
+ "tea": {
+  "heard": "t",
+  "ok": false
+ },
+ "cake": {
+  "heard": "cake",
+  "ok": true
+ },
+ "pizza": {
+  "heard": "pizza",
+  "ok": true
+ },
+ "salad": {
+  "heard": "salad",
+  "ok": true
+ },
+ "soup": {
+  "heard": "soup",
+  "ok": true
+ },
+ "sandwich": {
+  "heard": "sandwich",
+  "ok": true
+ },
+ "curry": {
+  "heard": "curry",
+  "ok": true
+ },
+ "hamburger": {
+  "heard": "hamburger",
+  "ok": true
+ },
+ "spaghetti": {
+  "heard": "spaghetti",
+  "ok": true
+ },
+ "cookie": {
+  "heard": "cookie",
+  "ok": true
+ },
+ "candy": {
+  "heard": "candy",
+  "ok": true
+ },
+ "chocolate": {
+  "heard": "chocolate",
+  "ok": true
+ },
+ "pudding": {
+  "heard": "pudding",
+  "ok": true
+ },
+ "steak": {
+  "heard": "steak",
+  "ok": true
+ },
+ "cheese": {
+  "heard": "cheers",
+  "ok": false
+ },
+ "butter": {
+  "heard": "butter",
+  "ok": true
+ },
+ "sugar": {
+  "heard": "sugar",
+  "ok": true
+ },
+ "salt": {
+  "heard": "salt",
+  "ok": true
+ },
+ "meat": {
+  "heard": "meet",
+  "ok": false
+ },
+ "breakfast": {
+  "heard": "breakfast",
+  "ok": true
+ },
+ "lunch": {
+  "heard": "lunch",
+  "ok": true
+ },
+ "dinner": {
+  "heard": "dinner",
+  "ok": true
+ },
+ "red": {
+  "heard": "red",
+  "ok": true
+ },
+ "blue": {
+  "heard": "blue",
+  "ok": true
+ },
+ "yellow": {
+  "heard": "yellow",
+  "ok": true
+ },
+ "green": {
+  "heard": "green",
+  "ok": true
+ },
+ "white": {
+  "heard": "white",
+  "ok": true
+ },
+ "black": {
+  "heard": "black",
+  "ok": true
+ },
+ "pink": {
+  "heard": "pink",
+  "ok": true
+ },
+ "purple": {
+  "heard": "purple",
+  "ok": true
+ },
+ "brown": {
+  "heard": "brown",
+  "ok": true
+ },
+ "gray": {
+  "heard": "gray",
+  "ok": true
+ },
+ "color": {
+  "heard": "color",
+  "ok": true
+ },
+ "one": {
+  "heard": "one",
+  "ok": true
+ },
+ "two": {
+  "heard": "2",
+  "ok": true
+ },
+ "three": {
+  "heard": "three",
+  "ok": true
+ },
+ "four": {
+  "heard": "four",
+  "ok": true
+ },
+ "five": {
+  "heard": "5",
+  "ok": true
+ },
+ "six": {
+  "heard": "a sexa",
+  "ok": false
+ },
+ "seven": {
+  "heard": "7",
+  "ok": true
+ },
+ "eight": {
+  "heard": "8",
+  "ok": true
+ },
+ "nine": {
+  "heard": "9",
+  "ok": true
+ },
+ "ten": {
+  "heard": "10",
+  "ok": true
+ },
+ "eleven": {
+  "heard": "11",
+  "ok": true
+ },
+ "twelve": {
+  "heard": "12",
+  "ok": true
+ },
+ "twenty": {
+  "heard": "twenty",
+  "ok": true
+ },
+ "thirty": {
+  "heard": "30",
+  "ok": true
+ },
+ "fifty": {
+  "heard": "50",
+  "ok": true
+ },
+ "hundred": {
+  "heard": "100",
+  "ok": true
+ },
+ "sunday": {
+  "heard": "sunday",
+  "ok": true
+ },
+ "monday": {
+  "heard": "monday",
+  "ok": true
+ },
+ "tuesday": {
+  "heard": "tuesday",
+  "ok": true
+ },
+ "wednesday": {
+  "heard": "wednesday",
+  "ok": true
+ },
+ "thursday": {
+  "heard": "thursday",
+  "ok": true
+ },
+ "friday": {
+  "heard": "friday",
+  "ok": true
+ },
+ "saturday": {
+  "heard": "saturday",
+  "ok": true
+ },
+ "january": {
+  "heard": "january",
+  "ok": true
+ },
+ "february": {
+  "heard": "february",
+  "ok": true
+ },
+ "march": {
+  "heard": "mars",
+  "ok": false
+ },
+ "april": {
+  "heard": "april",
+  "ok": true
+ },
+ "may": {
+  "heard": "may",
+  "ok": true
+ },
+ "june": {
+  "heard": "june",
+  "ok": true
+ },
+ "july": {
+  "heard": "july",
+  "ok": true
+ },
+ "august": {
+  "heard": "august",
+  "ok": true
+ },
+ "september": {
+  "heard": "september",
+  "ok": true
+ },
+ "october": {
+  "heard": "october",
+  "ok": true
+ },
+ "november": {
+  "heard": "november",
+  "ok": true
+ },
+ "december": {
+  "heard": "december",
+  "ok": true
+ },
+ "spring": {
+  "heard": "spring",
+  "ok": true
+ },
+ "summer": {
+  "heard": "summer",
+  "ok": true
+ },
+ "fall": {
+  "heard": "fall",
+  "ok": true
+ },
+ "winter": {
+  "heard": "winter",
+  "ok": true
+ },
+ "sunny": {
+  "heard": "sunny",
+  "ok": true
+ },
+ "cloudy": {
+  "heard": "cloudy",
+  "ok": true
+ },
+ "rainy": {
+  "heard": "rainy",
+  "ok": true
+ },
+ "windy": {
+  "heard": "wendy",
+  "ok": false
+ },
+ "weather": {
+  "heard": "weather",
+  "ok": true
+ },
+ "sun": {
+  "heard": "sun",
+  "ok": true
+ },
+ "moon": {
+  "heard": "moon",
+  "ok": true
+ },
+ "star": {
+  "heard": "star",
+  "ok": true
+ },
+ "sky": {
+  "heard": "this guy",
+  "ok": false
+ },
+ "sea": {
+  "heard": "c",
+  "ok": false
+ },
+ "river": {
+  "heard": "river",
+  "ok": true
+ },
+ "mountain": {
+  "heard": "mountain",
+  "ok": true
+ },
+ "tree": {
+  "heard": "tree",
+  "ok": true
+ },
+ "flower": {
+  "heard": "flower",
+  "ok": true
+ },
+ "snow": {
+  "heard": "snow",
+  "ok": true
+ },
+ "lake": {
+  "heard": "lake",
+  "ok": true
+ },
+ "beach": {
+  "heard": "be it",
+  "ok": false
+ },
+ "island": {
+  "heard": "island",
+  "ok": true
+ },
+ "rainbow": {
+  "heard": "rainbow",
+  "ok": true
+ },
+ "cloud": {
+  "heard": "cloud",
+  "ok": true
+ },
+ "wind": {
+  "heard": "wind",
+  "ok": true
+ },
+ "head": {
+  "heard": "head",
+  "ok": true
+ },
+ "face": {
+  "heard": "face",
+  "ok": true
+ },
+ "eye": {
+  "heard": "bye",
+  "ok": false
+ },
+ "ear": {
+  "heard": "ear",
+  "ok": true
+ },
+ "nose": {
+  "heard": "no's",
+  "ok": false
+ },
+ "mouth": {
+  "heard": "mouse",
+  "ok": false
+ },
+ "hand": {
+  "heard": "hand",
+  "ok": true
+ },
+ "foot": {
+  "heard": "foot",
+  "ok": true
+ },
+ "arm": {
+  "heard": "arm",
+  "ok": true
+ },
+ "hair": {
+  "heard": "hair",
+  "ok": true
+ },
+ "tooth": {
+  "heard": "tooth",
+  "ok": true
+ },
+ "finger": {
+  "heard": "finger",
+  "ok": true
+ },
+ "knee": {
+  "heard": "nae",
+  "ok": false
+ },
+ "mother": {
+  "heard": "mother",
+  "ok": true
+ },
+ "father": {
+  "heard": "father",
+  "ok": true
+ },
+ "sister": {
+  "heard": "sister",
+  "ok": true
+ },
+ "brother": {
+  "heard": "brother",
+  "ok": true
+ },
+ "grandmother": {
+  "heard": "grandmother",
+  "ok": true
+ },
+ "grandfather": {
+  "heard": "grandfather",
+  "ok": true
+ },
+ "family": {
+  "heard": "family",
+  "ok": true
+ },
+ "friend": {
+  "heard": "friend",
+  "ok": true
+ },
+ "baby": {
+  "heard": "baby",
+  "ok": true
+ },
+ "boy": {
+  "heard": "boy",
+  "ok": true
+ },
+ "girl": {
+  "heard": "girl",
+  "ok": true
+ },
+ "teacher": {
+  "heard": "teacher",
+  "ok": true
+ },
+ "student": {
+  "heard": "student",
+  "ok": true
+ },
+ "school": {
+  "heard": "school",
+  "ok": true
+ },
+ "class": {
+  "heard": "class",
+  "ok": true
+ },
+ "english": {
+  "heard": "english",
+  "ok": true
+ },
+ "japanese": {
+  "heard": "japanese",
+  "ok": true
+ },
+ "math": {
+  "heard": "math",
+  "ok": true
+ },
+ "science": {
+  "heard": "science",
+  "ok": true
+ },
+ "music": {
+  "heard": "music",
+  "ok": true
+ },
+ "art": {
+  "heard": "art",
+  "ok": true
+ },
+ "homework": {
+  "heard": "homework",
+  "ok": true
+ },
+ "book": {
+  "heard": "bucket",
+  "ok": false
+ },
+ "notebook": {
+  "heard": "notebook",
+  "ok": true
+ },
+ "pencil": {
+  "heard": "pencil",
+  "ok": true
+ },
+ "pen": {
+  "heard": "pen",
+  "ok": true
+ },
+ "eraser": {
+  "heard": "eraser",
+  "ok": true
+ },
+ "ruler": {
+  "heard": "ruler",
+  "ok": true
+ },
+ "desk": {
+  "heard": "dask",
+  "ok": false
+ },
+ "chair": {
+  "heard": "chair",
+  "ok": true
+ },
+ "bag": {
+  "heard": "bag",
+  "ok": true
+ },
+ "dictionary": {
+  "heard": "dictionary",
+  "ok": true
+ },
+ "clock": {
+  "heard": "clock",
+  "ok": true
+ },
+ "computer": {
+  "heard": "computer",
+  "ok": true
+ },
+ "baseball": {
+  "heard": "baseball",
+  "ok": true
+ },
+ "soccer": {
+  "heard": "soccer",
+  "ok": true
+ },
+ "tennis": {
+  "heard": "tennis",
+  "ok": true
+ },
+ "basketball": {
+  "heard": "basketball",
+  "ok": true
+ },
+ "volleyball": {
+  "heard": "volleyball",
+  "ok": true
+ },
+ "swimming": {
+  "heard": "swimming",
+  "ok": true
+ },
+ "dodgeball": {
+  "heard": "dodgeball",
+  "ok": true
+ },
+ "badminton": {
+  "heard": "badminton",
+  "ok": true
+ },
+ "sport": {
+  "heard": "sport",
+  "ok": true
+ },
+ "team": {
+  "heard": "team",
+  "ok": true
+ },
+ "ball": {
+  "heard": "ball",
+  "ok": true
+ },
+ "game": {
+  "heard": "game",
+  "ok": true
+ },
+ "doctor": {
+  "heard": "doctor",
+  "ok": true
+ },
+ "nurse": {
+  "heard": "nurse",
+  "ok": true
+ },
+ "pilot": {
+  "heard": "pilot",
+  "ok": true
+ },
+ "farmer": {
+  "heard": "farmer",
+  "ok": true
+ },
+ "florist": {
+  "heard": "florist",
+  "ok": true
+ },
+ "firefighter": {
+  "heard": "firefighter",
+  "ok": true
+ },
+ "singer": {
+  "heard": "singer",
+  "ok": true
+ },
+ "dancer": {
+  "heard": "dancer",
+  "ok": true
+ },
+ "scientist": {
+  "heard": "scientist",
+  "ok": true
+ },
+ "astronaut": {
+  "heard": "astronaut",
+  "ok": true
+ },
+ "vet": {
+  "heard": "that",
+  "ok": false
+ },
+ "artist": {
+  "heard": "artist",
+  "ok": true
+ },
+ "police": {
+  "heard": "police",
+  "ok": true
+ },
+ "house": {
+  "heard": "house",
+  "ok": true
+ },
+ "home": {
+  "heard": "home",
+  "ok": true
+ },
+ "park": {
+  "heard": "park",
+  "ok": true
+ },
+ "station": {
+  "heard": "station",
+  "ok": true
+ },
+ "hospital": {
+  "heard": "hospital",
+  "ok": true
+ },
+ "library": {
+  "heard": "library",
+  "ok": true
+ },
+ "museum": {
+  "heard": "museum",
+  "ok": true
+ },
+ "zoo": {
+  "heard": "zoo",
+  "ok": true
+ },
+ "aquarium": {
+  "heard": "aquarium",
+  "ok": true
+ },
+ "shop": {
+  "heard": "shop",
+  "ok": true
+ },
+ "restaurant": {
+  "heard": "restaurant",
+  "ok": true
+ },
+ "bank": {
+  "heard": "bank",
+  "ok": true
+ },
+ "supermarket": {
+  "heard": "supermarket",
+  "ok": true
+ },
+ "bookstore": {
+  "heard": "bookstore",
+  "ok": true
+ },
+ "bakery": {
+  "heard": "bakery",
+  "ok": true
+ },
+ "temple": {
+  "heard": "temple",
+  "ok": true
+ },
+ "shrine": {
+  "heard": "shrine",
+  "ok": true
+ },
+ "castle": {
+  "heard": "castle",
+  "ok": true
+ },
+ "bridge": {
+  "heard": "bridge",
+  "ok": true
+ },
+ "town": {
+  "heard": "town",
+  "ok": true
+ },
+ "country": {
+  "heard": "country",
+  "ok": true
+ },
+ "japan": {
+  "heard": "japan",
+  "ok": true
+ },
+ "world": {
+  "heard": "world",
+  "ok": true
+ },
+ "garden": {
+  "heard": "garden",
+  "ok": true
+ },
+ "kitchen": {
+  "heard": "kitchen",
+  "ok": true
+ },
+ "room": {
+  "heard": "room",
+  "ok": true
+ },
+ "bed": {
+  "heard": "bed",
+  "ok": true
+ },
+ "door": {
+  "heard": "door",
+  "ok": true
+ },
+ "window": {
+  "heard": "window",
+  "ok": true
+ },
+ "table": {
+  "heard": "table",
+  "ok": true
+ },
+ "box": {
+  "heard": "box",
+  "ok": true
+ },
+ "cup": {
+  "heard": "copy",
+  "ok": false
+ },
+ "dish": {
+  "heard": "dash",
+  "ok": false
+ },
+ "spoon": {
+  "heard": "spoon",
+  "ok": true
+ },
+ "fork": {
+  "heard": "fork",
+  "ok": true
+ },
+ "knife": {
+  "heard": "knife",
+  "ok": true
+ },
+ "phone": {
+  "heard": "phone",
+  "ok": true
+ },
+ "camera": {
+  "heard": "camera",
+  "ok": true
+ },
+ "piano": {
+  "heard": "piana",
+  "ok": false
+ },
+ "guitar": {
+  "heard": "guitar",
+  "ok": true
+ },
+ "drum": {
+  "heard": "drum",
+  "ok": true
+ },
+ "umbrella": {
+  "heard": "umbrella",
+  "ok": true
+ },
+ "key": {
+  "heard": "i see you",
+  "ok": false
+ },
+ "money": {
+  "heard": "money",
+  "ok": true
+ },
+ "ticket": {
+  "heard": "ticket",
+  "ok": true
+ },
+ "present": {
+  "heard": "present",
+  "ok": true
+ },
+ "robot": {
+  "heard": "robot",
+  "ok": true
+ },
+ "doll": {
+  "heard": "doll",
+  "ok": true
+ },
+ "car": {
+  "heard": "car",
+  "ok": true
+ },
+ "bus": {
+  "heard": "bus",
+  "ok": true
+ },
+ "bike": {
+  "heard": "bike",
+  "ok": true
+ },
+ "train": {
+  "heard": "train",
+  "ok": true
+ },
+ "plane": {
+  "heard": "plain",
+  "ok": false
+ },
+ "ship": {
+  "heard": "ship",
+  "ok": true
+ },
+ "boat": {
+  "heard": "boat",
+  "ok": true
+ },
+ "taxi": {
+  "heard": "taxi",
+  "ok": true
+ },
+ "cap": {
+  "heard": "cap",
+  "ok": true
+ },
+ "hat": {
+  "heard": "hat",
+  "ok": true
+ },
+ "shirt": {
+  "heard": "shirt",
+  "ok": true
+ },
+ "pants": {
+  "heard": "pants",
+  "ok": true
+ },
+ "skirt": {
+  "heard": "skirt",
+  "ok": true
+ },
+ "shoes": {
+  "heard": "shoes",
+  "ok": true
+ },
+ "socks": {
+  "heard": "it's ox",
+  "ok": false
+ },
+ "jacket": {
+  "heard": "jacket",
+  "ok": true
+ },
+ "dress": {
+  "heard": "dress",
+  "ok": true
+ },
+ "sweater": {
+  "heard": "sweater",
+  "ok": true
+ },
+ "gloves": {
+  "heard": "gloves",
+  "ok": true
+ },
+ "go": {
+  "heard": "go",
+  "ok": true
+ },
+ "come": {
+  "heard": "come",
+  "ok": true
+ },
+ "eat": {
+  "heard": "eat",
+  "ok": true
+ },
+ "drink": {
+  "heard": "drink",
+  "ok": true
+ },
+ "run": {
+  "heard": "run",
+  "ok": true
+ },
+ "walk": {
+  "heard": "walk",
+  "ok": true
+ },
+ "swim": {
+  "heard": "swim",
+  "ok": true
+ },
+ "jump": {
+  "heard": "jumpy",
+  "ok": false
+ },
+ "fly": {
+  "heard": "fly",
+  "ok": true
+ },
+ "sing": {
+  "heard": "sing",
+  "ok": true
+ },
+ "dance": {
+  "heard": "dance",
+  "ok": true
+ },
+ "play": {
+  "heard": "play",
+  "ok": true
+ },
+ "read": {
+  "heard": "read",
+  "ok": true
+ },
+ "write": {
+  "heard": "right",
+  "ok": false
+ },
+ "draw": {
+  "heard": "draw",
+  "ok": true
+ },
+ "see": {
+  "heard": "c",
+  "ok": false
+ },
+ "watch": {
+  "heard": "watch",
+  "ok": true
+ },
+ "listen": {
+  "heard": "listen",
+  "ok": true
+ },
+ "speak": {
+  "heard": "speak",
+  "ok": true
+ },
+ "study": {
+  "heard": "study",
+  "ok": true
+ },
+ "like": {
+  "heard": "like",
+  "ok": true
+ },
+ "want": {
+  "heard": "want",
+  "ok": true
+ },
+ "have": {
+  "heard": "haves",
+  "ok": false
+ },
+ "make": {
+  "heard": "make",
+  "ok": true
+ },
+ "cook": {
+  "heard": "cog",
+  "ok": false
+ },
+ "wash": {
+  "heard": "wash",
+  "ok": true
+ },
+ "sleep": {
+  "heard": "sleep",
+  "ok": true
+ },
+ "open": {
+  "heard": "open",
+  "ok": true
+ },
+ "close": {
+  "heard": "close",
+  "ok": true
+ },
+ "help": {
+  "heard": "help it",
+  "ok": false
+ },
+ "buy": {
+  "heard": "bye",
+  "ok": false
+ },
+ "live": {
+  "heard": "live",
+  "ok": true
+ },
+ "know": {
+  "heard": "you know",
+  "ok": false
+ },
+ "think": {
+  "heard": "think",
+  "ok": true
+ },
+ "stop": {
+  "heard": "stop",
+  "ok": true
+ },
+ "start": {
+  "heard": "start",
+  "ok": true
+ },
+ "wait": {
+  "heard": "wait",
+  "ok": true
+ },
+ "turn": {
+  "heard": "turn",
+  "ok": true
+ },
+ "catch": {
+  "heard": "cat",
+  "ok": false
+ },
+ "throw": {
+  "heard": "throw",
+  "ok": true
+ },
+ "kick": {
+  "heard": "kaka",
+  "ok": false
+ },
+ "ride": {
+  "heard": "ride",
+  "ok": true
+ },
+ "climb": {
+  "heard": "climb",
+  "ok": true
+ },
+ "skate": {
+  "heard": "skate",
+  "ok": true
+ },
+ "ski": {
+  "heard": "skay",
+  "ok": false
+ },
+ "big": {
+  "heard": "big",
+  "ok": true
+ },
+ "small": {
+  "heard": "small",
+  "ok": true
+ },
+ "long": {
+  "heard": "long",
+  "ok": true
+ },
+ "short": {
+  "heard": "short",
+  "ok": true
+ },
+ "tall": {
+  "heard": "tall",
+  "ok": true
+ },
+ "new": {
+  "heard": "now",
+  "ok": false
+ },
+ "old": {
+  "heard": "old",
+  "ok": true
+ },
+ "young": {
+  "heard": "young",
+  "ok": true
+ },
+ "hot": {
+  "heard": "hot",
+  "ok": true
+ },
+ "cold": {
+  "heard": "cold",
+  "ok": true
+ },
+ "warm": {
+  "heard": "warm",
+  "ok": true
+ },
+ "cool": {
+  "heard": "cool",
+  "ok": true
+ },
+ "happy": {
+  "heard": "happy",
+  "ok": true
+ },
+ "sad": {
+  "heard": "sad",
+  "ok": true
+ },
+ "angry": {
+  "heard": "angry",
+  "ok": true
+ },
+ "hungry": {
+  "heard": "hungry",
+  "ok": true
+ },
+ "sleepy": {
+  "heard": "sleepy",
+  "ok": true
+ },
+ "tired": {
+  "heard": "tired",
+  "ok": true
+ },
+ "fine": {
+  "heard": "fine",
+  "ok": true
+ },
+ "good": {
+  "heard": "good",
+  "ok": true
+ },
+ "bad": {
+  "heard": "bad",
+  "ok": true
+ },
+ "nice": {
+  "heard": "nice",
+  "ok": true
+ },
+ "cute": {
+  "heard": "cute",
+  "ok": true
+ },
+ "beautiful": {
+  "heard": "beautiful",
+  "ok": true
+ },
+ "fun": {
+  "heard": "fun",
+  "ok": true
+ },
+ "funny": {
+  "heard": "funny",
+  "ok": true
+ },
+ "easy": {
+  "heard": "easy",
+  "ok": true
+ },
+ "difficult": {
+  "heard": "difficult",
+  "ok": true
+ },
+ "fast": {
+  "heard": "vast",
+  "ok": false
+ },
+ "slow": {
+  "heard": "slow",
+  "ok": true
+ },
+ "strong": {
+  "heard": "strong",
+  "ok": true
+ },
+ "kind": {
+  "heard": "kind",
+  "ok": true
+ },
+ "busy": {
+  "heard": "busy",
+  "ok": true
+ },
+ "favorite": {
+  "heard": "favourite",
+  "ok": false
+ },
+ "delicious": {
+  "heard": "delicious",
+  "ok": true
+ },
+ "sweet": {
+  "heard": "sweet",
+  "ok": true
+ },
+ "sour": {
+  "heard": "sour",
+  "ok": true
+ },
+ "soft": {
+  "heard": "soft",
+  "ok": true
+ },
+ "hard": {
+  "heard": "hard",
+  "ok": true
+ },
+ "heavy": {
+  "heard": "heavy",
+  "ok": true
+ },
+ "dark": {
+  "heard": "dark",
+  "ok": true
+ },
+ "bright": {
+  "heard": "bright",
+  "ok": true
+ },
+ "quiet": {
+  "heard": "quiet",
+  "ok": true
+ },
+ "popular": {
+  "heard": "popular",
+  "ok": true
+ },
+ "great": {
+  "heard": "great",
+  "ok": true
+ },
+ "morning": {
+  "heard": "morning",
+  "ok": true
+ },
+ "afternoon": {
+  "heard": "afternoon",
+  "ok": true
+ },
+ "evening": {
+  "heard": "evening",
+  "ok": true
+ },
+ "night": {
+  "heard": "night",
+  "ok": true
+ },
+ "today": {
+  "heard": "today",
+  "ok": true
+ },
+ "tomorrow": {
+  "heard": "tomorrow",
+  "ok": true
+ },
+ "yesterday": {
+  "heard": "yesterday",
+  "ok": true
+ },
+ "week": {
+  "heard": "week",
+  "ok": true
+ },
+ "year": {
+  "heard": "year",
+  "ok": true
+ },
+ "time": {
+  "heard": "time",
+  "ok": true
+ },
+ "birthday": {
+  "heard": "birthday",
+  "ok": true
+ },
+ "holiday": {
+  "heard": "holiday",
+  "ok": true
+ },
+ "christmas": {
+  "heard": "christmas",
+  "ok": true
+ },
+ "festival": {
+  "heard": "festival",
+  "ok": true
+ },
+ "hello": {
+  "heard": "hello",
+  "ok": true
+ },
+ "goodbye": {
+  "heard": "goodbye",
+  "ok": true
+ },
+ "thanks": {
+  "heard": "thanks",
+  "ok": true
+ },
+ "sorry": {
+  "heard": "sorry",
+  "ok": true
+ },
+ "please": {
+  "heard": "please",
+  "ok": true
+ },
+ "yes": {
+  "heard": "yes",
+  "ok": true
+ },
+ "no": {
+  "heard": "you know",
+  "ok": false
+ },
+ "welcome": {
+  "heard": "welcome",
+  "ok": true
+ }
+}

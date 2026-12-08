@@ -1,0 +1,482 @@
+// シマエナガの えいご タイピング：画面・入力・記録・描画
+import {drawEnaga, snowyBranch, blinkNow, LINE, rr} from './enaga.js';
+import {snd, sfx, say, preload, ac} from './sound.js';
+import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf, rankIdx, nextRank} from './score.mjs';
+import {MODES, modeById, showJa, HINT_MS} from './modes.mjs';
+import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
+import {buildTitles, GROUPS, nearest} from './titles.mjs';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const Q = new URLSearchParams(location.search);
+const PLAY_SEC = +Q.get('t') || DURATION;   // テスト用：?t=5 で 5秒
+const STAGES = [{id: 'elem', name: '小学校', ready: true}, {id: 'jh1', name: '中1'}, {id: 'jh2', name: '中2'}, {id: 'jh3', name: '中3'}];
+
+// ---------- データ ----------
+const DATA = {elem: await (await fetch('data/words_elem.json')).json()};
+const THEMES = DATA.elem.themes;
+const TITLES = buildTitles(THEMES);
+
+// ---------- 記録 ----------
+const KEY = 'enaga_typing_v1';
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+S.players ||= {}; S.last ||= {name: '', stage: 'elem', mode: 'see'}; S.opt ||= {voiceOn: true, voiceVol: 1, sfxVol: .8};
+Object.assign(snd, S.opt);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const blankPlayer = () => ({best: {}, words: {}, enaga: 0, titles: {}, tSeen: {}, equip: null, days: {}, dayModes: {}, dayStreak: 0, lastDay: '',
+  plays: 0, perfect: 0, streakMax: 0, comeback: 0, secret: {}});
+const P = () => { const n = S.last.name || 'ゲスト'; return S.players[n] ||= blankPlayer(); };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const words = () => DATA[S.last.stage]?.words || DATA.elem.words;
+const recKey = (stage, mode, weak) => `${weak ? 'weak' : stage}/${mode}`;
+
+function titleCtx(p) {
+  const rank = {};
+  for (const m of MODES) {
+    let best = -1;
+    for (const st of STAGES) { const b = p.best[recKey(st.id, m.id)]; if (b) best = Math.max(best, rankIdx(rankOf(b.score))); }
+    rank[m.id] = best;
+  }
+  const W = DATA.elem.words, theme = {}, themeProg = {};
+  for (const th of Object.keys(THEMES)) {
+    const tw = W.filter(w => w.t === th);
+    const g = m => goodIn(p.words, tw, m).length;
+    themeProg[th] = {see: {good: g('see'), total: tw.length}, jp: {good: g('jp'), total: tw.length}};
+    theme[th] = {see: g('see') === tw.length, jp: g('jp') === tw.length};
+  }
+  return {rank, theme, themeProg, learned: learnedCount(p.words, W), listenGood: goodIn(p.words, W, 'listen').length, voiceGood: goodIn(p.words, W, 'voice').length,
+    comeback: p.comeback, streakMax: p.streakMax, perfect: p.perfect, enaga: p.enaga, days: Object.keys(p.days).length, dayStreak: p.dayStreak, plays: p.plays, secret: p.secret};
+}
+function checkTitles(p) {
+  const c = titleCtx(p), got = [];
+  for (const t of TITLES) if (!p.titles[t.id] && t.test(c)) { p.titles[t.id] = Date.now(); got.push(t); }
+  return got;
+}
+const titleById = id => TITLES.find(t => t.id === id);
+const ttlHTML = (t, size = '') => t ? `<span class="ttl" style="${size}"><span class="en"><ruby>${esc(t.en)}<rt>${esc(t.kana)}</rt></ruby></span><span class="ja">${esc(t.ja)}</span></span>` : '';
+
+// ---------- 画面 ----------
+let scene = 'title';
+function go(s) { scene = s; document.body.className = 's-' + s; }
+function fit() { const k = Math.min(innerWidth / 1280, innerHeight / 720); $('#frame').style.setProperty('--k', k); }
+addEventListener('resize', fit); fit();
+
+// ---------- タイトル ----------
+function renderTitle() {
+  const p = P(), nm = S.last.name, mode = modeById(S.last.mode);
+  const newT = TITLES.filter(t => p.titles[t.id] && !p.tSeen[t.id]).length;
+  const names = Object.keys(S.players);
+  const bestOf = m => p.best[recKey(S.last.stage, m)]?.score;
+  $('#title').innerHTML = `
+  <div class="left">
+    <h1 class="logo">シマエナガの えいご タイピング<small>打つたびに シマエナガが やってくる。60びょうで 何羽 あつまるかな？</small></h1>
+    <div class="panel box who row" id="who">
+      <span class="lab">なまえ</span><input id="nameIn" list="names" maxlength="12" value="${esc(nm)}" placeholder="なまえを いれてね" autocomplete="off">
+      <datalist id="names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <span class="equip">${p.equip ? ttlHTML(titleById(p.equip)) : '<span class="lab">しょうごうを とったら つけられるよ</span>'}</span>
+    </div>
+    <div class="panel box">
+      <div class="row"><span class="lab">ステージ</span>${STAGES.map(st => `<button class="chip ${S.last.stage === st.id ? 'sel' : ''}" data-stage="${st.id}" ${st.ready ? '' : 'disabled title="じゅんび中"'}>${st.name}</button>`).join('')}<span class="legend">中学は じゅんび中</span></div>
+    </div>
+    <div class="panel box">
+      <div class="row" style="margin-bottom:8px"><span class="lab">モード</span><span class="legend">ベストは モードごとに べつ</span></div>
+      <div class="modes">${MODES.map(m => `<button class="mode ${m.id === mode.id ? 'sel' : ''}" data-mode="${m.id}"><b>${m.name}</b><small>${m.desc}</small><i>${bestOf(m.id) != null ? `ベスト ${bestOf(m.id)}羽 ${rankOf(bestOf(m.id)) || ''}` : 'まだ'}</i></button>`).join('')}</div>
+    </div>
+    <div class="panel box row vol">
+      <label><input type="checkbox" id="vOn" ${snd.voiceOn ? 'checked' : ''}> えいごの 声</label>
+      <input type="range" id="vVol" min="0" max="1" step=".1" value="${snd.voiceVol}">
+      <span style="margin-left:12px">こうかおん</span><input type="range" id="sVol" min="0" max="1" step=".1" value="${snd.sfxVol}">
+    </div>
+    <div class="startrow"><button class="btn primary startbtn" id="startBtn">スタート　<span class="kbd">Space</span></button></div>
+    <div class="menu2">
+      <button class="btn" id="goBook">たんご帳 <small>おぼえた ${learnedCount(p.words, words())}語</small></button>
+      <button class="btn" id="goTitles">しょうごう ${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</button>
+    </div>
+  </div>
+  <div class="tright"><div class="count">${esc(nm || 'ゲスト')} の シマエナガ <b>${p.enaga.toLocaleString()}</b> 羽</div></div>`;
+  const ni = $('#nameIn');
+  ni.addEventListener('change', () => { S.last.name = ni.value.trim(); save(); renderTitle(); });
+  ni.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') ni.blur(); });
+  ni.addEventListener('blur', () => { if (ni.value.trim() !== S.last.name) { S.last.name = ni.value.trim(); save(); renderTitle(); } });
+  document.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { S.last.stage = b.dataset.stage; save(); renderTitle(); });
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.last.mode = b.dataset.mode; save(); renderTitle(); });
+  $('#vOn').onchange = e => { snd.voiceOn = e.target.checked; S.opt.voiceOn = snd.voiceOn; save(); };
+  $('#vVol').oninput = e => { snd.voiceVol = +e.target.value; S.opt.voiceVol = snd.voiceVol; save(); };
+  $('#vVol').onchange = () => say('hello');
+  $('#sVol').oninput = e => { snd.sfxVol = +e.target.value; S.opt.sfxVol = snd.sfxVol; save(); sfx.pip(); };
+  $('#startBtn').onclick = () => startGame();
+  $('#goBook').onclick = () => openBook();
+  $('#goTitles').onclick = () => openTitles();
+  forestCounts = digits(p.enaga);
+}
+function needName() {
+  if (S.last.name) return false;
+  const w = $('#who'); w.classList.remove('need'); void w.offsetWidth; w.classList.add('need'); $('#nameIn').focus(); return true;
+}
+
+// ---------- プレイ ----------
+let G = null;
+function startGame(onlyWeak = false) {
+  if (needName()) return;
+  ac(); try { document.activeElement?.blur(); } catch (e) {}
+  const mode = modeById(S.last.mode), p = P();
+  G = {mode, onlyWeak, run: newRun(), started: false, t0: 0, left: PLAY_SEC, over: false, words: [], cur: null,
+    pick: makePicker(words(), {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now(), clean: true, wordsDone: 0, todayHit: false};
+  branches = []; front = newBranch(); flying = []; sparks = [];
+  go('play');
+  $('#pMode').textContent = `${STAGES.find(s => s.id === S.last.stage).name} ・ ${mode.name}${onlyWeak ? ' ・ にがて れんしゅう' : ''}`;
+  $('#pWho').innerHTML = `${p.equip ? ttlHTML(titleById(p.equip), 'font-size:13px') + ' ' : ''}${esc(S.last.name)}`;
+  $('#pReplay').style.visibility = mode.voice ? 'visible' : 'hidden';
+  $('#ime').classList.remove('on');
+  nextWord(); updHud();
+  $('#pWait').textContent = '打ちはじめると 60びょう スタート';
+}
+function nextWord() {
+  const w = G.pick();
+  G.cur = {w, chars: [...w.w], pos: 0, told: new Set(), hint: -1, missAt: new Set(), clean: true, shownAt: performance.now()};
+  G.lastKey = performance.now();
+  preload(w.w);
+  if (G.mode.voice) say(w.w);
+  const p = P(); $('#pWeak').textContent = statusOf(p.words[w.w.toLowerCase()], G.mode.id) === 'weak' ? '● にがての 単語' : '';
+  renderWord();
+  frontPrepare(w);
+}
+function renderWord(badPos = -1) {
+  const c = G.cur, en = G.mode.en;
+  $('#word').dataset.w = c.w.w;
+  $('#word').innerHTML = c.chars.map((ch, i) => {
+    let cls, t = ch;
+    if (i < c.pos) cls = 'done' + (c.told.has(i) ? ' told' : '');
+    else if (i === c.pos) { cls = 'cur'; if (!en) { if (c.told.has(i)) cls += ' shown'; else if (c.hint === i) cls += ' hint'; else { t = '_'; cls += ' blank'; } } }
+    else { cls = en ? 'rest' : 'blank'; if (!en) t = '_'; }
+    if (i === badPos) cls += ' bad';
+    return `<span class="${cls}">${esc(t)}</span>`;
+  }).join('');
+  const ja = $('#ja'); ja.textContent = c.w.ja; ja.classList.toggle('hidden', !showJa(G.mode, c.w));
+}
+function updHud() {
+  const r = G.run;
+  $('#pScore').textContent = r.score.toLocaleString(); $('#pLv').textContent = r.L;
+  $('#pXp i').style.width = (100 * r.xp / xpNeed(r.L)) + '%';
+  $('#pXp').classList.toggle('bonus', inBonus(r)); $('#pBonus').classList.toggle('on', inBonus(r));
+  const left = G.started ? Math.max(0, PLAY_SEC - (performance.now() - G.t0) / 1000) : PLAY_SEC;
+  $('#tBar').style.width = (100 * left / PLAY_SEC) + '%'; $('#tTxt').textContent = `のこり ${Math.ceil(left)} びょう`;
+}
+function playKey(e) {
+  if (e.key === 'Escape') { G = null; go('title'); renderTitle(); return; }
+  if (e.key === 'Enter') { if (G.mode.voice) say(G.cur.w.w); e.preventDefault(); return; }
+  if (e.isComposing || e.key === 'Process' || e.keyCode === 229) { $('#ime').classList.add('on'); sfx.ime(); e.preventDefault(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  let k = e.key; if (!k || k.length !== 1) return;
+  k = k.normalize('NFKC');
+  if (k === ' ') { e.preventDefault(); return; }
+  if (/[ぁ-んァ-ン一-龯]/.test(k)) { $('#ime').classList.add('on'); sfx.ime(); return; }
+  $('#ime').classList.remove('on');
+  e.preventDefault();
+  const c = G.cur, want = c.chars[c.pos].toLowerCase();
+  G.lastKey = performance.now();
+  if (k.toLowerCase() === want) {
+    if (!G.started) { G.started = true; G.t0 = performance.now(); $('#pWait').textContent = ''; sfx.start(); }
+    const {got, up} = hit(G.run, want);
+    if (c.hint === c.pos) { c.told.add(c.pos); c.clean = false; }
+    spawnBird(c.chars[c.pos], c.pos, got);
+    c.pos++; c.hint = -1;
+    sfx.pip(G.run.streak, inBonus(G.run));
+    if (up) { sfx.level(); levelFlash = performance.now(); }
+    if (c.pos >= c.chars.length) wordDone(); else renderWord();
+  } else {
+    if (!G.started) return;   // 始まる前の まちがいは 数えない
+    miss(G.run, want); sfx.miss(); c.clean = false; c.missAt.add(c.pos);
+    if (!G.mode.en) c.told.add(c.pos);
+    renderWord(c.pos); bumpOops();
+  }
+  updHud();
+}
+function wordDone() {
+  const c = G.cur, p = P();
+  sfx.word(G.run.streak);
+  if (!G.mode.voice) say(c.w.w);   // 日本語だけ：答え合わせで 声を出す
+  const r = record(p.words, c.w.w, G.mode.id, c.clean);
+  if (r.comeback) p.comeback++;
+  G.words.push({w: c.w, clean: c.clean, missAt: [...c.missAt], told: [...c.told]});
+  if (c.clean && c.w.w === 'Wednesday') p.secret.wed = true;
+  if (c.w.w === ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]) p.secret.today = true;
+  frontPack(c.w);
+  nextWord();
+}
+function tick() {
+  if (scene !== 'play' || !G) return;
+  const now = performance.now(), c = G.cur;
+  if (!G.mode.en && c.hint < 0 && !c.told.has(c.pos) && now - G.lastKey > HINT_MS) { c.hint = c.pos; renderWord(); }
+  if (G.started) {
+    updHud();
+    if ((now - G.t0) / 1000 >= PLAY_SEC) finish();
+  }
+}
+setInterval(tick, 100);
+
+// ---------- 結果 ----------
+let R = null, resultAt = 0;
+function finish() {
+  const g = G, r = g.run, p = P(), key = recKey(S.last.stage, g.mode.id, g.onlyWeak), d = today();
+  G = null; sfx.end();
+  const prev = p.best[key]?.score ?? null;
+  const b = p.best[key] ||= {score: 0, top: []};
+  const entry = {score: r.score, acc: Math.round(accuracy(r) * 1000) / 10, kps: Math.round(r.correct / PLAY_SEC * 10) / 10, date: d};
+  const isNew = prev == null || r.score > prev;
+  if (r.score > b.score) b.score = r.score;
+  b.top.push(entry); b.top.sort((a, b2) => b2.score - a.score); b.top = b.top.slice(0, 5);
+  p.enaga += r.score; p.plays++;
+  if (r.maxStreak > p.streakMax) p.streakMax = r.maxStreak;
+  if (r.miss === 0 && r.correct >= 30) p.perfect++;
+  if (r.score === 777) p.secret.lucky = true;
+  if (Object.keys(r.typedKeys).filter(k => /^[a-z]$/.test(k)).length >= 26) p.secret.abc = true;
+  if (!p.days[d]) {
+    const y = new Date(); y.setDate(y.getDate() - 1); const yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
+    p.dayStreak = p.lastDay === yd ? p.dayStreak + 1 : 1; p.days[d] = true; p.lastDay = d;
+  }
+  const dm = p.dayModes[d] ||= []; if (!dm.includes(g.mode.id)) dm.push(g.mode.id); if (dm.length >= 4) p.secret.allModes = true;
+  for (const k of Object.keys(p.dayModes)) if (k !== d) delete p.dayModes[k];
+  const got = checkTitles(p);
+  save();
+  R = {g, r, entry, isNew, prev, got, rank: rankOf(r.score)};
+  resultAt = performance.now();
+  go('result'); renderResult();
+  if (got.length) setTimeout(() => sfx.fanfare(), 1300);
+}
+function renderResult() {
+  const {g, r, entry, isNew, prev, got, rank} = R, p = P();
+  const nr = nextRank(r.score), c = titleCtx(p), near = nearest(TITLES, c, p.titles);
+  const good = g.words.filter(x => x.clean), bad = g.words.filter(x => !x.clean).sort((a, b) => (b.missAt.length + b.told.length) - (a.missAt.length + a.told.length));
+  const wl = x => `<div class="wl"><span class="w">${[...x.w.w].map((ch, i) => x.missAt.includes(i) || x.told.includes(i) ? `<span class="x">${esc(ch)}</span>` : esc(ch)).join('')}</span>
+    <span class="j">${esc(x.w.ja)}</span><button data-say="${esc(x.w.w)}">▶</button><button data-slow="${esc(x.w.w)}">ゆっくり</button></div>`;
+  const wk = weakKeys(r);
+  $('#result').innerHTML = `<div class="rp panel">
+    <div class="rhead">
+      <div class="rscore">${r.score.toLocaleString()}<small> 羽</small></div>
+      <div class="rrank">${rank || '-'}</div>
+      <div><div class="rnew">${isNew ? (prev == null ? 'はじめての きろく！' : 'じぶんの ベスト こうしん！') : `ベスト ${prev.toLocaleString()}羽`}</div>
+        <div class="next">${nr ? `つぎの <b>${nr.rank}</b> まで あと <b>${nr.need}</b>羽` : 'さいこうランク！ すごい！'}</div></div>
+      <div style="flex:1"></div>
+      <div class="rkeys"><span class="kbd">Space</span> もう一回<br><span class="kbd">Esc</span> タイトル</div>
+    </div>
+    <div class="stats">
+      <div>正しく 打った<b>${r.correct}</b></div><div>ミス<b>${r.miss}</b></div><div>正かくさ<b>${entry.acc}%</b></div>
+      <div>1びょうに<b>${entry.kps}打</b></div><div>さいこう れんぞく<b>${r.maxStreak}</b></div>
+    </div>
+    <div class="weakkeys">${wk.length ? `にがてな キー：${wk.map(x => `<span class="kbd">${esc(x.k)}</span>×${x.c}`).join(' ')}` : 'にがてな キー：なし！'}　レベル ${r.L}　${g.mode.name}</div>
+    <div class="cols">
+      <div class="col good"><h3>じょうずに 打てた ${good.length}語</h3>${good.map(wl).join('') || '<div class="legend">ミスなしで 打てた 単語が ここに ならぶよ</div>'}</div>
+      <div class="col bad"><h3>ミスした ${bad.length}語</h3>${bad.map(wl).join('') || '<div class="legend">ミスした 単語は ないよ！</div>'}</div>
+    </div>
+    ${got.length ? `<div><b style="color:#5a3c8c">あたらしい しょうごう！</b><div class="newT">${got.slice(0, 4).map((t, i) => `<div class="tcard new" style="animation-delay:${1.2 + i * .15}s">${ttlHTML(t)}</div>`).join('')}${got.length > 4 ? `<div class="legend">ほか ${got.length - 4}こ</div>` : ''}</div></div>` : ''}
+    ${near.length ? `<div class="row" style="gap:16px">${near.map(n => `<div class="next" style="flex:1">${ttlHTML(n.t, 'font-size:14px')} まで あと <b>${n.left.toLocaleString()}</b>${n.unit}<div class="bar"><i style="width:${Math.round(n.ratio * 100)}%"></i></div></div>`).join('')}</div>` : ''}
+  </div>`;
+  document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
+  document.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => say(b.dataset.slow, true));
+}
+
+// ---------- たんご帳 ----------
+let bookTheme = 'all';
+function openBook() { if (needName()) return; go('book'); renderBook(); }
+function renderBook() {
+  const p = P(), W = words().filter(w => bookTheme === 'all' || w.t === bookTheme);
+  const seen = W.filter(w => p.words[w.w.toLowerCase()]);
+  const by = s => seen.filter(w => overall(p.words[w.w.toLowerCase()]) === s);
+  const marks = w => { const e = p.words[w.w.toLowerCase()]; return `<span class="marks">${MODES.map(m => { const s = statusOf(e, m.id); return `<i class="${{good: 'g', weak: 'w', practice: 'p'}[s] || ''}" title="${m.name}">${m.short}</i>`; }).join('')}</span>`; };
+  const item = w => `<div class="wl"><span class="w">${esc(w.w)}</span><span class="j">${esc(w.ja)}</span>${marks(w)}<button data-say="${esc(w.w)}">▶</button></div>`;
+  const mode = modeById(S.last.mode), weakN = weakWords(p.words, words(), mode.id).length;
+  $('#book').innerHTML = `<div class="full panel">
+    <div class="row"><h2>${esc(S.last.name)} の たんご帳</h2><span class="legend">出た 単語 ${seen.length} / ${W.length}語 ・ おぼえた（日本語だけで じょうず） <b>${learnedCount(p.words, words())}</b>語</span>
+      <div style="flex:1"></div>
+      <button class="btn small primary" id="weakGo" ${weakN ? '' : 'disabled'}>にがて れんしゅう（${mode.name}・${weakN}語）</button>
+      <button class="btn small" id="bBack">もどる <span class="kbd">Esc</span></button></div>
+    <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">ぜんぶ</button>${Object.entries(THEMES).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}</button>`).join('')}</div>
+    <div class="legend">しるし：<span class="marks"><i class="g">見</i></span> じょうず　<span class="marks"><i class="p">見</i></span> れんしゅう中　<span class="marks"><i class="w">見</i></span> にがて　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）</div>
+    <div class="bookcols">
+      <div class="col bad"><h3>にがて ${by('weak').length}語</h3><div class="list">${by('weak').map(item).join('')}</div></div>
+      <div class="col mid"><h3>れんしゅう中 ${by('practice').length}語</h3><div class="list">${by('practice').map(item).join('')}</div></div>
+      <div class="col good"><h3>じょうず ${by('good').length}語</h3><div class="list">${by('good').map(item).join('')}</div></div>
+    </div></div>`;
+  document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { bookTheme = b.dataset.th; renderBook(); });
+  document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
+  $('#bBack').onclick = () => { go('title'); renderTitle(); };
+  $('#weakGo').onclick = () => startGame(true);
+}
+
+// ---------- しょうごう ----------
+// 同じ系列（ランクの モードごと・数で すすむ もの）は、取ったものと つぎの 2つだけ 見せる
+const seriesOf = t => t.id.startsWith('r_') ? t.id.split('_').slice(0, 2).join('_') : /^[a-z]+\d+$/.test(t.id) ? t.id.replace(/\d+$/, '') : t.id;
+function visibleTitles(L, p) {
+  const left = {};
+  return L.filter(t => { if (p.titles[t.id] || t.secret) return true; const k = seriesOf(t); left[k] = (left[k] || 0) + 1; return left[k] <= 2; });
+}
+function openTitles() { if (needName()) return; go('titles'); renderTitles(); }
+function renderTitles() {
+  const p = P(), fresh = new Set(TITLES.filter(t => p.titles[t.id] && !p.tSeen[t.id]).map(t => t.id));
+  const card = t => {
+    const has = !!p.titles[t.id];
+    if (t.secret && !has) return `<div class="tcard lock"><span class="ttl"><span class="en">？？？</span><span class="ja">ひみつの しょうごう</span></span><small>ヒント：${esc(t.hint)}</small></div>`;
+    return `<div class="tcard ${has ? '' : 'lock'} ${p.equip === t.id ? 'eq' : ''}" ${has ? `data-eq="${t.id}" style="cursor:pointer"` : ''}>${fresh.has(t.id) ? '<em class="newbadge" style="position:absolute;right:6px;top:-8px">NEW</em>' : ''}${ttlHTML(t)}<small>${esc(t.cond)}</small></div>`;
+  };
+  $('#titles').innerHTML = `<div class="full panel">
+    <div class="row"><h2>${esc(S.last.name)} の しょうごう ${Object.keys(p.titles).length} / ${TITLES.length}</h2><span class="legend">とった しょうごうを おすと「つける」。なまえの まえに 出るよ</span>
+      <div style="flex:1"></div><button class="btn small" id="tBack">もどる <span class="kbd">Esc</span></button></div>
+    <div class="tscroll">${GROUPS.map(g => { const L = TITLES.filter(t => t.grp === g), V = visibleTitles(L, p), hid = L.length - V.length;
+      return `<h3>${g} <small class="legend">${L.filter(t => p.titles[t.id]).length} / ${L.length}</small></h3><div class="tgrid">${V.map(card).join('')}${hid ? `<div class="tcard lock"><span class="ttl"><span class="ja">ほか ${hid}こ</span></span><small>まえの しょうごうを とると 見えるよ</small></div>` : ''}</div>`; }).join('')}</div></div>`;
+  document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { p.equip = p.equip === b.dataset.eq ? null : b.dataset.eq; save(); renderTitles(); });
+  $('#tBack').onclick = () => { go('title'); renderTitle(); };
+  for (const id of fresh) p.tSeen[id] = true; save();
+}
+
+// ---------- キー ----------
+addEventListener('keydown', e => {
+  if (scene === 'play' && G) return playKey(e);
+  if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
+  if (scene === 'title') { if (e.key === ' ') { e.preventDefault(); startGame(); } }
+  else if (scene === 'result') {
+    if (performance.now() - resultAt < 900) return;   // 打ちつづけて すぐ 再スタートしないように
+    if (e.key === ' ') { e.preventDefault(); startGame(R.g.onlyWeak); }
+    else if (e.key === 'Escape') { go('title'); renderTitle(); }
+  } else if (scene === 'book' || scene === 'titles') { if (e.key === 'Escape') { go('title'); renderTitle(); } }
+});
+addEventListener('compositionstart', () => { if (scene === 'play') $('#ime').classList.add('on'); });
+
+// ---------- 描画（枝の シマエナガ団子） ----------
+const cv = $('#cv'), cx = cv.getContext('2d');
+cv.width = 2560; cv.height = 1440; cx.scale(2, 2);
+const BR_Y = 560, BR_X0 = 70, BR_X1 = 1210, R0 = 24, LOOSE = 56, PACK = 38, GAP = 30;
+let branches = [], front = null, flying = [], sparks = [], levelFlash = 0, forestCounts = [];
+function newBranch() { return {groups: [], cur: null}; }
+function usedWidth(b) { return b.groups.reduce((s, g) => s + g.birds.length * PACK + GAP + 40, 0); }
+// 新しい単語の 場所を 枝に とる。入らなければ 枝を 奥へ おくる
+function frontPrepare(w) {
+  const need = w.w.length * LOOSE + 40;
+  if (BR_X0 + 30 + usedWidth(front) + need > BR_X1) { branches.push(front); front = newBranch(); front.slideAt = performance.now(); }
+  const x0 = BR_X0 + 30 + usedWidth(front);
+  front.cur = {w, x0, birds: [], packed: false};
+}
+function spawnBird(ch, i, got) {
+  const g = front.cur, L = G.run.L;
+  const acc = L >= 15 ? 'king' : L >= 10 ? 'crown' : L >= 6 ? 'scarf' : L >= 3 ? 'hat' : null;
+  const tx = g.x0 + i * LOOSE + R0, ty = BR_Y - R0 * 1.12;
+  const b = {ch, x: tx, y: ty, sx: tx + (Math.random() - .5) * 120, sy: 730, t0: performance.now(), chicks: Math.min(got - 1, 4), extra: got - 1, acc, ph: Math.random(), mood: 'normal'};
+  g.birds.push(b);
+  for (let k = 0; k < 6; k++) sparks.push({x: b.sx, y: 705, vx: (Math.random() - .5) * 160, vy: -Math.random() * 220, t: performance.now(), col: '#ffffff'});
+}
+function frontPack(w) {
+  const g = front.cur; if (!g) return;
+  g.packed = true; g.packAt = performance.now(); g.birds.forEach((b, i) => { b.px = g.x0 + i * PACK + R0; b.mood = 'happy'; });
+  front.groups.push(g); front.cur = null;
+}
+function bumpOops() { const g = front.cur; if (!g) return; const b = g.birds.at(-1); if (b) { b.mood = 'oops'; b.oopsAt = performance.now(); } }
+const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+function birdPos(b, now) {
+  const t = ease((now - b.t0) / 320);
+  let x = b.sx + (b.x - b.sx) * t, y = b.sy + (b.y - b.sy) * t - Math.sin(Math.PI * t) * 90;
+  if (b.px != null) { const pk = ease((now - (b.packAt || now)) / 260); x = b.x + (b.px - b.x) * pk; }
+  return [x, y, t];
+}
+function drawGroup(g, now, isCur) {
+  if (g.packed && g.packAt) g.birds.forEach(b => b.packAt ||= g.packAt);
+  // ひな（文字なしの 小さな 鳥）は うしろに
+  for (const b of g.birds) {
+    const [x, y, t] = birdPos(b, now); if (t < 1) continue;
+    for (let k = 0; k < b.chicks; k++) drawEnaga(cx, x - 12 + k * 8, y - R0 * .9 - k * 3, 9, {mood: 'happy', blink: blinkNow(now, b.ph + k)});
+  }
+  for (const b of g.birds) {
+    const [x, y, t] = birdPos(b, now);
+    const wob = g.packed ? Math.sin((now - (g.packAt || 0)) / 70) * Math.max(0, 1 - (now - (g.packAt || 0)) / 600) * .12 : 0;
+    const mood = b.mood === 'oops' && now - b.oopsAt > 500 ? 'normal' : b.mood;
+    if (t < 1) { cx.globalAlpha = .4 + .6 * t; drawEnaga(cx, x, y, R0 * (.5 + .5 * t), {mood: 'normal', flap: Math.sin(now / 40), label: t > .6 ? b.ch : ''}); cx.globalAlpha = 1; }
+    else drawEnaga(cx, x, y, R0, {mood, label: b.ch, acc: b.acc, squash: 1 + wob, blink: blinkNow(now, b.ph), t: now, labelColor: '#2a5ea8'});
+  }
+  if (g.packed) {
+    // 意味の 札
+    const x0 = g.x0, x1 = g.x0 + g.birds.length * PACK + R0, mx = (x0 + x1) / 2, a = ease((now - g.packAt) / 300);
+    cx.save(); cx.globalAlpha = a; cx.font = 'bold 17px "BIZ UDPGothic","Meiryo",sans-serif'; cx.textAlign = 'center';
+    const txt = g.w.ja, tw = Math.max(cx.measureText(txt).width + 18, 50);
+    cx.strokeStyle = '#8b6a52'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(mx, BR_Y + 8); cx.lineTo(mx, BR_Y + 26); cx.stroke();
+    cx.fillStyle = '#fff8e8'; rr(cx, mx - tw / 2, BR_Y + 26, tw, 30, 8); cx.fill(); cx.strokeStyle = '#c9a87c'; cx.stroke();
+    cx.fillStyle = '#5a4630'; cx.fillText(txt, mx, BR_Y + 47); cx.restore();
+  }
+}
+function drawBranch(b, now, depth, slideX = 0) {
+  cx.save();
+  const s = Math.pow(.62, depth), oy = -depth * 95;
+  cx.translate(640 + slideX, BR_Y + oy); cx.scale(s, s); cx.translate(-640, -BR_Y);
+  if (depth) cx.globalAlpha = Math.max(.25, 1 - depth * .28);
+  snowyBranch(cx, BR_X0 - 40, BR_X1 + 40, BR_Y, 14);
+  for (const g of b.groups) drawGroup(g, now, false);
+  if (b.cur) drawGroup(b.cur, now, true);
+  cx.restore();
+}
+function drawSky(now) {
+  const g = cx.createLinearGradient(0, 0, 0, 720);
+  g.addColorStop(0, '#7f97c9'); g.addColorStop(.5, '#c7cfe8'); g.addColorStop(.78, '#f6d9c8'); g.addColorStop(1, '#ffffff');
+  cx.fillStyle = g; cx.fillRect(0, 0, 1280, 720);
+  // とおくの 木
+  for (let i = 0; i < 11; i++) {
+    const x = i * 128 + 40, h = 150 + (i * 53 % 70), base = 640;
+    cx.fillStyle = 'rgba(110,130,175,.28)'; cx.beginPath(); cx.moveTo(x, base - h); cx.lineTo(x + h * .32, base); cx.lineTo(x - h * .32, base); cx.closePath(); cx.fill();
+    cx.fillStyle = 'rgba(255,255,255,.55)'; cx.beginPath(); cx.moveTo(x, base - h); cx.lineTo(x + h * .12, base - h * .7); cx.lineTo(x - h * .12, base - h * .7); cx.closePath(); cx.fill();
+  }
+  cx.fillStyle = '#fbfdff'; cx.beginPath(); cx.ellipse(320, 760, 760, 120, 0, 0, Math.PI * 2); cx.ellipse(1050, 770, 600, 120, 0, 0, Math.PI * 2); cx.fill();
+  // 雪
+  cx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 60; i++) { const x = (i * 97 + Math.sin(now / 1700 + i) * 20) % 1280, y = ((i * 61 + now * (.015 + (i % 5) * .004)) % 760) - 20; cx.beginPath(); cx.arc(x, y, 1.2 + (i % 3), 0, Math.PI * 2); cx.fill(); }
+}
+const digits = n => { const s = String(Math.max(0, n)).split('').map(Number); return s.map((d, i) => ({d, place: s.length - 1 - i})).filter(x => x.d); };
+function drawForest(now) {
+  // タイトル：位ごとの 大きな シマエナガ（1万・千・百・十・一）
+  const accs = ['', 'scarf', 'crown', 'king', 'legend', 'legend', 'legend'], sizes = [14, 20, 28, 38, 50, 60, 70];
+  snowyBranch(cx, 720, 1250, 600, 16);
+  let x = 1225;
+  const list = [];
+  for (const {d, place} of [...forestCounts].reverse()) for (let k = 0; k < d; k++) list.push(place);
+  list.sort((a, b) => b - a);
+  x = 760;
+  for (const pl of list) {
+    const r = sizes[Math.min(pl, 6)];
+    if (x + r > 1240) break;
+    drawEnaga(cx, x + r, 600 - r * 1.12 - 4, r, {acc: accs[Math.min(pl, 6)] || null, blink: blinkNow(now, x / 97), t: now});
+    x += r * 1.75;
+  }
+  if (!list.length) { cx.font = '20px "BIZ UDPGothic",sans-serif'; cx.fillStyle = '#4e6a92'; cx.textAlign = 'center'; cx.fillText('あそぶと この 枝に シマエナガが あつまるよ', 985, 520); }
+}
+let lastT = performance.now();
+function frame(now) {
+  lastT = now;
+  drawSky(now);
+  if (scene === 'play' || scene === 'result') {
+    if (scene === 'play') {
+      const back = branches.slice(-3);
+      back.forEach((b, i) => drawBranch(b, now, back.length - i));
+      const sl = front.slideAt ? (1 - ease((now - front.slideAt) / 450)) * 1300 : 0;
+      drawBranch(front, now, 0, sl);
+    } else {
+      // 結果：60びょうで できた 枝を ぜんぶ 見わたす
+      const all = [...branches, front].filter(b => b.groups.length);
+      const rows = all.slice(-9), s = .38;
+      rows.forEach((b, i) => {
+        cx.save(); cx.translate(785, 110 + i * 64); cx.scale(s, s); cx.translate(-BR_X0 + 40, -BR_Y);
+        snowyBranch(cx, BR_X0 - 40, BR_X1 + 40, BR_Y, 14);
+        for (const g of b.groups) drawGroup(g, now, false);
+        cx.restore();
+      });
+    }
+    sparks = sparks.filter(p => { const a = (now - p.t) / 600; if (a >= 1) return false; p.x += p.vx / 60; p.y += p.vy / 60; p.vy += 8; cx.globalAlpha = 1 - a; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, 3, 0, Math.PI * 2); cx.fill(); cx.globalAlpha = 1; return true; });
+    if (scene === 'play' && now - levelFlash < 900) {
+      const a = 1 - (now - levelFlash) / 900; cx.save(); cx.globalAlpha = a; cx.font = 'bold 46px "BIZ UDPGothic",sans-serif'; cx.textAlign = 'center';
+      cx.fillStyle = '#f07a96'; cx.strokeStyle = '#fff'; cx.lineWidth = 8; const y = 420 - (1 - a) * 30;
+      const t = G ? `LEVEL UP!  1打で ${G.run.L}羽` : 'LEVEL UP!'; cx.strokeText(t, 640, y); cx.fillText(t, 640, y); cx.restore();
+    }
+  } else if (scene === 'title') drawForest(now);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// テスト用の のぞき口
+window.__typing = {get S() { return S; }, get G() { return G; }, get scene() { return scene; }, TITLES, words};
+renderTitle(); go('title');
