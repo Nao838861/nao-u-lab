@@ -247,34 +247,34 @@ function finish() {
 }
 function renderResult() {
   const {g, r, entry, isNew, prev, got, rank} = R, p = P();
-  const nr = nextRank(r.score), c = titleCtx(p), near = nearest(TITLES, c, p.titles);
+  const nr = nextRank(r.score), near = nearest(TITLES, titleCtx(p), p.titles, 1);
   const good = g.words.filter(x => x.clean), bad = g.words.filter(x => !x.clean).sort((a, b) => (b.missAt.length + b.told.length) - (a.missAt.length + a.told.length));
-  const wl = x => `<div class="wl"><span class="w">${[...x.w.w].map((ch, i) => x.missAt.includes(i) || x.told.includes(i) ? `<span class="x">${esc(ch)}</span>` : esc(ch)).join('')}</span>
-    <span class="j">${esc(x.w.ja)}</span><button data-say="${esc(x.w.w)}">▶</button><button data-slow="${esc(x.w.w)}">ゆっくり</button></div>`;
-  const wk = weakKeys(r);
+  const wl = x => `<div class="wl"><button class="wsay" data-say="${esc(x.w.w)}" title="おすと 発音"><span class="w">${[...x.w.w].map((ch, i) => x.missAt.includes(i) || x.told.includes(i) ? `<span class="x">${esc(ch)}</span>` : esc(ch)).join('')}</span><span class="j">${esc(x.w.ja)}</span></button><button class="slow" data-slow="${esc(x.w.w)}" title="ゆっくり">ゆっくり</button></div>`;
+  const wk = weakKeys(r, 2);
   $('#result').innerHTML = `<div class="rp panel">
     <div class="rhead">
       <div class="rscore">${r.score.toLocaleString()}<small> 羽</small></div>
       <div class="rrank">${rank || '-'}</div>
       <div><div class="rnew">${isNew ? (prev == null ? 'はじめての きろく！' : 'じぶんの ベスト こうしん！') : `ベスト ${prev.toLocaleString()}羽`}</div>
-        <div class="next">${nr ? `つぎの <b>${nr.rank}</b> まで あと <b>${nr.need}</b>羽` : 'さいこうランク！ すごい！'}</div></div>
+        <div class="sub">${nr ? `つぎの ${nr.rank} まで あと ${nr.need}羽` : 'さいこうランク！'}・${g.mode.name}</div></div>
       <div style="flex:1"></div>
-      <div class="rkeys"><span class="kbd">Space</span> もう一回<br><span class="kbd">Esc</span> タイトル</div>
+      <div class="rbtns"><button class="btn primary" id="rAgain">もう一回 <span class="kbd">Space</span></button><button class="btn" id="rTitle">タイトルへ <span class="kbd">Esc</span></button></div>
     </div>
     <div class="stats">
-      <div>正しく 打った<b>${r.correct}</b></div><div>ミス<b>${r.miss}</b></div><div>正かくさ<b>${entry.acc}%</b></div>
-      <div>1びょうに<b>${entry.kps}打</b></div><div>さいこう れんぞく<b>${r.maxStreak}</b></div>
+      <div>正かくさ<b>${entry.acc}%</b></div><div>1びょうに<b>${entry.kps}打</b></div><div>さいこう れんぞく<b>${r.maxStreak}</b></div>
+      <div>ミス<b>${r.miss}</b>${wk.length ? `<i>にがて ${wk.map(x => esc(x.k)).join(' ')}</i>` : ''}</div>
     </div>
-    <div class="weakkeys">${wk.length ? `にがてな キー：${wk.map(x => `<span class="kbd">${esc(x.k)}</span>×${x.c}`).join(' ')}` : 'にがてな キー：なし！'}　レベル ${r.L}　${g.mode.name}</div>
     <div class="cols">
       <div class="col good"><h3>じょうずに 打てた ${good.length}語</h3>${good.map(wl).join('') || '<div class="legend">ミスなしで 打てた 単語が ここに ならぶよ</div>'}</div>
       <div class="col bad"><h3>ミスした ${bad.length}語</h3>${bad.map(wl).join('') || '<div class="legend">ミスした 単語は ないよ！</div>'}</div>
     </div>
-    ${got.length ? `<div><b style="color:#5a3c8c">あたらしい しょうごう！</b><div class="newT">${got.slice(0, 4).map((t, i) => `<div class="tcard new" style="animation-delay:${1.2 + i * .15}s">${ttlHTML(t)}</div>`).join('')}${got.length > 4 ? `<div class="legend">ほか ${got.length - 4}こ</div>` : ''}</div></div>` : ''}
-    ${near.length ? `<div class="row" style="gap:16px">${near.map(n => `<div class="next" style="flex:1">${ttlHTML(n.t, 'font-size:14px')} まで あと <b>${n.left.toLocaleString()}</b>${n.unit}<div class="bar"><i style="width:${Math.round(n.ratio * 100)}%"></i></div></div>`).join('')}</div>` : ''}
+    ${got.length ? `<div class="newT"><b>あたらしい しょうごう！</b>${got.slice(0, 3).map((t, i) => `<div class="tcard new" style="animation-delay:${1.2 + i * .15}s">${ttlHTML(t)}</div>`).join('')}${got.length > 3 ? `<span class="legend">ほか ${got.length - 3}こ</span>` : ''}</div>`
+      : near.length ? near.map(n => `<div class="next">${ttlHTML(n.t, 'font-size:14px')} まで あと <b>${n.left.toLocaleString()}</b>${n.unit}<div class="bar"><i style="width:${Math.round(n.ratio * 100)}%"></i></div></div>`).join('') : ''}
   </div>`;
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
   document.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => say(b.dataset.slow, true));
+  $('#rAgain').onclick = () => startGame(R.g.onlyWeak);
+  $('#rTitle').onclick = () => { go('title'); renderTitle(); };
 }
 
 // ---------- たんご帳 ----------
@@ -477,6 +477,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
+$('#pQuit').onmousedown = e => { e.preventDefault(); G = null; go('title'); renderTitle(); };
 // テスト用の のぞき口
 window.__typing = {get S() { return S; }, get G() { return G; }, get scene() { return scene; }, TITLES, words};
 renderTitle(); go('title');
