@@ -9,3 +9,5 @@ export const modeById = id => MODES.find(m => m.id === id) || MODES[0];
 // 同じ音の単語は、声だけモードでも 日本語を出す
 export const showJa = (mode, word) => mode.ja || (!mode.en && word.hom);
 export const HINT_MS = 2000;
+// 1文字目は 声を聞いて 思い出す 時間が いるので 長めに待つ
+export const HINT_FIRST_MS = 5000;

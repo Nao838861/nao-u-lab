@@ -20,7 +20,7 @@ const audioReq = []; page.on('request', r => { if (r.url().includes('/audio/')) 
 const base = 'http://127.0.0.1:8767/index.html?t=6';
 await page.goto(base); await page.waitForTimeout(500);
 const shot = n => page.screenshot({path: path.join(shots, n + '.png')});
-const word = () => page.$eval('#word', e => e.dataset.w);
+const word = async () => { await page.waitForFunction(() => !window.__typing.G?.hold); return page.$eval('#word', e => e.dataset.w); };
 const scene = () => page.evaluate(() => window.__typing.scene);
 
 // なまえなしでは 始まらない
@@ -43,8 +43,16 @@ await page.keyboard.press(wrong);
 const st = await page.evaluate(() => ({miss: window.__typing.G.run.miss, pos: window.__typing.G.cur.pos}));
 ok(st.miss === 1 && st.pos === 1, 'ミスは 1回 数えて その文字で 止まる');
 await page.keyboard.type(w.slice(1).toUpperCase());   // 大文字でも よい
-await page.waitForTimeout(100);
+const shown = await page.$eval('#word', e => ({w: e.dataset.w, t: e.textContent, all: [...e.children].every(s => s.classList.contains('done'))}));
+ok(shown.w === w && shown.t === w && shown.all, '最後の1文字まで 打った単語が 見える');
+await page.waitForTimeout(400);
 ok(await page.evaluate(() => window.__typing.G.words.length) === 1, '大文字と小文字を 区別しない／単語を 打ちおえると 次へ');
+{ // 打ち終えた直後の キーは 次の単語の 1文字目に なる
+  const x = await word(); await page.keyboard.type(x.toLowerCase());
+  const n2 = await page.evaluate(() => window.__typing.G.next.w.toLowerCase()[0]);
+  await page.keyboard.type(n2); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.__typing.G.cur.pos) === 1, '見せている間の キーも 次の単語に 入る');
+}
 ok(audioReq.some(u => u.includes(`/audio/normal/${w.toLowerCase()}.mp3`)), '出題で 声を 読みこむ');
 // 打ちつづける
 for (let i = 0; i < 6; i++) { const x = await word(); const pos = await page.evaluate(() => window.__typing.G.cur.pos); await page.keyboard.type(x.slice(pos).toLowerCase(), {delay: 15}); }
@@ -75,6 +83,8 @@ w = await word();
 const html0 = await page.$eval('#word', e => e.textContent);
 ok(/^_+$/.test(html0) && html0.length === w.length, '日本語だけ：文字数ぶんの 下線');
 ok(await page.$eval('#ja', e => !e.classList.contains('hidden')), '日本語だけ：意味を 出す');
+await page.waitForTimeout(2300);
+ok(!(await page.$eval('#word .cur', e => e.className)).includes('hint'), '1文字目の ヒントは 2秒では 出ない');
 const before = await page.evaluate(() => (window.__said || []).length);
 await page.keyboard.type(w[0].toLowerCase());
 await page.keyboard.press(wrong === (w[1] || '').toLowerCase() ? 'q' : wrong);
