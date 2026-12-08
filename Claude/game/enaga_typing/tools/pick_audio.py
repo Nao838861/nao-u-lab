@@ -8,18 +8,21 @@ from kokoro import KPipeline
 from faster_whisper import WhisperModel
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ap = argparse.ArgumentParser(); ap.add_argument('--words', default=''); a = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument('--words', default=''); ap.add_argument('--from', dest='src', default='audio_check_normal.json'); a = ap.parse_args()
 W = {}
 for f in sorted((ROOT / 'data').glob('words_*.json')):
     for w in json.loads(f.read_text(encoding='utf-8'))['words']: W[w['w'].lower()] = w
 if a.words: targets = [x.lower() for x in a.words.split(',') if x]
 else:
-    chk = json.loads((ROOT / 'tools' / 'audio_check_normal.json').read_text(encoding='utf-8'))
+    chk = json.loads((ROOT / 'tools' / a.src).read_text(encoding='utf-8'))
     targets = [k for k, v in chk.items() if not v['ok'] and not W[k].get('hom')]
 SR = 24000
 pipes = {'a': KPipeline(lang_code='a', repo_id='hexgrad/Kokoro-82M')}
 models = [WhisperModel(m, device='cpu', compute_type='int8') for m in ('small.en', 'medium.en')]
-NUM = {'six': '6'}
+NUM = {'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9', 'ten': '10',
+       'eleven': '11', 'twelve': '12', 'twenty': '20', 'thirty': '30', 'fifty': '50', 'hundred': '100',
+       'thirteen': '13', 'fourteen': '14', 'fifteen': '15', 'sixteen': '16', 'seventeen': '17', 'eighteen': '18', 'nineteen': '19',
+       'forty': '40', 'sixty': '60', 'seventy': '70', 'eighty': '80', 'ninety': '90', 'thousand': '1000', 'zero': '0'}
 
 def synth(voice, text, speed):
     y = np.concatenate([aud.numpy() if hasattr(aud, 'numpy') else aud for _, _, aud in pipes['a'](text, voice=voice, speed=speed)])

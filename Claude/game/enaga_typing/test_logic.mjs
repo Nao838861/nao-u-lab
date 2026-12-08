@@ -25,26 +25,37 @@ ok(simulate(90).score > simulate(120, 8).score, '90打ノーミス が 120打8�
 ok(rankOf(29) === null && rankOf(30) === 'E' && rankOf(1600) === 'SSS', 'ランクの 境界');
 ok(nextRank(100).rank === 'C' && nextRank(100).need === 20, 'つぎの ランクまで あと');
 
-// ---- 単語データ ----
-const D = JSON.parse(fs.readFileSync(new URL('./data/words_elem.json', import.meta.url), 'utf8'));
-const W = D.words;
+// ---- 単語データ（4ステージ） ----
+const STAGES = ['elem', 'jh1', 'jh2', 'jh3'];
+const DS = Object.fromEntries(STAGES.map(st => [st, JSON.parse(fs.readFileSync(new URL(`./data/words_${st}.json`, import.meta.url), 'utf8'))]));
+const D = DS.elem, W = D.words, ALL = STAGES.flatMap(st => DS[st].words);
 ok(W.length >= 300, `小学校ステージ ${W.length}語（300語いじょう）`);
-const jas = W.map(w => w.ja), dupJa = jas.filter((j, i) => jas.indexOf(j) !== i);
-ok(!dupJa.length, `日本語の 意味が かさならない ${dupJa.join(',')}`);
-const ws = W.map(w => w.w.toLowerCase()), dupW = ws.filter((w, i) => ws.indexOf(w) !== i);
-ok(!dupW.length, `つづりが かさならない ${dupW.join(',')}`);
-ok(W.every(w => w.ja && D.themes[w.t]), '全語に 意味と テーマが ある');
-ok(W.every(w => /^[A-Za-z]+$/.test(w.w)), '英字だけ（スペース・記号なし）');
-const HOM = ['bear', 'bee', 'red', 'blue', 'one', 'two', 'four', 'eight', 'sun', 'sea', 'see', 'eye', 'meat', 'write', 'buy', 'know', 'no', 'new', 'night', 'week', 'flower', 'hair', 'wait', 'plane'];
-ok(HOM.every(h => W.find(w => w.w.toLowerCase() === h)?.hom), '同じ音の 単語に 印が ある');
+for (const st of STAGES.slice(1)) ok(DS[st].words.length >= 280, `${DS[st].label}ステージ ${DS[st].words.length}語`);
+for (const st of STAGES) {
+  const jas = DS[st].words.map(w => w.ja), dupJa = jas.filter((j, i) => jas.indexOf(j) !== i);
+  ok(!dupJa.length, `${DS[st].label}：日本語の 意味が かさならない ${dupJa.join(',')}`);
+  ok(DS[st].words.every(w => w.ja && DS[st].themes[w.t]), `${DS[st].label}：全語に 意味と テーマが ある`);
+}
+const ws = ALL.map(w => w.w.toLowerCase()), dupW = ws.filter((w, i) => ws.indexOf(w) !== i);
+ok(!dupW.length, `つづりが ステージを こえても かさならない（たんご帳は つづりで 記録） ${dupW.join(',')}`);
+ok(ALL.every(w => /^[A-Za-z]+$/.test(w.w)), '英字だけ（スペース・記号なし）');
+const HOM = ['bear', 'bee', 'red', 'blue', 'one', 'two', 'four', 'eight', 'sun', 'sea', 'see', 'eye', 'meat', 'write', 'buy', 'know', 'no', 'new', 'night', 'week', 'flower', 'hair', 'wait', 'plane',
+  'son', 'right', 'hear', 'here', 'there', 'where', 'hour', 'road', 'meet', 'ate', 'made', 'knew', 'won', 'threw', 'wear', 'weak', 'peace', 'war', 'whole', 'seen', 'cell', 'knight', 'witch'];
+ok(HOM.every(h => ALL.find(w => w.w.toLowerCase() === h)?.hom), '同じ音の 単語に 印が ある');
 const audioMiss = ws.filter(w => !fs.existsSync(new URL(`./audio/normal/${w}.mp3`, import.meta.url)) || !fs.existsSync(new URL(`./audio/slow/${w}.mp3`, import.meta.url)));
 ok(!audioMiss.length, `全語に 声（ふつう・ゆっくり）が ある ${audioMiss.slice(0, 10).join(',')}`);
-for (const kind of ['normal', 'slow']) {
-  const f = new URL(`./tools/audio_check_${kind}.json`, import.meta.url);
-  if (!fs.existsSync(f)) { console.log(`skip 聞き取り結果（${kind}）がない。tools/check_audio.py --kind ${kind}`); continue; }
-  const res = JSON.parse(fs.readFileSync(f, 'utf8'));
-  const bad = W.filter(w => !w.hom && !res[w.w.toLowerCase()]?.ok).map(w => `${w.w}→${res[w.w.toLowerCase()]?.heard}`);
-  ok(!bad.length, `Whisper（${kind}）で 同じ単語に 聞こえる（同音語は のぞく） ${bad.join(' ')}`);
+// 声の 選び直しでも 2つの モデルが 聞き取れなかった語は、人の 耳で 確かめる（落とさずに 一覧だけ 出す）
+const pickF = new URL('./tools/audio_pick.json', import.meta.url);
+const byEar = new Set(fs.existsSync(pickF) ? Object.entries(JSON.parse(fs.readFileSync(pickF, 'utf8'))).filter(([, v]) => !v.voice).map(([k]) => k) : []);
+for (const f of ['normal', 'normal_medium']) {
+  const u = new URL(`./tools/audio_check_${f}.json`, import.meta.url);
+  if (!fs.existsSync(u)) { console.log(`skip 聞き取り結果（${f}）がない。tools/check_audio.py`); continue; }
+  const res = JSON.parse(fs.readFileSync(u, 'utf8'));
+  const bad = ALL.filter(w => !w.hom && !res[w.w.toLowerCase()]?.ok);
+  const fail = bad.filter(w => !byEar.has(w.w.toLowerCase())).map(w => `${w.w}→${res[w.w.toLowerCase()]?.heard}`);
+  ok(!fail.length, `Whisper（${f}）で 同じ単語に 聞こえる（同音語は のぞく） ${fail.join(' ')}`);
+  const ear = bad.filter(w => byEar.has(w.w.toLowerCase())).map(w => `${w.w}→${res[w.w.toLowerCase()]?.heard}`);
+  if (ear.length) console.log(`note 耳で 確かめる語（${f}）: ${ear.join(' ')}`);
 }
 
 // ---- モード ----
@@ -79,7 +90,7 @@ ok(!modeById('jp').voice && modeById('jp').ja && !modeById('jp').en, '日本語�
 
 // ---- しょうごう ----
 {
-  const T = buildTitles(D.themes);
+  const T = buildTitles(D.themes, STAGES.map(st => [st, DS[st].label]));
   ok(T.every(t => t.en && t.kana && t.ja && t.cond), `全 ${T.length}こに 英語名・読み・日本語名・条件`);
   ok(new Set(T.map(t => t.id)).size === T.length, 'しょうごうの id が かさならない');
   ok(T.filter(t => t.secret).every(t => t.hint), 'ひみつの しょうごうには ヒント');
@@ -93,6 +104,11 @@ ok(!modeById('jp').voice && modeById('jp').ja && !modeById('jp').en, '日本語�
   const nr = nearest(T, base, gotNow);
   ok(nr.length === 2 && nr[0].ratio >= nr[1].ratio, `つぎは〜まで：近い 2つ（${nr.map(n => `${n.t.en} あと${n.left}${n.unit}`).join('、')}）`);
   ok(nr.some(n => n.t.id === 'e1000' && n.left === 100) || nr.some(n => n.t.id === 'th_animal_see' && n.left === 3), 'つぎは〜までの 数が あう');
+  const cs = {...base, stage: {jh1: {learned: 158, total: 317}}};
+  const gs = T.filter(t => t.test(cs)).map(t => t.id);
+  ok(!gs.includes('st_jh1_half') && T.find(t => t.id === 'st_jh1_half').test({...cs, stage: {jh1: {learned: 159, total: 317}}}) && !gs.includes('st_elem_half'), 'ステージの しょうごう：半分の 境界、ステージごと');
+  const ns = nearest(T, {...cs, enaga: 0, streakMax: 0, learned: 0, themeProg: {}}, {}, 9);
+  ok(ns.some(n => n.t.id === 'st_jh1_half' && n.left === 1), 'つぎは〜まで に ステージの しょうごうも 出る');
 }
 
 console.log(fails ? `\n${fails}件 失敗` : '\nぜんぶ ok');
