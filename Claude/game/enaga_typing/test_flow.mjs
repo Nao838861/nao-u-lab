@@ -57,13 +57,15 @@ await page.waitForTimeout(1400);
 await shot('03_result');
 const res = await page.$eval('#result', e => e.textContent);
 ok(res.includes('じょうずに 打てた') && res.includes('ミスした 1語'), '結果に じょうず／ミスの 2列');
-ok(res.includes('正かくさ') && res.includes('にがてな キー'), '結果に 正かくさ・にがてな キー');
+ok(res.includes('正かくさ') && res.includes('にがて'), '結果に 正かくさ・にがてな キー');
 const saved = await page.evaluate(() => window.__typing.S.players['テスト']);
 ok(saved.best['elem/see'].score === sc, 'ベストを 保存');
 ok(saved.enaga === sc, 'シマエナガの 累計に 加える');
 ok(Object.keys(saved.titles).length > 0, `しょうごうを とる（${Object.keys(saved.titles).join(',')}）`);
 ok(res.includes('あたらしい しょうごう'), '結果に あたらしい しょうごう');
 // すぐの スペースは 無視、少し まって スペースで もう一回
+await page.click('#rAgain'); await page.waitForTimeout(300);
+ok(await scene() === 'play', '結果の「もう一回」ボタン（マウス）');
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 ok(await scene() === 'title', 'Esc で タイトル');
 

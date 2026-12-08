@@ -102,36 +102,41 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 #ime small{font-size:20px;color:#7a5a3a;font-weight:normal;}
 
 /* 結果 */
-#result .rp{position:absolute;left:20px;top:18px;width:760px;bottom:18px;padding:16px 20px;display:flex;flex-direction:column;gap:10px;overflow:hidden;}
-.rhead{display:flex;align-items:flex-end;gap:16px;}
+#result .rp{position:absolute;left:20px;top:18px;width:760px;bottom:18px;padding:18px 22px;display:flex;flex-direction:column;gap:12px;overflow:hidden;}
+.rhead{display:flex;align-items:center;gap:16px;}
 .rscore{font-size:58px;font-weight:bold;font-family:var(--mono);color:#33507a;line-height:1;}
 .rscore small{font-size:20px;font-family:inherit;}
 .rrank{font-size:52px;font-weight:bold;color:var(--gold);line-height:1;}
 .rnew{font-size:18px;color:var(--pink);font-weight:bold;}
-.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;}
+.sub{font-size:14px;color:var(--soft);margin-top:3px;}
+.rbtns{display:flex;flex-direction:column;gap:6px;}
+.rbtns .btn{font-size:17px;padding:6px 14px;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
 .stats div{background:#f2f6fb;border-radius:12px;padding:4px 8px;text-align:center;font-size:13px;color:var(--soft);}
 .stats b{display:block;font-size:22px;color:var(--ink);font-family:var(--mono);}
-.weakkeys{font-size:15px;color:var(--soft);}
-.weakkeys .kbd{font-size:18px;color:var(--red);margin:0 2px;}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0;}
+.stats i{display:block;font-style:normal;font-size:12px;color:var(--red);}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0;}
 .col{background:#f7fafd;border-radius:14px;padding:8px 10px;overflow:auto;}
 .col h3{margin:0 0 6px;font-size:16px;}
 .col.good h3{color:var(--green);} .col.bad h3{color:var(--red);}
-.wl{display:flex;align-items:center;gap:6px;padding:2px 0;font-size:15px;border-bottom:1px dashed #dde6f0;}
-.wl .w{font-family:var(--mono);font-size:20px;min-width:120px;}
+.wl{display:flex;align-items:center;gap:6px;padding:1px 0;font-size:15px;}
+.wl .w{font-family:var(--mono);font-size:20px;min-width:120px;text-align:left;}
 .wl .w .x{color:var(--red);text-decoration:underline;}
-.wl .j{flex:1;color:var(--soft);font-size:14px;}
+.wl .j{flex:1;color:var(--soft);font-size:14px;text-align:left;}
 .wl button{font-size:12px;padding:1px 6px;border-radius:8px;border:2px solid var(--line);background:#fff;}
+.wl .wsay{flex:1;display:flex;align-items:center;gap:6px;border:none;background:none;padding:2px 4px;border-radius:8px;}
+.wl .wsay:hover{background:#e7f2ff;}
+.wl .slow{color:var(--soft);}
 .next{font-size:15px;}
 .next .bar{height:10px;border-radius:5px;background:#e4ecf6;overflow:hidden;margin-top:2px;}
 .next .bar i{display:block;height:100%;background:#b79be0;}
-.newT{display:flex;gap:8px;flex-wrap:wrap;}
+.newT{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.newT > b{color:#5a3c8c;}
 .tcard{border:3px solid #d9cdee;background:#fbf8ff;border-radius:14px;padding:6px 10px;min-width:150px;font-size:16px;position:relative;}
 .tcard.new{animation:popin .4s ease-out both;border-color:#b79be0;}
 .tcard small{display:block;font-size:12px;color:var(--soft);margin-top:3px;}
 .tcard.lock{opacity:.5;filter:grayscale(.8);}
 .tcard.eq{border-color:var(--pink);box-shadow:0 0 0 3px #ffd5df;}
-.rkeys{font-size:15px;color:var(--soft);text-align:right;}
 
 /* たんご帳・しょうごう */
 .full{position:absolute;left:18px;right:18px;top:16px;bottom:16px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;}
@@ -163,7 +168,7 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
       </div>
       <div class="wordpanel panel">
         <div class="modeTag" id="pMode"></div>
-        <div class="replay" id="pReplay"><span class="kbd">Enter</span> もう一度 きく　<span class="kbd">Esc</span> やめる</div>
+        <div class="replay"><span id="pReplay"><span class="kbd">Enter</span> もう一度 きく　</span><button class="btn small" id="pQuit" tabindex="-1">やめる <span class="kbd">Esc</span></button></div>
         <div id="word"></div>
         <div id="ja"></div>
         <div class="wait" id="pWait"></div>
