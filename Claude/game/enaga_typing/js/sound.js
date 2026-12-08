@@ -24,6 +24,7 @@ export const sfx = {
   miss() { tone(330, .09, 'sine', .1, 0, 260); },
   level() { [0, 4, 7, 12].forEach((n, i) => tone(1046 * Math.pow(2, n / 12), .1, 'square', .04, i * .05)); },
   start() { tone(1318, .08, 'triangle', .1); tone(1760, .12, 'triangle', .1, .08); },
+  timeup() { [0, 0].forEach((n, i) => tone(660, .08, 'square', .05, i * .12)); },
   end() { [12, 7, 4, 0].forEach((n, i) => tone(784 * Math.pow(2, n / 12), .14, 'triangle', .1, i * .09)); },
   title() { [0, 7, 12, 16].forEach((n, i) => tone(988 * Math.pow(2, n / 12), .18, 'triangle', .12, .1 + i * .09)); },
   fanfare() { [[0, .1], [4, .1], [7, .1], [12, .4]].reduce((t, [n, d]) => { tone(784 * Math.pow(2, n / 12), d + .05, 'square', .05, t); tone(392 * Math.pow(2, n / 12), d + .05, 'triangle', .1, t); return t + d; }, 0); },

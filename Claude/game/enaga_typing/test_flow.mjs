@@ -130,6 +130,40 @@ await page.reload(); await page.waitForTimeout(500);
 ok(await page.$eval('#nameIn', e => e.value) === 'テスト', 'リロードしても なまえと 記録が のこる');
 await shot('08_title_after');
 
+// 中学の ステージ：その ステージの 単語が 出る、たんご帳の テーマも かわる、記録は ステージごと
+for (const [st, label] of [['jh1', '中1'], ['jh2', '中2'], ['jh3', '中3']]) {
+  await page.click(`[data-stage="${st}"]`); await page.click('[data-mode="see"]'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
+  const info = await page.evaluate(async st => { const d = await (await fetch(`data/words_${st}.json`)).json(); const w = window.__typing.G.cur.w.w; return {w, inStage: d.words.some(x => x.w === w)}; }, st);
+  ok(info.inStage && (await page.$eval('#pMode', e => e.textContent)).includes(label), `${label}：${label}の 単語が 出る（${info.w}）`);
+  for (let i = 0; i < 3; i++) { const x = await word(); const pos = await page.evaluate(() => window.__typing.G.cur.pos); await page.keyboard.type(x.slice(pos).toLowerCase(), {delay: 10}); }
+  await page.waitForFunction(() => window.__typing.scene === 'result', null, {timeout: 15000});
+  ok(await page.evaluate(st => !!window.__typing.S.players['テスト'].best[`${st}/see`], st), `${label}：記録が ステージごとに のこる`);
+  if (st === 'jh2') await shot('09_play_jh2_result');
+  await page.waitForTimeout(1000); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+}
+await page.click('#goBook'); await page.waitForTimeout(300);
+ok(await page.$eval('#book', e => e.textContent.includes('中3') && e.textContent.includes('過去分詞')), 'たんご帳：中3の テーマで 絞りこめる');
+await shot('10_book_jh3');
+await page.keyboard.press('Escape'); await page.click('#goTitles'); await page.waitForTimeout(300);
+ok(await page.$eval('#titles', e => e.textContent.includes('Junior One Star') && e.textContent.includes('中1の ほし')), 'しょうごう：ステージの しょうごうが 見える');
+await page.keyboard.press('Escape'); await page.click('[data-stage="elem"]'); await page.waitForTimeout(100);
+
+// 時間切れ：打ちかけの 単語は 最後まで 打てる（スコアは ふえない）
+{
+  await page.click('[data-mode="see"]'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
+  let x = await word();
+  while (x.length < 3) { await page.keyboard.type(x.toLowerCase()); x = await word(); }
+  await page.keyboard.type(x[0].toLowerCase());
+  await page.waitForFunction(() => window.__typing.G?.over, null, {timeout: 9000});
+  const sc0 = await page.evaluate(() => window.__typing.G.run.score);
+  ok(await scene() === 'play' && (await page.$eval('#pWait', e => e.textContent)).includes('さいご'), '時間切れ：打ちかけの 単語は つづけられる');
+  await page.keyboard.type(x.slice(1).toLowerCase(), {delay: 20});
+  await page.waitForFunction(() => window.__typing.scene === 'result', null, {timeout: 3000});
+  ok(await page.$eval('#result', (e, x) => e.textContent.toLowerCase().includes(x.toLowerCase()), x), `時間切れ：打ちきった 単語（${x}）が 結果に 出る`);
+  ok(await page.evaluate(sc0 => window.__typing.S.players['テスト'].best['elem/see'].top.some(t => t.score === sc0), sc0), '時間切れの あとの 打鍵は スコアに 足さない');
+  await page.waitForTimeout(1000); await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+}
+
 // iPad の 横置きくらいでも はみ出さない
 await page.setViewportSize({width: 1024, height: 768}); await page.waitForTimeout(200);
 const k = await page.$eval('#frame', e => e.getBoundingClientRect().width);

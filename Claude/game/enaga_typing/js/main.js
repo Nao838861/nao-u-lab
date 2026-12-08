@@ -10,12 +10,13 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const Q = new URLSearchParams(location.search);
 const PLAY_SEC = +Q.get('t') || DURATION;   // テスト用：?t=5 で 5秒
-const STAGES = [{id: 'elem', name: '小学校', ready: true}, {id: 'jh1', name: '中1'}, {id: 'jh2', name: '中2'}, {id: 'jh3', name: '中3'}];
+const STAGES = [{id: 'elem', name: '小学校'}, {id: 'jh1', name: '中1'}, {id: 'jh2', name: '中2'}, {id: 'jh3', name: '中3'}];
 
 // ---------- データ ----------
-const DATA = {elem: await (await fetch('data/words_elem.json')).json()};
-const THEMES = DATA.elem.themes;
-const TITLES = buildTitles(THEMES);
+const DATA = Object.fromEntries(await Promise.all(STAGES.map(async st => [st.id, await (await fetch(`data/words_${st.id}.json`)).json()])));
+const THEMES = DATA.elem.themes;   // テーマの しょうごうは 小学校の テーマで
+const ALL_WORDS = STAGES.flatMap(st => DATA[st.id].words);
+const TITLES = buildTitles(THEMES, STAGES.map(st => [st.id, st.name]));
 
 // ---------- 記録 ----------
 const KEY = 'enaga_typing_v1';
@@ -45,7 +46,9 @@ function titleCtx(p) {
     themeProg[th] = {see: {good: g('see'), total: tw.length}, jp: {good: g('jp'), total: tw.length}};
     theme[th] = {see: g('see') === tw.length, jp: g('jp') === tw.length};
   }
-  return {rank, theme, themeProg, learned: learnedCount(p.words, W), listenGood: goodIn(p.words, W, 'listen').length, voiceGood: goodIn(p.words, W, 'voice').length,
+  const stage = Object.fromEntries(STAGES.map(st => [st.id, {learned: learnedCount(p.words, DATA[st.id].words), total: DATA[st.id].words.length}]));
+  const A = ALL_WORDS;
+  return {rank, theme, themeProg, stage, learned: learnedCount(p.words, A), listenGood: goodIn(p.words, A, 'listen').length, voiceGood: goodIn(p.words, A, 'voice').length,
     comeback: p.comeback, streakMax: p.streakMax, perfect: p.perfect, enaga: p.enaga, days: Object.keys(p.days).length, dayStreak: p.dayStreak, plays: p.plays, secret: p.secret};
 }
 function checkTitles(p) {
@@ -77,7 +80,7 @@ function renderTitle() {
       <span class="equip">${p.equip ? ttlHTML(titleById(p.equip)) : '<span class="lab">しょうごうを とったら つけられるよ</span>'}</span>
     </div>
     <div class="panel box">
-      <div class="row"><span class="lab">ステージ</span>${STAGES.map(st => `<button class="chip ${S.last.stage === st.id ? 'sel' : ''}" data-stage="${st.id}" ${st.ready ? '' : 'disabled title="じゅんび中"'}>${st.name}</button>`).join('')}<span class="legend">中学は じゅんび中</span></div>
+      <div class="row"><span class="lab">ステージ</span>${STAGES.map(st => `<button class="chip ${S.last.stage === st.id ? 'sel' : ''}" data-stage="${st.id}">${st.name}</button>`).join('')}<span class="legend">${words().length}語 ・ ${progressText(p, words())}</span></div>
     </div>
     <div class="panel box">
       <div class="row" style="margin-bottom:8px"><span class="lab">モード</span><span class="legend">ベストは モードごとに べつ</span></div>
@@ -90,7 +93,7 @@ function renderTitle() {
     </div>
     <div class="startrow"><button class="btn primary startbtn" id="startBtn">スタート　<span class="kbd">Space</span></button></div>
     <div class="menu2">
-      <button class="btn" id="goBook">たんご帳 <small>おぼえた ${learnedCount(p.words, words())}語</small></button>
+      <button class="btn" id="goBook">たんご帳 <small>${progressText(p, words())}</small></button>
       <button class="btn" id="goTitles">しょうごう ${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</button>
     </div>
   </div>
@@ -109,6 +112,10 @@ function renderTitle() {
   $('#goBook').onclick = () => openBook();
   $('#goTitles').onclick = () => openTitles();
   forestCounts = digits(p.enaga);
+}
+function progressText(p, W) {
+  const seen = W.filter(w => p.words[w.w.toLowerCase()]).length, lr = learnedCount(p.words, W);
+  return seen ? `打った ${seen}語${lr ? ` ・ おぼえた ${lr}語` : ''}` : 'まだ 0語';
 }
 function needName() {
   if (S.last.name) return false;
@@ -133,6 +140,7 @@ function startGame(onlyWeak = false) {
   $('#pWait').textContent = '打ちはじめると 60びょう スタート';
 }
 const CLEAR_MS = 260;
+const OVER_IDLE_MS = 12000;
 function nextWord() {
   const w = G.next || G.pick(); G.next = null;
   G.cur = {w, chars: [...w.w], pos: 0, told: new Set(), hint: -1, missAt: new Set(), clean: true, shownAt: performance.now()};
@@ -162,7 +170,7 @@ function updHud() {
   $('#pXp i').style.width = (100 * r.xp / xpNeed(r.L)) + '%';
   $('#pXp').classList.toggle('bonus', inBonus(r)); $('#pBonus').classList.toggle('on', inBonus(r));
   const left = G.started ? Math.max(0, PLAY_SEC - (performance.now() - G.t0) / 1000) : PLAY_SEC;
-  $('#tBar').style.width = (100 * left / PLAY_SEC) + '%'; $('#tTxt').textContent = `のこり ${Math.ceil(left)} びょう`;
+  $('#tBar').style.width = (100 * left / PLAY_SEC) + '%'; $('#tTxt').textContent = G.over ? 'じかん ぎれ・さいごの 1語' : `のこり ${Math.ceil(left)} びょう`;
 }
 function playKey(e) {
   if (e.key === 'Escape') { G = null; go('title'); renderTitle(); return; }
@@ -183,16 +191,18 @@ function typeKey(k) {
   G.lastKey = performance.now();
   if (k.toLowerCase() === want) {
     if (!G.started) { G.started = true; G.t0 = performance.now(); $('#pWait').textContent = ''; sfx.start(); }
-    const {got, up} = hit(G.run, want);
+    // 時間切れの あとは 最後の 単語を 打ちきるだけ（スコアには 足さない）
+    const {got, up} = G.over ? {got: 1, up: false} : hit(G.run, want);
     if (c.hint === c.pos) { c.told.add(c.pos); c.clean = false; }
     spawnBird(c.chars[c.pos], c.pos, got);
     c.pos++; c.hint = -1;
-    sfx.pip(G.run.streak, inBonus(G.run));
+    sfx.pip(G.over ? 0 : G.run.streak, !G.over && inBonus(G.run));
     if (up) { sfx.level(); levelFlash = performance.now(); }
     if (c.pos >= c.chars.length) wordDone(); else renderWord();
   } else {
     if (!G.started) return;   // 始まる前の まちがいは 数えない
-    miss(G.run, want); sfx.miss(); c.clean = false; c.missAt.add(c.pos);
+    if (!G.over) miss(G.run, want);
+    sfx.miss(); c.clean = false; c.missAt.add(c.pos);
     if (!G.mode.en) c.told.add(c.pos);
     renderWord(c.pos); bumpOops();
   }
@@ -208,6 +218,7 @@ function wordDone() {
   if (c.clean && c.w.w === 'Wednesday') p.secret.wed = true;
   if (c.w.w === ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]) p.secret.today = true;
   frontPack(c.w);
+  if (G.over) { renderWord(); $('#word').classList.add('clear'); G.hold = true; const g = G; setTimeout(() => { if (G === g) finish(); }, CLEAR_MS + 200); return; }
   // 最後の1文字まで 打った単語を 少しだけ 見せてから 次へ。その間の キーは ためておき、次の単語に そのまま 打つ
   renderWord(); $('#word').classList.add('clear');
   const g = G; g.hold = true; g.queue = [];
@@ -225,7 +236,14 @@ function tick() {
   if (!G.hold && !G.mode.en && c.hint < 0 && !c.told.has(c.pos) && now - G.lastKey > (c.pos ? HINT_MS : HINT_FIRST_MS)) { c.hint = c.pos; renderWord(); }
   if (G.started) {
     updHud();
-    if ((now - G.t0) / 1000 >= PLAY_SEC) finish();
+    if (!G.over && (now - G.t0) / 1000 >= PLAY_SEC) {
+      // 打ちかけの 単語は 最後まで 打たせる。打ちはじめる前なら そのまま おわり
+      if (G.hold || c.pos === 0) return finish();
+      G.over = true; sfx.timeup();
+      $('#pWait').textContent = 'じかん ぎれ！ さいごの 単語を 打ちきろう';
+    }
+    // 打ちきりの 途中で 手が 止まったら おわり
+    if (G.over && !G.hold && now - G.lastKey > OVER_IDLE_MS) finish();
   }
 }
 setInterval(tick, 100);
@@ -295,6 +313,7 @@ function renderResult() {
 let bookTheme = 'all';
 function openBook() { if (needName()) return; go('book'); renderBook(); }
 function renderBook() {
+  const themes = DATA[S.last.stage].themes; if (!themes[bookTheme]) bookTheme = 'all';
   const p = P(), W = words().filter(w => bookTheme === 'all' || w.t === bookTheme);
   const seen = W.filter(w => p.words[w.w.toLowerCase()]);
   const by = s => seen.filter(w => overall(p.words[w.w.toLowerCase()]) === s);
@@ -302,11 +321,11 @@ function renderBook() {
   const item = w => `<div class="wl"><span class="w">${esc(w.w)}</span><span class="j">${esc(w.ja)}</span>${marks(w)}<button data-say="${esc(w.w)}">▶</button></div>`;
   const mode = modeById(S.last.mode), weakN = weakWords(p.words, words(), mode.id).length;
   $('#book').innerHTML = `<div class="full panel">
-    <div class="row"><h2>${esc(S.last.name)} の たんご帳</h2><span class="legend">出た 単語 ${seen.length} / ${W.length}語 ・ おぼえた（日本語だけで じょうず） <b>${learnedCount(p.words, words())}</b>語</span>
+    <div class="row"><h2>${esc(S.last.name)} の たんご帳 <small>${STAGES.find(s => s.id === S.last.stage).name}</small></h2><span class="legend">打った <b>${seen.length}</b> / ${W.length}語 ・ じょうず <b>${by('good').length}</b>語${learnedCount(p.words, W) ? ` ・ おぼえた（日本語だけで じょうず） <b>${learnedCount(p.words, W)}</b>語` : ''}</span>
       <div style="flex:1"></div>
       <button class="btn small primary" id="weakGo" ${weakN ? '' : 'disabled'}>にがて れんしゅう（${mode.name}・${weakN}語）</button>
       <button class="btn small" id="bBack">もどる <span class="kbd">Esc</span></button></div>
-    <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">ぜんぶ</button>${Object.entries(THEMES).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}</button>`).join('')}</div>
+    <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">ぜんぶ</button>${Object.entries(themes).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}</button>`).join('')}</div>
     <div class="legend">しるし：<span class="marks"><i class="g">見</i></span> じょうず　<span class="marks"><i class="p">見</i></span> れんしゅう中　<span class="marks"><i class="w">見</i></span> にがて　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）</div>
     <div class="bookcols">
       <div class="col bad"><h3>にがて ${by('weak').length}語</h3><div class="list">${by('weak').map(item).join('')}</div></div>
