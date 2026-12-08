@@ -94,6 +94,9 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 #word .hint{color:#c9d3df;}
 #word .shown{color:var(--red);}
 #word .bad{animation:shake .18s;}
+#word.clear .done{color:#2f9e5b;}
+#word.clear{animation:clearpop .26s ease-out;}
+@keyframes clearpop{0%{transform:scale(1)}35%{transform:scale(1.06)}100%{transform:scale(1)}}
 #ja{font-size:36px;color:#3b4b60;min-height:44px;}
 #ja.hidden{visibility:hidden;}
 .wait{font-size:18px;color:var(--soft);}

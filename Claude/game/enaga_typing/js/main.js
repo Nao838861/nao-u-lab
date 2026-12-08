@@ -2,7 +2,7 @@
 import {drawEnaga, snowyBranch, blinkNow, LINE, rr} from './enaga.js';
 import {snd, sfx, say, preload, ac} from './sound.js';
 import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf, rankIdx, nextRank} from './score.mjs';
-import {MODES, modeById, showJa, HINT_MS} from './modes.mjs';
+import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
 import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
 import {buildTitles, GROUPS, nearest} from './titles.mjs';
 
@@ -132,8 +132,9 @@ function startGame(onlyWeak = false) {
   nextWord(); updHud();
   $('#pWait').textContent = '打ちはじめると 60びょう スタート';
 }
+const CLEAR_MS = 260;
 function nextWord() {
-  const w = G.pick();
+  const w = G.next || G.pick(); G.next = null;
   G.cur = {w, chars: [...w.w], pos: 0, told: new Set(), hint: -1, missAt: new Set(), clean: true, shownAt: performance.now()};
   G.lastKey = performance.now();
   preload(w.w);
@@ -174,6 +175,10 @@ function playKey(e) {
   if (/[ぁ-んァ-ン一-龯]/.test(k)) { $('#ime').classList.add('on'); sfx.ime(); return; }
   $('#ime').classList.remove('on');
   e.preventDefault();
+  if (G.hold) { G.queue.push(k); return; }   // 打ち終えた単語を 見せている間の キーは 次の単語へ 回す
+  typeKey(k);
+}
+function typeKey(k) {
   const c = G.cur, want = c.chars[c.pos].toLowerCase();
   G.lastKey = performance.now();
   if (k.toLowerCase() === want) {
@@ -203,12 +208,21 @@ function wordDone() {
   if (c.clean && c.w.w === 'Wednesday') p.secret.wed = true;
   if (c.w.w === ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]) p.secret.today = true;
   frontPack(c.w);
-  nextWord();
+  // 最後の1文字まで 打った単語を 少しだけ 見せてから 次へ。その間の キーは ためておき、次の単語に そのまま 打つ
+  renderWord(); $('#word').classList.add('clear');
+  const g = G; g.hold = true; g.queue = [];
+  g.next = g.pick(); preload(g.next.w);
+  setTimeout(() => {
+    if (G !== g) return;
+    g.hold = false; $('#word').classList.remove('clear');
+    nextWord();
+    for (const k of g.queue.splice(0)) { if (G !== g || g.hold) { if (G === g) g.queue.push(k); continue; } typeKey(k); updHud(); }
+  }, CLEAR_MS);
 }
 function tick() {
   if (scene !== 'play' || !G) return;
   const now = performance.now(), c = G.cur;
-  if (!G.mode.en && c.hint < 0 && !c.told.has(c.pos) && now - G.lastKey > HINT_MS) { c.hint = c.pos; renderWord(); }
+  if (!G.hold && !G.mode.en && c.hint < 0 && !c.told.has(c.pos) && now - G.lastKey > (c.pos ? HINT_MS : HINT_FIRST_MS)) { c.hint = c.pos; renderWord(); }
   if (G.started) {
     updHud();
     if ((now - G.t0) / 1000 >= PLAY_SEC) finish();
@@ -367,7 +381,7 @@ function spawnBird(ch, i, got) {
 }
 function frontPack(w) {
   const g = front.cur; if (!g) return;
-  g.packed = true; g.packAt = performance.now(); g.birds.forEach((b, i) => { b.px = g.x0 + i * PACK + R0; b.mood = 'happy'; });
+  g.packed = true; g.packAt = Math.max(performance.now(), ...g.birds.map(b => b.t0 + 320)); g.birds.forEach((b, i) => { b.px = g.x0 + i * PACK + R0; b.mood = 'happy'; });
   front.groups.push(g); front.cur = null;
 }
 function bumpOops() { const g = front.cur; if (!g) return; const b = g.birds.at(-1); if (b) { b.mood = 'oops'; b.oopsAt = performance.now(); } }
@@ -387,7 +401,7 @@ function drawGroup(g, now, isCur) {
   }
   for (const b of g.birds) {
     const [x, y, t] = birdPos(b, now);
-    const wob = g.packed ? Math.sin((now - (g.packAt || 0)) / 70) * Math.max(0, 1 - (now - (g.packAt || 0)) / 600) * .12 : 0;
+    const wob = g.packed && now >= g.packAt ? Math.sin((now - (g.packAt || 0)) / 70) * Math.max(0, 1 - (now - (g.packAt || 0)) / 600) * .12 : 0;
     const mood = b.mood === 'oops' && now - b.oopsAt > 500 ? 'normal' : b.mood;
     if (t < 1) { cx.globalAlpha = .4 + .6 * t; drawEnaga(cx, x, y, R0 * (.5 + .5 * t), {mood: 'normal', flap: Math.sin(now / 40), label: t > .6 ? b.ch : ''}); cx.globalAlpha = 1; }
     else drawEnaga(cx, x, y, R0, {mood, label: b.ch, acc: b.acc, squash: 1 + wob, blink: blinkNow(now, b.ph), t: now, labelColor: '#2a5ea8'});
