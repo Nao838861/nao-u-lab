@@ -24,9 +24,9 @@ SR = 24000
 def synth(text, speed):
     chunks = [aud.numpy() if hasattr(aud, 'numpy') else aud for _, _, aud in pipe(text, voice=a.voice, speed=speed)]
     y = np.concatenate(chunks)
-    # 前後の無音を切り、50ms ずつ足す
-    idx = np.where(np.abs(y) > 0.01)[0]
-    if len(idx): y = y[max(0, idx[0] - 600): idx[-1] + 1200]
+    # 前後の無音だけを切る。f・s・ch・th のような 小さい子音を 削らないよう、しきい値は 低く、前後に 余白を 残す
+    idx = np.where(np.abs(y) > 0.002)[0]
+    if len(idx): y = y[max(0, idx[0] - int(SR * .08)): idx[-1] + int(SR * .15)]
     pad = np.zeros(int(SR * .05), dtype=y.dtype)
     return np.concatenate([pad, y, pad])
 

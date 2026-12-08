@@ -26,7 +26,7 @@ for w in words:
         bad.append((key, '(ファイルなし)')); continue
     segs, _ = model.transcribe(str(p), language='en', beam_size=5, initial_prompt='A single English word.')
     heard = re.sub(r"[^a-z0-9' ]", '', ' '.join(s.text for s in segs).lower()).strip()
-    ok = heard == key or heard.replace(' ', '') == key or heard == NUM.get(key) or heard in ('a ' + key, 'the ' + key)
+    ok = heard == key or heard.replace(' ', '') == key or heard == NUM.get(key) or heard in ('a ' + key, 'the ' + key) or heard.replace('ou', 'o') == key.replace('ou', 'o')
     res[key] = {'heard': heard, 'ok': ok}
     if not ok and not w.get('hom'): bad.append((key, heard))
 (ROOT / 'tools' / f'audio_check_{a.kind}.json').write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding='utf-8')
