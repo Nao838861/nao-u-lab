@@ -130,7 +130,7 @@ function startGame(onlyWeak = false) {
   const mode = modeById(S.last.mode), p = P();
   G = {mode, onlyWeak, run: newRun(), started: false, t0: 0, left: PLAY_SEC, over: false, words: [], cur: null,
     pick: makePicker(words(), {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now(), clean: true, wordsDone: 0, todayHit: false};
-  branches = []; front = newBranch(); flying = []; sparks = [];
+  branches = []; front = newBranch(); flying = []; sparks = []; pops = [];
   go('play');
   $('#pMode').textContent = `${STAGES.find(s => s.id === S.last.stage).name} ・ ${mode.name}${onlyWeak ? ' ・ にがて れんしゅう' : ''}`;
   $('#pWho').innerHTML = `${p.equip ? ttlHTML(titleById(p.equip), 'font-size:13px') + ' ' : ''}${esc(S.last.name)}`;
@@ -166,7 +166,7 @@ function renderWord(badPos = -1) {
 }
 function updHud() {
   const r = G.run;
-  $('#pScore').textContent = r.score.toLocaleString(); $('#pLv').textContent = r.L;
+  $('#pScore').textContent = r.score.toLocaleString(); $('#pLv').textContent = r.L; $('#pPer').textContent = G.over ? '' : `1打で ${r.L}羽`;
   $('#pXp i').style.width = (100 * r.xp / xpNeed(r.L)) + '%';
   $('#pXp').classList.toggle('bonus', inBonus(r)); $('#pBonus').classList.toggle('on', inBonus(r));
   const left = G.started ? Math.max(0, PLAY_SEC - (performance.now() - G.t0) / 1000) : PLAY_SEC;
@@ -380,7 +380,7 @@ addEventListener('compositionstart', () => { if (scene === 'play') $('#ime').cla
 const cv = $('#cv'), cx = cv.getContext('2d');
 cv.width = 2560; cv.height = 1440; cx.scale(2, 2);
 const BR_Y = 560, BR_X0 = 70, BR_X1 = 1210, R0 = 24, LOOSE = 56, PACK = 38, GAP = 30;
-let branches = [], front = null, flying = [], sparks = [], levelFlash = 0, forestCounts = [];
+let branches = [], front = null, flying = [], sparks = [], pops = [], levelFlash = 0, forestCounts = [];
 function newBranch() { return {groups: [], cur: null}; }
 function usedWidth(b) { return b.groups.reduce((s, g) => s + g.birds.length * PACK + GAP + 40, 0); }
 // 新しい単語の 場所を 枝に とる。入らなければ 枝を 奥へ おくる
@@ -396,6 +396,8 @@ function spawnBird(ch, i, got) {
   const tx = g.x0 + i * LOOSE + R0, ty = BR_Y - R0 * 1.12;
   const b = {ch, x: tx, y: ty, sx: tx + (Math.random() - .5) * 120, sy: 730, t0: performance.now(), chicks: Math.min(got - 1, 4), extra: got - 1, acc, ph: Math.random(), mood: 'normal'};
   g.birds.push(b);
+  // 1打で 何羽 来たかを 鳥の 上に 出す（レベルの数 ＝ 1打の 羽数）
+  if (got > 0) pops.push({x: tx, y: ty - R0 * 1.5, t: performance.now() + 220, n: got});
   for (let k = 0; k < 6; k++) sparks.push({x: b.sx, y: 705, vx: (Math.random() - .5) * 160, vy: -Math.random() * 220, t: performance.now(), col: '#ffffff'});
 }
 function frontPack(w) {
@@ -500,6 +502,13 @@ function frame(now) {
       });
     }
     sparks = sparks.filter(p => { const a = (now - p.t) / 600; if (a >= 1) return false; p.x += p.vx / 60; p.y += p.vy / 60; p.vy += 8; cx.globalAlpha = 1 - a; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, 3, 0, Math.PI * 2); cx.fill(); cx.globalAlpha = 1; return true; });
+    if (scene === 'play') pops = pops.filter(p => {
+      const a = (now - p.t) / 700; if (a >= 1) return false; if (a < 0) return true;
+      const sl = front.slideAt ? (1 - ease((now - front.slideAt) / 450)) * 1300 : 0;
+      cx.save(); cx.globalAlpha = a < .7 ? 1 : (1 - a) / .3; cx.font = `bold ${p.n > 1 ? 22 : 18}px "BIZ UDPGothic",sans-serif`; cx.textAlign = 'center';
+      cx.lineWidth = 5; cx.strokeStyle = '#fff'; cx.fillStyle = p.n > 1 ? '#e0577a' : '#4e6a92';
+      const y = p.y - ease(a) * 34, t = `+${p.n}`; cx.strokeText(t, p.x + sl, y); cx.fillText(t, p.x + sl, y); cx.restore(); return true;
+    });
     if (scene === 'play' && now - levelFlash < 900) {
       const a = 1 - (now - levelFlash) / 900; cx.save(); cx.globalAlpha = a; cx.font = 'bold 46px "BIZ UDPGothic",sans-serif'; cx.textAlign = 'center';
       cx.fillStyle = '#f07a96'; cx.strokeStyle = '#fff'; cx.lineWidth = 8; const y = 420 - (1 - a) * 30;

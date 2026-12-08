@@ -84,6 +84,7 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .modeTag{position:absolute;left:18px;top:12px;font-size:15px;color:var(--soft);}
 .replay{position:absolute;right:18px;top:12px;font-size:14px;color:var(--soft);}
 .weakTag{position:absolute;left:18px;bottom:12px;font-size:14px;color:var(--red);font-weight:bold;}
+#play .per{font-size:15px;color:#e0577a;font-weight:bold;margin:0 8px 0 6px;white-space:nowrap;}
 #word{font-family:var(--mono);font-size:84px;letter-spacing:.06em;white-space:nowrap;line-height:1.1;}
 #word span{display:inline-block;min-width:.6em;text-align:center;position:relative;}
 #word .done{color:var(--blue);}
@@ -167,7 +168,7 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
         <div class="hb who2" id="pWho"></div>
         <div class="timebar"><i id="tBar"></i><span id="tTxt"></span></div>
         <div class="hb">シマエナガ <b id="pScore">0</b> 羽</div>
-        <div class="hb lv">Lv <b id="pLv">1</b><div class="xp" id="pXp"><i></i></div><span class="bonusTag" id="pBonus">BONUS</span></div>
+        <div class="hb lv">Lv <b id="pLv">1</b><span class="per" id="pPer"></span><div class="xp" id="pXp"><i></i></div><span class="bonusTag" id="pBonus">BONUS</span></div>
       </div>
       <div class="wordpanel panel">
         <div class="modeTag" id="pMode"></div>
