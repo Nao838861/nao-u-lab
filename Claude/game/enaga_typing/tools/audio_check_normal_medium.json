@@ -1,0 +1,5316 @@
+{
+ "dog": {
+  "heard": "dog",
+  "ok": true
+ },
+ "cat": {
+  "heard": "cat",
+  "ok": true
+ },
+ "bird": {
+  "heard": "bird",
+  "ok": true
+ },
+ "fish": {
+  "heard": "vision",
+  "ok": false
+ },
+ "rabbit": {
+  "heard": "rabbit",
+  "ok": true
+ },
+ "bear": {
+  "heard": "there",
+  "ok": false
+ },
+ "lion": {
+  "heard": "lion",
+  "ok": true
+ },
+ "tiger": {
+  "heard": "tiger",
+  "ok": true
+ },
+ "monkey": {
+  "heard": "monkey",
+  "ok": true
+ },
+ "elephant": {
+  "heard": "elephant",
+  "ok": true
+ },
+ "panda": {
+  "heard": "panda",
+  "ok": true
+ },
+ "horse": {
+  "heard": "horse",
+  "ok": true
+ },
+ "cow": {
+  "heard": "cow",
+  "ok": true
+ },
+ "pig": {
+  "heard": "pig",
+  "ok": true
+ },
+ "sheep": {
+  "heard": "sheep",
+  "ok": true
+ },
+ "mouse": {
+  "heard": "mouse",
+  "ok": true
+ },
+ "frog": {
+  "heard": "frog",
+  "ok": true
+ },
+ "duck": {
+  "heard": "duck",
+  "ok": true
+ },
+ "fox": {
+  "heard": "fox",
+  "ok": true
+ },
+ "owl": {
+  "heard": "owl",
+  "ok": true
+ },
+ "penguin": {
+  "heard": "penguin",
+  "ok": true
+ },
+ "koala": {
+  "heard": "koala",
+  "ok": true
+ },
+ "giraffe": {
+  "heard": "giraffe",
+  "ok": true
+ },
+ "zebra": {
+  "heard": "zebra",
+  "ok": true
+ },
+ "snake": {
+  "heard": "snake",
+  "ok": true
+ },
+ "dolphin": {
+  "heard": "dolphin",
+  "ok": true
+ },
+ "whale": {
+  "heard": "whale",
+  "ok": true
+ },
+ "turtle": {
+  "heard": "turtle",
+  "ok": true
+ },
+ "chicken": {
+  "heard": "chicken",
+  "ok": true
+ },
+ "ant": {
+  "heard": "ant",
+  "ok": true
+ },
+ "bee": {
+  "heard": "b",
+  "ok": false
+ },
+ "spider": {
+  "heard": "spider",
+  "ok": true
+ },
+ "butterfly": {
+  "heard": "butterfly",
+  "ok": true
+ },
+ "apple": {
+  "heard": "apple",
+  "ok": true
+ },
+ "banana": {
+  "heard": "banana",
+  "ok": true
+ },
+ "orange": {
+  "heard": "orange",
+  "ok": true
+ },
+ "grape": {
+  "heard": "great",
+  "ok": false
+ },
+ "lemon": {
+  "heard": "lemon",
+  "ok": true
+ },
+ "melon": {
+  "heard": "melon",
+  "ok": true
+ },
+ "peach": {
+  "heard": "peach",
+  "ok": true
+ },
+ "strawberry": {
+  "heard": "strawberry",
+  "ok": true
+ },
+ "cherry": {
+  "heard": "cherry",
+  "ok": true
+ },
+ "pineapple": {
+  "heard": "pineapple",
+  "ok": true
+ },
+ "tomato": {
+  "heard": "tomato",
+  "ok": true
+ },
+ "potato": {
+  "heard": "potato",
+  "ok": true
+ },
+ "carrot": {
+  "heard": "carrot",
+  "ok": true
+ },
+ "onion": {
+  "heard": "onion",
+  "ok": true
+ },
+ "cabbage": {
+  "heard": "cabbage",
+  "ok": true
+ },
+ "corn": {
+  "heard": "corn",
+  "ok": true
+ },
+ "mushroom": {
+  "heard": "mushroom",
+  "ok": true
+ },
+ "rice": {
+  "heard": "rice",
+  "ok": true
+ },
+ "bread": {
+  "heard": "bread",
+  "ok": true
+ },
+ "egg": {
+  "heard": "egg",
+  "ok": true
+ },
+ "milk": {
+  "heard": "milk",
+  "ok": true
+ },
+ "water": {
+  "heard": "water",
+  "ok": true
+ },
+ "juice": {
+  "heard": "juice",
+  "ok": true
+ },
+ "tea": {
+  "heard": "t",
+  "ok": false
+ },
+ "cake": {
+  "heard": "cake",
+  "ok": true
+ },
+ "pizza": {
+  "heard": "pizza",
+  "ok": true
+ },
+ "salad": {
+  "heard": "salad",
+  "ok": true
+ },
+ "soup": {
+  "heard": "soup",
+  "ok": true
+ },
+ "sandwich": {
+  "heard": "sandwich",
+  "ok": true
+ },
+ "curry": {
+  "heard": "curry",
+  "ok": true
+ },
+ "hamburger": {
+  "heard": "hamburger",
+  "ok": true
+ },
+ "spaghetti": {
+  "heard": "spaghetti",
+  "ok": true
+ },
+ "cookie": {
+  "heard": "cookie",
+  "ok": true
+ },
+ "candy": {
+  "heard": "candy",
+  "ok": true
+ },
+ "chocolate": {
+  "heard": "chocolate",
+  "ok": true
+ },
+ "pudding": {
+  "heard": "pudding",
+  "ok": true
+ },
+ "steak": {
+  "heard": "steak",
+  "ok": true
+ },
+ "cheese": {
+  "heard": "cheese",
+  "ok": true
+ },
+ "butter": {
+  "heard": "butter",
+  "ok": true
+ },
+ "sugar": {
+  "heard": "sugar",
+  "ok": true
+ },
+ "salt": {
+  "heard": "salt",
+  "ok": true
+ },
+ "meat": {
+  "heard": "meat",
+  "ok": true
+ },
+ "breakfast": {
+  "heard": "breakfast",
+  "ok": true
+ },
+ "lunch": {
+  "heard": "lunch",
+  "ok": true
+ },
+ "dinner": {
+  "heard": "dinner",
+  "ok": true
+ },
+ "red": {
+  "heard": "red",
+  "ok": true
+ },
+ "blue": {
+  "heard": "blue",
+  "ok": true
+ },
+ "yellow": {
+  "heard": "yellow",
+  "ok": true
+ },
+ "green": {
+  "heard": "green",
+  "ok": true
+ },
+ "white": {
+  "heard": "white",
+  "ok": true
+ },
+ "black": {
+  "heard": "black",
+  "ok": true
+ },
+ "pink": {
+  "heard": "pink",
+  "ok": true
+ },
+ "purple": {
+  "heard": "purple",
+  "ok": true
+ },
+ "brown": {
+  "heard": "brown",
+  "ok": true
+ },
+ "gray": {
+  "heard": "grey",
+  "ok": true
+ },
+ "color": {
+  "heard": "color",
+  "ok": true
+ },
+ "one": {
+  "heard": "one",
+  "ok": true
+ },
+ "two": {
+  "heard": "2",
+  "ok": true
+ },
+ "three": {
+  "heard": "3",
+  "ok": true
+ },
+ "four": {
+  "heard": "four",
+  "ok": true
+ },
+ "five": {
+  "heard": "5",
+  "ok": true
+ },
+ "six": {
+  "heard": "six",
+  "ok": true
+ },
+ "seven": {
+  "heard": "seven",
+  "ok": true
+ },
+ "eight": {
+  "heard": "8",
+  "ok": true
+ },
+ "nine": {
+  "heard": "9",
+  "ok": true
+ },
+ "ten": {
+  "heard": "ten",
+  "ok": true
+ },
+ "eleven": {
+  "heard": "eleven",
+  "ok": true
+ },
+ "twelve": {
+  "heard": "twelve",
+  "ok": true
+ },
+ "twenty": {
+  "heard": "twenty",
+  "ok": true
+ },
+ "thirty": {
+  "heard": "30",
+  "ok": true
+ },
+ "fifty": {
+  "heard": "50",
+  "ok": true
+ },
+ "hundred": {
+  "heard": "hundred",
+  "ok": true
+ },
+ "sunday": {
+  "heard": "sunday",
+  "ok": true
+ },
+ "monday": {
+  "heard": "monday",
+  "ok": true
+ },
+ "tuesday": {
+  "heard": "tuesday",
+  "ok": true
+ },
+ "wednesday": {
+  "heard": "wednesday",
+  "ok": true
+ },
+ "thursday": {
+  "heard": "thursday",
+  "ok": true
+ },
+ "friday": {
+  "heard": "friday",
+  "ok": true
+ },
+ "saturday": {
+  "heard": "saturday",
+  "ok": true
+ },
+ "january": {
+  "heard": "january",
+  "ok": true
+ },
+ "february": {
+  "heard": "february",
+  "ok": true
+ },
+ "march": {
+  "heard": "march",
+  "ok": true
+ },
+ "april": {
+  "heard": "april",
+  "ok": true
+ },
+ "may": {
+  "heard": "may",
+  "ok": true
+ },
+ "june": {
+  "heard": "june",
+  "ok": true
+ },
+ "july": {
+  "heard": "july",
+  "ok": true
+ },
+ "august": {
+  "heard": "august",
+  "ok": true
+ },
+ "september": {
+  "heard": "september",
+  "ok": true
+ },
+ "october": {
+  "heard": "october",
+  "ok": true
+ },
+ "november": {
+  "heard": "november",
+  "ok": true
+ },
+ "december": {
+  "heard": "december",
+  "ok": true
+ },
+ "spring": {
+  "heard": "spring",
+  "ok": true
+ },
+ "summer": {
+  "heard": "summer",
+  "ok": true
+ },
+ "fall": {
+  "heard": "fall",
+  "ok": true
+ },
+ "winter": {
+  "heard": "winter",
+  "ok": true
+ },
+ "sunny": {
+  "heard": "sunny",
+  "ok": true
+ },
+ "cloudy": {
+  "heard": "cloudy",
+  "ok": true
+ },
+ "rainy": {
+  "heard": "rainy",
+  "ok": true
+ },
+ "windy": {
+  "heard": "windy",
+  "ok": true
+ },
+ "weather": {
+  "heard": "weather",
+  "ok": true
+ },
+ "sun": {
+  "heard": "sun",
+  "ok": true
+ },
+ "moon": {
+  "heard": "moon",
+  "ok": true
+ },
+ "star": {
+  "heard": "star",
+  "ok": true
+ },
+ "sky": {
+  "heard": "sky",
+  "ok": true
+ },
+ "sea": {
+  "heard": "see",
+  "ok": false
+ },
+ "river": {
+  "heard": "river",
+  "ok": true
+ },
+ "mountain": {
+  "heard": "mountain",
+  "ok": true
+ },
+ "tree": {
+  "heard": "tree",
+  "ok": true
+ },
+ "flower": {
+  "heard": "flower",
+  "ok": true
+ },
+ "snow": {
+  "heard": "snow",
+  "ok": true
+ },
+ "lake": {
+  "heard": "lake",
+  "ok": true
+ },
+ "beach": {
+  "heard": "beach",
+  "ok": true
+ },
+ "island": {
+  "heard": "island",
+  "ok": true
+ },
+ "rainbow": {
+  "heard": "rainbow",
+  "ok": true
+ },
+ "cloud": {
+  "heard": "cloud",
+  "ok": true
+ },
+ "wind": {
+  "heard": "wind",
+  "ok": true
+ },
+ "head": {
+  "heard": "head",
+  "ok": true
+ },
+ "face": {
+  "heard": "face",
+  "ok": true
+ },
+ "eye": {
+  "heard": "i",
+  "ok": false
+ },
+ "ear": {
+  "heard": "ear",
+  "ok": true
+ },
+ "nose": {
+  "heard": "nose",
+  "ok": true
+ },
+ "mouth": {
+  "heard": "mouse",
+  "ok": false
+ },
+ "hand": {
+  "heard": "hand",
+  "ok": true
+ },
+ "foot": {
+  "heard": "foot",
+  "ok": true
+ },
+ "arm": {
+  "heard": "arm",
+  "ok": true
+ },
+ "hair": {
+  "heard": "hair",
+  "ok": true
+ },
+ "tooth": {
+  "heard": "tooth",
+  "ok": true
+ },
+ "finger": {
+  "heard": "finger",
+  "ok": true
+ },
+ "knee": {
+  "heard": "nee",
+  "ok": false
+ },
+ "mother": {
+  "heard": "mother",
+  "ok": true
+ },
+ "father": {
+  "heard": "father",
+  "ok": true
+ },
+ "sister": {
+  "heard": "sister",
+  "ok": true
+ },
+ "brother": {
+  "heard": "brother",
+  "ok": true
+ },
+ "grandmother": {
+  "heard": "grandmother",
+  "ok": true
+ },
+ "grandfather": {
+  "heard": "grandfather",
+  "ok": true
+ },
+ "family": {
+  "heard": "family",
+  "ok": true
+ },
+ "friend": {
+  "heard": "friend",
+  "ok": true
+ },
+ "baby": {
+  "heard": "baby",
+  "ok": true
+ },
+ "boy": {
+  "heard": "boy",
+  "ok": true
+ },
+ "girl": {
+  "heard": "girl",
+  "ok": true
+ },
+ "teacher": {
+  "heard": "teacher",
+  "ok": true
+ },
+ "student": {
+  "heard": "student",
+  "ok": true
+ },
+ "school": {
+  "heard": "school",
+  "ok": true
+ },
+ "class": {
+  "heard": "class",
+  "ok": true
+ },
+ "english": {
+  "heard": "english",
+  "ok": true
+ },
+ "japanese": {
+  "heard": "japanese",
+  "ok": true
+ },
+ "math": {
+  "heard": "math",
+  "ok": true
+ },
+ "science": {
+  "heard": "science",
+  "ok": true
+ },
+ "music": {
+  "heard": "music",
+  "ok": true
+ },
+ "art": {
+  "heard": "art",
+  "ok": true
+ },
+ "homework": {
+  "heard": "homework",
+  "ok": true
+ },
+ "book": {
+  "heard": "book",
+  "ok": true
+ },
+ "notebook": {
+  "heard": "notebook",
+  "ok": true
+ },
+ "pencil": {
+  "heard": "pencil",
+  "ok": true
+ },
+ "pen": {
+  "heard": "pen",
+  "ok": true
+ },
+ "eraser": {
+  "heard": "eraser",
+  "ok": true
+ },
+ "ruler": {
+  "heard": "ruler",
+  "ok": true
+ },
+ "desk": {
+  "heard": "desk",
+  "ok": true
+ },
+ "chair": {
+  "heard": "chair",
+  "ok": true
+ },
+ "bag": {
+  "heard": "bag",
+  "ok": true
+ },
+ "dictionary": {
+  "heard": "dictionary",
+  "ok": true
+ },
+ "clock": {
+  "heard": "clock",
+  "ok": true
+ },
+ "computer": {
+  "heard": "computer",
+  "ok": true
+ },
+ "baseball": {
+  "heard": "baseball",
+  "ok": true
+ },
+ "soccer": {
+  "heard": "soccer",
+  "ok": true
+ },
+ "tennis": {
+  "heard": "tennis",
+  "ok": true
+ },
+ "basketball": {
+  "heard": "basketball",
+  "ok": true
+ },
+ "volleyball": {
+  "heard": "valleyball",
+  "ok": false
+ },
+ "swimming": {
+  "heard": "swimming",
+  "ok": true
+ },
+ "dodgeball": {
+  "heard": "dodgeball",
+  "ok": true
+ },
+ "badminton": {
+  "heard": "badminton",
+  "ok": true
+ },
+ "sport": {
+  "heard": "sport",
+  "ok": true
+ },
+ "team": {
+  "heard": "team",
+  "ok": true
+ },
+ "ball": {
+  "heard": "ball",
+  "ok": true
+ },
+ "game": {
+  "heard": "game",
+  "ok": true
+ },
+ "doctor": {
+  "heard": "doctor",
+  "ok": true
+ },
+ "nurse": {
+  "heard": "nurse",
+  "ok": true
+ },
+ "pilot": {
+  "heard": "pilot",
+  "ok": true
+ },
+ "farmer": {
+  "heard": "farmer",
+  "ok": true
+ },
+ "florist": {
+  "heard": "florist",
+  "ok": true
+ },
+ "firefighter": {
+  "heard": "firefighter",
+  "ok": true
+ },
+ "singer": {
+  "heard": "singer",
+  "ok": true
+ },
+ "dancer": {
+  "heard": "dancer",
+  "ok": true
+ },
+ "scientist": {
+  "heard": "scientist",
+  "ok": true
+ },
+ "astronaut": {
+  "heard": "astronaut",
+  "ok": true
+ },
+ "vet": {
+  "heard": "vet",
+  "ok": true
+ },
+ "artist": {
+  "heard": "artist",
+  "ok": true
+ },
+ "police": {
+  "heard": "police",
+  "ok": true
+ },
+ "house": {
+  "heard": "house",
+  "ok": true
+ },
+ "home": {
+  "heard": "home",
+  "ok": true
+ },
+ "park": {
+  "heard": "park",
+  "ok": true
+ },
+ "station": {
+  "heard": "station",
+  "ok": true
+ },
+ "hospital": {
+  "heard": "hospital",
+  "ok": true
+ },
+ "library": {
+  "heard": "library",
+  "ok": true
+ },
+ "museum": {
+  "heard": "museum",
+  "ok": true
+ },
+ "zoo": {
+  "heard": "zoo",
+  "ok": true
+ },
+ "aquarium": {
+  "heard": "aquarium",
+  "ok": true
+ },
+ "shop": {
+  "heard": "shop",
+  "ok": true
+ },
+ "restaurant": {
+  "heard": "restaurant",
+  "ok": true
+ },
+ "bank": {
+  "heard": "bank",
+  "ok": true
+ },
+ "supermarket": {
+  "heard": "supermarket",
+  "ok": true
+ },
+ "bookstore": {
+  "heard": "bookstore",
+  "ok": true
+ },
+ "bakery": {
+  "heard": "bakery",
+  "ok": true
+ },
+ "temple": {
+  "heard": "temple",
+  "ok": true
+ },
+ "shrine": {
+  "heard": "shrine",
+  "ok": true
+ },
+ "castle": {
+  "heard": "castle",
+  "ok": true
+ },
+ "bridge": {
+  "heard": "bridge",
+  "ok": true
+ },
+ "town": {
+  "heard": "town",
+  "ok": true
+ },
+ "country": {
+  "heard": "country",
+  "ok": true
+ },
+ "japan": {
+  "heard": "japan",
+  "ok": true
+ },
+ "world": {
+  "heard": "world",
+  "ok": true
+ },
+ "garden": {
+  "heard": "garden",
+  "ok": true
+ },
+ "kitchen": {
+  "heard": "kitchen",
+  "ok": true
+ },
+ "room": {
+  "heard": "room",
+  "ok": true
+ },
+ "bed": {
+  "heard": "bed",
+  "ok": true
+ },
+ "door": {
+  "heard": "door",
+  "ok": true
+ },
+ "window": {
+  "heard": "window",
+  "ok": true
+ },
+ "table": {
+  "heard": "table",
+  "ok": true
+ },
+ "box": {
+  "heard": "box",
+  "ok": true
+ },
+ "cup": {
+  "heard": "cup",
+  "ok": true
+ },
+ "dish": {
+  "heard": "dish",
+  "ok": true
+ },
+ "spoon": {
+  "heard": "spoon",
+  "ok": true
+ },
+ "fork": {
+  "heard": "fork",
+  "ok": true
+ },
+ "knife": {
+  "heard": "knife",
+  "ok": true
+ },
+ "phone": {
+  "heard": "phone",
+  "ok": true
+ },
+ "camera": {
+  "heard": "camera",
+  "ok": true
+ },
+ "piano": {
+  "heard": "piano",
+  "ok": true
+ },
+ "guitar": {
+  "heard": "guitar",
+  "ok": true
+ },
+ "drum": {
+  "heard": "drum",
+  "ok": true
+ },
+ "umbrella": {
+  "heard": "umbrella",
+  "ok": true
+ },
+ "key": {
+  "heard": "i see",
+  "ok": false
+ },
+ "money": {
+  "heard": "money",
+  "ok": true
+ },
+ "ticket": {
+  "heard": "ticket",
+  "ok": true
+ },
+ "present": {
+  "heard": "present",
+  "ok": true
+ },
+ "robot": {
+  "heard": "robot",
+  "ok": true
+ },
+ "doll": {
+  "heard": "doll",
+  "ok": true
+ },
+ "car": {
+  "heard": "car",
+  "ok": true
+ },
+ "bus": {
+  "heard": "bus",
+  "ok": true
+ },
+ "bike": {
+  "heard": "bike",
+  "ok": true
+ },
+ "train": {
+  "heard": "train",
+  "ok": true
+ },
+ "plane": {
+  "heard": "plane",
+  "ok": true
+ },
+ "ship": {
+  "heard": "ship",
+  "ok": true
+ },
+ "boat": {
+  "heard": "boat",
+  "ok": true
+ },
+ "taxi": {
+  "heard": "taxi",
+  "ok": true
+ },
+ "cap": {
+  "heard": "cap",
+  "ok": true
+ },
+ "hat": {
+  "heard": "hat",
+  "ok": true
+ },
+ "shirt": {
+  "heard": "shirt",
+  "ok": true
+ },
+ "pants": {
+  "heard": "pants",
+  "ok": true
+ },
+ "skirt": {
+  "heard": "skirt",
+  "ok": true
+ },
+ "shoes": {
+  "heard": "shoes",
+  "ok": true
+ },
+ "socks": {
+  "heard": "socks",
+  "ok": true
+ },
+ "jacket": {
+  "heard": "jacket",
+  "ok": true
+ },
+ "dress": {
+  "heard": "dress",
+  "ok": true
+ },
+ "sweater": {
+  "heard": "sweater",
+  "ok": true
+ },
+ "gloves": {
+  "heard": "gloves",
+  "ok": true
+ },
+ "go": {
+  "heard": "go",
+  "ok": true
+ },
+ "come": {
+  "heard": "come",
+  "ok": true
+ },
+ "eat": {
+  "heard": "eat",
+  "ok": true
+ },
+ "drink": {
+  "heard": "drink",
+  "ok": true
+ },
+ "run": {
+  "heard": "run",
+  "ok": true
+ },
+ "walk": {
+  "heard": "walk",
+  "ok": true
+ },
+ "swim": {
+  "heard": "swim",
+  "ok": true
+ },
+ "jump": {
+  "heard": "jump",
+  "ok": true,
+  "by": "pick_audio"
+ },
+ "fly": {
+  "heard": "fly",
+  "ok": true
+ },
+ "sing": {
+  "heard": "sing",
+  "ok": true
+ },
+ "dance": {
+  "heard": "dance",
+  "ok": true
+ },
+ "play": {
+  "heard": "play",
+  "ok": true
+ },
+ "read": {
+  "heard": "read",
+  "ok": true
+ },
+ "write": {
+  "heard": "right",
+  "ok": false
+ },
+ "draw": {
+  "heard": "draw",
+  "ok": true
+ },
+ "see": {
+  "heard": "see",
+  "ok": true
+ },
+ "watch": {
+  "heard": "watch",
+  "ok": true
+ },
+ "listen": {
+  "heard": "listen",
+  "ok": true
+ },
+ "speak": {
+  "heard": "speak",
+  "ok": true
+ },
+ "study": {
+  "heard": "study",
+  "ok": true
+ },
+ "like": {
+  "heard": "like",
+  "ok": true
+ },
+ "want": {
+  "heard": "want",
+  "ok": true
+ },
+ "have": {
+  "heard": "have",
+  "ok": true
+ },
+ "make": {
+  "heard": "make",
+  "ok": true
+ },
+ "cook": {
+  "heard": "cook",
+  "ok": true
+ },
+ "wash": {
+  "heard": "wash",
+  "ok": true
+ },
+ "sleep": {
+  "heard": "sleep",
+  "ok": true
+ },
+ "open": {
+  "heard": "open",
+  "ok": true
+ },
+ "close": {
+  "heard": "close",
+  "ok": true
+ },
+ "help": {
+  "heard": "help",
+  "ok": true
+ },
+ "buy": {
+  "heard": "bye",
+  "ok": false
+ },
+ "live": {
+  "heard": "live",
+  "ok": true
+ },
+ "know": {
+  "heard": "you know",
+  "ok": false
+ },
+ "think": {
+  "heard": "think",
+  "ok": true
+ },
+ "stop": {
+  "heard": "stop",
+  "ok": true
+ },
+ "start": {
+  "heard": "start",
+  "ok": true
+ },
+ "wait": {
+  "heard": "wait",
+  "ok": true
+ },
+ "turn": {
+  "heard": "turn",
+  "ok": true
+ },
+ "catch": {
+  "heard": "catch",
+  "ok": true
+ },
+ "throw": {
+  "heard": "throw",
+  "ok": true
+ },
+ "kick": {
+  "heard": "kick",
+  "ok": true
+ },
+ "ride": {
+  "heard": "ride",
+  "ok": true
+ },
+ "climb": {
+  "heard": "climb",
+  "ok": true
+ },
+ "skate": {
+  "heard": "skate",
+  "ok": true
+ },
+ "ski": {
+  "heard": "ski",
+  "ok": true
+ },
+ "big": {
+  "heard": "big",
+  "ok": true
+ },
+ "small": {
+  "heard": "small",
+  "ok": true
+ },
+ "long": {
+  "heard": "long",
+  "ok": true
+ },
+ "short": {
+  "heard": "short",
+  "ok": true
+ },
+ "tall": {
+  "heard": "tall",
+  "ok": true
+ },
+ "new": {
+  "heard": "new",
+  "ok": true
+ },
+ "old": {
+  "heard": "old",
+  "ok": true
+ },
+ "young": {
+  "heard": "young",
+  "ok": true
+ },
+ "hot": {
+  "heard": "hot",
+  "ok": true
+ },
+ "cold": {
+  "heard": "cold",
+  "ok": true
+ },
+ "warm": {
+  "heard": "warm",
+  "ok": true
+ },
+ "cool": {
+  "heard": "cool",
+  "ok": true
+ },
+ "happy": {
+  "heard": "happy",
+  "ok": true
+ },
+ "sad": {
+  "heard": "sad",
+  "ok": true
+ },
+ "angry": {
+  "heard": "angry",
+  "ok": true
+ },
+ "hungry": {
+  "heard": "hungry",
+  "ok": true
+ },
+ "sleepy": {
+  "heard": "sleepy",
+  "ok": true
+ },
+ "tired": {
+  "heard": "tired",
+  "ok": true
+ },
+ "fine": {
+  "heard": "fine",
+  "ok": true
+ },
+ "good": {
+  "heard": "good",
+  "ok": true
+ },
+ "bad": {
+  "heard": "bad",
+  "ok": true
+ },
+ "nice": {
+  "heard": "nice",
+  "ok": true
+ },
+ "cute": {
+  "heard": "cute",
+  "ok": true
+ },
+ "beautiful": {
+  "heard": "beautiful",
+  "ok": true
+ },
+ "fun": {
+  "heard": "fun",
+  "ok": true
+ },
+ "funny": {
+  "heard": "funny",
+  "ok": true
+ },
+ "easy": {
+  "heard": "easy",
+  "ok": true
+ },
+ "difficult": {
+  "heard": "difficult",
+  "ok": true
+ },
+ "fast": {
+  "heard": "fast",
+  "ok": true
+ },
+ "slow": {
+  "heard": "slow",
+  "ok": true
+ },
+ "strong": {
+  "heard": "strong",
+  "ok": true
+ },
+ "kind": {
+  "heard": "kind",
+  "ok": true
+ },
+ "busy": {
+  "heard": "busy",
+  "ok": true
+ },
+ "favorite": {
+  "heard": "favourite",
+  "ok": true
+ },
+ "delicious": {
+  "heard": "delicious",
+  "ok": true
+ },
+ "sweet": {
+  "heard": "sweet",
+  "ok": true
+ },
+ "sour": {
+  "heard": "sour",
+  "ok": true
+ },
+ "soft": {
+  "heard": "soft",
+  "ok": true
+ },
+ "hard": {
+  "heard": "hard",
+  "ok": true
+ },
+ "heavy": {
+  "heard": "heavy",
+  "ok": true
+ },
+ "dark": {
+  "heard": "dark",
+  "ok": true
+ },
+ "bright": {
+  "heard": "bright",
+  "ok": true
+ },
+ "quiet": {
+  "heard": "quiet",
+  "ok": true
+ },
+ "popular": {
+  "heard": "popular",
+  "ok": true
+ },
+ "great": {
+  "heard": "great",
+  "ok": true
+ },
+ "morning": {
+  "heard": "morning",
+  "ok": true
+ },
+ "afternoon": {
+  "heard": "afternoon",
+  "ok": true
+ },
+ "evening": {
+  "heard": "evening",
+  "ok": true
+ },
+ "night": {
+  "heard": "night",
+  "ok": true
+ },
+ "today": {
+  "heard": "today",
+  "ok": true
+ },
+ "tomorrow": {
+  "heard": "tomorrow",
+  "ok": true
+ },
+ "yesterday": {
+  "heard": "yesterday",
+  "ok": true
+ },
+ "week": {
+  "heard": "week",
+  "ok": true
+ },
+ "year": {
+  "heard": "year",
+  "ok": true
+ },
+ "time": {
+  "heard": "time",
+  "ok": true
+ },
+ "birthday": {
+  "heard": "birthday",
+  "ok": true
+ },
+ "holiday": {
+  "heard": "holiday",
+  "ok": true
+ },
+ "christmas": {
+  "heard": "christmas",
+  "ok": true
+ },
+ "festival": {
+  "heard": "festival",
+  "ok": true
+ },
+ "hello": {
+  "heard": "hello",
+  "ok": true
+ },
+ "goodbye": {
+  "heard": "goodbye",
+  "ok": true
+ },
+ "thanks": {
+  "heard": "thanks",
+  "ok": true
+ },
+ "sorry": {
+  "heard": "sorry",
+  "ok": true
+ },
+ "please": {
+  "heard": "please",
+  "ok": true
+ },
+ "yes": {
+  "heard": "yes",
+  "ok": true
+ },
+ "no": {
+  "heard": "you know",
+  "ok": false
+ },
+ "welcome": {
+  "heard": "welcome",
+  "ok": true
+ },
+ "parent": {
+  "heard": "parent",
+  "ok": true
+ },
+ "son": {
+  "heard": "sun",
+  "ok": false
+ },
+ "daughter": {
+  "heard": "daughter",
+  "ok": true
+ },
+ "uncle": {
+  "heard": "uncle",
+  "ok": true
+ },
+ "aunt": {
+  "heard": "ant",
+  "ok": false
+ },
+ "cousin": {
+  "heard": "cousin",
+  "ok": true
+ },
+ "child": {
+  "heard": "child",
+  "ok": true
+ },
+ "children": {
+  "heard": "children",
+  "ok": true
+ },
+ "man": {
+  "heard": "man",
+  "ok": true
+ },
+ "woman": {
+  "heard": "woman",
+  "ok": true
+ },
+ "people": {
+  "heard": "people",
+  "ok": true
+ },
+ "person": {
+  "heard": "person",
+  "ok": true
+ },
+ "classmate": {
+  "heard": "classmate",
+  "ok": true
+ },
+ "member": {
+  "heard": "member",
+  "ok": true
+ },
+ "neighbor": {
+  "heard": "neighbor",
+  "ok": true
+ },
+ "guest": {
+  "heard": "guest",
+  "ok": true
+ },
+ "fan": {
+  "heard": "fan",
+  "ok": true
+ },
+ "captain": {
+  "heard": "captain",
+  "ok": true
+ },
+ "everyone": {
+  "heard": "everyone",
+  "ok": true
+ },
+ "someone": {
+  "heard": "someone",
+  "ok": true
+ },
+ "husband": {
+  "heard": "husband",
+  "ok": true
+ },
+ "wife": {
+  "heard": "wife",
+  "ok": true
+ },
+ "pet": {
+  "heard": "pet",
+  "ok": true
+ },
+ "name": {
+  "heard": "name",
+  "ok": true
+ },
+ "club": {
+  "heard": "club",
+  "ok": true
+ },
+ "lesson": {
+  "heard": "lesson",
+  "ok": true
+ },
+ "test": {
+  "heard": "test",
+  "ok": true
+ },
+ "question": {
+  "heard": "question",
+  "ok": true
+ },
+ "answer": {
+  "heard": "answer",
+  "ok": true
+ },
+ "word": {
+  "heard": "word",
+  "ok": true
+ },
+ "sentence": {
+  "heard": "sentence",
+  "ok": true
+ },
+ "page": {
+  "heard": "page",
+  "ok": true
+ },
+ "letter": {
+  "heard": "letter",
+  "ok": true
+ },
+ "story": {
+  "heard": "story",
+  "ok": true
+ },
+ "speech": {
+  "heard": "a speech",
+  "ok": true
+ },
+ "history": {
+  "heard": "history",
+  "ok": true
+ },
+ "subject": {
+  "heard": "subject",
+  "ok": true
+ },
+ "classroom": {
+  "heard": "classroom",
+  "ok": true
+ },
+ "gym": {
+  "heard": "jim",
+  "ok": false
+ },
+ "blackboard": {
+  "heard": "blackboard",
+  "ok": true
+ },
+ "uniform": {
+  "heard": "uniform",
+  "ok": true
+ },
+ "calligraphy": {
+  "heard": "calligraphy",
+  "ok": true
+ },
+ "meeting": {
+  "heard": "meeting",
+  "ok": true
+ },
+ "idea": {
+  "heard": "idea",
+  "ok": true
+ },
+ "example": {
+  "heard": "example",
+  "ok": true
+ },
+ "problem": {
+  "heard": "problem",
+  "ok": true
+ },
+ "grade": {
+  "heard": "grade",
+  "ok": true
+ },
+ "textbook": {
+  "heard": "textbook",
+  "ok": true
+ },
+ "paper": {
+  "heard": "paper",
+  "ok": true
+ },
+ "picture": {
+  "heard": "picture",
+  "ok": true
+ },
+ "map": {
+  "heard": "map",
+  "ok": true
+ },
+ "card": {
+  "heard": "card",
+  "ok": true
+ },
+ "message": {
+  "heard": "message",
+  "ok": true
+ },
+ "movie": {
+  "heard": "movie",
+  "ok": true
+ },
+ "video": {
+  "heard": "video",
+  "ok": true
+ },
+ "comic": {
+  "heard": "comic",
+  "ok": true
+ },
+ "song": {
+  "heard": "song",
+  "ok": true
+ },
+ "band": {
+  "heard": "band",
+  "ok": true
+ },
+ "concert": {
+  "heard": "concert",
+  "ok": true
+ },
+ "violin": {
+  "heard": "violin",
+  "ok": true
+ },
+ "flute": {
+  "heard": "flute",
+  "ok": true
+ },
+ "trumpet": {
+  "heard": "trumpet",
+  "ok": true
+ },
+ "chess": {
+  "heard": "jess",
+  "ok": false
+ },
+ "puzzle": {
+  "heard": "puzzle",
+  "ok": true
+ },
+ "hobby": {
+  "heard": "hobby",
+  "ok": true
+ },
+ "judo": {
+  "heard": "judo",
+  "ok": true
+ },
+ "kendo": {
+  "heard": "kendo",
+  "ok": true
+ },
+ "rugby": {
+  "heard": "rugby",
+  "ok": true
+ },
+ "golf": {
+  "heard": "golf",
+  "ok": true
+ },
+ "marathon": {
+  "heard": "marathon",
+  "ok": true
+ },
+ "camp": {
+  "heard": "camp",
+  "ok": true
+ },
+ "hiking": {
+  "heard": "hiking",
+  "ok": true
+ },
+ "fishing": {
+  "heard": "fishing",
+  "ok": true
+ },
+ "shopping": {
+  "heard": "shopping",
+  "ok": true
+ },
+ "cooking": {
+  "heard": "cooking",
+  "ok": true
+ },
+ "program": {
+  "heard": "program",
+  "ok": true
+ },
+ "news": {
+  "heard": "news",
+  "ok": true
+ },
+ "magazine": {
+  "heard": "magazine",
+  "ok": true
+ },
+ "newspaper": {
+  "heard": "newspaper",
+  "ok": true
+ },
+ "bathroom": {
+  "heard": "bathroom",
+  "ok": true
+ },
+ "bedroom": {
+  "heard": "bedroom",
+  "ok": true
+ },
+ "floor": {
+  "heard": "floor",
+  "ok": true
+ },
+ "wall": {
+  "heard": "while",
+  "ok": false
+ },
+ "roof": {
+  "heard": "roof",
+  "ok": true
+ },
+ "stairs": {
+  "heard": "stairs",
+  "ok": true
+ },
+ "sofa": {
+  "heard": "sofa",
+  "ok": true
+ },
+ "television": {
+  "heard": "television",
+  "ok": true
+ },
+ "radio": {
+  "heard": "radio",
+  "ok": true
+ },
+ "towel": {
+  "heard": "towel",
+  "ok": true
+ },
+ "glass": {
+  "heard": "glass",
+  "ok": true
+ },
+ "bottle": {
+  "heard": "bottle",
+  "ok": true
+ },
+ "bowl": {
+  "heard": "bowl",
+  "ok": true
+ },
+ "chopsticks": {
+  "heard": "chopsticks",
+  "ok": true
+ },
+ "pot": {
+  "heard": "part",
+  "ok": false
+ },
+ "shower": {
+  "heard": "shower",
+  "ok": true
+ },
+ "bath": {
+  "heard": "bath",
+  "ok": true
+ },
+ "mirror": {
+  "heard": "mirror",
+  "ok": true
+ },
+ "calendar": {
+  "heard": "calendar",
+  "ok": true
+ },
+ "gate": {
+  "heard": "gate",
+  "ok": true
+ },
+ "fruit": {
+  "heard": "fruit",
+  "ok": true
+ },
+ "vegetable": {
+  "heard": "vegetable",
+  "ok": true
+ },
+ "beef": {
+  "heard": "beef",
+  "ok": true
+ },
+ "pork": {
+  "heard": "pork",
+  "ok": true
+ },
+ "noodle": {
+  "heard": "noodle",
+  "ok": true
+ },
+ "jam": {
+  "heard": "jam",
+  "ok": true
+ },
+ "honey": {
+  "heard": "honey",
+  "ok": true
+ },
+ "coffee": {
+  "heard": "coffee",
+  "ok": true
+ },
+ "snack": {
+  "heard": "snack",
+  "ok": true
+ },
+ "menu": {
+  "heard": "menu",
+  "ok": true
+ },
+ "dessert": {
+  "heard": "dessert",
+  "ok": true
+ },
+ "pie": {
+  "heard": "pie",
+  "ok": true
+ },
+ "donut": {
+  "heard": "donut",
+  "ok": true
+ },
+ "popcorn": {
+  "heard": "popcorn",
+  "ok": true
+ },
+ "yogurt": {
+  "heard": "yogurt",
+  "ok": true
+ },
+ "cream": {
+  "heard": "cream",
+  "ok": true
+ },
+ "sauce": {
+  "heard": "sauce",
+  "ok": true
+ },
+ "pepper": {
+  "heard": "pepper",
+  "ok": true
+ },
+ "oil": {
+  "heard": "oil",
+  "ok": true
+ },
+ "food": {
+  "heard": "food",
+  "ok": true
+ },
+ "meal": {
+  "heard": "meal",
+  "ok": true
+ },
+ "street": {
+  "heard": "a street",
+  "ok": true
+ },
+ "road": {
+  "heard": "road",
+  "ok": true
+ },
+ "corner": {
+  "heard": "corner",
+  "ok": true
+ },
+ "city": {
+  "heard": "city",
+  "ok": true
+ },
+ "village": {
+  "heard": "village",
+  "ok": true
+ },
+ "airport": {
+  "heard": "airport",
+  "ok": true
+ },
+ "office": {
+  "heard": "office",
+  "ok": true
+ },
+ "factory": {
+  "heard": "factory",
+  "ok": true
+ },
+ "farm": {
+  "heard": "farm",
+  "ok": true
+ },
+ "hotel": {
+  "heard": "hotel",
+  "ok": true
+ },
+ "church": {
+  "heard": "church",
+  "ok": true
+ },
+ "stadium": {
+  "heard": "stadium",
+  "ok": true
+ },
+ "theater": {
+  "heard": "theatre",
+  "ok": true
+ },
+ "pool": {
+  "heard": "pool",
+  "ok": true
+ },
+ "building": {
+  "heard": "building",
+  "ok": true
+ },
+ "tower": {
+  "heard": "tower",
+  "ok": true
+ },
+ "center": {
+  "heard": "center",
+  "ok": true
+ },
+ "left": {
+  "heard": "left",
+  "ok": true
+ },
+ "right": {
+  "heard": "right",
+  "ok": true
+ },
+ "straight": {
+  "heard": "straight",
+  "ok": true
+ },
+ "near": {
+  "heard": "near",
+  "ok": true
+ },
+ "far": {
+  "heard": "far",
+  "ok": true
+ },
+ "front": {
+  "heard": "front",
+  "ok": true
+ },
+ "back": {
+  "heard": "back",
+  "ok": true
+ },
+ "get": {
+  "heard": "get",
+  "ok": true
+ },
+ "give": {
+  "heard": "give",
+  "ok": true
+ },
+ "take": {
+  "heard": "take",
+  "ok": true
+ },
+ "put": {
+  "heard": "put",
+  "ok": true
+ },
+ "bring": {
+  "heard": "bring",
+  "ok": true
+ },
+ "carry": {
+  "heard": "carry",
+  "ok": true
+ },
+ "use": {
+  "heard": "use",
+  "ok": true
+ },
+ "need": {
+  "heard": "need",
+  "ok": true
+ },
+ "love": {
+  "heard": "love",
+  "ok": true
+ },
+ "enjoy": {
+  "heard": "enjoy",
+  "ok": true
+ },
+ "visit": {
+  "heard": "visit",
+  "ok": true
+ },
+ "leave": {
+  "heard": "leave",
+  "ok": true
+ },
+ "arrive": {
+  "heard": "arrive",
+  "ok": true
+ },
+ "ask": {
+  "heard": "ask",
+  "ok": true
+ },
+ "tell": {
+  "heard": "tell",
+  "ok": true
+ },
+ "say": {
+  "heard": "say",
+  "ok": true
+ },
+ "talk": {
+  "heard": "talk",
+  "ok": true
+ },
+ "call": {
+  "heard": "call",
+  "ok": true
+ },
+ "send": {
+  "heard": "send",
+  "ok": true
+ },
+ "show": {
+  "heard": "show",
+  "ok": true
+ },
+ "find": {
+  "heard": "find",
+  "ok": true
+ },
+ "look": {
+  "heard": "look",
+  "ok": true
+ },
+ "learn": {
+  "heard": "learn",
+  "ok": true
+ },
+ "teach": {
+  "heard": "teach",
+  "ok": true
+ },
+ "understand": {
+  "heard": "understand",
+  "ok": true
+ },
+ "remember": {
+  "heard": "remember",
+  "ok": true
+ },
+ "forget": {
+  "heard": "forget",
+  "ok": true
+ },
+ "begin": {
+  "heard": "begin",
+  "ok": true
+ },
+ "finish": {
+  "heard": "finish",
+  "ok": true
+ },
+ "try": {
+  "heard": "try",
+  "ok": true
+ },
+ "practice": {
+  "heard": "practice",
+  "ok": true
+ },
+ "clean": {
+  "heard": "clean",
+  "ok": true
+ },
+ "stay": {
+  "heard": "stay",
+  "ok": true
+ },
+ "sit": {
+  "heard": "sit",
+  "ok": true
+ },
+ "stand": {
+  "heard": "stand",
+  "ok": true
+ },
+ "move": {
+  "heard": "move",
+  "ok": true
+ },
+ "hear": {
+  "heard": "here",
+  "ok": false
+ },
+ "feel": {
+  "heard": "feel",
+  "ok": true
+ },
+ "cut": {
+  "heard": "cut",
+  "ok": true
+ },
+ "pass": {
+  "heard": "pass",
+  "ok": true
+ },
+ "pay": {
+  "heard": "pay",
+  "ok": true
+ },
+ "sell": {
+  "heard": "cell",
+  "ok": false
+ },
+ "hope": {
+  "heard": "hope",
+  "ok": true
+ },
+ "wish": {
+  "heard": "wish",
+  "ok": true
+ },
+ "join": {
+  "heard": "join",
+  "ok": true
+ },
+ "win": {
+  "heard": "win",
+  "ok": true
+ },
+ "lose": {
+  "heard": "lose",
+  "ok": true
+ },
+ "change": {
+  "heard": "change",
+  "ok": true
+ },
+ "grow": {
+  "heard": "grow",
+  "ok": true
+ },
+ "become": {
+  "heard": "become",
+  "ok": true
+ },
+ "keep": {
+  "heard": "keep",
+  "ok": true
+ },
+ "hold": {
+  "heard": "hold",
+  "ok": true
+ },
+ "meet": {
+  "heard": "meet",
+  "ok": true
+ },
+ "cry": {
+  "heard": "cry",
+  "ok": true
+ },
+ "laugh": {
+  "heard": "laugh",
+  "ok": true
+ },
+ "smile": {
+  "heard": "smile",
+  "ok": true
+ },
+ "hurry": {
+  "heard": "hurry",
+  "ok": true
+ },
+ "rest": {
+  "heard": "rest",
+  "ok": true
+ },
+ "worry": {
+  "heard": "worry",
+  "ok": true
+ },
+ "little": {
+  "heard": "little",
+  "ok": true
+ },
+ "many": {
+  "heard": "many",
+  "ok": true
+ },
+ "much": {
+  "heard": "much",
+  "ok": true
+ },
+ "every": {
+  "heard": "every",
+  "ok": true
+ },
+ "each": {
+  "heard": "eat",
+  "ok": false
+ },
+ "other": {
+  "heard": "other",
+  "ok": true
+ },
+ "same": {
+  "heard": "same",
+  "ok": true
+ },
+ "different": {
+  "heard": "different",
+  "ok": true
+ },
+ "free": {
+  "heard": "free",
+  "ok": true
+ },
+ "sure": {
+  "heard": "sure",
+  "ok": true
+ },
+ "ready": {
+  "heard": "ready",
+  "ok": true
+ },
+ "important": {
+  "heard": "important",
+  "ok": true
+ },
+ "interesting": {
+  "heard": "interesting",
+  "ok": true
+ },
+ "exciting": {
+  "heard": "exciting",
+  "ok": true
+ },
+ "famous": {
+  "heard": "famous",
+  "ok": true
+ },
+ "wonderful": {
+  "heard": "wonderful",
+  "ok": true
+ },
+ "special": {
+  "heard": "special",
+  "ok": true
+ },
+ "dirty": {
+  "heard": "dirty",
+  "ok": true
+ },
+ "early": {
+  "heard": "early",
+  "ok": true
+ },
+ "late": {
+  "heard": "late",
+  "ok": true
+ },
+ "high": {
+  "heard": "hi",
+  "ok": false
+ },
+ "low": {
+  "heard": "low",
+  "ok": true
+ },
+ "full": {
+  "heard": "full",
+  "ok": true
+ },
+ "empty": {
+  "heard": "empty",
+  "ok": true
+ },
+ "rich": {
+  "heard": "rich",
+  "ok": true
+ },
+ "poor": {
+  "heard": "poor",
+  "ok": true
+ },
+ "sick": {
+  "heard": "sick",
+  "ok": true
+ },
+ "careful": {
+  "heard": "careful",
+  "ok": true
+ },
+ "real": {
+  "heard": "real",
+  "ok": true
+ },
+ "lucky": {
+  "heard": "lucky",
+  "ok": true
+ },
+ "glad": {
+  "heard": "glad",
+  "ok": true
+ },
+ "always": {
+  "heard": "always",
+  "ok": true
+ },
+ "usually": {
+  "heard": "usually",
+  "ok": true
+ },
+ "often": {
+  "heard": "often",
+  "ok": true
+ },
+ "sometimes": {
+  "heard": "sometimes",
+  "ok": true
+ },
+ "never": {
+  "heard": "never",
+  "ok": true
+ },
+ "very": {
+  "heard": "very",
+  "ok": true
+ },
+ "really": {
+  "heard": "really",
+  "ok": true
+ },
+ "also": {
+  "heard": "also",
+  "ok": true
+ },
+ "only": {
+  "heard": "only",
+  "ok": true
+ },
+ "again": {
+  "heard": "again",
+  "ok": true
+ },
+ "together": {
+  "heard": "together",
+  "ok": true
+ },
+ "soon": {
+  "heard": "soon",
+  "ok": true
+ },
+ "here": {
+  "heard": "here",
+  "ok": true
+ },
+ "there": {
+  "heard": "there",
+  "ok": true
+ },
+ "now": {
+  "heard": "now",
+  "ok": true
+ },
+ "then": {
+  "heard": "then",
+  "ok": true
+ },
+ "well": {
+  "heard": "well",
+  "ok": true
+ },
+ "too": {
+  "heard": "two",
+  "ok": false
+ },
+ "maybe": {
+  "heard": "maybe",
+  "ok": true
+ },
+ "just": {
+  "heard": "just",
+  "ok": true
+ },
+ "what": {
+  "heard": "what",
+  "ok": true
+ },
+ "who": {
+  "heard": "who",
+  "ok": true
+ },
+ "where": {
+  "heard": "where",
+  "ok": true
+ },
+ "when": {
+  "heard": "when",
+  "ok": true
+ },
+ "why": {
+  "heard": "why",
+  "ok": true
+ },
+ "how": {
+  "heard": "how",
+  "ok": true
+ },
+ "which": {
+  "heard": "witch",
+  "ok": false
+ },
+ "whose": {
+  "heard": "who is",
+  "ok": false
+ },
+ "hour": {
+  "heard": "hour",
+  "ok": true
+ },
+ "minute": {
+  "heard": "minute",
+  "ok": true
+ },
+ "second": {
+  "heard": "second",
+  "ok": true
+ },
+ "noon": {
+  "heard": "noon",
+  "ok": true
+ },
+ "weekend": {
+  "heard": "weekend",
+  "ok": true
+ },
+ "month": {
+  "heard": "month",
+  "ok": true
+ },
+ "date": {
+  "heard": "date",
+  "ok": true
+ },
+ "tonight": {
+  "heard": "tonight",
+  "ok": true
+ },
+ "thirteen": {
+  "heard": "13",
+  "ok": true
+ },
+ "fourteen": {
+  "heard": "14",
+  "ok": true
+ },
+ "fifteen": {
+  "heard": "15",
+  "ok": true
+ },
+ "sixteen": {
+  "heard": "16",
+  "ok": true
+ },
+ "seventeen": {
+  "heard": "seventeen",
+  "ok": true
+ },
+ "eighteen": {
+  "heard": "18",
+  "ok": true
+ },
+ "nineteen": {
+  "heard": "19",
+  "ok": true
+ },
+ "forty": {
+  "heard": "forty",
+  "ok": true
+ },
+ "sixty": {
+  "heard": "sixty",
+  "ok": true
+ },
+ "seventy": {
+  "heard": "seventy",
+  "ok": true
+ },
+ "eighty": {
+  "heard": "eighty",
+  "ok": true
+ },
+ "ninety": {
+  "heard": "90",
+  "ok": true
+ },
+ "thousand": {
+  "heard": "thousand",
+  "ok": true
+ },
+ "first": {
+  "heard": "first",
+  "ok": true,
+  "by": "pick_audio"
+ },
+ "third": {
+  "heard": "third",
+  "ok": true
+ },
+ "last": {
+  "heard": "last",
+  "ok": true
+ },
+ "half": {
+  "heard": "half",
+  "ok": true
+ },
+ "zero": {
+  "heard": "zero",
+  "ok": true
+ },
+ "animal": {
+  "heard": "animal",
+  "ok": true
+ },
+ "insect": {
+  "heard": "insect",
+  "ok": true
+ },
+ "squirrel": {
+  "heard": "squirrel",
+  "ok": true
+ },
+ "deer": {
+  "heard": "dear",
+  "ok": false
+ },
+ "goat": {
+  "heard": "goat",
+  "ok": true
+ },
+ "camel": {
+  "heard": "camel",
+  "ok": true
+ },
+ "kangaroo": {
+  "heard": "kangaroo",
+  "ok": true
+ },
+ "gorilla": {
+  "heard": "gorilla",
+  "ok": true
+ },
+ "crow": {
+  "heard": "crow",
+  "ok": true
+ },
+ "eagle": {
+  "heard": "eagle",
+  "ok": true
+ },
+ "swan": {
+  "heard": "swan",
+  "ok": true
+ },
+ "shark": {
+  "heard": "shark",
+  "ok": true
+ },
+ "octopus": {
+  "heard": "octopus",
+  "ok": true
+ },
+ "crab": {
+  "heard": "crab",
+  "ok": true
+ },
+ "plant": {
+  "heard": "plant",
+  "ok": true
+ },
+ "leaf": {
+  "heard": "leaf",
+  "ok": true
+ },
+ "grass": {
+  "heard": "grass",
+  "ok": true
+ },
+ "forest": {
+  "heard": "forest",
+  "ok": true
+ },
+ "field": {
+  "heard": "field",
+  "ok": true
+ },
+ "hill": {
+  "heard": "hill",
+  "ok": true
+ },
+ "rock": {
+  "heard": "rock",
+  "ok": true
+ },
+ "stone": {
+  "heard": "stone",
+  "ok": true
+ },
+ "sand": {
+  "heard": "sand",
+  "ok": true
+ },
+ "ocean": {
+  "heard": "ocean",
+  "ok": true
+ },
+ "earth": {
+  "heard": "earth",
+  "ok": true
+ },
+ "air": {
+  "heard": "air",
+  "ok": true
+ },
+ "fire": {
+  "heard": "fire",
+  "ok": true
+ },
+ "ice": {
+  "heard": "ice",
+  "ok": true
+ },
+ "space": {
+  "heard": "space",
+  "ok": true
+ },
+ "went": {
+  "heard": "went",
+  "ok": true
+ },
+ "came": {
+  "heard": "came",
+  "ok": true
+ },
+ "saw": {
+  "heard": "saw",
+  "ok": true
+ },
+ "ate": {
+  "heard": "eight",
+  "ok": false
+ },
+ "drank": {
+  "heard": "drank",
+  "ok": true
+ },
+ "made": {
+  "heard": "made",
+  "ok": true
+ },
+ "had": {
+  "heard": "had",
+  "ok": true
+ },
+ "got": {
+  "heard": "got",
+  "ok": true
+ },
+ "gave": {
+  "heard": "gave",
+  "ok": true
+ },
+ "took": {
+  "heard": "took",
+  "ok": true
+ },
+ "said": {
+  "heard": "said",
+  "ok": true
+ },
+ "told": {
+  "heard": "told",
+  "ok": true
+ },
+ "found": {
+  "heard": "found",
+  "ok": true
+ },
+ "thought": {
+  "heard": "thought",
+  "ok": true
+ },
+ "bought": {
+  "heard": "but",
+  "ok": false
+ },
+ "brought": {
+  "heard": "brought",
+  "ok": true
+ },
+ "taught": {
+  "heard": "tot",
+  "ok": false
+ },
+ "caught": {
+  "heard": "caught",
+  "ok": true
+ },
+ "wrote": {
+  "heard": "wrote",
+  "ok": true
+ },
+ "ran": {
+  "heard": "ran",
+  "ok": true
+ },
+ "swam": {
+  "heard": "swam",
+  "ok": true
+ },
+ "sang": {
+  "heard": "sang",
+  "ok": true
+ },
+ "began": {
+  "heard": "began",
+  "ok": true
+ },
+ "knew": {
+  "heard": "new",
+  "ok": false
+ },
+ "felt": {
+  "heard": "veldt",
+  "ok": false
+ },
+ "met": {
+  "heard": "met",
+  "ok": true
+ },
+ "sent": {
+  "heard": "sent",
+  "ok": true
+ },
+ "spent": {
+  "heard": "spent",
+  "ok": true
+ },
+ "slept": {
+  "heard": "slept",
+  "ok": true
+ },
+ "stood": {
+  "heard": "stood",
+  "ok": true
+ },
+ "sat": {
+  "heard": "sat",
+  "ok": true
+ },
+ "heard": {
+  "heard": "heard",
+  "ok": true
+ },
+ "lost": {
+  "heard": "lost",
+  "ok": true
+ },
+ "won": {
+  "heard": "1",
+  "ok": false
+ },
+ "became": {
+  "heard": "became",
+  "ok": true
+ },
+ "forgot": {
+  "heard": "forgot",
+  "ok": true
+ },
+ "understood": {
+  "heard": "understood",
+  "ok": true
+ },
+ "spoke": {
+  "heard": "spoke",
+  "ok": true
+ },
+ "broke": {
+  "heard": "broke",
+  "ok": true
+ },
+ "drove": {
+  "heard": "drove",
+  "ok": true
+ },
+ "flew": {
+  "heard": "flew",
+  "ok": true
+ },
+ "grew": {
+  "heard": "grew",
+  "ok": true
+ },
+ "threw": {
+  "heard": "through",
+  "ok": false
+ },
+ "wore": {
+  "heard": "war",
+  "ok": false
+ },
+ "built": {
+  "heard": "built",
+  "ok": true
+ },
+ "did": {
+  "heard": "did",
+  "ok": true
+ },
+ "was": {
+  "heard": "was",
+  "ok": true
+ },
+ "were": {
+  "heard": "were",
+  "ok": true
+ },
+ "excited": {
+  "heard": "excited",
+  "ok": true
+ },
+ "surprised": {
+  "heard": "surprised",
+  "ok": true
+ },
+ "worried": {
+  "heard": "worried",
+  "ok": true
+ },
+ "nervous": {
+  "heard": "nervous",
+  "ok": true
+ },
+ "afraid": {
+  "heard": "afraid",
+  "ok": true
+ },
+ "lonely": {
+  "heard": "lonely",
+  "ok": true
+ },
+ "proud": {
+  "heard": "proud",
+  "ok": true
+ },
+ "bored": {
+  "heard": "bored",
+  "ok": true
+ },
+ "interested": {
+  "heard": "interested",
+  "ok": true
+ },
+ "pleased": {
+  "heard": "pleased",
+  "ok": true
+ },
+ "shy": {
+  "heard": "shy",
+  "ok": true
+ },
+ "upset": {
+  "heard": "upset",
+  "ok": true
+ },
+ "rain": {
+  "heard": "rain",
+  "ok": true
+ },
+ "storm": {
+  "heard": "storm",
+  "ok": true
+ },
+ "typhoon": {
+  "heard": "typhoon",
+  "ok": true
+ },
+ "temperature": {
+  "heard": "temperature",
+  "ok": true
+ },
+ "degree": {
+  "heard": "degree",
+  "ok": true
+ },
+ "foggy": {
+  "heard": "foggy",
+  "ok": true
+ },
+ "snowy": {
+  "heard": "snowy",
+  "ok": true
+ },
+ "heat": {
+  "heard": "heat",
+  "ok": true
+ },
+ "sunshine": {
+  "heard": "sunshine",
+  "ok": true
+ },
+ "planet": {
+  "heard": "planet",
+  "ok": true
+ },
+ "desert": {
+  "heard": "desert",
+  "ok": true
+ },
+ "volcano": {
+  "heard": "volcano",
+  "ok": true
+ },
+ "wave": {
+  "heard": "wave",
+  "ok": true
+ },
+ "coast": {
+  "heard": "coast",
+  "ok": true
+ },
+ "sunset": {
+  "heard": "sunset",
+  "ok": true
+ },
+ "valley": {
+  "heard": "valley",
+  "ok": true
+ },
+ "nature": {
+  "heard": "nature",
+  "ok": true
+ },
+ "trip": {
+  "heard": "trip",
+  "ok": true
+ },
+ "travel": {
+  "heard": "travel",
+  "ok": true
+ },
+ "vacation": {
+  "heard": "vacation",
+  "ok": true
+ },
+ "passport": {
+  "heard": "passport",
+  "ok": true
+ },
+ "suitcase": {
+  "heard": "suitcase",
+  "ok": true
+ },
+ "souvenir": {
+  "heard": "souvenir",
+  "ok": true
+ },
+ "guide": {
+  "heard": "guide",
+  "ok": true
+ },
+ "tour": {
+  "heard": "tour",
+  "ok": true
+ },
+ "abroad": {
+  "heard": "abroad",
+  "ok": true
+ },
+ "foreign": {
+  "heard": "foreign",
+  "ok": true
+ },
+ "culture": {
+  "heard": "culture",
+  "ok": true
+ },
+ "tradition": {
+  "heard": "tradition",
+  "ok": true
+ },
+ "ceremony": {
+  "heard": "ceremony",
+  "ok": true
+ },
+ "contest": {
+  "heard": "contest",
+  "ok": true
+ },
+ "event": {
+  "heard": "event",
+  "ok": true
+ },
+ "party": {
+  "heard": "party",
+  "ok": true
+ },
+ "wedding": {
+  "heard": "wedding",
+  "ok": true
+ },
+ "graduation": {
+  "heard": "graduation",
+  "ok": true
+ },
+ "volunteer": {
+  "heard": "volunteer",
+  "ok": true
+ },
+ "sightseeing": {
+  "heard": "sightseeing",
+  "ok": true
+ },
+ "flight": {
+  "heard": "flight",
+  "ok": true
+ },
+ "seat": {
+  "heard": "seat",
+  "ok": true
+ },
+ "line": {
+  "heard": "line",
+  "ok": true
+ },
+ "visitor": {
+  "heard": "visitor",
+  "ok": true
+ },
+ "fever": {
+  "heard": "fever",
+  "ok": true
+ },
+ "headache": {
+  "heard": "headache",
+  "ok": true
+ },
+ "stomach": {
+  "heard": "stomach",
+  "ok": true
+ },
+ "medicine": {
+  "heard": "medicine",
+  "ok": true
+ },
+ "toothache": {
+  "heard": "toothache",
+  "ok": true
+ },
+ "throat": {
+  "heard": "throat",
+  "ok": true
+ },
+ "neck": {
+  "heard": "neck",
+  "ok": true
+ },
+ "shoulder": {
+  "heard": "shoulder",
+  "ok": true
+ },
+ "leg": {
+  "heard": "leg",
+  "ok": true
+ },
+ "heart": {
+  "heard": "heart",
+  "ok": true
+ },
+ "blood": {
+  "heard": "blood",
+  "ok": true
+ },
+ "health": {
+  "heard": "health",
+  "ok": true
+ },
+ "believe": {
+  "heard": "believe",
+  "ok": true
+ },
+ "decide": {
+  "heard": "decide",
+  "ok": true
+ },
+ "invite": {
+  "heard": "invite",
+  "ok": true
+ },
+ "explain": {
+  "heard": "explain",
+  "ok": true
+ },
+ "agree": {
+  "heard": "agree",
+  "ok": true
+ },
+ "borrow": {
+  "heard": "borrow",
+  "ok": true
+ },
+ "lend": {
+  "heard": "lend",
+  "ok": true
+ },
+ "return": {
+  "heard": "return",
+  "ok": true
+ },
+ "receive": {
+  "heard": "receive",
+  "ok": true
+ },
+ "prepare": {
+  "heard": "prepare",
+  "ok": true
+ },
+ "collect": {
+  "heard": "collect",
+  "ok": true
+ },
+ "protect": {
+  "heard": "protect",
+  "ok": true
+ },
+ "save": {
+  "heard": "save",
+  "ok": true
+ },
+ "share": {
+  "heard": "share",
+  "ok": true
+ },
+ "hurt": {
+  "heard": "hurt",
+  "ok": true
+ },
+ "drop": {
+  "heard": "drop",
+  "ok": true
+ },
+ "break": {
+  "heard": "break",
+  "ok": true
+ },
+ "fix": {
+  "heard": "fix",
+  "ok": true
+ },
+ "check": {
+  "heard": "check",
+  "ok": true
+ },
+ "choose": {
+  "heard": "jews",
+  "ok": false
+ },
+ "follow": {
+  "heard": "phylo",
+  "ok": false
+ },
+ "happen": {
+  "heard": "happen",
+  "ok": true
+ },
+ "introduce": {
+  "heard": "introduce",
+  "ok": true
+ },
+ "marry": {
+  "heard": "mary",
+  "ok": false
+ },
+ "raise": {
+  "heard": "raise",
+  "ok": true
+ },
+ "reach": {
+  "heard": "reach",
+  "ok": true
+ },
+ "spend": {
+  "heard": "spend",
+  "ok": true
+ },
+ "waste": {
+  "heard": "waste",
+  "ok": true
+ },
+ "compare": {
+  "heard": "compare",
+  "ok": true
+ },
+ "imagine": {
+  "heard": "imagine",
+  "ok": true
+ },
+ "invent": {
+  "heard": "invent",
+  "ok": true
+ },
+ "discover": {
+  "heard": "discover",
+  "ok": true
+ },
+ "cross": {
+  "heard": "cross",
+  "ok": true
+ },
+ "guess": {
+  "heard": "guess",
+  "ok": true
+ },
+ "smell": {
+  "heard": "smell",
+  "ok": true
+ },
+ "taste": {
+  "heard": "taste",
+  "ok": true
+ },
+ "touch": {
+  "heard": "touch",
+  "ok": true
+ },
+ "build": {
+  "heard": "build",
+  "ok": true
+ },
+ "drive": {
+  "heard": "drive",
+  "ok": true
+ },
+ "wear": {
+  "heard": "where",
+  "ok": false
+ },
+ "fight": {
+  "heard": "fight",
+  "ok": true
+ },
+ "shout": {
+  "heard": "shout",
+  "ok": true
+ },
+ "pray": {
+  "heard": "pray",
+  "ok": true
+ },
+ "simple": {
+  "heard": "simple",
+  "ok": true
+ },
+ "necessary": {
+  "heard": "necessary",
+  "ok": true
+ },
+ "possible": {
+  "heard": "possible",
+  "ok": true
+ },
+ "dangerous": {
+  "heard": "dangerous",
+  "ok": true
+ },
+ "safe": {
+  "heard": "safe",
+  "ok": true
+ },
+ "useful": {
+  "heard": "useful",
+  "ok": true
+ },
+ "convenient": {
+  "heard": "convenient",
+  "ok": true
+ },
+ "expensive": {
+  "heard": "expensive",
+  "ok": true
+ },
+ "cheap": {
+  "heard": "cheap",
+  "ok": true
+ },
+ "crowded": {
+  "heard": "crowded",
+  "ok": true
+ },
+ "noisy": {
+  "heard": "noisy",
+  "ok": true
+ },
+ "clear": {
+  "heard": "clear",
+  "ok": true
+ },
+ "wide": {
+  "heard": "wide",
+  "ok": true
+ },
+ "narrow": {
+  "heard": "narrow",
+  "ok": true
+ },
+ "deep": {
+  "heard": "deep",
+  "ok": true
+ },
+ "thick": {
+  "heard": "thick",
+  "ok": true
+ },
+ "thin": {
+  "heard": "thin",
+  "ok": true
+ },
+ "smart": {
+  "heard": "smart",
+  "ok": true
+ },
+ "brave": {
+  "heard": "brave",
+  "ok": true
+ },
+ "gentle": {
+  "heard": "gentle",
+  "ok": true
+ },
+ "friendly": {
+  "heard": "friendly",
+  "ok": true
+ },
+ "polite": {
+  "heard": "polite",
+  "ok": true
+ },
+ "honest": {
+  "heard": "honest",
+  "ok": true
+ },
+ "serious": {
+  "heard": "serious",
+  "ok": true
+ },
+ "terrible": {
+  "heard": "terrible",
+  "ok": true
+ },
+ "perfect": {
+  "heard": "perfect",
+  "ok": true
+ },
+ "true": {
+  "heard": "true",
+  "ok": true
+ },
+ "wrong": {
+  "heard": "wrong",
+  "ok": true
+ },
+ "correct": {
+  "heard": "correct",
+  "ok": true
+ },
+ "enough": {
+  "heard": "enough",
+  "ok": true
+ },
+ "own": {
+  "heard": "own",
+  "ok": true
+ },
+ "already": {
+  "heard": "already",
+  "ok": true
+ },
+ "yet": {
+  "heard": "yet",
+  "ok": true
+ },
+ "ever": {
+  "heard": "ever",
+  "ok": true
+ },
+ "since": {
+  "heard": "since",
+  "ok": true
+ },
+ "ago": {
+  "heard": "a go",
+  "ok": true
+ },
+ "once": {
+  "heard": "once",
+  "ok": true
+ },
+ "twice": {
+  "heard": "twice",
+  "ok": true
+ },
+ "later": {
+  "heard": "later",
+  "ok": true
+ },
+ "before": {
+  "heard": "before",
+  "ok": true
+ },
+ "after": {
+  "heard": "after",
+  "ok": true
+ },
+ "during": {
+  "heard": "during",
+  "ok": true
+ },
+ "until": {
+  "heard": "until",
+  "ok": true
+ },
+ "because": {
+  "heard": "because",
+  "ok": true
+ },
+ "if": {
+  "heard": "if",
+  "ok": true
+ },
+ "almost": {
+  "heard": "almost",
+  "ok": true
+ },
+ "probably": {
+  "heard": "probably",
+  "ok": true
+ },
+ "finally": {
+  "heard": "finally",
+  "ok": true
+ },
+ "suddenly": {
+  "heard": "suddenly",
+  "ok": true
+ },
+ "easily": {
+  "heard": "easily",
+  "ok": true
+ },
+ "slowly": {
+  "heard": "slowly",
+  "ok": true
+ },
+ "quickly": {
+  "heard": "quickly",
+  "ok": true
+ },
+ "carefully": {
+  "heard": "carefully",
+  "ok": true
+ },
+ "than": {
+  "heard": "then",
+  "ok": false
+ },
+ "better": {
+  "heard": "better",
+  "ok": true
+ },
+ "best": {
+  "heard": "best",
+  "ok": true
+ },
+ "more": {
+  "heard": "more",
+  "ok": true
+ },
+ "most": {
+  "heard": "most",
+  "ok": true
+ },
+ "machine": {
+  "heard": "machine",
+  "ok": true
+ },
+ "tool": {
+  "heard": "tool",
+  "ok": true
+ },
+ "internet": {
+  "heard": "internet",
+  "ok": true
+ },
+ "email": {
+  "heard": "email",
+  "ok": true
+ },
+ "website": {
+  "heard": "website",
+  "ok": true
+ },
+ "screen": {
+  "heard": "screen",
+  "ok": true
+ },
+ "button": {
+  "heard": "button",
+  "ok": true
+ },
+ "battery": {
+  "heard": "battery",
+  "ok": true
+ },
+ "light": {
+  "heard": "light",
+  "ok": true
+ },
+ "sign": {
+  "heard": "sign",
+  "ok": true
+ },
+ "poster": {
+  "heard": "poster",
+  "ok": true
+ },
+ "gift": {
+  "heard": "gift",
+  "ok": true
+ },
+ "prize": {
+  "heard": "prize",
+  "ok": true
+ },
+ "medal": {
+  "heard": "metal",
+  "ok": false
+ },
+ "coin": {
+  "heard": "coin",
+  "ok": true
+ },
+ "wallet": {
+  "heard": "wallet",
+  "ok": true
+ },
+ "garbage": {
+  "heard": "garbage",
+  "ok": true
+ },
+ "recycle": {
+  "heard": "recycle",
+  "ok": true
+ },
+ "sound": {
+  "heard": "sound",
+  "ok": true
+ },
+ "voice": {
+  "heard": "voice",
+  "ok": true
+ },
+ "dream": {
+  "heard": "dream",
+  "ok": true
+ },
+ "hero": {
+  "heard": "hero",
+  "ok": true
+ },
+ "king": {
+  "heard": "king",
+  "ok": true
+ },
+ "queen": {
+  "heard": "queen",
+  "ok": true
+ },
+ "prince": {
+  "heard": "prince",
+  "ok": true
+ },
+ "princess": {
+  "heard": "princess",
+  "ok": true
+ },
+ "god": {
+  "heard": "god",
+  "ok": true
+ },
+ "ghost": {
+  "heard": "ghost",
+  "ok": true
+ },
+ "monster": {
+  "heard": "monster",
+  "ok": true
+ },
+ "dinosaur": {
+  "heard": "dinosaur",
+  "ok": true
+ },
+ "pirate": {
+  "heard": "pirate",
+  "ok": true
+ },
+ "sword": {
+  "heard": "sword",
+  "ok": true
+ },
+ "treasure": {
+  "heard": "treasure",
+  "ok": true
+ },
+ "magic": {
+  "heard": "magic",
+  "ok": true
+ },
+ "giant": {
+  "heard": "giant",
+  "ok": true
+ },
+ "dragon": {
+  "heard": "dragon",
+  "ok": true
+ },
+ "witch": {
+  "heard": "witch",
+  "ok": true
+ },
+ "wizard": {
+  "heard": "wizard",
+  "ok": true
+ },
+ "knight": {
+  "heard": "night",
+  "ok": false
+ },
+ "chorus": {
+  "heard": "chorus",
+  "ok": true
+ },
+ "exam": {
+  "heard": "exam",
+  "ok": true
+ },
+ "score": {
+  "heard": "score",
+  "ok": true
+ },
+ "semester": {
+  "heard": "semester",
+  "ok": true
+ },
+ "presentation": {
+  "heard": "presentation",
+  "ok": true
+ },
+ "project": {
+  "heard": "project",
+  "ok": true
+ },
+ "research": {
+  "heard": "research",
+  "ok": true
+ },
+ "coach": {
+  "heard": "coach",
+  "ok": true
+ },
+ "partner": {
+  "heard": "partner",
+  "ok": true
+ },
+ "group": {
+  "heard": "group",
+  "ok": true
+ },
+ "plan": {
+  "heard": "plan",
+  "ok": true
+ },
+ "hate": {
+  "heard": "hate",
+  "ok": true
+ },
+ "push": {
+  "heard": "push",
+  "ok": true
+ },
+ "pull": {
+  "heard": "pull",
+  "ok": true
+ },
+ "shake": {
+  "heard": "shake",
+  "ok": true
+ },
+ "wake": {
+  "heard": "wake",
+  "ok": true
+ },
+ "fill": {
+  "heard": "phil",
+  "ok": false
+ },
+ "count": {
+  "heard": "count",
+  "ok": true
+ },
+ "hang": {
+  "heard": "hang",
+  "ok": true
+ },
+ "knock": {
+  "heard": "knock",
+  "ok": true
+ },
+ "jog": {
+  "heard": "jog",
+  "ok": true
+ },
+ "relax": {
+  "heard": "relax",
+  "ok": true
+ },
+ "shine": {
+  "heard": "shine",
+  "ok": true
+ },
+ "wonder": {
+  "heard": "wonder",
+  "ok": true
+ },
+ "mean": {
+  "heard": "mean",
+  "ok": true
+ },
+ "seem": {
+  "heard": "seam",
+  "ok": false
+ },
+ "cost": {
+  "heard": "cost",
+  "ok": true
+ },
+ "act": {
+  "heard": "act",
+  "ok": true
+ },
+ "add": {
+  "heard": "add",
+  "ok": true
+ },
+ "ring": {
+  "heard": "ring",
+  "ok": true
+ },
+ "loud": {
+  "heard": "loud",
+  "ok": true
+ },
+ "fresh": {
+  "heard": "fresh",
+  "ok": true
+ },
+ "weak": {
+  "heard": "week",
+  "ok": false
+ },
+ "thirsty": {
+  "heard": "thirsty",
+  "ok": true
+ },
+ "awake": {
+  "heard": "awake",
+  "ok": true
+ },
+ "asleep": {
+  "heard": "asleep",
+  "ok": true
+ },
+ "alone": {
+  "heard": "alone",
+  "ok": true
+ },
+ "alive": {
+  "heard": "alive",
+  "ok": true
+ },
+ "sharp": {
+  "heard": "sharp",
+  "ok": true
+ },
+ "round": {
+  "heard": "round",
+  "ok": true
+ },
+ "square": {
+  "heard": "square",
+  "ok": true
+ },
+ "flat": {
+  "heard": "flat",
+  "ok": true
+ },
+ "fair": {
+  "heard": "fair",
+  "ok": true
+ },
+ "main": {
+  "heard": "main",
+  "ok": true
+ },
+ "kite": {
+  "heard": "kite",
+  "ok": true
+ },
+ "rope": {
+  "heard": "rope",
+  "ok": true
+ },
+ "candle": {
+  "heard": "candle",
+  "ok": true
+ },
+ "blanket": {
+  "heard": "blanket",
+  "ok": true
+ },
+ "pillow": {
+  "heard": "pillow",
+  "ok": true
+ },
+ "soap": {
+  "heard": "soap",
+  "ok": true
+ },
+ "toothbrush": {
+  "heard": "toothbrush",
+  "ok": true
+ },
+ "scissors": {
+  "heard": "scissors",
+  "ok": true
+ },
+ "tape": {
+  "heard": "tape",
+  "ok": true
+ },
+ "glue": {
+  "heard": "glue",
+  "ok": true
+ },
+ "stamp": {
+  "heard": "stamp",
+  "ok": true
+ },
+ "envelope": {
+  "heard": "envelope",
+  "ok": true
+ },
+ "peace": {
+  "heard": "peace",
+  "ok": true
+ },
+ "war": {
+  "heard": "war",
+  "ok": true
+ },
+ "society": {
+  "heard": "society",
+  "ok": true
+ },
+ "government": {
+  "heard": "government",
+  "ok": true
+ },
+ "nation": {
+  "heard": "nation",
+  "ok": true
+ },
+ "population": {
+  "heard": "population",
+  "ok": true
+ },
+ "poverty": {
+  "heard": "poverty",
+  "ok": true
+ },
+ "education": {
+  "heard": "education",
+  "ok": true
+ },
+ "technology": {
+  "heard": "technology",
+  "ok": true
+ },
+ "information": {
+  "heard": "information",
+  "ok": true
+ },
+ "communication": {
+  "heard": "communication",
+  "ok": true
+ },
+ "language": {
+  "heard": "language",
+  "ok": true
+ },
+ "international": {
+  "heard": "international",
+  "ok": true
+ },
+ "citizen": {
+  "heard": "citizen",
+  "ok": true
+ },
+ "community": {
+  "heard": "community",
+  "ok": true
+ },
+ "disaster": {
+  "heard": "disaster",
+  "ok": true
+ },
+ "earthquake": {
+  "heard": "earthquake",
+  "ok": true
+ },
+ "flood": {
+  "heard": "flood",
+  "ok": true
+ },
+ "company": {
+  "heard": "company",
+  "ok": true
+ },
+ "business": {
+  "heard": "business",
+  "ok": true
+ },
+ "industry": {
+  "heard": "industry",
+  "ok": true
+ },
+ "economy": {
+  "heard": "economy",
+  "ok": true
+ },
+ "law": {
+  "heard": "law",
+  "ok": true
+ },
+ "rule": {
+  "heard": "rule",
+  "ok": true
+ },
+ "human": {
+  "heard": "human",
+  "ok": true
+ },
+ "leader": {
+  "heard": "leader",
+  "ok": true
+ },
+ "president": {
+  "heard": "president",
+  "ok": true
+ },
+ "environment": {
+  "heard": "environment",
+  "ok": true
+ },
+ "pollution": {
+  "heard": "pollution",
+  "ok": true
+ },
+ "energy": {
+  "heard": "energy",
+  "ok": true
+ },
+ "resource": {
+  "heard": "resource",
+  "ok": true
+ },
+ "electricity": {
+  "heard": "electricity",
+  "ok": true
+ },
+ "global": {
+  "heard": "global",
+  "ok": true
+ },
+ "warming": {
+  "heard": "warming",
+  "ok": true
+ },
+ "climate": {
+  "heard": "climate",
+  "ok": true
+ },
+ "species": {
+  "heard": "species",
+  "ok": true
+ },
+ "plastic": {
+  "heard": "plastic",
+  "ok": true
+ },
+ "future": {
+  "heard": "future",
+  "ok": true
+ },
+ "past": {
+  "heard": "past",
+  "ok": true
+ },
+ "experience": {
+  "heard": "experience",
+  "ok": true
+ },
+ "opinion": {
+  "heard": "opinion",
+  "ok": true
+ },
+ "reason": {
+  "heard": "reason",
+  "ok": true
+ },
+ "result": {
+  "heard": "result",
+  "ok": true
+ },
+ "effect": {
+  "heard": "effect",
+  "ok": true
+ },
+ "situation": {
+  "heard": "situation",
+  "ok": true
+ },
+ "purpose": {
+  "heard": "purpose",
+  "ok": true
+ },
+ "goal": {
+  "heard": "goal",
+  "ok": true
+ },
+ "ability": {
+  "heard": "ability",
+  "ok": true
+ },
+ "activity": {
+  "heard": "activity",
+  "ok": true
+ },
+ "adventure": {
+  "heard": "adventure",
+  "ok": true
+ },
+ "advice": {
+  "heard": "advice",
+  "ok": true
+ },
+ "attention": {
+  "heard": "attention",
+  "ok": true
+ },
+ "character": {
+  "heard": "character",
+  "ok": true
+ },
+ "chance": {
+  "heard": "chance",
+  "ok": true
+ },
+ "choice": {
+  "heard": "choice",
+  "ok": true
+ },
+ "conversation": {
+  "heard": "conversation",
+  "ok": true
+ },
+ "courage": {
+  "heard": "courage",
+  "ok": true
+ },
+ "danger": {
+  "heard": "danger",
+  "ok": true
+ },
+ "difference": {
+  "heard": "difference",
+  "ok": true
+ },
+ "direction": {
+  "heard": "direction",
+  "ok": true
+ },
+ "distance": {
+  "heard": "distance",
+  "ok": true
+ },
+ "effort": {
+  "heard": "effort",
+  "ok": true
+ },
+ "emergency": {
+  "heard": "emergency",
+  "ok": true
+ },
+ "knowledge": {
+  "heard": "knowledge",
+  "ok": true
+ },
+ "memory": {
+  "heard": "memory",
+  "ok": true
+ },
+ "mistake": {
+  "heard": "mistake",
+  "ok": true
+ },
+ "secret": {
+  "heard": "secret",
+  "ok": true
+ },
+ "success": {
+  "heard": "success",
+  "ok": true
+ },
+ "truth": {
+  "heard": "truth",
+  "ok": true
+ },
+ "value": {
+  "heard": "value",
+  "ok": true
+ },
+ "fact": {
+  "heard": "fact",
+  "ok": true
+ },
+ "translate": {
+  "heard": "translate",
+  "ok": true
+ },
+ "rescue": {
+  "heard": "rescue",
+  "ok": true
+ },
+ "support": {
+  "heard": "support",
+  "ok": true
+ },
+ "develop": {
+  "heard": "develop",
+  "ok": true
+ },
+ "produce": {
+  "heard": "produce",
+  "ok": true
+ },
+ "provide": {
+  "heard": "provide",
+  "ok": true
+ },
+ "improve": {
+  "heard": "improve",
+  "ok": true
+ },
+ "increase": {
+  "heard": "increase",
+  "ok": true
+ },
+ "decrease": {
+  "heard": "decrease",
+  "ok": true
+ },
+ "reduce": {
+  "heard": "reduce",
+  "ok": true
+ },
+ "solve": {
+  "heard": "solve",
+  "ok": true
+ },
+ "discuss": {
+  "heard": "discuss",
+  "ok": true
+ },
+ "express": {
+  "heard": "express",
+  "ok": true
+ },
+ "describe": {
+  "heard": "describe",
+  "ok": true
+ },
+ "respect": {
+  "heard": "respect",
+  "ok": true
+ },
+ "realize": {
+  "heard": "realize",
+  "ok": true
+ },
+ "notice": {
+  "heard": "notice",
+  "ok": true
+ },
+ "consider": {
+  "heard": "consider",
+  "ok": true
+ },
+ "continue": {
+  "heard": "continue",
+  "ok": true
+ },
+ "communicate": {
+  "heard": "communicate",
+  "ok": true
+ },
+ "cause": {
+  "heard": "cause",
+  "ok": true
+ },
+ "depend": {
+  "heard": "depend",
+  "ok": true
+ },
+ "exist": {
+  "heard": "exist",
+  "ok": true
+ },
+ "allow": {
+  "heard": "allow",
+  "ok": true
+ },
+ "accept": {
+  "heard": "accept",
+  "ok": true
+ },
+ "refuse": {
+  "heard": "refuse",
+  "ok": true
+ },
+ "suggest": {
+  "heard": "suggest",
+  "ok": true
+ },
+ "recommend": {
+  "heard": "recommend",
+  "ok": true
+ },
+ "encourage": {
+  "heard": "encourage",
+  "ok": true
+ },
+ "achieve": {
+  "heard": "achieve",
+  "ok": true
+ },
+ "succeed": {
+  "heard": "succeed",
+  "ok": true
+ },
+ "fail": {
+  "heard": "fail",
+  "ok": true
+ },
+ "survive": {
+  "heard": "survive",
+  "ok": true
+ },
+ "destroy": {
+  "heard": "destroy",
+  "ok": true
+ },
+ "create": {
+  "heard": "create",
+  "ok": true
+ },
+ "design": {
+  "heard": "design",
+  "ok": true
+ },
+ "perform": {
+  "heard": "perform",
+  "ok": true
+ },
+ "include": {
+  "heard": "include",
+  "ok": true
+ },
+ "steal": {
+  "heard": "steel",
+  "ok": false
+ },
+ "hide": {
+  "heard": "hide",
+  "ok": true
+ },
+ "belong": {
+  "heard": "belong",
+  "ok": true
+ },
+ "attend": {
+  "heard": "attend",
+  "ok": true
+ },
+ "graduate": {
+  "heard": "graduate",
+  "ok": true
+ },
+ "apologize": {
+  "heard": "apologize",
+  "ok": true
+ },
+ "appear": {
+  "heard": "appear",
+  "ok": true
+ },
+ "disappear": {
+  "heard": "disappear",
+  "ok": true
+ },
+ "written": {
+  "heard": "written",
+  "ok": true
+ },
+ "spoken": {
+  "heard": "spoken",
+  "ok": true
+ },
+ "eaten": {
+  "heard": "eaten",
+  "ok": true
+ },
+ "taken": {
+  "heard": "taken",
+  "ok": true
+ },
+ "given": {
+  "heard": "given",
+  "ok": true
+ },
+ "seen": {
+  "heard": "scene",
+  "ok": false
+ },
+ "known": {
+  "heard": "known",
+  "ok": true
+ },
+ "done": {
+  "heard": "done",
+  "ok": true
+ },
+ "broken": {
+  "heard": "broken",
+  "ok": true
+ },
+ "chosen": {
+  "heard": "chosen",
+  "ok": true
+ },
+ "forgotten": {
+  "heard": "forgotten",
+  "ok": true
+ },
+ "gone": {
+  "heard": "gone",
+  "ok": true
+ },
+ "stolen": {
+  "heard": "stolen",
+  "ok": true
+ },
+ "shown": {
+  "heard": "shown",
+  "ok": true
+ },
+ "grown": {
+  "heard": "grown",
+  "ok": true
+ },
+ "thrown": {
+  "heard": "throne",
+  "ok": false
+ },
+ "drawn": {
+  "heard": "drawn",
+  "ok": true
+ },
+ "driven": {
+  "heard": "driven",
+  "ok": true
+ },
+ "flown": {
+  "heard": "flown",
+  "ok": true
+ },
+ "hidden": {
+  "heard": "hidden",
+  "ok": true
+ },
+ "worn": {
+  "heard": "warn",
+  "ok": false
+ },
+ "been": {
+  "heard": "bin",
+  "ok": false
+ },
+ "ancient": {
+  "heard": "ancient",
+  "ok": true
+ },
+ "modern": {
+  "heard": "modern",
+  "ok": true
+ },
+ "common": {
+  "heard": "common",
+  "ok": true
+ },
+ "natural": {
+  "heard": "natural",
+  "ok": true
+ },
+ "social": {
+  "heard": "social",
+  "ok": true
+ },
+ "public": {
+  "heard": "public",
+  "ok": true
+ },
+ "private": {
+  "heard": "private",
+  "ok": true
+ },
+ "available": {
+  "heard": "available",
+  "ok": true
+ },
+ "impossible": {
+  "heard": "impossible",
+  "ok": true
+ },
+ "independent": {
+  "heard": "independent",
+  "ok": true
+ },
+ "traditional": {
+  "heard": "traditional",
+  "ok": true
+ },
+ "similar": {
+  "heard": "similar",
+  "ok": true
+ },
+ "various": {
+  "heard": "various",
+  "ok": true
+ },
+ "whole": {
+  "heard": "pole",
+  "ok": false
+ },
+ "certain": {
+  "heard": "certain",
+  "ok": true
+ },
+ "positive": {
+  "heard": "positive",
+  "ok": true
+ },
+ "negative": {
+  "heard": "negative",
+  "ok": true
+ },
+ "comfortable": {
+  "heard": "comfortable",
+  "ok": true
+ },
+ "valuable": {
+  "heard": "valuable",
+  "ok": true
+ },
+ "unique": {
+  "heard": "unique",
+  "ok": true
+ },
+ "local": {
+  "heard": "local",
+  "ok": true
+ },
+ "native": {
+  "heard": "native",
+  "ok": true
+ },
+ "physical": {
+  "heard": "physical",
+  "ok": true
+ },
+ "mental": {
+  "heard": "mental",
+  "ok": true
+ },
+ "strange": {
+  "heard": "strain",
+  "ok": false
+ },
+ "amazing": {
+  "heard": "amazing",
+  "ok": true
+ },
+ "excellent": {
+  "heard": "excellent",
+  "ok": true
+ },
+ "huge": {
+  "heard": "huge",
+  "ok": true
+ },
+ "tiny": {
+  "heard": "tiny",
+  "ok": true
+ },
+ "however": {
+  "heard": "however",
+  "ok": true
+ },
+ "although": {
+  "heard": "although",
+  "ok": true
+ },
+ "therefore": {
+  "heard": "therefore",
+  "ok": true
+ },
+ "instead": {
+  "heard": "instead",
+  "ok": true
+ },
+ "actually": {
+  "heard": "actually",
+  "ok": true
+ },
+ "especially": {
+  "heard": "especially",
+  "ok": true
+ },
+ "recently": {
+  "heard": "recently",
+  "ok": true
+ },
+ "forever": {
+  "heard": "forever",
+  "ok": true
+ },
+ "everywhere": {
+  "heard": "everywhere",
+  "ok": true
+ },
+ "anyway": {
+  "heard": "anyway",
+  "ok": true
+ },
+ "perhaps": {
+  "heard": "perhaps",
+  "ok": true
+ },
+ "either": {
+  "heard": "either",
+  "ok": true
+ },
+ "neither": {
+  "heard": "neither",
+  "ok": true
+ },
+ "without": {
+  "heard": "without",
+  "ok": true
+ },
+ "through": {
+  "heard": "through",
+  "ok": true
+ },
+ "against": {
+  "heard": "against",
+  "ok": true
+ },
+ "among": {
+  "heard": "among",
+  "ok": true
+ },
+ "toward": {
+  "heard": "toward",
+  "ok": true
+ },
+ "within": {
+  "heard": "within",
+  "ok": true
+ },
+ "whether": {
+  "heard": "weather",
+  "ok": false
+ },
+ "unless": {
+  "heard": "unless",
+  "ok": true
+ },
+ "smartphone": {
+  "heard": "smartphone",
+  "ok": true
+ },
+ "convenience": {
+  "heard": "convenience",
+  "ok": true
+ },
+ "traffic": {
+  "heard": "traffic",
+  "ok": true
+ },
+ "accident": {
+  "heard": "accident",
+  "ok": true
+ },
+ "elevator": {
+  "heard": "elevator",
+  "ok": true
+ },
+ "furniture": {
+  "heard": "furniture",
+  "ok": true
+ },
+ "laundry": {
+  "heard": "laundry",
+  "ok": true
+ },
+ "grocery": {
+  "heard": "grocery",
+  "ok": true
+ },
+ "customer": {
+  "heard": "customer",
+  "ok": true
+ },
+ "price": {
+  "heard": "price",
+  "ok": true
+ },
+ "discount": {
+  "heard": "discount",
+  "ok": true
+ },
+ "receipt": {
+  "heard": "receipt",
+  "ok": true
+ },
+ "schedule": {
+  "heard": "schedule",
+  "ok": true
+ },
+ "appointment": {
+  "heard": "appointment",
+  "ok": true
+ },
+ "interview": {
+  "heard": "interview",
+  "ok": true
+ },
+ "career": {
+  "heard": "career",
+  "ok": true
+ },
+ "salary": {
+  "heard": "salary",
+  "ok": true
+ },
+ "engineer": {
+  "heard": "engineer",
+  "ok": true
+ },
+ "lawyer": {
+  "heard": "lawyer",
+  "ok": true
+ },
+ "journalist": {
+  "heard": "journalist",
+  "ok": true
+ },
+ "designer": {
+  "heard": "designer",
+  "ok": true
+ },
+ "musician": {
+  "heard": "musician",
+  "ok": true
+ },
+ "athlete": {
+  "heard": "athlete",
+  "ok": true
+ },
+ "author": {
+  "heard": "author",
+  "ok": true
+ },
+ "election": {
+  "heard": "election",
+  "ok": true
+ },
+ "vote": {
+  "heard": "vote",
+  "ok": true
+ },
+ "freedom": {
+  "heard": "freedom",
+  "ok": true
+ },
+ "rights": {
+  "heard": "rights",
+  "ok": true
+ },
+ "religion": {
+  "heard": "religion",
+  "ok": true
+ },
+ "agriculture": {
+  "heard": "agriculture",
+  "ok": true
+ },
+ "trade": {
+  "heard": "trade",
+  "ok": true
+ },
+ "export": {
+  "heard": "export",
+  "ok": true
+ },
+ "import": {
+  "heard": "import",
+  "ok": true
+ },
+ "product": {
+  "heard": "product",
+  "ok": true
+ },
+ "victory": {
+  "heard": "victory",
+  "ok": true
+ },
+ "hunger": {
+  "heard": "hunger",
+  "ok": true
+ },
+ "medical": {
+  "heard": "medical",
+  "ok": true
+ },
+ "welfare": {
+  "heard": "welfare",
+  "ok": true
+ },
+ "elderly": {
+  "heard": "elderly",
+  "ok": true
+ },
+ "solar": {
+  "heard": "solar",
+  "ok": true
+ },
+ "carbon": {
+  "heard": "carbon",
+  "ok": true
+ },
+ "fuel": {
+  "heard": "fuel",
+  "ok": true
+ },
+ "wildlife": {
+  "heard": "wildlife",
+  "ok": true
+ },
+ "extinct": {
+  "heard": "extinct",
+  "ok": true
+ },
+ "endangered": {
+  "heard": "endangered",
+  "ok": true
+ },
+ "rainforest": {
+  "heard": "rainforest",
+  "ok": true
+ },
+ "drought": {
+  "heard": "drought",
+  "ok": true
+ },
+ "invention": {
+  "heard": "invention",
+  "ok": true
+ },
+ "experiment": {
+  "heard": "experiment",
+  "ok": true
+ },
+ "data": {
+  "heard": "data",
+  "ok": true
+ },
+ "system": {
+  "heard": "system",
+  "ok": true
+ },
+ "artificial": {
+  "heard": "artificial",
+  "ok": true
+ },
+ "intelligence": {
+  "heard": "intelligence",
+  "ok": true
+ },
+ "universe": {
+  "heard": "universe",
+  "ok": true
+ },
+ "gravity": {
+  "heard": "gravity",
+  "ok": true
+ },
+ "oxygen": {
+  "heard": "oxygen",
+  "ok": true
+ },
+ "atom": {
+  "heard": "atom",
+  "ok": true
+ },
+ "telescope": {
+  "heard": "telescope",
+  "ok": true
+ },
+ "microscope": {
+  "heard": "microscope",
+  "ok": true
+ },
+ "satellite": {
+  "heard": "satellite",
+  "ok": true
+ },
+ "rocket": {
+  "heard": "rocket",
+  "ok": true
+ },
+ "virus": {
+  "heard": "virus",
+  "ok": true
+ },
+ "vaccine": {
+  "heard": "vaccine",
+  "ok": true
+ },
+ "brain": {
+  "heard": "brain",
+  "ok": true
+ },
+ "cell": {
+  "heard": "cell",
+  "ok": true
+ },
+ "imagination": {
+  "heard": "imagination",
+  "ok": true
+ },
+ "pride": {
+  "heard": "pride",
+  "ok": true
+ },
+ "patience": {
+  "heard": "patience",
+  "ok": true
+ },
+ "kindness": {
+  "heard": "kindness",
+  "ok": true
+ },
+ "friendship": {
+  "heard": "friendship",
+  "ok": true
+ },
+ "trust": {
+  "heard": "trust",
+  "ok": true
+ },
+ "honesty": {
+  "heard": "honesty",
+  "ok": true
+ },
+ "wisdom": {
+  "heard": "wisdom",
+  "ok": true
+ },
+ "humor": {
+  "heard": "humor",
+  "ok": true
+ },
+ "promise": {
+  "heard": "promise",
+  "ok": true
+ },
+ "skill": {
+  "heard": "skill",
+  "ok": true
+ },
+ "talent": {
+  "heard": "talent",
+  "ok": true
+ },
+ "challenge": {
+  "heard": "challenge",
+  "ok": true
+ },
+ "role": {
+  "heard": "roll",
+  "ok": false
+ },
+ "influence": {
+  "heard": "influence",
+  "ok": true
+ },
+ "benefit": {
+  "heard": "benefit",
+  "ok": true
+ },
+ "risk": {
+  "heard": "risk",
+  "ok": true
+ },
+ "prefer": {
+  "heard": "prefer",
+  "ok": true
+ },
+ "manage": {
+  "heard": "manage",
+  "ok": true
+ },
+ "complain": {
+  "heard": "complain",
+  "ok": true
+ },
+ "admit": {
+  "heard": "admit",
+  "ok": true
+ },
+ "argue": {
+  "heard": "argue",
+  "ok": true
+ },
+ "deliver": {
+  "heard": "deliver",
+  "ok": true
+ },
+ "repair": {
+  "heard": "repair",
+  "ok": true
+ },
+ "replace": {
+  "heard": "replace",
+  "ok": true
+ },
+ "remove": {
+  "heard": "remove",
+  "ok": true
+ },
+ "explore": {
+  "heard": "explore",
+  "ok": true
+ },
+ "observe": {
+  "heard": "observe",
+  "ok": true
+ },
+ "predict": {
+  "heard": "predict",
+  "ok": true
+ },
+ "pollute": {
+  "heard": "pollute",
+  "ok": true
+ },
+ "reuse": {
+  "heard": "reuse",
+  "ok": true
+ },
+ "donate": {
+  "heard": "donate",
+  "ok": true
+ },
+ "celebrate": {
+  "heard": "celebrate",
+  "ok": true
+ },
+ "compete": {
+  "heard": "compete",
+  "ok": true
+ },
+ "cooperate": {
+  "heard": "cooperate",
+  "ok": true
+ },
+ "prevent": {
+  "heard": "prevent",
+  "ok": true
+ },
+ "spread": {
+  "heard": "spread",
+  "ok": true
+ },
+ "aware": {
+  "heard": "aware",
+  "ok": true
+ },
+ "responsible": {
+  "heard": "responsible",
+  "ok": true
+ },
+ "major": {
+  "heard": "major",
+  "ok": true
+ },
+ "rapid": {
+  "heard": "rapid",
+  "ok": true
+ },
+ "peaceful": {
+  "heard": "peaceful",
+  "ok": true
+ },
+ "harmful": {
+  "heard": "harmful",
+  "ok": true
+ },
+ "helpful": {
+  "heard": "helpful",
+  "ok": true
+ },
+ "careless": {
+  "heard": "careless",
+  "ok": true
+ },
+ "creative": {
+  "heard": "creative",
+  "ok": true
+ },
+ "curious": {
+  "heard": "curious",
+  "ok": true
+ },
+ "generous": {
+  "heard": "generous",
+  "ok": true
+ }
+}

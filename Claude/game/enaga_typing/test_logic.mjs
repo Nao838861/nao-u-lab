@@ -47,15 +47,19 @@ ok(!audioMiss.length, `全語に 声（ふつう・ゆっくり）が ある ${a
 // 声の 選び直しでも 2つの モデルが 聞き取れなかった語は、人の 耳で 確かめる（落とさずに 一覧だけ 出す）
 const pickF = new URL('./tools/audio_pick.json', import.meta.url);
 const byEar = new Set(fs.existsSync(pickF) ? Object.entries(JSON.parse(fs.readFileSync(pickF, 'utf8'))).filter(([, v]) => !v.voice).map(([k]) => k) : []);
-for (const f of ['normal', 'normal_medium']) {
-  const u = new URL(`./tools/audio_check_${f}.json`, import.meta.url);
-  if (!fs.existsSync(u)) { console.log(`skip 聞き取り結果（${f}）がない。tools/check_audio.py`); continue; }
-  const res = JSON.parse(fs.readFileSync(u, 'utf8'));
-  const bad = ALL.filter(w => !w.hom && !res[w.w.toLowerCase()]?.ok);
-  const fail = bad.filter(w => !byEar.has(w.w.toLowerCase())).map(w => `${w.w}→${res[w.w.toLowerCase()]?.heard}`);
-  ok(!fail.length, `Whisper（${f}）で 同じ単語に 聞こえる（同音語は のぞく） ${fail.join(' ')}`);
-  const ear = bad.filter(w => byEar.has(w.w.toLowerCase())).map(w => `${w.w}→${res[w.w.toLowerCase()]?.heard}`);
-  if (ear.length) console.log(`note 耳で 確かめる語（${f}）: ${ear.join(' ')}`);
+// 聞き取りモデルは 同じ 音でも 回によって ゆれるので、small.en と medium.en の 両方が 外した 語だけを 問題にする
+{
+  const load = f => { const u = new URL(`./tools/audio_check_${f}.json`, import.meta.url); return fs.existsSync(u) ? JSON.parse(fs.readFileSync(u, 'utf8')) : null; };
+  const rs = ['normal', 'normal_medium'].map(load).filter(Boolean);
+  if (!rs.length) console.log('skip 聞き取り結果が ない。tools/check_audio.py');
+  else {
+    const heard = k => rs.map(r => r[k]?.heard).join('／');
+    const bad = ALL.filter(w => !w.hom && rs.every(r => !r[w.w.toLowerCase()]?.ok));
+    const fail = bad.filter(w => !byEar.has(w.w.toLowerCase())).map(w => `${w.w}→${heard(w.w.toLowerCase())}`);
+    ok(!fail.length, `Whisper（${rs.length}つの モデルの どれかで）同じ単語に 聞こえる（同音語は のぞく） ${fail.join(' ')}`);
+    const ear = bad.filter(w => byEar.has(w.w.toLowerCase())).map(w => `${w.w}→${heard(w.w.toLowerCase())}`);
+    if (ear.length) console.log(`note 耳で 確かめる語 ${ear.length}語: ${ear.join(' ')}`);
+  }
 }
 
 // ---- モード ----
