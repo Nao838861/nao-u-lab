@@ -9,15 +9,20 @@ const S = (id: string) => (i: number) => cueOf(id, i);
 /* ---------- S04 ボスの尻尾と泡 ---------- */
 // 抽象図：9×10 ドットの節19個を曲線に沿って1ドット単位で並べ、8×8 のマスで「前のコマと変わったマス」を数える
 const GW = 22, GH = 12; // マス数
+// 基部は枠の右中央に固定。枠からはみ出しそうなら縦の振れ幅を縮めて、必ず枠内に収める
 const pose = (t: number) => {
   const segs: {x: number; y: number}[] = [];
-  let x = 160, y = 80, a = Math.PI + 0.35 * Math.sin(t);
+  const by = GH * 4;
+  let x = GW * 8 - 14, y = by, a = Math.PI + 0.3 * Math.sin(t);
   for (let i = 0; i < 19; i++) {
     segs.push({x, y});
-    a += 0.16 * Math.sin(t * 1.3 + i * 0.35) + 0.05;
+    a += 0.07 * Math.sin(t * 1.3 + i * 0.35);
     x += Math.cos(a) * 6.5; y += Math.sin(a) * 6.5;
   }
-  return segs;
+  const lim = by - 7;
+  const dev = Math.max(...segs.map((p) => Math.abs(p.y - by)));
+  const k = dev > lim ? lim / dev : 1;
+  return segs.map((p) => ({x: p.x, y: by + (p.y - by) * k}));
 };
 const occ = (segs: {x: number; y: number}[]) => {
   const m = new Uint8Array(GW * 8 * GH * 8);
@@ -60,8 +65,8 @@ const TailGrid: React.FC<{t: number; showChanged: number; x: number; y: number; 
 export const S04: React.FC = () => {
   const f = useCurrentFrame();
   const c = S('S04');
-  const pA = win(f, 0, c(3) - 10);
-  const pB = win(f, c(3) - 10, c(8) - 10);
+  const pA = win(f, 0, c(2) - 10);
+  const pB = win(f, c(2) - 10, c(8) - 10);
   const pC = win(f, c(8) - 10, c(10) - 10);
   const pD = win(f, c(10) - 10);
   return (
@@ -70,40 +75,44 @@ export const S04: React.FC = () => {
       <div style={{opacity: pA}}>
         <Clip src="video/hw_boss48.mp4" x={70} y={140} w={880} h={660} from={0} loop={480} color={C.green} />
         <SrcTag k="hw" x={90} y={158} />
-        <div style={{opacity: 1 - win(f, c(1) + 60)}}>
+        <div style={{opacity: 1 - win(f, c(1) - 10)}}>
           <Fade at={c(0) + 40} style={{position: 'absolute', left: 1010, top: 300, width: 820, fontSize: 44, fontWeight: 800, lineHeight: 1.6}}>
             尻尾はスプライトではなく<br /><span style={{color: C.cyan}}>BG</span>
           </Fade>
         </div>
         <div style={{opacity: win(f, c(1))}}>
-          <Pic src="img/path.png" x={1000} y={140} w={840} h={485} color={C.amber} />
-          <SrcTag k="arcade" x={1016} y={156} extra="解析用の切り出し" />
-          <Fade at={c(1) + 30} style={{position: 'absolute', left: 1000, top: 650, width: 860, fontSize: 32, fontWeight: 800, lineHeight: 1.7}}>
-            録画 79コマ → 胴体の位置で揃える<br />緑の先端と節の中心線を追う
-          </Fade>
-          <Fade at={c(2)} style={{position: 'absolute', left: 1000, top: 770, width: 860, fontSize: 38, fontWeight: 900, color: C.amber}}>
-            18点の計測 → 補間 → 約2.6秒・157姿勢
+          <div style={{position: 'absolute', left: 1000, top: 150, display: 'grid', gridTemplateColumns: 'repeat(4, 200px)', gap: 12}}>
+            {Array.from({length: 12}).map((_, i) => {
+              const P = pose((i / 12) * Math.PI * 2);
+              const on = f >= c(1) + i * 8;
+              return (
+                <div key={i} style={{opacity: on ? 1 : 0.15, textAlign: 'center'}}>
+                  <svg width={200} height={110} style={{background: '#06080f', borderRadius: 6, border: `2px solid ${C.line}`}}>
+                    {P.map((s, j) => <circle key={j} cx={s.x * (200 / (GW * 8))} cy={s.y * (110 / (GH * 8))} r={5} fill={j === 18 ? '#7bdc6a' : '#e8806c'} />)}
+                  </svg>
+                  <div style={{fontSize: 20, color: C.sub, fontWeight: 700}}>姿勢 {Math.round(i * 156 / 11)}</div>
+                </div>
+              );
+            })}
+          </div>
+          <Fade at={c(1) + 60} style={{position: 'absolute', left: 1000, top: 610, width: 860, fontSize: 36, fontWeight: 900, lineHeight: 1.6}}>
+            <span style={{color: C.amber}}>157姿勢</span> ＝ 1フレーム1姿勢・約2.6秒でひと回り<br /><span style={{fontSize: 28, color: C.sub}}>すべての形を ROM に持つ（図は説明用）</span>
           </Fade>
         </div>
       </div>
       <div style={{opacity: pB}}>
-        <TailGrid t={f / 40} showChanged={win(f, c(5))} x={110} y={150} k={5} />
-        <Fade at={c(3)} style={{position: 'absolute', left: 1040, top: 160, width: 820, fontSize: 32, fontWeight: 800, lineHeight: 1.6}}>
-          9×10ドットの節 ×19個を <span style={{color: C.amber}}>1ドット単位</span>で並べ、<br />胴体・ケーブルと合成して CHR へ
-        </Fade>
-        <Fade at={c(4)} style={{position: 'absolute', left: 1040, top: 300, width: 820, fontSize: 30, fontWeight: 700, color: C.sub, lineHeight: 1.6}}>
-          8×8 は転送・切り替えの単位。<br />関節が8ドット刻みで動くわけではない
-        </Fade>
-        <Fade at={c(5)} style={{position: 'absolute', left: 1040, top: 440, width: 820, fontSize: 32, fontWeight: 800, lineHeight: 1.6}}>
-          実行時は <span style={{color: C.amber}}>前のコマと変わるマスだけ</span>。<br />どこに何を書くかの命令列まで事前生成
-        </Fade>
-        <Fade at={c(6)} style={{position: 'absolute', left: 1040, top: 580, width: 820, fontSize: 30, fontWeight: 700, color: C.sub, lineHeight: 1.6}}>
-          去ったマスは下地へ戻す。<br />同じタイル番号で済むなら ExRAM だけ
-        </Fade>
-        <Fade at={c(7)} style={{position: 'absolute', left: 1040, top: 720, width: 820, fontSize: 32, fontWeight: 800, lineHeight: 1.6}}>
-          BG なので、尻尾そのものは<br />スプライトの8枚制限で欠けない
-        </Fade>
-        <Label x={110} y={860} size={22} color={C.sub}>説明用の図（節の形・動きは実物と同じではない）</Label>
+        <TailGrid t={f / 40} showChanged={win(f, c(4))} x={90} y={150} k={5} />
+        {[
+          {at: c(2), t: <>9×10ドットの節 ×19個を <span style={{color: C.amber}}>1ドット単位</span>で並べ、胴体・ケーブルと合成した 8×8 タイル　<span style={{color: C.cyan}}>CHR 約54 KiB</span></>},
+          {at: c(3), t: <span style={{color: C.sub}}>8×8 は転送・切り替えの単位。関節が8ドット刻みで動くわけではない</span>},
+          {at: c(4), t: <>実行時は <span style={{color: C.amber}}>前のコマと変わるマスだけ</span>書き換える</>},
+          {at: c(5), t: <>157姿勢ぶんの「どこに何を書くか」の命令列　<span style={{color: C.amber}}>PRG 約176 KiB</span><br /><span style={{color: C.sub, fontSize: 26}}>（絵の約3倍。13.75 Mbit 版の値）</span></>},
+          {at: c(6), t: <span style={{color: C.sub}}>去ったマスは下地へ戻す。同じタイル番号で済むなら ExRAM だけ</span>},
+          {at: c(7), t: <>BG なので、尻尾そのものはスプライトの8枚制限で欠けない</>},
+        ].map((x, i) => (
+          <Fade key={i} at={x.at} style={{position: 'absolute', left: 1020, top: 150 + i * 122, width: 860, fontSize: 28, fontWeight: 800, lineHeight: 1.5}}>{x.t}</Fade>
+        ))}
+        <Label x={90} y={700} size={22} color={C.sub}>説明用の図（節の形・動きは実物と同じではない）</Label>
       </div>
       <div style={{opacity: pC}}>
         <ZoomClip src="video/emu_bubble_ab.mp4" srcW={1060} srcH={530} crop={{x: 0, y: 0, w: 1060, h: 530}} x={110} y={140} w={1300} h={650} from={0} at={c(8) - 10} loop={415} />
@@ -112,7 +121,7 @@ export const S04: React.FC = () => {
           泡も BG。<br />通るマスだけ<br />番号を出し入れ、<br />重なり中の絵は<br /><span style={{color: C.green}}>ExRAM</span> で切り替え
         </Fade>
         <Fade at={c(9)} style={{position: 'absolute', left: 1460, top: 560, width: 400, fontSize: 28, fontWeight: 700, color: C.sub, lineHeight: 1.7}}>
-          後期の版：軌道5本から<br />自機の位置に合わせて選ぶ
+          後期の版：軌道5本から<br />自機の位置に合わせて選ぶ<br /><span style={{color: C.amber}}>各コマで消す・足すマスを<br />事前生成：PRG 約296 KiB</span>
         </Fade>
       </div>
       <div style={{opacity: pD}}>
@@ -138,7 +147,7 @@ const Timeline: React.FC<{y: number; stop: number; label: string; color: string;
     <div style={{position: 'absolute', left: 0, top: y, width: 1920, height: 220, opacity: p}}>
       <div style={{position: 'absolute', left: X0, top: 0, fontSize: 32, fontWeight: 800}}>{label}</div>
       <div style={{position: 'absolute', left: L(0), top: 50, width: L(stop) - L(0), height: 70, background: '#3d4a6e', border: '2px solid #6c7aa8', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, fontWeight: 800, boxSizing: 'border-box'}}>描画中（PPU が画面を出す）</div>
-      <div style={{position: 'absolute', left: L(stop), top: 50, width: L(262) - L(stop), height: 70, background: `${color}55`, border: `2px solid ${color}`, borderRadius: 6, boxSizing: 'border-box'}} />
+      <div style={{position: 'absolute', left: L(stop), top: 50, width: L(262) - L(stop), height: 70, background: `${color}55`, border: `2px solid ${color}`, borderRadius: 6, boxSizing: 'border-box', display: 'flex', alignItems: 'flex-end', justifyContent: 'flex-end', padding: 6, fontSize: 20, fontWeight: 800, color}}>書ける</div>
       {stop < 240 && <div style={{position: 'absolute', left: L(stop), top: 50, width: L(241) - L(stop), height: 70, background: 'repeating-linear-gradient(45deg,#000 0 10px,#111 10px 20px)', border: `2px solid ${C.amber}`, borderRadius: 6, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, color: C.amber}}>黒帯</div>}
       {/* OAM DMA */}
       <div style={{position: 'absolute', left: L(dmaEarly ? stop : 241), top: 128, width: 513 / LINE_CYC * sc, height: 30, background: C.violet, borderRadius: 4}} />
@@ -173,16 +182,13 @@ export const S05: React.FC = () => {
         </Fade>
       </div>
       <div style={{opacity: pB}}>
-        <Timeline y={150} stop={240} label="普通のフレーム（262走査線）" color={C.cyan} p={win(f, c(1))} note="VBlank 約2,273 − OAM DMA 約513 ＝ 約1,760 サイクル" />
+        <Timeline y={150} stop={240} label="普通のフレーム（262走査線）" color={C.cyan} p={win(f, c(1))} note="書き込めるすき間（VBlank）約2,273 − OAM DMA 約513 ＝ 背景に使えるのは 約1,760 サイクル" />
         <Fade at={c(3)} style={{position: 'absolute', left: 140, top: 400, fontSize: 28, fontWeight: 700, color: C.sub}}>
-          連続転送（1バイト6〜8サイクル）でも約220〜290バイト　／　飛び飛びのマスは1マス約18サイクル
+          飛び飛びのマスは1マス約18サイクル → 約100マスで使い切る
         </Fade>
-        <Timeline y={500} stop={224} label="ボス戦：走査線IRQで224行付近に描画を止める" color={C.green} p={win(f, c(4))} dmaEarly={f > c(6)} note="黒帯で約1,870増 → 次の描画まで 約4,150 サイクル" />
-        <Fade at={c(5) + 120} style={{position: 'absolute', left: 140, top: 760, fontSize: 30, fontWeight: 800}}>
-          <span style={{color: C.red}}>NMI の時刻は変わらない。</span>先に描画を止めて時間を作る
-        </Fade>
+        <Timeline y={500} stop={224} label="ボス戦：224行目で描画を止める（下の16行は描かない）" color={C.green} p={win(f, c(4))} dmaEarly={f > c(6)} note={f > c(5) ? '黒帯＋VBlank で すき間は 約4,150 サイクル（ほぼ倍）' : ''} />
         <Fade at={c(6)} style={{position: 'absolute', left: 140, top: 820, fontSize: 30, fontWeight: 800, color: C.violet}}>
-          黒帯の間に OAM DMA や古いレーザーの消去を前払い → VBlank は新しい絵の反映に集中
+          黒帯の間に スプライト転送と古いレーザーの消去を前払い → 本来のすき間は新しい絵の反映に集中
         </Fade>
         <Label x={140} y={880} size={22} color={C.sub}>サイクル数は NTSC の目安（技術資料の値）</Label>
       </div>
@@ -202,9 +208,6 @@ export const S05: React.FC = () => {
         <Label x={X0 + 4 * sc + 10} y={200} size={22} color={C.violet}>IRQ：描画停止＋OAM DMA</Label>
         <Label x={X0 + 21 * sc + 10} y={200} size={22} color={C.red}>NMI</Label>
         <Label x={X0} y={720} size={28}><span style={{color: C.amber}}>■ 黒帯の中の書き込み</span>　<span style={{color: C.cyan}}>■ VBlank の書き込み</span>　（ネームテーブル＋ExRAM、1フレーム平均）</Label>
-        <Fade at={c(7) + 150} style={{position: 'absolute', left: X0, top: 790, width: 1560, fontSize: 28, fontWeight: 700, color: C.sub, lineHeight: 1.6}}>
-          資料の計測（11/22 の版・Mesen・スクロール停止後902フレーム）：レーザーのあるフレームで<br />ネームテーブル 最大52 ／ ExRAM 最大133、この区間で更新の抜けなし
-        </Fade>
         <SrcTag k="mesen" x={1300} y={140} extra={`ボス戦 ${B.frames[1] - B.frames[0]}フレーム`} />
       </div>
     </Bg>
@@ -217,10 +220,7 @@ export const S06: React.FC = () => {
   const c = S('S06');
   const pA = win(f, 0, c(2) - 10);
   const pB = win(f, c(2) - 10, c(5) - 10);
-  const pBits = win(f, c(5) - 10, c(9) - 10);
-  const pC = win(f, c(9) - 10, c(11) - 10 + 200);
-  const pD = win(f, c(11) - 10 + 200);
-  const kind = f < c(12) ? -1 : f < c(14) ? 0 : f < c(16) ? 1 : 2;
+  const pBits = win(f, c(5) - 10);
   return (
     <Bg>
       <SceneTitle label="実機で壊れたところ" />
@@ -240,33 +240,6 @@ export const S06: React.FC = () => {
         <Fade at={c(4)} style={{position: 'absolute', left: 960, top: 830, width: 900, textAlign: 'center', fontSize: 34, fontWeight: 800, color: C.green}}>修正版の回路（RC3）</Fade>
       </div>
       <BankBits o={pBits} c={c} />
-      <div style={{opacity: pC}}>
-        <Clip src="video/hw_irqfix.mp4" x={420} y={140} w={1080} h={720} from={60 * 3} at={c(9) - 10} color={C.green} />
-        <SrcTag k="hw" x={440} y={158} extra="割り込みの X 保存を直した後" />
-        <Fade at={c(9)} style={{position: 'absolute', left: 1530, top: 300, width: 360, fontSize: 30, fontWeight: 800, lineHeight: 1.7}}>
-          ボス戦で停止<br />↓<br />割り込みが<br /><span style={{color: C.amber}}>X レジスタ</span>を壊す<br />↓<br />保存を足す
-        </Fade>
-      </div>
-      <div style={{opacity: pD}}>
-        <Label x={110} y={140} size={38}>「ガクつき」は3種類</Label>
-        <Card x={110} y={220} w={540} h={600} color={C.cyan} title="① 整数スクロール" sub="平均 約18.3ドット/秒" on={kind === 0 ? 1 : 0.2}>
-          <ScrollSteps on={kind === 0} />
-        </Card>
-        <Card x={690} y={220} w={540} h={600} color={C.amber} title="② 処理落ち" sub="締切超過 → ゲーム更新を1回見送る" on={kind === 1 ? 1 : 0.2}>
-          <div style={{marginTop: 30, fontSize: 26, color: C.sub, fontWeight: 700, lineHeight: 1.5}}>最大装備・無敵・波動砲後の後退＋反射<br />（わざと重くした試験条件）</div>
-          {[{n: 130, t: '前'}, {n: 97, t: '改良の候補'}].map((r, i) => (
-            <div key={i} style={{marginTop: 26}}>
-              <div style={{fontSize: 26, fontWeight: 800}}>{r.t}：1,339画面中 <span style={{color: C.amber}}>{r.n}回</span></div>
-              <div style={{height: 36, width: (r.n / 130) * 440 * (kind >= 1 ? 1 : 0), background: `${C.amber}cc`, borderRadius: 4, marginTop: 6}} />
-            </div>
-          ))}
-          <div style={{marginTop: 24, fontSize: 22, color: C.sub, fontWeight: 600}}>Mesen ・ 通常プレイのフレームレートではない</div>
-        </Card>
-        <Card x={1270} y={220} w={540} h={600} color={C.red} title="③ CHRバンクの上位ビット" sub="標準マッパーが上位2ビットを無視" on={kind === 2 ? 1 : 0.2}>
-          <div style={{marginTop: 30, fontSize: 28, fontWeight: 700, lineHeight: 1.6}}>リングに別の角度の絵が混ざる<br />上のバンクを使う場所が化ける</div>
-          <div style={{marginTop: 30, fontSize: 26, color: C.sub, fontWeight: 700, lineHeight: 1.6}}>同じROMでマッパーだけ替えて切り分け<br />→ 修正版の回路（RC3）で解消</div>
-        </Card>
-      </div>
     </Bg>
   );
 };
@@ -329,24 +302,6 @@ const BankBits: React.FC<{o: number; c: (i: number) => number}> = ({o, c}) => {
   );
 };
 
-/** 整数スクロール：1フレームに約0.305ドット → 1ドット進むまで3〜4コマ同じ位置 */
-const ScrollSteps: React.FC<{on: boolean}> = ({on}) => {
-  const v = 18.3 / 60;
-  const N = 30;
-  return (
-    <div>
-      <svg width={480} height={250} style={{marginTop: 20}}>
-        {Array.from({length: N}).map((_, i) => {
-          const px = Math.floor(i * v);
-          return <rect key={i} x={i * 16} y={220 - px * 22} width={13} height={14} fill={on ? C.cyan : '#5d6a8f'} rx={2} />;
-        })}
-        <line x1={0} y1={234} x2={480} y2={234} stroke={C.line} />
-      </svg>
-      <div style={{fontSize: 24, color: C.sub, fontWeight: 700, lineHeight: 1.5}}>横：フレーム／縦：スクロール位置（ドット）<br />60Hz で動いていても階段になる<br />リング付近の間隔 1〜6 → 3〜4 フレームに揃える試験</div>
-    </div>
-  );
-};
-
 /* ---------- S07 容量で買ったもの ---------- */
 const Stack: React.FC<{x: number; y: number; w: number; total: number; parts: {n: number; t: string; c: string}[]; p: number; title: string}> = ({x, y, w, total, parts, p, title}) => {
   let at = 0;
@@ -372,52 +327,36 @@ const Stack: React.FC<{x: number; y: number; w: number; total: number; parts: {n
 export const S07: React.FC = () => {
   const f = useCurrentFrame();
   const c = S('S07');
-  const pA = win(f, 0, c(4) - 10);
-  const pB = win(f, c(4) - 10, c(6) - 10);
-  const pC = win(f, c(6) - 10);
+  const pA = win(f, 0, c(3) - 10);
+  const pB = win(f, c(3) - 10);
   const roms = [
-    {mb: 16, t: '16 Mbit', s: '実機で動かした時点の版（PRG 1 MiB ＋ CHR 1 MiB）', c: C.green, at: c(1)},
-    {mb: 14, t: '14 Mbit', s: '泡が途中で消えない仕様 → PRG −256 KiB', c: C.cyan, at: c(2)},
-    {mb: 13.75, t: '13.75 Mbit', s: 'PRG の空きを詰めて −32 KiB（1,802,256 バイト）', c: C.amber, at: c(3)},
+    {mb: 4, t: '4 Mbit', s: '当時の全8面入りの移植（マークIII版）', col: '#8d9bc2'},
+    {mb: 13.75, t: '13.75 Mbit', s: 'この移植の1面だけ', col: C.amber},
+    {mb: 16, t: '16 Mbit', s: 'MMC5 で扱える上限（PRG 1 MiB ＋ CHR 1 MiB）', col: C.red},
   ];
   return (
     <Bg>
       <SceneTitle label="容量で買ったもの" />
       <div style={{opacity: pA}}>
-        {roms.map((r, i) => (
-          <div key={i} style={{position: 'absolute', left: 140, top: 180 + i * 170, opacity: win(f, r.at)}}>
-            <div style={{fontSize: 30, fontWeight: 800}}><span style={{color: r.c}}>{r.t}</span>　<span style={{fontSize: 26, color: C.sub}}>{r.s}</span></div>
-            <div style={{marginTop: 10, height: 64, width: (r.mb / 16) * 1500 * win(f, r.at, undefined, 30), background: `${r.c}aa`, border: `2px solid ${r.c}`, borderRadius: 6}} />
-          </div>
-        ))}
-        <Fade at={c(3) + 60} style={{position: 'absolute', left: 140, top: 700, fontSize: 30, fontWeight: 800, color: C.amber, lineHeight: 1.6}}>
-          13.75 Mbit 版：Mesen で2ルートの描画・音・処理を比較して一致　／　実機では未確認
+        <Fade at={c(0)} style={{position: 'absolute', left: 110, top: 140, fontSize: 36, fontWeight: 800}}>描く時間の代わりに使ったもの ＝ <span style={{color: C.amber}}>ROM の容量</span></Fade>
+        <Stack x={110} y={250} w={1700} total={736} p={win(f, c(1), undefined, 60)} title="PRG 736 KiB（プログラム）"
+          parts={[{n: 296, t: 'ボスの泡', c: C.cyan}, {n: 176, t: 'ボスの尻尾', c: C.red}, {n: 24, t: 'リング', c: C.green}, {n: 240, t: 'それ以外すべて', c: '#56607a'}]} />
+        <Fade at={c(1) + 90} style={{position: 'absolute', left: 110, top: 420, fontSize: 28, fontWeight: 700, color: C.sub}}>
+          泡と尻尾：各コマで「どのマスに何を書くか」の命令列を事前生成 → <span style={{color: C.amber}}>PRG の6割以上</span>
         </Fade>
+        <Stack x={110} y={530} w={1700} total={1024} p={win(f, c(2), undefined, 60)} title="CHR 1,024 KiB（絵）"
+          parts={[{n: 656, t: '対空レーザーと背景を合成した絵', c: C.cyan}, {n: 368, t: 'それ以外すべて', c: '#56607a'}]} />
+        <Label x={110} y={700} size={22} color={C.sub}>単位 KiB。13.75 Mbit 版の値。CHR はバンク内で同居あり</Label>
       </div>
       <div style={{opacity: pB}}>
-        <Stack x={110} y={180} w={1700} total={736} p={win(f, c(4), undefined, 60)} title="PRG 736 KiB の内訳（13.75 Mbit 版）"
-          parts={[{n: 296, t: '泡', c: C.cyan}, {n: 176, t: '尻尾', c: C.red}, {n: 24, t: 'リング', c: C.green}, {n: 8, t: '対空', c: C.violet}, {n: 8, t: '音楽', c: C.amber}, {n: 24, t: '起動バンク複製', c: '#8090b0'}, {n: 200, t: 'その他', c: '#56607a'}]} />
-        <Fade at={c(4) + 120} style={{position: 'absolute', left: 110, top: 350, fontSize: 28, fontWeight: 700, color: C.sub}}>
-          うち描画・消去のコード：泡 約262 KiB、尻尾 約160 KiB（書き込み命令を展開した事前生成）
-        </Fade>
-        <Stack x={110} y={480} w={1700} total={1024} p={win(f, c(5), undefined, 60)} title="CHR 1,024 KiB の内訳"
-          parts={[{n: 656, t: '対空レーザーの合成', c: C.cyan}, {n: 48, t: '反射単線', c: C.violet}, {n: 64, t: '交差', c: C.amber}, {n: 256, t: '残り', c: '#56607a'}]} />
-        <Label x={110} y={650} size={22} color={C.sub}>単位 KiB。CHR はバンク内で同居あり</Label>
-      </div>
-      <div style={{opacity: pC}}>
-        <div style={{position: 'absolute', left: 200, top: 200, display: 'flex', gap: 80}}>
-          {['0', '188'].map((n) => (
-            <div key={n} style={{textAlign: 'center'}}>
-              <div style={{width: 256, height: 256, background: '#4f4f4f', border: `4px solid ${C.line}`, borderRadius: 8}} />
-              <div style={{fontSize: 34, fontWeight: 800, marginTop: 12}}>タイル {n}</div>
-            </div>
-          ))}
-        </div>
-        <Fade at={c(6) + 20} style={{position: 'absolute', left: 860, top: 230, width: 960, fontSize: 34, fontWeight: 800, lineHeight: 1.7}}>
-          黒がグレーになると、見た目が同じタイルができる<br /><span style={{color: C.red}}>でも番号は元のまま保つ（速さのため）</span><br /><span style={{color: C.sub, fontSize: 28}}>→ 単純に重複を消すと参照が壊れる</span>
-        </Fade>
-        <Fade at={c(7)} style={{position: 'absolute', left: 0, right: 0, top: 640, textAlign: 'center', fontSize: 56, fontWeight: 900}}>
-          容量 ＝ <span style={{color: C.amber}}>描画の時間を買った代金</span>
+        {roms.map((r, i) => (
+          <div key={i} style={{position: 'absolute', left: 140, top: 170 + i * 150, opacity: win(f, c(3) + i * 25)}}>
+            <div style={{fontSize: 32, fontWeight: 800}}><span style={{color: r.col}}>{r.t}</span>　<span style={{fontSize: 28, color: C.sub}}>{r.s}</span></div>
+            <div style={{marginTop: 10, height: 60, width: (r.mb / 16) * 1500 * win(f, c(3) + i * 25, undefined, 30), background: `${r.col}aa`, border: `2px solid ${r.col}`, borderRadius: 6}} />
+          </div>
+        ))}
+        <Fade at={c(4)} style={{position: 'absolute', left: 0, right: 0, top: 680, textAlign: 'center', fontSize: 60, fontWeight: 900}}>
+          今回も、ROM に入るのは <span style={{color: C.amber}}>1面だけ</span>
         </Fade>
       </div>
     </Bg>

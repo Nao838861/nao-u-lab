@@ -78,8 +78,9 @@ for (const scene of script.scenes) {
     parts.push(pcm);
     t += dur;
     if (i < scene.lines.length - 1) {
-      const gap = Buffer.alloc(Math.round(script.gapSeconds * w.rate) * 2);
-      parts.push(gap); t += script.gapSeconds;
+      const g = script.gapSeconds + ((scene.pauseAfter ?? {})[i] ?? 0);  // pauseAfter: 文のあとに映像を見せる間（秒）
+      const gap = Buffer.alloc(Math.round(g * w.rate) * 2);
+      parts.push(gap); t += g;
     }
   }
   await writeFile(path.join(outDir, `${scene.id}.wav`), makeWav(fmt, Buffer.concat(parts)));

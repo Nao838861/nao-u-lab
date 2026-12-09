@@ -1,8 +1,7 @@
 import React from 'react';
 import {Img, interpolate, staticFile, useCurrentFrame} from 'remotion';
 import {Bg, C, FONT, SceneTitle, cueOf, Fade} from './common';
-import {Clip, Label, PixImg, SrcTag, ZoomClip, win} from './parts';
-import ringdiff from './ringdiff.json';
+import {Card, Clip, Label, PixImg, SrcTag, ZoomClip, win} from './parts';
 
 const S = (id: string) => (i: number) => cueOf(id, i);
 
@@ -21,16 +20,16 @@ export const S01: React.FC = () => {
       </div>
       <div style={{opacity: three}}>
         {[
-          {src: 'video/hw_ring.mp4', from: 60 * 9, t: '回転リング'},
-          {src: 'video/hw_ring.mp4', from: 60 * 4, t: '反射レーザー'},
+          {src: 'video/hw_full.mp4', from: 60 * 11, t: '回転リング'},
+          {src: 'video/hw_full.mp4', from: 60 * 53, t: '反射レーザー'},
           {src: 'video/hw_boss48.mp4', from: 0, t: 'ボスの尻尾', loop: 480},
         ].map((v, i) => (
           <React.Fragment key={i}>
-            <Clip src={v.src} x={50 + i * 615} y={150} w={590} h={442} from={v.from} at={c(2) - 10} loop={(v as {loop?: number}).loop} color={C.green} />
+            <Clip src={v.src} x={50 + i * 615} y={150} w={590} h={442} from={v.from} at={c(2) - 10} loop={(v as {loop?: number}).loop} fit="cover" color={C.green} />
             <Label x={50 + i * 615} y={605} w={590} align="center" size={38}>{v.t}</Label>
           </React.Fragment>
         ))}
-        <SrcTag k="hw" x={50} y={92} />
+        <SrcTag k="hwCam" x={50} y={92} extra="（尻尾は EverDrive の取り込み映像）" />
         <Fade at={c(2) + 20} style={{position: 'absolute', left: 0, right: 0, top: 690, textAlign: 'center', fontSize: 50, fontWeight: 800}}>
           主役は <span style={{color: C.cyan}}>BG（背景）</span> の絵
         </Fade>
@@ -67,10 +66,10 @@ export const S02: React.FC = () => {
   // 場面のまとまり
   const pA = win(f, 0, c(1) - 10);            // 映像＋前後
   const pB = win(f, c(1) - 10, c(4) - 10);     // パレット
-  const pC = win(f, c(4) - 10, c(5) - 10);     // 不採用案
-  const pD = win(f, c(5) - 10, c(10) - 10);    // 拡張属性
-  const pE = win(f, c(10) - 10, c(12) - 10);   // サイクル
-  const pF = win(f, c(12) - 10);               // 途切れ
+  const pC = win(f, c(4) - 10, c(6) - 10);     // 不採用案
+  const pD = win(f, c(6) - 10, c(11) - 10);    // 拡張属性
+  const pE = win(f, c(11) - 10, c(13) - 10);   // サイクル
+  const pF = win(f, c(13) - 10);               // 途切れ
   return (
     <Bg>
       <SceneTitle label="レーザーと黒い溝" />
@@ -101,24 +100,31 @@ export const S02: React.FC = () => {
         <Chip c={NES.black} code="黒の枠なし" x={1580} y={610} on={win(f, c(2) + 60) * 0.6} cross />
         <Fade at={c(3)} style={{position: 'absolute', left: 980, top: 780, fontSize: 36, fontWeight: 800, color: C.amber}}>→ 溝の黒を、あえてグレーに寄せた</Fade>
       </div>
-      {/* C: 比べた案 */}
-      <div style={{opacity: pC}}>
-        <Label x={120} y={140} size={38}>比べた案</Label>
-        <PixImg src="img/groove_after.png" x={120} y={220} w={812} h={290} color={C.green} />
-        <Label x={120} y={520} size={32} color={C.green}>採用：溝をグレーに</Label>
-        <PixImg src="img/groove_blue.png" x={990} y={220} w={812} h={290} color={C.red} />
-        <Label x={990} y={520} size={32} color={C.red}>不採用：溝を青に</Label>
-        <ZoomClip src="video/emu_cyan_white.mp4" srcW={1536} srcH={520} crop={{x: 0, y: 0, w: 1536, h: 520}} x={460} y={575} w={1000} h={339} from={600} at={c(4) - 10} />
-        <Label x={1480} y={600} w={400} size={24} color={C.sub}>芯の色の比較<br />（左：水色の芯<br />中・右：白い芯）<br />Mesen ・ 開発途中の版</Label>
+      {/* C1: 溝の色の比較 */}
+      <div style={{opacity: win(f, c(4) - 10, c(5) - 10)}}>
+        <Label x={120} y={130} size={38}>比べた案 ①：溝の色</Label>
+        <PixImg src="img/groove_after.png" x={110} y={200} w={1700} h={300} color={C.green} />
+        <Label x={130} y={506} size={34} color={C.green}>採用：溝をグレーに（光のまわりがすっきり）</Label>
+        <PixImg src="img/groove_blue.png" x={110} y={560} w={1700} h={300} color={C.red} />
+        <Label x={130} y={866} size={34} color={C.red}>不採用：溝を青に（光のまわりに青がにじむ）</Label>
+      </div>
+      {/* C2: 芯の色の比較（大きく） */}
+      <div style={{opacity: win(f, c(5) - 10, c(6) - 10)}}>
+        <Label x={60} y={130} size={38}>比べた案 ②：芯の色</Label>
+        <ZoomClip src="video/emu_cyan_white.mp4" srcW={1536} srcH={520} crop={{x: 0, y: 26, w: 1536, h: 494}} x={60} y={200} w={1800} h={579} from={60 * 17} at={c(5) - 10} loop={60 * 9} />
+        {[{t: '採用：水色の芯', col: C.green}, {t: '白い芯（縁は同じ青）', col: C.red}, {t: '白い芯（縁を明るい青に）', col: C.red}].map((x, i) => (
+          <Label key={i} x={60 + i * 600} y={792} w={600} align="center" size={32} color={x.col}>{x.t}</Label>
+        ))}
+        <SrcTag k="mesenOld" x={1440} y={130} />
       </div>
       {/* D: 拡張属性モード */}
       <ExAttr />
       {/* E: サイクル */}
       <div style={{opacity: pE}}>
         <Label x={160} y={170} size={40}>1マス書き換えるコスト（目安）</Label>
-        <CycleBar y={290} label="ExRAM" sub="即値で直接書く" cyc={6} color={C.green} at={c(10)} />
-        <CycleBar y={430} label="ネームテーブル（VRAM）" sub="$2006 上位・下位 → $2007 値" cyc={18} color={C.amber} at={c(10) + 40} />
-        <Fade at={c(11)} style={{position: 'absolute', left: 160, top: 600, fontSize: 44, fontWeight: 800, lineHeight: 1.6}}>
+        <CycleBar y={290} label="ExRAM" sub="即値で直接書く" cyc={6} color={C.green} at={c(11)} />
+        <CycleBar y={430} label="ネームテーブル（VRAM）" sub="$2006 上位・下位 → $2007 値" cyc={18} color={C.amber} at={c(11) + 40} />
+        <Fade at={c(12)} style={{position: 'absolute', left: 160, top: 600, fontSize: 44, fontWeight: 800, lineHeight: 1.6}}>
           タイル番号 <span style={{color: C.sub}}>42</span> は<span style={{color: C.amber}}>そのまま</span>。<br />
           書き換えるのは <span style={{color: C.green}}>ExRAM の1バイト</span> だけ
         </Fade>
@@ -127,10 +133,10 @@ export const S02: React.FC = () => {
       <div style={{opacity: pF}}>
         <PixImg src="img/reflection-detail.png" x={170} y={130} w={600} h={790} color={C.line} />
         <Label x={170} y={928} size={24} color={C.sub}>Mesen ・ 初期版 v004 の画面（2倍）</Label>
-        <Fade at={c(12) + 20} style={{position: 'absolute', left: 860, top: 260, width: 960, fontSize: 42, fontWeight: 800, lineHeight: 1.6}}>
+        <Fade at={c(13) + 20} style={{position: 'absolute', left: 860, top: 260, width: 960, fontSize: 42, fontWeight: 800, lineHeight: 1.6}}>
           光の絵を用意できたのは、<br />合成の準備があるタイルだけ。
         </Fade>
-        <Fade at={c(12) + 140} style={{position: 'absolute', left: 860, top: 470, width: 960, fontSize: 36, fontWeight: 700, color: C.sub, lineHeight: 1.6}}>
+        <Fade at={c(13) + 140} style={{position: 'absolute', left: 860, top: 470, width: 960, fontSize: 36, fontWeight: 700, color: C.sub, lineHeight: 1.6}}>
           壁の近くで光が途切れるのは、<br />合成を持たないタイルや、色の壊れる位置を避けた代償。<br />リング区間の反射の一部はスプライトで補う。
         </Fade>
       </div>
@@ -155,9 +161,9 @@ const CycleBar: React.FC<{y: number; label: string; sub: string; cyc: number; co
 const ExAttr: React.FC = () => {
   const f = useCurrentFrame();
   const c = S('S02');
-  const o = win(f, c(5) - 10, c(10) - 10);
-  // ExRAM の選択：c(9) 以降、光が来たら B、去ったら A に戻る、を繰り返す
-  const t = f - c(9);
+  const o = win(f, c(6) - 10, c(11) - 10);
+  // ExRAM の選択：c(10) 以降、光が来たら B、去ったら A に戻る、を繰り返す
+  const t = f - c(10);
   const sel = t < 0 ? 0 : Math.floor(t / 70) % 2 === 0 ? 1 : 0;
   const banks = [
     {name: 'バンク A の 42番', sub: '床だけ', img: 'img/tile_before.png'},
@@ -167,13 +173,13 @@ const ExAttr: React.FC = () => {
     <div style={{opacity: o}}>
       <Label x={110} y={130} size={36}>MMC5 拡張属性モード（1マスぶん）</Label>
       {/* ネームテーブル */}
-      <div style={{position: 'absolute', left: 110, top: 230, width: 400, opacity: win(f, c(5) + 40)}}>
+      <div style={{position: 'absolute', left: 110, top: 230, width: 400, opacity: win(f, c(6) + 40)}}>
         <div style={{fontSize: 30, fontWeight: 800, color: C.sub}}>ネームテーブル</div>
         <div style={{marginTop: 10, width: 220, height: 160, borderRadius: 12, border: `3px solid ${C.sub}`, background: C.panel, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 80, fontWeight: 900}}>42</div>
         <div style={{fontSize: 26, color: C.sub, marginTop: 10}}>タイル番号（変えない）</div>
       </div>
       {/* ExRAM */}
-      <div style={{position: 'absolute', left: 110, top: 520, width: 520, opacity: win(f, c(7))}}>
+      <div style={{position: 'absolute', left: 110, top: 520, width: 520, opacity: win(f, c(8))}}>
         <div style={{fontSize: 30, fontWeight: 800, color: C.green}}>ExRAM（1マス1バイト）</div>
         <div style={{display: 'flex', marginTop: 10}}>
           {['P', 'P', 'B', 'B', 'B', 'B', 'B', 'B'].map((b, i) => (
@@ -184,8 +190,8 @@ const ExAttr: React.FC = () => {
       </div>
       {/* バンク */}
       {banks.map((b, i) => {
-        const on = win(f, c(8) + i * 30);
-        const active = f >= c(9) && sel === i;
+        const on = win(f, c(9) + i * 30);
+        const active = f >= c(10) && sel === i;
         return (
           <div key={i} style={{position: 'absolute', left: 1060, top: 200 + i * 330, opacity: on}}>
             <div style={{fontSize: 30, fontWeight: 800, color: active ? C.amber : C.text}}>{b.name} <span style={{fontSize: 24, color: C.sub}}>{b.sub}</span></div>
@@ -195,17 +201,17 @@ const ExAttr: React.FC = () => {
           </div>
         );
       })}
-      <Fade at={c(8) + 60} style={{position: 'absolute', left: 1400, top: 300, width: 460, fontSize: 28, color: C.sub, lineHeight: 1.6, fontWeight: 700}}>
+      <Fade at={c(9) + 60} style={{position: 'absolute', left: 1400, top: 300, width: 460, fontSize: 28, color: C.sub, lineHeight: 1.6, fontWeight: 700}}>
         光が別の高さ・角度を通る絵も、<br />別のバンクの同じ番号に置く
       </Fade>
       {/* 矢印：ExRAM → 選ばれたバンク */}
-      {f >= c(9) && (
+      {f >= c(10) && (
         <svg style={{position: 'absolute', left: 0, top: 0}} width={1920} height={1080}>
           <line x1={640} y1={600} x2={1050} y2={sel === 0 ? 360 : 690} stroke={C.amber} strokeWidth={8} strokeLinecap="round" />
           <circle cx={1050} cy={sel === 0 ? 360 : 690} r={12} fill={C.amber} />
         </svg>
       )}
-      <Fade at={c(9)} style={{position: 'absolute', left: 1400, top: 640, width: 460, fontSize: 34, fontWeight: 800, lineHeight: 1.5}}>
+      <Fade at={c(10)} style={{position: 'absolute', left: 1400, top: 640, width: 460, fontSize: 34, fontWeight: 800, lineHeight: 1.5}}>
         光が来たら <span style={{color: C.amber}}>B</span>、<br />去ったら <span style={{color: C.amber}}>A</span> に戻す
       </Fade>
       <Label x={110} y={850} size={22} color={C.sub}>タイルの絵は Mesen 映像からの切り出し（8×8ドット、例）</Label>
@@ -214,102 +220,224 @@ const ExAttr: React.FC = () => {
 };
 
 /* ---------- S03 回転リング ---------- */
-// 抽象図：半径 R の輪に N 個の円盤（直径24ドット）
-const RING_N = 18, RING_R = 84;
-const Ring: React.FC<{cx: number; cy: number; scale: number; phase: number; gap?: boolean; scan?: number | null; marker?: boolean}> = ({cx, cy, scale, phase, gap, scan, marker}) => {
-  const discs = [];
-  for (let i = 0; i < RING_N; i++) {
-    if (gap && (i === 0 || i === 1 || i === 2)) continue;
-    const a = ((i + phase) / RING_N) * Math.PI * 2 - Math.PI / 2;
-    discs.push({x: cx + Math.cos(a) * RING_R * scale, y: cy + Math.sin(a) * RING_R * scale, a, i});
+import v004 from './v004oam.json';
+import rw from './ringwrites.json';
+
+// 抽象図：輪の上の20か所、うち3か所が空き（C字）。1か所ぶんを12段階で進む
+const SLOTS = 20, STEPS = 12;
+const RingSlots: React.FC<{cx: number; cy: number; r: number; step: number}> = ({cx, cy, r, step}) => {
+  const items = [];
+  for (let i = 0; i < SLOTS; i++) {
+    const a0 = (i / SLOTS) * Math.PI * 2 - Math.PI / 2;
+    items.push(<circle key={'s' + i} cx={cx + Math.cos(a0) * r} cy={cy + Math.sin(a0) * r} r={6} fill="#ffffff33" />);
   }
-  const hit = (d: {y: number}) => scan != null && Math.abs(d.y - (cy + scan * scale)) < 12 * scale;
+  for (let i = 0; i < SLOTS; i++) {
+    if (i < 3) continue; // C字の切れ目
+    const a = ((i + step / STEPS) / SLOTS) * Math.PI * 2 - Math.PI / 2;
+    items.push(<circle key={'d' + i} cx={cx + Math.cos(a) * r} cy={cy + Math.sin(a) * r} r={r * 0.15} fill={i === 3 ? `${C.amber}55` : '#2a3350'} stroke={i === 3 ? C.amber : '#c9d3ea'} strokeWidth={3} />);
+  }
+  return <>{items}</>;
+};
+
+// コマ番号 k（0〜11）を出している (ExRAM の組, $5130) と、付け替えの有無
+const STEP_STATE: {g: number; u: number; swap?: number}[] = [
+  {g: 50, u: 2, swap: 49}, {g: 50, u: 3}, {g: 50, u: 0}, {g: 51, u: 1, swap: 50}, {g: 51, u: 2}, {g: 51, u: 3},
+  {g: 52, u: 0, swap: 51}, {g: 52, u: 1}, {g: 52, u: 2}, {g: 49, u: 3, swap: 52}, {g: 49, u: 0}, {g: 49, u: 1},
+];
+// 表：組 × $5130 → コマ番号（同じ絵は付け替え用の複製）
+const TABLE: Record<number, number[]> = {50: [2, 3, 0, 1], 51: [6, 3, 4, 5], 52: [6, 7, 8, 9], 49: [10, 11, 0, 9]};
+const GROUPS = [50, 51, 52, 49];
+
+const BankTable: React.FC<{k: number; on: number}> = ({k, on}) => {
+  const st = STEP_STATE[k];
   return (
-    <>
-      {discs.map((d) => (
-        <g key={d.i}>
-          <circle cx={d.x} cy={d.y} r={12 * scale} fill={hit(d) ? `${C.red}55` : '#2a3350'} stroke={hit(d) ? C.red : '#c9d3ea'} strokeWidth={3} />
-          {marker && <line x1={d.x} y1={d.y} x2={d.x + Math.cos(d.a * 3) * 9 * scale} y2={d.y + Math.sin(d.a * 3) * 9 * scale} stroke={C.amber} strokeWidth={4} />}
-        </g>
-      ))}
-      {scan != null && <line x1={cx - 130 * scale} x2={cx + 130 * scale} y1={cy + scan * scale} y2={cy + scan * scale} stroke={C.red} strokeWidth={3} strokeDasharray="10 8" />}
-    </>
+    <div style={{position: 'absolute', left: 100, top: 300, opacity: on}}>
+      <div style={{display: 'grid', gridTemplateColumns: '220px repeat(4, 150px)', gap: 8}}>
+        <div />
+        {[0, 1, 2, 3].map((u) => <div key={u} style={{textAlign: 'center', fontSize: 26, fontWeight: 800, color: st.u === u ? C.violet : C.sub}}>$5130 = {u}</div>)}
+        {GROUPS.map((g) => (
+          <React.Fragment key={g}>
+            <div style={{fontSize: 26, fontWeight: 800, color: st.g === g ? C.green : st.swap === g ? '#8d9bc2' : C.sub, display: 'flex', alignItems: 'center'}}>ExRAM の組 {g}{st.g === g ? '（表）' : st.swap === g ? '（元の表）' : ''}</div>
+            {[0, 1, 2, 3].map((u) => {
+              const cur = st.g === g && st.u === u;
+              const old = st.swap === g && st.u === u;
+              const dup = Object.entries(TABLE).filter(([gg, v]) => Number(gg) !== g && v[u] === TABLE[g][u]).length > 0;
+              return (
+                <div key={u} style={{height: 64, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 800,
+                  background: cur ? `${C.amber}55` : old ? `${C.amber}22` : C.panel, border: `3px ${dup ? 'dashed' : 'solid'} ${cur ? C.amber : old ? `${C.amber}99` : C.line}`, color: cur || old ? C.text : C.sub}}>
+                  コマ{TABLE[g][u]}
+                </div>
+              );
+            })}
+          </React.Fragment>
+        ))}
+      </div>
+      <div style={{fontSize: 22, color: C.sub, marginTop: 12, fontWeight: 700}}>点線の枠：となりの組と同じ絵（付け替え用の複製）。ROM の CHR を読んで確認</div>
+    </div>
   );
 };
 
 export const S03: React.FC = () => {
   const f = useCurrentFrame();
   const c = S('S03');
-  const pA = win(f, 0, c(3) - 10);
-  const pB = win(f, c(3) - 10, c(7) - 10);
-  const pC = win(f, c(7) - 10, c(8) - 10);
-  const pD = win(f, c(8) - 10);
-  // 走査線上の円盤の数（輪の上端付近）
-  const scanY = -RING_R + 4;
-  let hits = 0;
-  for (let i = 0; i < RING_N; i++) { const a = (i / RING_N) * Math.PI * 2 - Math.PI / 2; if (Math.abs(Math.sin(a) * RING_R - scanY) < 12) hits++; }
-  // 回転：c(4) から 1個ぶん（1/RING_N 周）を 3コマずつ6段で進めて戻る
-  const steps = 6;
-  const st = Math.max(0, Math.floor((f - c(4)) / 18)) % steps;
-  const phase = f < c(4) ? 0 : st / steps;
-  const data = (ringdiff as {frames: number[]; diff: number[]});
-  const maxD = Math.max(...data.diff);
+  const pA = win(f, 0, c(4) - 10);
+  const pB = win(f, c(4) - 10, c(6) - 10);
+  const pC = win(f, c(6) - 10, c(8) - 10);
+  const pD = win(f, c(8) - 10, c(14) - 10);
+  const pE = win(f, c(14) - 10, c(16) - 10);
+  const pF = win(f, c(16) - 10, c(17) - 10);
+  const pG = win(f, c(17) - 10);
+  // v004 の OAM：画面座標 → 図の座標
+  const V = v004 as {spr: {i: number; x: number; y: number}[]; cnt: number[]; hidden: number[]};
+  const K = 2.3, OX = 1020, OY = 170;
+  // コマ送り：c(9) から 45 フレームで1コマ
+  const kStep = Math.max(0, Math.floor((f - c(9)) / 45)) % 12;
+  const st = STEP_STATE[kStep];
+  const W = rw as {frames: number[]; ex: number[]; up: number[]};
+  const maxEx = Math.max(...W.ex);
   return (
     <Bg>
       <SceneTitle label="回転リング" />
+      {/* A：スプライト版 */}
       <div style={{opacity: pA}}>
-        <Clip src="video/hw_ring.mp4" x={80} y={140} w={880} h={660} from={60 * 9} color={C.green} />
-        <SrcTag k="hw" x={100} y={158} />
-        <svg style={{position: 'absolute', left: 0, top: 0}} width={1920} height={1080}>
-          <Ring cx={1420} cy={470} scale={2.6} phase={0} scan={f > c(2) ? scanY : null} />
-        </svg>
-        <Fade at={c(0) + 40} style={{position: 'absolute', left: 1040, top: 150, fontSize: 32, fontWeight: 800}}>円盤 24×24ドット ＝ スプライト 3×3枚</Fade>
-        <Fade at={c(1)} style={{position: 'absolute', left: 1040, top: 800, fontSize: 34, fontWeight: 800}}>スプライトは <span style={{color: C.red}}>横1列に8枚まで</span></Fade>
-        <Fade at={c(2) + 30} style={{position: 'absolute', left: 1040, top: 860, fontSize: 34, fontWeight: 800}}>この走査線：円盤 {hits}個 × 3枚 ＝ <span style={{color: C.red}}>{hits * 3}枚</span></Fade>
-      </div>
-      <div style={{opacity: pB}}>
-        <svg style={{position: 'absolute', left: 0, top: 0}} width={1920} height={1080}>
-          <Ring cx={560} cy={520} scale={3.4} phase={phase} gap={f > c(6)} marker />
-        </svg>
-        <Fade at={c(4)} style={{position: 'absolute', left: 1080, top: 200, width: 760, fontSize: 38, fontWeight: 800, lineHeight: 1.55}}>
-          円盤1個ぶん進むと、<br />ほぼ同じ絵に戻る
-        </Fade>
-        <Fade at={c(5)} style={{position: 'absolute', left: 1080, top: 370, width: 760}}>
-          <div style={{display: 'flex', gap: 14}}>
-            {Array.from({length: steps}).map((_, i) => (
-              <div key={i} style={{width: 104, height: 104, borderRadius: 10, border: `3px solid ${i === st && f >= c(4) ? C.amber : C.line}`, background: C.panel, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, fontWeight: 800, color: i === st && f >= c(4) ? C.amber : C.sub}}>絵{i}</div>
-            ))}
+        <Clip src="video/v004_sprite.mp4" x={60} y={140} w={800} h={750} from={0} color={C.cyan} />
+        <SrcTag k="mesenOld" x={80} y={158} extra="v004・スプライト版" />
+        <Fade at={c(0) + 30} style={{position: 'absolute', left: 1020, top: 140, fontSize: 30, fontWeight: 800}}>円盤 24×24ドット ＝ スプライト 3×3枚</Fade>
+        <Fade at={c(1)} style={{position: 'absolute', left: 1020, top: 190, fontSize: 30, fontWeight: 800}}>スプライトは <span style={{color: C.red}}>横1列に8枚まで</span></Fade>
+        <div style={{opacity: win(f, c(2))}}>
+          <div style={{position: 'absolute', left: OX, top: OY + 120, width: 256 * K, height: 240 * K, border: `3px solid ${C.line}`, borderRadius: 8, overflow: 'hidden'}}>
+            <Img src={staticFile('img/v004_heavy.png')} style={{width: '100%', height: '100%', imageRendering: 'pixelated', opacity: 0.55}} />
           </div>
-          <div style={{fontSize: 30, fontWeight: 700, color: C.sub, marginTop: 18, lineHeight: 1.5}}>回転途中の絵を CHR に用意 →<br /><span style={{color: C.text}}>バンクを切り替えるだけで輪全体が回る</span></div>
+          <svg style={{position: 'absolute', left: OX, top: OY + 120}} width={256 * K} height={240 * K}>
+            {V.cnt.map((n, y) => n > 8 ? <rect key={y} x={0} y={y * K} width={256 * K} height={K} fill={C.red} opacity={0.22} /> : null)}
+            {V.spr.map((sp) => {
+              const hid = V.hidden.includes(sp.i);
+              return <rect key={sp.i} x={sp.x * K} y={sp.y * K} width={8 * K} height={8 * K} fill="none" stroke={hid ? C.red : C.cyan} strokeWidth={hid ? 3 : 1.5} strokeDasharray={hid ? '6 4' : undefined} />;
+            })}
+          </svg>
+          <div style={{position: 'absolute', left: OX, top: OY + 120 + 240 * K + 8, fontSize: 20, color: C.sub, fontWeight: 700}}>
+            v004・フレーム830のOAM　<span style={{color: C.cyan}}>□ スプライト</span><br /><span style={{color: C.red}}>赤の帯：8枚を超えた走査線／点線：その行で欠けるスプライト</span>
+          </div>
+        </div>
+        <Fade at={c(3)} style={{position: 'absolute', left: 1020, top: 240, fontSize: 28, fontWeight: 800}}>
+          リング区間600フレーム中 <span style={{color: C.red}}>419フレーム</span>で8枚超え
         </Fade>
-        <Fade at={c(6)} style={{position: 'absolute', left: 1080, top: 720, width: 760, fontSize: 34, fontWeight: 800}}>
-          C字の切れ目だけ、<span style={{color: C.amber}}>ネームテーブルを別に更新</span>
-        </Fade>
-        <Label x={300} y={880} size={22} color={C.sub}>説明用の図（円盤の数・段数は実物と同じではない）</Label>
       </div>
+      {/* B：スプライトでは足りない → BG */}
+      <div style={{opacity: pB}}>
+        <Clip src="video/v004_sprite.mp4" x={60} y={210} w={560} h={525} from={120} at={c(4) - 10} color={C.red} />
+        <Label x={60} y={150} size={30} color={C.red}>スプライト版：円盤10個（原作の約半分）</Label>
+        <Clip src="video/hw_full.mp4" x={680} y={210} w={1180} h={664} from={60 * 9} at={c(4) - 10} color={C.green} />
+        <Label x={680} y={150} size={30} color={C.green}>BG版：円盤17個（原作に近い密さ）</Label>
+        <SrcTag k="hwCam" x={700} y={228} />
+        <Fade at={c(4) + 20} style={{position: 'absolute', left: 60, top: 750, width: 580, fontSize: 28, fontWeight: 800, lineHeight: 1.5}}>
+          スプライトでは数が足りず<span style={{color: C.amber}}>原作を再現できない</span> → BGで輪を動かす
+        </Fade>
+      </div>
+      {/* C：20か所と12コマ */}
       <div style={{opacity: pC}}>
-        <Label x={120} y={150} size={36}>1フレームごとの画面の変化（変わった画素数）</Label>
-        <svg style={{position: 'absolute', left: 120, top: 230}} width={1680} height={520}>
-          {data.diff.map((d, i) => {
-            const h = (d / maxD) * 420;
-            const big = d > maxD * 0.6;
-            const show = win(f, c(7) + i * 1.5);
-            return <rect key={i} x={i * (1680 / data.diff.length) + 3} y={450 - h * show} width={1680 / data.diff.length - 6} height={h * show} fill={big ? C.amber : '#5d6a8f'} rx={3} />;
-          })}
-          <line x1={0} x2={1680} y1={450} y2={450} stroke={C.line} strokeWidth={2} />
+        <svg style={{position: 'absolute', left: 0, top: 0}} width={1920} height={1080}>
+          <RingSlots cx={420} cy={520} r={290} step={Math.floor(Math.max(0, f - c(6)) / 12) % (STEPS * 2) % STEPS + (Math.floor(Math.max(0, f - c(6)) / 12) % (STEPS * 2) >= STEPS ? 0 : 0)} />
         </svg>
-        <Label x={120} y={700} size={26} color={C.sub}>{`フレーム ${data.frames[0]} 〜 ${data.frames[data.frames.length - 1]}（1本＝1/60秒）`}</Label>
-        <Fade at={c(7) + 60} style={{position: 'absolute', left: 120, top: 760, fontSize: 38, fontWeight: 800}}>
-          画面は毎秒 約60回　／　<span style={{color: C.amber}}>大きな変化（輪の絵）は3フレームに1回 ＝ 毎秒 約20回</span>
+        <Label x={160} y={860} size={22} color={C.sub}>説明用の図：20か所のうち3か所が空き（C字）。オレンジの円盤が1か所ぶん進む間に12コマ</Label>
+        <Fade at={c(6)} style={{position: 'absolute', left: 820, top: 150, width: 1040, fontSize: 32, fontWeight: 800, lineHeight: 1.6}}>
+          円盤を置く場所は <span style={{color: C.amber}}>20か所</span>（3か所が空き → 17個）<br />1個ぶん進むと、隣の円盤が元の場所に来て <span style={{color: C.amber}}>同じ絵に戻る</span>
         </Fade>
-        <SrcTag k="mesen" x={1360} y={150} extra="リング区間" />
+        <div style={{position: 'absolute', left: 820, top: 300, display: 'grid', gridTemplateColumns: 'repeat(6, 166px)', gap: 8, opacity: win(f, c(7))}}>
+          {Array.from({length: 12}).map((_, k) => {
+            const cur = f >= c(7) && Math.floor((f - c(7)) / 12) % 12 === k;
+            return (
+              <div key={k} style={{textAlign: 'center'}}>
+                <div style={{width: 166, height: 148, border: `3px solid ${cur ? C.amber : C.line}`, borderRadius: 6, overflow: 'hidden'}}>
+                  <Img src={staticFile(`img/ring_step${String(k).padStart(2, '0')}.png`)} style={{width: '100%', height: '100%', imageRendering: 'pixelated'}} />
+                </div>
+                <div style={{fontSize: 22, fontWeight: 800, color: cur ? C.amber : C.sub}}>コマ{k}</div>
+              </div>
+            );
+          })}
+        </div>
+        <Fade at={c(7) + 30} style={{position: 'absolute', left: 820, top: 690, width: 1040, fontSize: 28, fontWeight: 800, lineHeight: 1.6}}>
+          12コマの絵を CHR に用意。輪にかかる約160マスの <span style={{color: C.amber}}>タイル番号は一度も変えない</span>
+          <div style={{fontSize: 22, color: C.sub}}>コマの画像：Mesen ・ 13.75 Mbit版の画面（3フレームおき）</div>
+        </Fade>
       </div>
+      {/* D：表と裏 */}
       <div style={{opacity: pD}}>
-        <Clip src="video/mesen.mp4" x={420} y={130} w={832} h={780} from={700} at={c(8) - 10} color={C.cyan} />
-        <SrcTag k="mesen" x={440} y={148} />
-        <Fade at={c(8) + 30} style={{position: 'absolute', left: 1300, top: 300, width: 560, fontSize: 34, fontWeight: 800, lineHeight: 1.7}}>
-          青いコアからの連鎖<br />外側での反射<br />当たり判定<br /><span style={{color: C.amber}}>→ 描画とは別に持つ</span>
-        </Fade>
+        <div style={{position: 'absolute', left: 100, top: 140, display: 'flex', alignItems: 'flex-end', gap: 14, opacity: win(f, c(8))}}>
+          <div style={{fontSize: 28, fontWeight: 800}}>マスの絵のバンク ＝</div>
+          <div style={{padding: '10px 18px', border: `3px solid ${C.violet}`, background: `${C.violet}22`, borderRadius: 8, fontSize: 28, fontWeight: 800}}>$5130（上位2ビット・画面全体で1つ）</div>
+          <div style={{fontSize: 28, fontWeight: 800}}>＋</div>
+          <div style={{padding: '10px 18px', border: `3px solid ${C.green}`, background: `${C.green}22`, borderRadius: 8, fontSize: 28, fontWeight: 800}}>ExRAM（下位6ビット・マスごと）</div>
+        </div>
+        <BankTable k={kStep} on={win(f, c(9) - 20)} />
+        <div style={{position: 'absolute', left: 1000, top: 300, width: 860, opacity: win(f, c(9))}}>
+          <div style={{display: 'flex', gap: 20, alignItems: 'center'}}>
+            <div style={{width: 300, height: 267, border: `4px solid ${C.amber}`, borderRadius: 8, overflow: 'hidden'}}>
+              <Img src={staticFile(`img/ring_step${String(kStep).padStart(2, '0')}.png`)} style={{width: '100%', height: '100%', imageRendering: 'pixelated'}} />
+            </div>
+            <div style={{fontSize: 30, fontWeight: 800, lineHeight: 1.7}}>
+              <div style={{color: C.amber}}>コマ{kStep}</div>
+              <div>$5130 = <span style={{color: C.violet}}>{st.u}</span></div>
+              <div>ExRAM の組 = <span style={{color: C.green}}>{st.g}</span></div>
+            </div>
+          </div>
+          <div style={{marginTop: 24, padding: '16px 20px', borderRadius: 12, background: C.panel, border: `3px solid ${st.swap ? C.green : C.violet}`, fontSize: 28, fontWeight: 800, lineHeight: 1.6, minHeight: 140}}>
+            {st.swap ? (
+              <>このコマの3フレームで、約160マスの ExRAM を<br />組{st.swap} → 組{st.g} へ付け替え（1フレーム約60マス）<br /><span style={{color: C.sub, fontSize: 24}}>組{st.g}の $5130={st.u} にも同じコマ{kStep}があるので、途中も画面は変わらない</span></>
+            ) : (
+              <>$5130 に1回書くだけ<br /><span style={{color: C.sub, fontSize: 24}}>約160マスが一斉に次のコマへ</span></>
+            )}
+          </div>
+          <Fade at={c(12)} style={{marginTop: 20, fontSize: 26, fontWeight: 800, color: C.sub, lineHeight: 1.6}}>
+            4組 × 4通り ＝ 16枠 → 違う絵は12（4枠は付け替え用の複製）<br />36フレームで円盤1個ぶん・約12秒で一周
+          </Fade>
+          <Fade at={c(13)} style={{marginTop: 8, fontSize: 26, fontWeight: 800, color: C.sub}}>C字の切れ目：コマごとに ExRAM 約5マス</Fade>
+        </div>
+      </div>
+      {/* E：実測の書き込み */}
+      <div style={{opacity: pE}}>
+        <Label x={120} y={140} size={32}>1フレームごとの ExRAM への書き込み回数（実測）</Label>
+        <svg style={{position: 'absolute', left: 120, top: 190}} width={1680} height={400}>
+          {W.ex.map((n, i) => {
+            const bw = 1680 / W.ex.length;
+            const h = (n / maxEx) * 260 * win(f, c(14) + i * 2);
+            return (
+              <g key={i}>
+                <rect x={i * bw + 4} y={280 - h} width={bw - 8} height={h} fill={n > 40 ? C.green : '#5d6a8f'} rx={3} />
+                <text x={i * bw + bw / 2} y={312} fill={C.violet} fontSize={20} fontWeight={800} textAnchor="middle" fontFamily={FONT}>{W.up[i]}</text>
+              </g>
+            );
+          })}
+          <line x1={0} x2={1680} y1={280} y2={280} stroke={C.line} strokeWidth={2} />
+          <text x={0} y={350} fill={C.sub} fontSize={22} fontWeight={700} fontFamily={FONT}>{`フレーム ${W.frames[0]}〜${W.frames[W.frames.length - 1]}　紫の数字：そのフレームの $5130　緑の山：表から裏への付け替え`}</text>
+        </svg>
+        <SrcTag k="mesen" x={1400} y={140} extra="リング区間" />
+        <div style={{position: 'absolute', left: 120, top: 580, opacity: win(f, c(15))}}>
+          {[{t: '最初の試作：付け替えを1フレームで', n: 256, col: C.red}, {t: '表と裏に分けた後：3フレームに分散（実測の山）', n: 80, col: C.green}].map((r, i) => (
+            <div key={i} style={{marginBottom: 14}}>
+              <div style={{fontSize: 26, fontWeight: 800}}>{r.t}　<span style={{color: r.col}}>{i === 0 ? '最大256回' : '約75〜80回'}</span></div>
+              <div style={{height: 34, width: (r.n / 256) * 1400 * win(f, c(15) + i * 20, undefined, 30), background: `${r.col}cc`, borderRadius: 4, marginTop: 4}} />
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* F：60回と20コマ */}
+      <div style={{opacity: pF}}>
+        <Clip src="video/hw_full.mp4" x={400} y={200} w={1120} h={630} from={60 * 12} at={c(16) - 10} color={C.green} />
+        <SrcTag k="hwCam" x={420} y={218} />
+        <div style={{position: 'absolute', left: 260, top: 130, width: 1400, textAlign: 'center', fontSize: 34, fontWeight: 900, background: 'rgba(5,8,18,.85)', padding: '8px 0'}}>
+          画面と自機・弾：毎秒 約60回　／　<span style={{color: C.amber}}>輪の回転：3フレームに1コマ ＝ 毎秒 約20コマ</span>
+        </div>
+      </div>
+      {/* G：当たり判定 */}
+      <div style={{opacity: pG}}>
+        <Clip src="video/mesen.mp4" x={80} y={130} w={760} h={712} from={700} at={c(17) - 10} color={C.cyan} />
+        <SrcTag k="mesen" x={100} y={148} />
+        <Card x={900} y={140} w={940} color={C.sub} title="輪の BG ＝ ただの絵" sub="当たり判定は、絵とは別に「輪の形」をプログラム側で持つ" on={win(f, c(17))} fs={32} />
+        <Card x={900} y={330} w={940} color={C.amber} title="外側の装甲" on={win(f, c(18))} fs={32}>
+          <div style={{fontSize: 26, fontWeight: 700, lineHeight: 1.6, marginTop: 6}}>正面からは最大溜めの波動砲でも止まる<br />C字の切れ目から内側に入った弾だけが効く<br />反射レーザー：外側では跳ね返り、内側から当たると消える</div>
+        </Card>
+        <Card x={900} y={620} w={940} color={C.cyan} title="砲台と青いコア ＝ スプライト" sub="青いコアを撃つと、円盤が次々に壊れる連鎖爆発" on={win(f, c(19))} fs={32} />
       </div>
     </Bg>
   );

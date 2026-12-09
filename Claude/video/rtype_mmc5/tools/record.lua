@@ -32,7 +32,7 @@ emu.addEventCallback(function()
   frame = frame + 1
   local c = st()
   flog:write(string.format('{"f":%d,"c":%d}\n', frame, c))
-  if PNG then
+  if PNG and frame >= @PNGFROM@ then
     local p = assert(io.open(string.format('%s/png/%05d.png', out, frame), 'wb')); p:write(emu.takeScreenshot()); p:close()
   end
   if frame >= MAXF then alog:close(); vlog:close(); flog:close(); emu.stop(0) end
