@@ -217,9 +217,10 @@ export const S06: React.FC = () => {
   const c = S('S06');
   const pA = win(f, 0, c(2) - 10);
   const pB = win(f, c(2) - 10, c(5) - 10);
-  const pC = win(f, c(5) - 10, c(7) - 10 + 200);
-  const pD = win(f, c(7) - 10 + 200);
-  const kind = f < c(8) ? -1 : f < c(10) ? 0 : f < c(12) ? 1 : 2;
+  const pBits = win(f, c(5) - 10, c(9) - 10);
+  const pC = win(f, c(9) - 10, c(11) - 10 + 200);
+  const pD = win(f, c(11) - 10 + 200);
+  const kind = f < c(12) ? -1 : f < c(14) ? 0 : f < c(16) ? 1 : 2;
   return (
     <Bg>
       <SceneTitle label="実機で壊れたところ" />
@@ -230,15 +231,19 @@ export const S06: React.FC = () => {
         <Fade at={c(1)} style={{position: 'absolute', left: 90, top: 805, fontSize: 32, fontWeight: 800, color: C.red}}>リングと合わない／後半・ボスの下の方で絵が化ける</Fade>
       </div>
       <div style={{opacity: pB}}>
-        <Clip src="video/hw_ab.mp4" x={60} y={160} w={1800} h={650} from={0} at={c(2) - 10} color={C.amber} />
+        <Clip src="video/hw_ab.mp4" x={60} y={160} w={1800} h={650} from={0} at={c(2) - 10} loop={1380} color={C.amber} />
+        <Fade at={c(3)} out={c(4) - 10} style={{position: 'absolute', left: 260, top: 300, width: 1400, padding: '30px 40px', borderRadius: 16, background: 'rgba(5,8,18,.92)', border: `3px solid ${C.cyan}`, fontSize: 34, fontWeight: 800, lineHeight: 1.7, textAlign: 'center'}}>
+          EverDrive N8 Pro：カートリッジの回路を <span style={{color: C.cyan}}>FPGA</span> で再現<br />MMC5 の回路も <span style={{color: C.amber}}>SD カードのファイル</span>から読み込む<br /><span style={{color: C.sub, fontSize: 30}}>→ ROM はそのまま、マッパーの回路だけ差し替えられる</span>
+        </Fade>
         <SrcTag k="hw" x={80} y={110} extra="同じROM・同じファミコンで、N8 Pro 側のマッパーだけ替える" />
-        <Fade at={c(3)} style={{position: 'absolute', left: 60, top: 830, width: 900, textAlign: 'center', fontSize: 34, fontWeight: 800, color: C.red}}>標準のMMC5マッパー</Fade>
-        <Fade at={c(3)} style={{position: 'absolute', left: 960, top: 830, width: 900, textAlign: 'center', fontSize: 34, fontWeight: 800, color: C.green}}>RC3</Fade>
+        <Fade at={c(4)} style={{position: 'absolute', left: 60, top: 830, width: 900, textAlign: 'center', fontSize: 34, fontWeight: 800, color: C.red}}>N8 Pro 標準の MMC5 回路</Fade>
+        <Fade at={c(4)} style={{position: 'absolute', left: 960, top: 830, width: 900, textAlign: 'center', fontSize: 34, fontWeight: 800, color: C.green}}>修正版の回路（RC3）</Fade>
       </div>
+      <BankBits o={pBits} c={c} />
       <div style={{opacity: pC}}>
-        <Clip src="video/hw_irqfix.mp4" x={420} y={140} w={1080} h={720} from={60 * 3} at={c(5) - 10} color={C.green} />
+        <Clip src="video/hw_irqfix.mp4" x={420} y={140} w={1080} h={720} from={60 * 3} at={c(9) - 10} color={C.green} />
         <SrcTag k="hw" x={440} y={158} extra="割り込みの X 保存を直した後" />
-        <Fade at={c(5)} style={{position: 'absolute', left: 1530, top: 300, width: 360, fontSize: 30, fontWeight: 800, lineHeight: 1.7}}>
+        <Fade at={c(9)} style={{position: 'absolute', left: 1530, top: 300, width: 360, fontSize: 30, fontWeight: 800, lineHeight: 1.7}}>
           ボス戦で停止<br />↓<br />割り込みが<br /><span style={{color: C.amber}}>X レジスタ</span>を壊す<br />↓<br />保存を足す
         </Fade>
       </div>
@@ -257,12 +262,70 @@ export const S06: React.FC = () => {
           ))}
           <div style={{marginTop: 24, fontSize: 22, color: C.sub, fontWeight: 600}}>Mesen ・ 通常プレイのフレームレートではない</div>
         </Card>
-        <Card x={1270} y={220} w={540} h={600} color={C.red} title="③ マッパーの切り替え" sub="IRQ／CHR 切り替えの不一致" on={kind === 2 ? 1 : 0.2}>
-          <div style={{marginTop: 30, fontSize: 28, fontWeight: 700, lineHeight: 1.6}}>リングの BG とスプライトがずれる<br />下の方の絵が化ける</div>
-          <div style={{marginTop: 30, fontSize: 26, color: C.sub, fontWeight: 700, lineHeight: 1.6}}>同じROMでのマッパー A/B で切り分け</div>
+        <Card x={1270} y={220} w={540} h={600} color={C.red} title="③ CHRバンクの上位ビット" sub="標準マッパーが上位2ビットを無視" on={kind === 2 ? 1 : 0.2}>
+          <div style={{marginTop: 30, fontSize: 28, fontWeight: 700, lineHeight: 1.6}}>リングに別の角度の絵が混ざる<br />上のバンクを使う場所が化ける</div>
+          <div style={{marginTop: 30, fontSize: 26, color: C.sub, fontWeight: 700, lineHeight: 1.6}}>同じROMでマッパーだけ替えて切り分け<br />→ 修正版の回路（RC3）で解消</div>
         </Card>
       </div>
     </Bg>
+  );
+};
+
+/** CHR バンク番号 = $5130 の上位2ビット ＋ ExRAM の下位6ビット（4 KiB 単位、256通り＝1 MiB） */
+const BankBits: React.FC<{o: number; c: (i: number) => number}> = ({o, c}) => {
+  const f = useCurrentFrame();
+  const ignore = win(f, c(6));
+  const box = (t: string, col: string, i: number, cross = false) => (
+    <div key={i} style={{position: 'relative', width: 84, height: 96, border: `3px solid ${col}`, background: `${col}33`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, fontWeight: 800, marginRight: 6, borderRadius: 6}}>
+      {t}
+      {cross && <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 90, color: C.red, opacity: ignore}}>×</div>}
+    </div>
+  );
+  // 例：本来は上から3つ目の区画のバンク（例 #170）→ 上位2ビットを落とすと #42（最初の区画）
+  const want = 170, got = want & 63;
+  const X0 = 160, W = 1600;
+  const bx = (b: number) => X0 + (b / 256) * W;
+  return (
+    <div style={{opacity: o}}>
+      <Label x={160} y={140} size={36}>CHR バンク番号（4 KiB 単位）の作り方</Label>
+      <div style={{position: 'absolute', left: 160, top: 210, display: 'flex', alignItems: 'flex-end'}}>
+        <div>
+          <div style={{fontSize: 26, fontWeight: 800, color: C.violet, marginBottom: 8}}>$5130（上位2ビット）</div>
+          <div style={{display: 'flex'}}>{['1', '0'].map((t, i) => box(t, C.violet, i, true))}</div>
+        </div>
+        <div style={{marginLeft: 30}}>
+          <div style={{fontSize: 26, fontWeight: 800, color: C.green, marginBottom: 8}}>ExRAM（マスごとの下位6ビット）</div>
+          <div style={{display: 'flex'}}>{['1', '0', '1', '0', '1', '0'].map((t, i) => box(t, C.green, i + 2))}</div>
+        </div>
+        <div style={{marginLeft: 40, fontSize: 30, fontWeight: 800, lineHeight: 1.5}}>＝ 8ビット ＝ 256通り<br /><span style={{color: C.sub, fontSize: 26}}>× 4 KiB ＝ 1 MiB（このROMのCHR）</span></div>
+      </div>
+      {/* CHR 1 MiB の帯 */}
+      <svg style={{position: 'absolute', left: 0, top: 0}} width={1920} height={1080}>
+        {[0, 1, 2, 3].map((q) => (
+          <g key={q}>
+            <rect x={bx(q * 64)} y={470} width={W / 4 - 6} height={90} rx={6} fill={q === 0 ? '#2a3a62' : '#1e2846'} stroke={q === 0 ? C.green : C.line} strokeWidth={3} />
+            <text x={bx(q * 64) + W / 8} y={525} fill={C.text} fontSize={26} fontWeight={800} textAnchor="middle" fontFamily={FONT}>{q * 256}〜{q * 256 + 256} KiB</text>
+          </g>
+        ))}
+        <text x={bx(0)} y={455} fill={C.green} fontSize={24} fontWeight={800} fontFamily={FONT}>ExRAM の6ビットだけで届く範囲</text>
+        <circle cx={bx(want)} cy={582} r={14} fill={C.amber} />
+        <text x={bx(want)} y={630} fill={C.amber} fontSize={26} fontWeight={800} textAnchor="middle" fontFamily={FONT}>本来の絵（例）</text>
+        <g opacity={ignore}>
+          <circle cx={bx(got)} cy={582} r={14} fill={C.red} />
+          <path d={`M ${bx(want)} 600 Q ${(bx(want) + bx(got)) / 2} 700 ${bx(got)} 600`} stroke={C.red} strokeWidth={6} fill="none" strokeDasharray="14 10" />
+          <text x={bx(got)} y={630} fill={C.red} fontSize={26} fontWeight={800} textAnchor="middle" fontFamily={FONT}>実際に読まれた絵</text>
+        </g>
+      </svg>
+      <Fade at={c(6)} style={{position: 'absolute', left: 160, top: 720, fontSize: 32, fontWeight: 800, color: C.red}}>
+        標準のマッパー：上位2ビットを無視 → 下の区画の、別の絵にすり替わる
+      </Fade>
+      <Fade at={c(7)} style={{position: 'absolute', left: 160, top: 775, fontSize: 30, fontWeight: 700, color: C.sub}}>
+        リング：3フレーム保つはずの絵に、別の角度が混ざる ／ 後半の背景・ボスの下側：上の区画の絵が丸ごと化ける
+      </Fade>
+      <Fade at={c(8)} style={{position: 'absolute', left: 160, top: 830, fontSize: 32, fontWeight: 800, color: C.green}}>
+        直し方：ROM はそのまま、上位2ビットまで扱う修正版の MMC5 回路（RC3）に差し替え
+      </Fade>
+    </div>
   );
 };
 

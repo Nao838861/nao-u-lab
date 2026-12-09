@@ -10,13 +10,13 @@ const S = (id: string) => (i: number) => cueOf(id, i);
 export const S01: React.FC = () => {
   const f = useCurrentFrame();
   const c = S('S01');
-  const three = win(f, c(1) - 10, c(3) - 10);
-  const one = 1 - win(f, c(1) - 10);
+  const three = win(f, c(2) - 10, c(3) - 10);
+  const one = 1 - win(f, c(2) - 10);
   const end = win(f, c(3) - 10);
   return (
     <Bg>
       <div style={{opacity: one}}>
-        <Clip src="video/hw_full.mp4" x={240} y={40} w={1440} h={810} from={60 * 12} volume={(fr) => interpolate(fr, [c(0) - 30, c(0)], [0.8, 0.15], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})} color={C.green} />
+        <Clip src="video/hw_full.mp4" x={240} y={40} w={1440} h={810} from={60 * 46} volume={(fr) => interpolate(fr, [c(0) - 30, c(0)], [0.8, 0.15], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'})} color={C.green} />
         <SrcTag k="hwCam" x={262} y={58} />
       </div>
       <div style={{opacity: three}}>
@@ -26,12 +26,12 @@ export const S01: React.FC = () => {
           {src: 'video/hw_boss48.mp4', from: 0, t: 'ボスの尻尾', loop: 480},
         ].map((v, i) => (
           <React.Fragment key={i}>
-            <Clip src={v.src} x={50 + i * 615} y={150} w={590} h={442} from={v.from} at={c(1) - 10} loop={(v as {loop?: number}).loop} color={C.green} />
+            <Clip src={v.src} x={50 + i * 615} y={150} w={590} h={442} from={v.from} at={c(2) - 10} loop={(v as {loop?: number}).loop} color={C.green} />
             <Label x={50 + i * 615} y={605} w={590} align="center" size={38}>{v.t}</Label>
           </React.Fragment>
         ))}
         <SrcTag k="hw" x={50} y={92} />
-        <Fade at={c(2)} style={{position: 'absolute', left: 0, right: 0, top: 690, textAlign: 'center', fontSize: 50, fontWeight: 800}}>
+        <Fade at={c(2) + 20} style={{position: 'absolute', left: 0, right: 0, top: 690, textAlign: 'center', fontSize: 50, fontWeight: 800}}>
           主役は <span style={{color: C.cyan}}>BG（背景）</span> の絵
         </Fade>
       </div>
