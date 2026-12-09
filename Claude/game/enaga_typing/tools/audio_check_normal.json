@@ -1180,8 +1180,9 @@
   "ok": true
  },
  "jump": {
-  "heard": "jumping",
-  "ok": false
+  "heard": "jump",
+  "ok": true,
+  "by": "pick_audio"
  },
  "fly": {
   "heard": "fly",
@@ -1696,8 +1697,8 @@
   "ok": true
  },
  "club": {
-  "heard": "clubby",
-  "ok": false
+  "heard": "club",
+  "ok": true
  },
  "lesson": {
   "heard": "lesson",
@@ -1724,8 +1725,8 @@
   "ok": true
  },
  "page": {
-  "heard": "pay",
-  "ok": false
+  "heard": "page",
+  "ok": true
  },
  "letter": {
   "heard": "letter",
@@ -1808,8 +1809,8 @@
   "ok": true
  },
  "message": {
-  "heard": "mess",
-  "ok": false
+  "heard": "message",
+  "ok": true
  },
  "movie": {
   "heard": "movie",
@@ -1860,8 +1861,8 @@
   "ok": true
  },
  "judo": {
-  "heard": "jewedah",
-  "ok": false
+  "heard": "judo",
+  "ok": true
  },
  "kendo": {
   "heard": "kendo",
@@ -1880,8 +1881,8 @@
   "ok": true
  },
  "camp": {
-  "heard": "campa",
-  "ok": false
+  "heard": "camp",
+  "ok": true
  },
  "hiking": {
   "heard": "hiking",
@@ -2060,12 +2061,12 @@
   "ok": true
  },
  "sauce": {
-  "heard": "it's us",
-  "ok": false
+  "heard": "sauce",
+  "ok": true
  },
  "pepper": {
-  "heard": "peppery",
-  "ok": false
+  "heard": "pepper",
+  "ok": true
  },
  "oil": {
   "heard": "oil",
@@ -2096,8 +2097,8 @@
   "ok": true
  },
  "village": {
-  "heard": "ville",
-  "ok": false
+  "heard": "village",
+  "ok": true
  },
  "airport": {
   "heard": "airport",
@@ -2120,8 +2121,8 @@
   "ok": true
  },
  "church": {
-  "heard": "charge",
-  "ok": false
+  "heard": "church",
+  "ok": true
  },
  "stadium": {
   "heard": "stadium",
@@ -2248,8 +2249,8 @@
   "ok": true
  },
  "send": {
-  "heard": "sander",
-  "ok": false
+  "heard": "send",
+  "ok": true
  },
  "show": {
   "heard": "show",
@@ -2268,8 +2269,8 @@
   "ok": true
  },
  "teach": {
-  "heard": "",
-  "ok": false
+  "heard": "teach",
+  "ok": true
  },
  "understand": {
   "heard": "understand",
@@ -2304,12 +2305,12 @@
   "ok": true
  },
  "stay": {
-  "heard": "stay it",
-  "ok": false
+  "heard": "stay",
+  "ok": true
  },
  "sit": {
-  "heard": "z",
-  "ok": false
+  "heard": "sit",
+  "ok": true
  },
  "stand": {
   "heard": "stand",
@@ -2364,8 +2365,8 @@
   "ok": true
  },
  "change": {
-  "heard": "chain",
-  "ok": false
+  "heard": "change",
+  "ok": true
  },
  "grow": {
   "heard": "grow",
@@ -2428,8 +2429,8 @@
   "ok": true
  },
  "each": {
-  "heard": "it",
-  "ok": false
+  "heard": "each",
+  "ok": true
  },
  "other": {
   "heard": "other",
@@ -2508,16 +2509,16 @@
   "ok": true
  },
  "rich": {
-  "heard": "rit",
-  "ok": false
+  "heard": "rich",
+  "ok": true
  },
  "poor": {
   "heard": "pour",
   "ok": false
  },
  "sick": {
-  "heard": "second",
-  "ok": false
+  "heard": "sick",
+  "ok": true
  },
  "careful": {
   "heard": "careful",
@@ -2672,8 +2673,8 @@
   "ok": true
  },
  "date": {
-  "heard": "day it",
-  "ok": false
+  "heard": "date",
+  "ok": true
  },
  "tonight": {
   "heard": "tonight",
@@ -2732,8 +2733,9 @@
   "ok": true
  },
  "first": {
-  "heard": "versed",
-  "ok": false
+  "heard": "first",
+  "ok": true,
+  "by": "pick_audio"
  },
  "third": {
   "heard": "third",
@@ -2860,8 +2862,8 @@
   "ok": true
  },
  "ice": {
-  "heard": "eyes",
-  "ok": false
+  "heard": "ice",
+  "ok": true
  },
  "space": {
   "heard": "space",
@@ -2872,8 +2874,8 @@
   "ok": true
  },
  "came": {
-  "heard": "tame",
-  "ok": false
+  "heard": "came",
+  "ok": true
  },
  "saw": {
   "heard": "saw",
@@ -2904,8 +2906,8 @@
   "ok": true
  },
  "took": {
-  "heard": "tog",
-  "ok": false
+  "heard": "took",
+  "ok": true
  },
  "said": {
   "heard": "said",
@@ -2932,12 +2934,12 @@
   "ok": true
  },
  "taught": {
-  "heard": "tot",
-  "ok": false
+  "heard": "taught",
+  "ok": true
  },
  "caught": {
-  "heard": "cut",
-  "ok": false
+  "heard": "caught",
+  "ok": true
  },
  "wrote": {
   "heard": "wrote",
@@ -2988,8 +2990,8 @@
   "ok": true
  },
  "sat": {
-  "heard": "sad",
-  "ok": false
+  "heard": "sat",
+  "ok": true
  },
  "heard": {
   "heard": "heard",
@@ -3048,8 +3050,8 @@
   "ok": true
  },
  "did": {
-  "heard": "dead",
-  "ok": false
+  "heard": "did",
+  "ok": true
  },
  "was": {
   "heard": "was",
@@ -3260,8 +3262,8 @@
   "ok": true
  },
  "seat": {
-  "heard": "see it",
-  "ok": false
+  "heard": "seat",
+  "ok": true
  },
  "line": {
   "heard": "line",
@@ -3340,8 +3342,8 @@
   "ok": true
  },
  "borrow": {
-  "heard": "barra",
-  "ok": false
+  "heard": "borrow",
+  "ok": true
  },
  "lend": {
   "heard": "lend",
@@ -3388,8 +3390,8 @@
   "ok": true
  },
  "fix": {
-  "heard": "vix",
-  "ok": false
+  "heard": "fix",
+  "ok": true
  },
  "check": {
   "heard": "check",
@@ -3420,8 +3422,8 @@
   "ok": true
  },
  "reach": {
-  "heard": "read",
-  "ok": false
+  "heard": "reach",
+  "ok": true
  },
  "spend": {
   "heard": "spend",
@@ -3544,8 +3546,8 @@
   "ok": true
  },
  "narrow": {
-  "heard": "nara",
-  "ok": false
+  "heard": "narrow",
+  "ok": true
  },
  "deep": {
   "heard": "deep",
@@ -3808,15 +3810,15 @@
   "ok": true
  },
  "hero": {
-  "heard": "herea",
-  "ok": false
+  "heard": "hero",
+  "ok": true
  },
  "king": {
   "heard": "king",
   "ok": true
  },
  "queen": {
-  "heard": "quin",
+  "heard": "quinn",
   "ok": false
  },
  "prince": {
@@ -3908,8 +3910,8 @@
   "ok": true
  },
  "coach": {
-  "heard": "code",
-  "ok": false
+  "heard": "coach",
+  "ok": true
  },
  "partner": {
   "heard": "partner",
@@ -3928,8 +3930,8 @@
   "ok": true
  },
  "push": {
-  "heard": "pushing",
-  "ok": false
+  "heard": "push",
+  "ok": true
  },
  "pull": {
   "heard": "pull",
@@ -3976,8 +3978,8 @@
   "ok": true
  },
  "mean": {
-  "heard": "man",
-  "ok": false
+  "heard": "mean",
+  "ok": true
  },
  "seem": {
   "heard": "seam",
@@ -4320,8 +4322,8 @@
   "ok": true
  },
  "choice": {
-  "heard": "joys",
-  "ok": false
+  "heard": "choice",
+  "ok": true
  },
  "conversation": {
   "heard": "conversation",
@@ -4356,8 +4358,8 @@
   "ok": true
  },
  "knowledge": {
-  "heard": "nollet",
-  "ok": false
+  "heard": "knowledge",
+  "ok": true
  },
  "memory": {
   "heard": "memory",
@@ -4384,8 +4386,8 @@
   "ok": true
  },
  "fact": {
-  "heard": "vact",
-  "ok": false
+  "heard": "fact",
+  "ok": true
  },
  "translate": {
   "heard": "translate",
@@ -4428,8 +4430,8 @@
   "ok": true
  },
  "solve": {
-  "heard": "solve it",
-  "ok": false
+  "heard": "solve",
+  "ok": true
  },
  "discuss": {
   "heard": "discuss",
@@ -4580,8 +4582,8 @@
   "ok": true
  },
  "eaten": {
-  "heard": "ita",
-  "ok": false
+  "heard": "eaten",
+  "ok": true
  },
  "taken": {
   "heard": "taken",
@@ -4768,8 +4770,8 @@
   "ok": true
  },
  "huge": {
-  "heard": "here",
-  "ok": false
+  "heard": "huge",
+  "ok": true
  },
  "tiny": {
   "heard": "tiny",
@@ -4840,16 +4842,16 @@
   "ok": true
  },
  "among": {
-  "heard": "a month",
-  "ok": false
+  "heard": "among",
+  "ok": true
  },
  "toward": {
   "heard": "toward",
   "ok": true
  },
  "within": {
-  "heard": "with n",
-  "ok": false
+  "heard": "within",
+  "ok": true
  },
  "whether": {
   "heard": "weather",
@@ -5168,8 +5170,8 @@
   "ok": true
  },
  "challenge": {
-  "heard": "challen",
-  "ok": false
+  "heard": "challenge",
+  "ok": true
  },
  "role": {
   "heard": "roll",
@@ -5232,8 +5234,8 @@
   "ok": true
  },
  "predict": {
-  "heard": "predicts",
-  "ok": false
+  "heard": "predict",
+  "ok": true
  },
  "pollute": {
   "heard": "pollute",

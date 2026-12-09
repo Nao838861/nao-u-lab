@@ -30,7 +30,7 @@ def synth(voice, text, speed):
     if len(idx): y = y[max(0, idx[0] - int(SR * .08)): idx[-1] + int(SR * .15)]
     pad = np.zeros(int(SR * .05), dtype=y.dtype); return np.concatenate([pad, y, pad])
 def heard(m, path):
-    t = ' '.join(s.text for s in m.transcribe(str(path), language='en', beam_size=5)[0]).lower()
+    t = ' '.join(s.text for s in m.transcribe(str(path), language='en', beam_size=5, initial_prompt='A single English word.')[0]).lower()
     return re.sub(r"[^a-z0-9 ]", '', t).strip()
 def passes(key, path):
     hs = [heard(m, path) for m in models]

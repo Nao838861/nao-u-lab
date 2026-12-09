@@ -975,7 +975,7 @@
  },
  "jump": {
   "voice": "af_bella",
-  "text": "jump",
+  "text": "Jump.",
   "tried": [
    [
     "af_heart",
@@ -990,7 +990,7 @@
     "Jump.",
     [
      "jumper",
-     "jampa"
+     "jump"
     ]
    ],
    [
@@ -998,12 +998,20 @@
     "jump!",
     [
      "jumper",
-     "jumpa"
+     "jumper"
     ]
    ],
    [
     "af_bella",
     "jump",
+    [
+     "jumping",
+     "jumping"
+    ]
+   ],
+   [
+    "af_bella",
+    "Jump.",
     [
      "jump",
      "jump"
@@ -1263,6 +1271,4014 @@
     [
      "favorite",
      "favourite"
+    ]
+   ]
+  ]
+ },
+ "ago": {
+  "voice": "af_sarah",
+  "text": "ago!",
+  "tried": [
+   [
+    "af_heart",
+    "ago",
+    [
+     "a go",
+     "ago"
+    ]
+   ],
+   [
+    "af_heart",
+    "Ago.",
+    [
+     "a go",
+     "ego"
+    ]
+   ],
+   [
+    "af_heart",
+    "ago!",
+    [
+     "a go",
+     "ego"
+    ]
+   ],
+   [
+    "af_bella",
+    "ago",
+    [
+     "a go",
+     "a go"
+    ]
+   ],
+   [
+    "af_bella",
+    "Ago.",
+    [
+     "a go",
+     "a go"
+    ]
+   ],
+   [
+    "af_bella",
+    "ago!",
+    [
+     "a go",
+     "a go"
+    ]
+   ],
+   [
+    "af_sarah",
+    "ago",
+    [
+     "a go",
+     "ago"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Ago.",
+    [
+     "a go",
+     "ago"
+    ]
+   ],
+   [
+    "af_sarah",
+    "ago!",
+    [
+     "ago",
+     "ago"
+    ]
+   ]
+  ]
+ },
+ "among": {
+  "voice": "af_heart",
+  "text": "among!",
+  "tried": [
+   [
+    "af_heart",
+    "among",
+    [
+     "a month",
+     "among"
+    ]
+   ],
+   [
+    "af_heart",
+    "Among.",
+    [
+     "amang",
+     "among"
+    ]
+   ],
+   [
+    "af_heart",
+    "among!",
+    [
+     "among",
+     "among"
+    ]
+   ]
+  ]
+ },
+ "aunt": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "aunt",
+    [
+     "ant",
+     "ant"
+    ]
+   ],
+   [
+    "af_heart",
+    "Aunt.",
+    [
+     "and",
+     "ant"
+    ]
+   ],
+   [
+    "af_heart",
+    "aunt!",
+    [
+     "and",
+     "ant"
+    ]
+   ],
+   [
+    "af_bella",
+    "aunt",
+    [
+     "and",
+     "ant"
+    ]
+   ],
+   [
+    "af_bella",
+    "Aunt.",
+    [
+     "and",
+     "ant"
+    ]
+   ],
+   [
+    "af_bella",
+    "aunt!",
+    [
+     "and",
+     "ant"
+    ]
+   ],
+   [
+    "af_sarah",
+    "aunt",
+    [
+     "and",
+     "and"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Aunt.",
+    [
+     "and",
+     "and"
+    ]
+   ],
+   [
+    "af_sarah",
+    "aunt!",
+    [
+     "and",
+     "and"
+    ]
+   ],
+   [
+    "af_nicole",
+    "aunt",
+    [
+     "and",
+     "ant"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Aunt.",
+    [
+     "and",
+     "ant"
+    ]
+   ],
+   [
+    "af_nicole",
+    "aunt!",
+    [
+     "and",
+     "ant"
+    ]
+   ]
+  ]
+ },
+ "borrow": {
+  "voice": "af_heart",
+  "text": "Borrow.",
+  "tried": [
+   [
+    "af_heart",
+    "borrow",
+    [
+     "bara",
+     "bara"
+    ]
+   ],
+   [
+    "af_heart",
+    "Borrow.",
+    [
+     "borrow",
+     "borrow"
+    ]
+   ]
+  ]
+ },
+ "bought": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "bought",
+    [
+     "but",
+     "but"
+    ]
+   ],
+   [
+    "af_heart",
+    "Bought.",
+    [
+     "but",
+     "but"
+    ]
+   ],
+   [
+    "af_heart",
+    "bought!",
+    [
+     "but",
+     "but"
+    ]
+   ],
+   [
+    "af_bella",
+    "bought",
+    [
+     "bot",
+     "bot"
+    ]
+   ],
+   [
+    "af_bella",
+    "Bought.",
+    [
+     "bot",
+     "bot"
+    ]
+   ],
+   [
+    "af_bella",
+    "bought!",
+    [
+     "bot",
+     "bot"
+    ]
+   ],
+   [
+    "af_sarah",
+    "bought",
+    [
+     "but",
+     "but"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Bought.",
+    [
+     "but",
+     "but"
+    ]
+   ],
+   [
+    "af_sarah",
+    "bought!",
+    [
+     "but",
+     "but"
+    ]
+   ],
+   [
+    "af_nicole",
+    "bought",
+    [
+     "but",
+     "bot"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Bought.",
+    [
+     "but",
+     "thought"
+    ]
+   ],
+   [
+    "af_nicole",
+    "bought!",
+    [
+     "but",
+     "but"
+    ]
+   ]
+  ]
+ },
+ "cabbage": {
+  "voice": "af_heart",
+  "text": "cabbage",
+  "tried": [
+   [
+    "af_heart",
+    "cabbage",
+    [
+     "cabbage",
+     "cabbage"
+    ]
+   ]
+  ]
+ },
+ "cake": {
+  "voice": "af_nicole",
+  "text": "cake",
+  "tried": [
+   [
+    "af_heart",
+    "cake",
+    [
+     "take",
+     "take"
+    ]
+   ],
+   [
+    "af_heart",
+    "Cake.",
+    [
+     "take",
+     "take"
+    ]
+   ],
+   [
+    "af_heart",
+    "cake!",
+    [
+     "take",
+     "take"
+    ]
+   ],
+   [
+    "af_bella",
+    "cake",
+    [
+     "cake",
+     "take"
+    ]
+   ],
+   [
+    "af_bella",
+    "Cake.",
+    [
+     "take",
+     "take"
+    ]
+   ],
+   [
+    "af_bella",
+    "cake!",
+    [
+     "take",
+     "take"
+    ]
+   ],
+   [
+    "af_sarah",
+    "cake",
+    [
+     "cake",
+     "take"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Cake.",
+    [
+     "take",
+     "take"
+    ]
+   ],
+   [
+    "af_sarah",
+    "cake!",
+    [
+     "take",
+     "take"
+    ]
+   ],
+   [
+    "af_nicole",
+    "cake",
+    [
+     "cake",
+     "cake"
+    ]
+   ]
+  ]
+ },
+ "came": {
+  "voice": "af_bella",
+  "text": "came",
+  "tried": [
+   [
+    "af_heart",
+    "came",
+    [
+     "tame",
+     "came"
+    ]
+   ],
+   [
+    "af_heart",
+    "Came.",
+    [
+     "kame",
+     "came"
+    ]
+   ],
+   [
+    "af_heart",
+    "came!",
+    [
+     "kame",
+     "came"
+    ]
+   ],
+   [
+    "af_bella",
+    "came",
+    [
+     "came",
+     "came"
+    ]
+   ]
+  ]
+ },
+ "camp": {
+  "voice": "af_heart",
+  "text": "Camp.",
+  "tried": [
+   [
+    "af_heart",
+    "camp",
+    [
+     "campa",
+     "campa"
+    ]
+   ],
+   [
+    "af_heart",
+    "Camp.",
+    [
+     "camp",
+     "camp"
+    ]
+   ]
+  ]
+ },
+ "caught": {
+  "voice": "af_bella",
+  "text": "caught",
+  "tried": [
+   [
+    "af_heart",
+    "caught",
+    [
+     "cut",
+     "cut"
+    ]
+   ],
+   [
+    "af_heart",
+    "Caught.",
+    [
+     "cut",
+     "cut"
+    ]
+   ],
+   [
+    "af_heart",
+    "caught!",
+    [
+     "cut",
+     "cut"
+    ]
+   ],
+   [
+    "af_bella",
+    "caught",
+    [
+     "caught",
+     "caught"
+    ]
+   ]
+  ]
+ },
+ "challenge": {
+  "voice": "af_sarah",
+  "text": "challenge",
+  "tried": [
+   [
+    "af_heart",
+    "challenge",
+    [
+     "challen",
+     "challen"
+    ]
+   ],
+   [
+    "af_heart",
+    "Challenge.",
+    [
+     "challenge",
+     "challen"
+    ]
+   ],
+   [
+    "af_heart",
+    "challenge!",
+    [
+     "challenge",
+     "challen"
+    ]
+   ],
+   [
+    "af_bella",
+    "challenge",
+    [
+     "talon",
+     "talon"
+    ]
+   ],
+   [
+    "af_bella",
+    "Challenge.",
+    [
+     "talon",
+     "talon"
+    ]
+   ],
+   [
+    "af_bella",
+    "challenge!",
+    [
+     "challenge",
+     "talon"
+    ]
+   ],
+   [
+    "af_sarah",
+    "challenge",
+    [
+     "challenge",
+     "challenge"
+    ]
+   ]
+  ]
+ },
+ "change": {
+  "voice": "af_sarah",
+  "text": "Change.",
+  "tried": [
+   [
+    "af_heart",
+    "change",
+    [
+     "chain",
+     "chain"
+    ]
+   ],
+   [
+    "af_heart",
+    "Change.",
+    [
+     "chain",
+     "chain"
+    ]
+   ],
+   [
+    "af_heart",
+    "change!",
+    [
+     "chain",
+     "chain"
+    ]
+   ],
+   [
+    "af_bella",
+    "change",
+    [
+     "chain",
+     "chain"
+    ]
+   ],
+   [
+    "af_bella",
+    "Change.",
+    [
+     "chain",
+     "chain"
+    ]
+   ],
+   [
+    "af_bella",
+    "change!",
+    [
+     "chain",
+     "chain"
+    ]
+   ],
+   [
+    "af_sarah",
+    "change",
+    [
+     "chain",
+     "chain"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Change.",
+    [
+     "change",
+     "change"
+    ]
+   ]
+  ]
+ },
+ "cheap": {
+  "voice": "af_heart",
+  "text": "cheap",
+  "tried": [
+   [
+    "af_heart",
+    "cheap",
+    [
+     "cheap",
+     "cheap"
+    ]
+   ]
+  ]
+ },
+ "chess": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "chess",
+    [
+     "jess",
+     "jess"
+    ]
+   ],
+   [
+    "af_heart",
+    "Chess.",
+    [
+     "jess",
+     "chess"
+    ]
+   ],
+   [
+    "af_heart",
+    "chess!",
+    [
+     "jess",
+     "chess"
+    ]
+   ],
+   [
+    "af_bella",
+    "chess",
+    [
+     "jess",
+     "jess"
+    ]
+   ],
+   [
+    "af_bella",
+    "Chess.",
+    [
+     "jess",
+     "chess"
+    ]
+   ],
+   [
+    "af_bella",
+    "chess!",
+    [
+     "jess",
+     "chess"
+    ]
+   ],
+   [
+    "af_sarah",
+    "chess",
+    [
+     "jess",
+     "jess"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Chess.",
+    [
+     "jess",
+     "jess"
+    ]
+   ],
+   [
+    "af_sarah",
+    "chess!",
+    [
+     "jess",
+     "jess"
+    ]
+   ],
+   [
+    "af_nicole",
+    "chess",
+    [
+     "cheers",
+     "jazz"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Chess.",
+    [
+     "jess",
+     "jess"
+    ]
+   ],
+   [
+    "af_nicole",
+    "chess!",
+    [
+     "jess",
+     "jess"
+    ]
+   ]
+  ]
+ },
+ "choice": {
+  "voice": "af_heart",
+  "text": "Choice.",
+  "tried": [
+   [
+    "af_heart",
+    "choice",
+    [
+     "joys",
+     "joys"
+    ]
+   ],
+   [
+    "af_heart",
+    "Choice.",
+    [
+     "choice",
+     "choice"
+    ]
+   ]
+  ]
+ },
+ "choose": {
+  "voice": "af_heart",
+  "text": "choose!",
+  "tried": [
+   [
+    "af_heart",
+    "choose",
+    [
+     "choose",
+     "jews"
+    ]
+   ],
+   [
+    "af_heart",
+    "Choose.",
+    [
+     "choose",
+     "jews"
+    ]
+   ],
+   [
+    "af_heart",
+    "choose!",
+    [
+     "choose",
+     "choose"
+    ]
+   ]
+  ]
+ },
+ "church": {
+  "voice": "af_heart",
+  "text": "church!",
+  "tried": [
+   [
+    "af_heart",
+    "church",
+    [
+     "charge",
+     "church"
+    ]
+   ],
+   [
+    "af_heart",
+    "Church.",
+    [
+     "in charge",
+     "church"
+    ]
+   ],
+   [
+    "af_heart",
+    "church!",
+    [
+     "church",
+     "church"
+    ]
+   ]
+  ]
+ },
+ "club": {
+  "voice": "af_heart",
+  "text": "Club.",
+  "tried": [
+   [
+    "af_heart",
+    "club",
+    [
+     "clabby",
+     "clabby"
+    ]
+   ],
+   [
+    "af_heart",
+    "Club.",
+    [
+     "club",
+     "club"
+    ]
+   ]
+  ]
+ },
+ "coach": {
+  "voice": "af_heart",
+  "text": "Coach.",
+  "tried": [
+   [
+    "af_heart",
+    "coach",
+    [
+     "coat",
+     "coat"
+    ]
+   ],
+   [
+    "af_heart",
+    "Coach.",
+    [
+     "coach",
+     "coach"
+    ]
+   ]
+  ]
+ },
+ "date": {
+  "voice": "af_bella",
+  "text": "date",
+  "tried": [
+   [
+    "af_heart",
+    "date",
+    [
+     "day it",
+     "day it"
+    ]
+   ],
+   [
+    "af_heart",
+    "Date.",
+    [
+     "day it",
+     "day it"
+    ]
+   ],
+   [
+    "af_heart",
+    "date!",
+    [
+     "day it",
+     "day it"
+    ]
+   ],
+   [
+    "af_bella",
+    "date",
+    [
+     "date",
+     "date"
+    ]
+   ]
+  ]
+ },
+ "did": {
+  "voice": "af_heart",
+  "text": "Did.",
+  "tried": [
+   [
+    "af_heart",
+    "did",
+    [
+     "dead",
+     "did"
+    ]
+   ],
+   [
+    "af_heart",
+    "Did.",
+    [
+     "did",
+     "did"
+    ]
+   ]
+  ]
+ },
+ "doll": {
+  "voice": "af_bella",
+  "text": "doll",
+  "tried": [
+   [
+    "af_heart",
+    "doll",
+    [
+     "dal",
+     "dull"
+    ]
+   ],
+   [
+    "af_heart",
+    "Doll.",
+    [
+     "dal",
+     "dull"
+    ]
+   ],
+   [
+    "af_heart",
+    "doll!",
+    [
+     "dal",
+     "dal"
+    ]
+   ],
+   [
+    "af_bella",
+    "doll",
+    [
+     "doll",
+     "doll"
+    ]
+   ]
+  ]
+ },
+ "each": {
+  "voice": "af_heart",
+  "text": "Each.",
+  "tried": [
+   [
+    "af_heart",
+    "each",
+    [
+     "eyet",
+     "8"
+    ]
+   ],
+   [
+    "af_heart",
+    "Each.",
+    [
+     "each",
+     "each"
+    ]
+   ]
+  ]
+ },
+ "eaten": {
+  "voice": "af_nicole",
+  "text": "eaten",
+  "tried": [
+   [
+    "af_heart",
+    "eaten",
+    [
+     "ita",
+     "eton"
+    ]
+   ],
+   [
+    "af_heart",
+    "Eaten.",
+    [
+     "ita",
+     "eaten"
+    ]
+   ],
+   [
+    "af_heart",
+    "eaten!",
+    [
+     "ita",
+     "iter"
+    ]
+   ],
+   [
+    "af_bella",
+    "eaten",
+    [
+     "eton",
+     "eaten"
+    ]
+   ],
+   [
+    "af_bella",
+    "Eaten.",
+    [
+     "eton",
+     "eaten"
+    ]
+   ],
+   [
+    "af_bella",
+    "eaten!",
+    [
+     "eton",
+     "eaten"
+    ]
+   ],
+   [
+    "af_sarah",
+    "eaten",
+    [
+     "itina",
+     "itna"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Eaten.",
+    [
+     "itina",
+     "itna"
+    ]
+   ],
+   [
+    "af_sarah",
+    "eaten!",
+    [
+     "its not",
+     ""
+    ]
+   ],
+   [
+    "af_nicole",
+    "eaten",
+    [
+     "eaten",
+     "eaten"
+    ]
+   ]
+  ]
+ },
+ "effect": {
+  "voice": "af_heart",
+  "text": "effect",
+  "tried": [
+   [
+    "af_heart",
+    "effect",
+    [
+     "effect",
+     "effect"
+    ]
+   ]
+  ]
+ },
+ "encourage": {
+  "voice": "af_heart",
+  "text": "Encourage.",
+  "tried": [
+   [
+    "af_heart",
+    "encourage",
+    [
+     "in current",
+     "in korea"
+    ]
+   ],
+   [
+    "af_heart",
+    "Encourage.",
+    [
+     "encourage",
+     "encourage"
+    ]
+   ]
+  ]
+ },
+ "face": {
+  "voice": "af_nicole",
+  "text": "face",
+  "tried": [
+   [
+    "af_heart",
+    "face",
+    [
+     "faze",
+     "vase"
+    ]
+   ],
+   [
+    "af_heart",
+    "Face.",
+    [
+     "vase",
+     "vase"
+    ]
+   ],
+   [
+    "af_heart",
+    "face!",
+    [
+     "faze",
+     "vase"
+    ]
+   ],
+   [
+    "af_bella",
+    "face",
+    [
+     "vase",
+     "vase"
+    ]
+   ],
+   [
+    "af_bella",
+    "Face.",
+    [
+     "vase",
+     "vase"
+    ]
+   ],
+   [
+    "af_bella",
+    "face!",
+    [
+     "vase",
+     "vase"
+    ]
+   ],
+   [
+    "af_sarah",
+    "face",
+    [
+     "vase",
+     "vase"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Face.",
+    [
+     "vase",
+     "vase"
+    ]
+   ],
+   [
+    "af_sarah",
+    "face!",
+    [
+     "vase",
+     "vase"
+    ]
+   ],
+   [
+    "af_nicole",
+    "face",
+    [
+     "face",
+     "face"
+    ]
+   ]
+  ]
+ },
+ "fact": {
+  "voice": "af_nicole",
+  "text": "fact",
+  "tried": [
+   [
+    "af_heart",
+    "fact",
+    [
+     "vact",
+     "vact"
+    ]
+   ],
+   [
+    "af_heart",
+    "Fact.",
+    [
+     "vact",
+     "vact"
+    ]
+   ],
+   [
+    "af_heart",
+    "fact!",
+    [
+     "vact",
+     "vact"
+    ]
+   ],
+   [
+    "af_bella",
+    "fact",
+    [
+     "vact",
+     "vact"
+    ]
+   ],
+   [
+    "af_bella",
+    "Fact.",
+    [
+     "vact",
+     "vact"
+    ]
+   ],
+   [
+    "af_bella",
+    "fact!",
+    [
+     "vact",
+     "vact"
+    ]
+   ],
+   [
+    "af_sarah",
+    "fact",
+    [
+     "vakt",
+     "vact"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Fact.",
+    [
+     "vacta",
+     "vacta"
+    ]
+   ],
+   [
+    "af_sarah",
+    "fact!",
+    [
+     "vacd",
+     "vact"
+    ]
+   ],
+   [
+    "af_nicole",
+    "fact",
+    [
+     "fact",
+     "fact"
+    ]
+   ]
+  ]
+ },
+ "felt": {
+  "voice": "af_heart",
+  "text": "felt",
+  "tried": [
+   [
+    "af_heart",
+    "felt",
+    [
+     "felt",
+     "felt"
+    ]
+   ]
+  ]
+ },
+ "fill": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "fill",
+    [
+     "phil",
+     "phil"
+    ]
+   ],
+   [
+    "af_heart",
+    "Fill.",
+    [
+     "phil",
+     "fill"
+    ]
+   ],
+   [
+    "af_heart",
+    "fill!",
+    [
+     "phil",
+     "phil"
+    ]
+   ],
+   [
+    "af_bella",
+    "fill",
+    [
+     "phil",
+     "fill"
+    ]
+   ],
+   [
+    "af_bella",
+    "Fill.",
+    [
+     "vill",
+     "phil"
+    ]
+   ],
+   [
+    "af_bella",
+    "fill!",
+    [
+     "phil",
+     "phil"
+    ]
+   ],
+   [
+    "af_sarah",
+    "fill",
+    [
+     "phil",
+     "phil"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Fill.",
+    [
+     "fill",
+     "phil"
+    ]
+   ],
+   [
+    "af_sarah",
+    "fill!",
+    [
+     "phil",
+     "phil"
+    ]
+   ],
+   [
+    "af_nicole",
+    "fill",
+    [
+     "phil",
+     "fill"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Fill.",
+    [
+     "phil",
+     "fill"
+    ]
+   ],
+   [
+    "af_nicole",
+    "fill!",
+    [
+     "phil",
+     "fill"
+    ]
+   ]
+  ]
+ },
+ "first": {
+  "voice": "af_nicole",
+  "text": "first",
+  "tried": [
+   [
+    "af_heart",
+    "first",
+    [
+     "versed",
+     "verst"
+    ]
+   ],
+   [
+    "af_heart",
+    "First.",
+    [
+     "versed",
+     "verst"
+    ]
+   ],
+   [
+    "af_heart",
+    "first!",
+    [
+     "versed",
+     "verst"
+    ]
+   ],
+   [
+    "af_bella",
+    "first",
+    [
+     "first",
+     "verst"
+    ]
+   ],
+   [
+    "af_bella",
+    "First.",
+    [
+     "versed",
+     "verst"
+    ]
+   ],
+   [
+    "af_bella",
+    "first!",
+    [
+     "versed",
+     "versed"
+    ]
+   ],
+   [
+    "af_sarah",
+    "first",
+    [
+     "versed",
+     "versed"
+    ]
+   ],
+   [
+    "af_sarah",
+    "First.",
+    [
+     "first",
+     "verst"
+    ]
+   ],
+   [
+    "af_sarah",
+    "first!",
+    [
+     "versed",
+     "versed"
+    ]
+   ],
+   [
+    "af_nicole",
+    "first",
+    [
+     "first",
+     "first"
+    ]
+   ]
+  ]
+ },
+ "fix": {
+  "voice": "af_nicole",
+  "text": "fix",
+  "tried": [
+   [
+    "af_heart",
+    "fix",
+    [
+     "vix",
+     "vixx"
+    ]
+   ],
+   [
+    "af_heart",
+    "Fix.",
+    [
+     "vex",
+     "vex"
+    ]
+   ],
+   [
+    "af_heart",
+    "fix!",
+    [
+     "vex",
+     "vex"
+    ]
+   ],
+   [
+    "af_bella",
+    "fix",
+    [
+     "vix",
+     "vixx"
+    ]
+   ],
+   [
+    "af_bella",
+    "Fix.",
+    [
+     "vix",
+     "vix"
+    ]
+   ],
+   [
+    "af_bella",
+    "fix!",
+    [
+     "vix",
+     "vix"
+    ]
+   ],
+   [
+    "af_sarah",
+    "fix",
+    [
+     "vixa",
+     "vexxer"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Fix.",
+    [
+     "fixer",
+     "fixer"
+    ]
+   ],
+   [
+    "af_sarah",
+    "fix!",
+    [
+     "vixa",
+     "vexxer"
+    ]
+   ],
+   [
+    "af_nicole",
+    "fix",
+    [
+     "fix",
+     "fix"
+    ]
+   ]
+  ]
+ },
+ "follow": {
+  "voice": "af_heart",
+  "text": "follow",
+  "tried": [
+   [
+    "af_heart",
+    "follow",
+    [
+     "follow",
+     "follow"
+    ]
+   ]
+  ]
+ },
+ "glad": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "glad",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_heart",
+    "Glad.",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_heart",
+    "glad!",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_bella",
+    "glad",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_bella",
+    "Glad.",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_bella",
+    "glad!",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_sarah",
+    "glad",
+    [
+     "glaad",
+     "glaad"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Glad.",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_sarah",
+    "glad!",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_nicole",
+    "glad",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Glad.",
+    [
+     "glaad",
+     "glad"
+    ]
+   ],
+   [
+    "af_nicole",
+    "glad!",
+    [
+     "glaad",
+     "glad"
+    ]
+   ]
+  ]
+ },
+ "gray": {
+  "voice": "af_heart",
+  "text": "gray",
+  "tried": [
+   [
+    "af_heart",
+    "gray",
+    [
+     "gray",
+     "gray"
+    ]
+   ]
+  ]
+ },
+ "grew": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "grew",
+    [
+     "grille",
+     "grew"
+    ]
+   ],
+   [
+    "af_heart",
+    "Grew.",
+    [
+     "gru",
+     "grew"
+    ]
+   ],
+   [
+    "af_heart",
+    "grew!",
+    [
+     "gru",
+     "grew"
+    ]
+   ],
+   [
+    "af_bella",
+    "grew",
+    [
+     "groove",
+     "grew"
+    ]
+   ],
+   [
+    "af_bella",
+    "Grew.",
+    [
+     "gru",
+     "grew"
+    ]
+   ],
+   [
+    "af_bella",
+    "grew!",
+    [
+     "gru",
+     "grew"
+    ]
+   ],
+   [
+    "af_sarah",
+    "grew",
+    [
+     "gru",
+     "grew"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Grew.",
+    [
+     "groo",
+     "grew"
+    ]
+   ],
+   [
+    "af_sarah",
+    "grew!",
+    [
+     "gru",
+     "grew"
+    ]
+   ],
+   [
+    "af_nicole",
+    "grew",
+    [
+     "grilled",
+     "groom"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Grew.",
+    [
+     "grille",
+     "grew"
+    ]
+   ],
+   [
+    "af_nicole",
+    "grew!",
+    [
+     "grille",
+     "grill"
+    ]
+   ]
+  ]
+ },
+ "gym": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "gym",
+    [
+     "dimm",
+     "jim"
+    ]
+   ],
+   [
+    "af_heart",
+    "Gym.",
+    [
+     "jim",
+     "jim"
+    ]
+   ],
+   [
+    "af_heart",
+    "gym!",
+    [
+     "jim",
+     "gym"
+    ]
+   ],
+   [
+    "af_bella",
+    "gym",
+    [
+     "dimm",
+     "dim"
+    ]
+   ],
+   [
+    "af_bella",
+    "Gym.",
+    [
+     "jim",
+     "jim"
+    ]
+   ],
+   [
+    "af_bella",
+    "gym!",
+    [
+     "gem",
+     "jim"
+    ]
+   ],
+   [
+    "af_sarah",
+    "gym",
+    [
+     "jim",
+     "jim"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Gym.",
+    [
+     "jim",
+     "jim"
+    ]
+   ],
+   [
+    "af_sarah",
+    "gym!",
+    [
+     "jim",
+     "gym"
+    ]
+   ],
+   [
+    "af_nicole",
+    "gym",
+    [
+     "jim",
+     "jim"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Gym.",
+    [
+     "jim",
+     "jim"
+    ]
+   ],
+   [
+    "af_nicole",
+    "gym!",
+    [
+     "jim",
+     "jim"
+    ]
+   ]
+  ]
+ },
+ "hero": {
+  "voice": "af_bella",
+  "text": "Hero.",
+  "tried": [
+   [
+    "af_heart",
+    "hero",
+    [
+     "kira",
+     "kira"
+    ]
+   ],
+   [
+    "af_heart",
+    "Hero.",
+    [
+     "kero",
+     "kiro"
+    ]
+   ],
+   [
+    "af_heart",
+    "hero!",
+    [
+     "kira",
+     "kira"
+    ]
+   ],
+   [
+    "af_bella",
+    "hero",
+    [
+     "kira",
+     "hera"
+    ]
+   ],
+   [
+    "af_bella",
+    "Hero.",
+    [
+     "hero",
+     "hero"
+    ]
+   ]
+  ]
+ },
+ "huge": {
+  "voice": "af_heart",
+  "text": "Huge.",
+  "tried": [
+   [
+    "af_heart",
+    "huge",
+    [
+     "here",
+     "here"
+    ]
+   ],
+   [
+    "af_heart",
+    "Huge.",
+    [
+     "huge",
+     "huge"
+    ]
+   ]
+  ]
+ },
+ "ice": {
+  "voice": "af_heart",
+  "text": "Ice.",
+  "tried": [
+   [
+    "af_heart",
+    "ice",
+    [
+     "eyes",
+     "ice"
+    ]
+   ],
+   [
+    "af_heart",
+    "Ice.",
+    [
+     "ice",
+     "ice"
+    ]
+   ]
+  ]
+ },
+ "if": {
+  "voice": "af_heart",
+  "text": "if!",
+  "tried": [
+   [
+    "af_heart",
+    "if",
+    [
+     "f",
+     "if"
+    ]
+   ],
+   [
+    "af_heart",
+    "If.",
+    [
+     "yes",
+     "yes"
+    ]
+   ],
+   [
+    "af_heart",
+    "if!",
+    [
+     "if",
+     "if"
+    ]
+   ]
+  ]
+ },
+ "judo": {
+  "voice": "af_heart",
+  "text": "Judo.",
+  "tried": [
+   [
+    "af_heart",
+    "judo",
+    [
+     "jueda",
+     "judah"
+    ]
+   ],
+   [
+    "af_heart",
+    "Judo.",
+    [
+     "judo",
+     "judo"
+    ]
+   ]
+  ]
+ },
+ "knowledge": {
+  "voice": "af_bella",
+  "text": "knowledge!",
+  "tried": [
+   [
+    "af_heart",
+    "knowledge",
+    [
+     "nollet",
+     "null it"
+    ]
+   ],
+   [
+    "af_heart",
+    "Knowledge.",
+    [
+     "nollet",
+     "knowledge"
+    ]
+   ],
+   [
+    "af_heart",
+    "knowledge!",
+    [
+     "nollet",
+     "null it"
+    ]
+   ],
+   [
+    "af_bella",
+    "knowledge",
+    [
+     "nollet",
+     "null"
+    ]
+   ],
+   [
+    "af_bella",
+    "Knowledge.",
+    [
+     "knowledge",
+     "nolive"
+    ]
+   ],
+   [
+    "af_bella",
+    "knowledge!",
+    [
+     "knowledge",
+     "knowledge"
+    ]
+   ]
+  ]
+ },
+ "law": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "law",
+    [
+     "lie",
+     "law"
+    ]
+   ],
+   [
+    "af_heart",
+    "Law.",
+    [
+     "lie",
+     "lie"
+    ]
+   ],
+   [
+    "af_heart",
+    "law!",
+    [
+     "lie",
+     "law"
+    ]
+   ],
+   [
+    "af_bella",
+    "law",
+    [
+     "love",
+     "love"
+    ]
+   ],
+   [
+    "af_bella",
+    "Law.",
+    [
+     "live",
+     "love"
+    ]
+   ],
+   [
+    "af_bella",
+    "law!",
+    [
+     "love",
+     "law"
+    ]
+   ],
+   [
+    "af_sarah",
+    "law",
+    [
+     "luh",
+     "luh"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Law.",
+    [
+     "la",
+     "luh"
+    ]
+   ],
+   [
+    "af_sarah",
+    "law!",
+    [
+     "luh",
+     "l"
+    ]
+   ],
+   [
+    "af_nicole",
+    "law",
+    [
+     "loud",
+     "loud"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Law.",
+    [
+     "lie",
+     "love"
+    ]
+   ],
+   [
+    "af_nicole",
+    "law!",
+    [
+     "love",
+     "love"
+    ]
+   ]
+  ]
+ },
+ "marry": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "marry",
+    [
+     "mary",
+     "mary"
+    ]
+   ],
+   [
+    "af_heart",
+    "Marry.",
+    [
+     "mary",
+     "mary"
+    ]
+   ],
+   [
+    "af_heart",
+    "marry!",
+    [
+     "mary",
+     "mary"
+    ]
+   ],
+   [
+    "af_bella",
+    "marry",
+    [
+     "marry",
+     "mary"
+    ]
+   ],
+   [
+    "af_bella",
+    "Marry.",
+    [
+     "mary",
+     "mary"
+    ]
+   ],
+   [
+    "af_bella",
+    "marry!",
+    [
+     "mary",
+     "mary"
+    ]
+   ],
+   [
+    "af_sarah",
+    "marry",
+    [
+     "married",
+     "married"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Marry.",
+    [
+     "married",
+     "mary"
+    ]
+   ],
+   [
+    "af_sarah",
+    "marry!",
+    [
+     "married",
+     "married"
+    ]
+   ],
+   [
+    "af_nicole",
+    "marry",
+    [
+     "mary",
+     "mary"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Marry.",
+    [
+     "mary",
+     "mary"
+    ]
+   ],
+   [
+    "af_nicole",
+    "marry!",
+    [
+     "mary",
+     "mary"
+    ]
+   ]
+  ]
+ },
+ "mean": {
+  "voice": "af_bella",
+  "text": "mean",
+  "tried": [
+   [
+    "af_heart",
+    "mean",
+    [
+     "men",
+     "mean"
+    ]
+   ],
+   [
+    "af_heart",
+    "Mean.",
+    [
+     "men",
+     "man"
+    ]
+   ],
+   [
+    "af_heart",
+    "mean!",
+    [
+     "men",
+     "man"
+    ]
+   ],
+   [
+    "af_bella",
+    "mean",
+    [
+     "mean",
+     "mean"
+    ]
+   ]
+  ]
+ },
+ "medal": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "medal",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_heart",
+    "Medal.",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_heart",
+    "medal!",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_bella",
+    "medal",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_bella",
+    "Medal.",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_bella",
+    "medal!",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_sarah",
+    "medal",
+    [
+     "the metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Medal.",
+    [
+     "metals",
+     "metals"
+    ]
+   ],
+   [
+    "af_sarah",
+    "medal!",
+    [
+     "metaled",
+     "metal"
+    ]
+   ],
+   [
+    "af_nicole",
+    "medal",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Medal.",
+    [
+     "metal",
+     "metal"
+    ]
+   ],
+   [
+    "af_nicole",
+    "medal!",
+    [
+     "metal",
+     "metal"
+    ]
+   ]
+  ]
+ },
+ "message": {
+  "voice": "af_heart",
+  "text": "Message.",
+  "tried": [
+   [
+    "af_heart",
+    "message",
+    [
+     "masset",
+     "mess it"
+    ]
+   ],
+   [
+    "af_heart",
+    "Message.",
+    [
+     "message",
+     "message"
+    ]
+   ]
+  ]
+ },
+ "narrow": {
+  "voice": "af_heart",
+  "text": "Narrow.",
+  "tried": [
+   [
+    "af_heart",
+    "narrow",
+    [
+     "nara",
+     "nera"
+    ]
+   ],
+   [
+    "af_heart",
+    "Narrow.",
+    [
+     "narrow",
+     "narrow"
+    ]
+   ]
+  ]
+ },
+ "neighbor": {
+  "voice": "af_heart",
+  "text": "neighbor",
+  "tried": [
+   [
+    "af_heart",
+    "neighbor",
+    [
+     "neighbor",
+     "neighbor"
+    ]
+   ]
+  ]
+ },
+ "orange": {
+  "voice": "af_heart",
+  "text": "Orange.",
+  "tried": [
+   [
+    "af_heart",
+    "orange",
+    [
+     "orand",
+     "orand"
+    ]
+   ],
+   [
+    "af_heart",
+    "Orange.",
+    [
+     "orange",
+     "orange"
+    ]
+   ]
+  ]
+ },
+ "page": {
+  "voice": "af_sarah",
+  "text": "Page.",
+  "tried": [
+   [
+    "af_heart",
+    "page",
+    [
+     "pay",
+     "pain"
+    ]
+   ],
+   [
+    "af_heart",
+    "Page.",
+    [
+     "pard",
+     "pay it"
+    ]
+   ],
+   [
+    "af_heart",
+    "page!",
+    [
+     "pay it",
+     "pay it"
+    ]
+   ],
+   [
+    "af_bella",
+    "page",
+    [
+     "pay",
+     "pay"
+    ]
+   ],
+   [
+    "af_bella",
+    "Page.",
+    [
+     "pain",
+     "pain"
+    ]
+   ],
+   [
+    "af_bella",
+    "page!",
+    [
+     "pain",
+     "pain"
+    ]
+   ],
+   [
+    "af_sarah",
+    "page",
+    [
+     "pays",
+     "phed"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Page.",
+    [
+     "page",
+     "page"
+    ]
+   ]
+  ]
+ },
+ "pepper": {
+  "voice": "af_heart",
+  "text": "Pepper.",
+  "tried": [
+   [
+    "af_heart",
+    "pepper",
+    [
+     "pepper",
+     "peppery"
+    ]
+   ],
+   [
+    "af_heart",
+    "Pepper.",
+    [
+     "pepper",
+     "pepper"
+    ]
+   ]
+  ]
+ },
+ "pie": {
+  "voice": "af_heart",
+  "text": "pie!",
+  "tried": [
+   [
+    "af_heart",
+    "pie",
+    [
+     "pie",
+     "pi"
+    ]
+   ],
+   [
+    "af_heart",
+    "Pie.",
+    [
+     "pie",
+     "pi"
+    ]
+   ],
+   [
+    "af_heart",
+    "pie!",
+    [
+     "pie",
+     "pie"
+    ]
+   ]
+  ]
+ },
+ "pleased": {
+  "voice": "af_heart",
+  "text": "Pleased.",
+  "tried": [
+   [
+    "af_heart",
+    "pleased",
+    [
+     "pleaseed",
+     "pleased"
+    ]
+   ],
+   [
+    "af_heart",
+    "Pleased.",
+    [
+     "pleased",
+     "pleased"
+    ]
+   ]
+  ]
+ },
+ "poor": {
+  "voice": "af_bella",
+  "text": "poor",
+  "tried": [
+   [
+    "af_heart",
+    "poor",
+    [
+     "poor",
+     "pour"
+    ]
+   ],
+   [
+    "af_heart",
+    "Poor.",
+    [
+     "poor",
+     "pour"
+    ]
+   ],
+   [
+    "af_heart",
+    "poor!",
+    [
+     "poor",
+     "pour"
+    ]
+   ],
+   [
+    "af_bella",
+    "poor",
+    [
+     "poor",
+     "poor"
+    ]
+   ]
+  ]
+ },
+ "pot": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "pot",
+    [
+     "put",
+     "part"
+    ]
+   ],
+   [
+    "af_heart",
+    "Pot.",
+    [
+     "put",
+     "part"
+    ]
+   ],
+   [
+    "af_heart",
+    "pot!",
+    [
+     "put",
+     "pot"
+    ]
+   ],
+   [
+    "af_bella",
+    "pot",
+    [
+     "pot",
+     "part"
+    ]
+   ],
+   [
+    "af_bella",
+    "Pot.",
+    [
+     "put",
+     "part"
+    ]
+   ],
+   [
+    "af_bella",
+    "pot!",
+    [
+     "put",
+     "part"
+    ]
+   ],
+   [
+    "af_sarah",
+    "pot",
+    [
+     "put",
+     "put"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Pot.",
+    [
+     "putt",
+     "put"
+    ]
+   ],
+   [
+    "af_sarah",
+    "pot!",
+    [
+     "putt",
+     "put"
+    ]
+   ],
+   [
+    "af_nicole",
+    "pot",
+    [
+     "pud",
+     "part"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Pot.",
+    [
+     "but",
+     "part"
+    ]
+   ],
+   [
+    "af_nicole",
+    "pot!",
+    [
+     "but",
+     "part"
+    ]
+   ]
+  ]
+ },
+ "predict": {
+  "voice": "af_bella",
+  "text": "predict",
+  "tried": [
+   [
+    "af_heart",
+    "predict",
+    [
+     "predicts",
+     "predex"
+    ]
+   ],
+   [
+    "af_heart",
+    "Predict.",
+    [
+     "predicts",
+     "predex"
+    ]
+   ],
+   [
+    "af_heart",
+    "predict!",
+    [
+     "predex",
+     "predex"
+    ]
+   ],
+   [
+    "af_bella",
+    "predict",
+    [
+     "predict",
+     "predict"
+    ]
+   ]
+  ]
+ },
+ "pull": {
+  "voice": "af_heart",
+  "text": "Pull.",
+  "tried": [
+   [
+    "af_heart",
+    "pull",
+    [
+     "paul",
+     "pull"
+    ]
+   ],
+   [
+    "af_heart",
+    "Pull.",
+    [
+     "pull",
+     "pull"
+    ]
+   ]
+  ]
+ },
+ "push": {
+  "voice": "af_bella",
+  "text": "push",
+  "tried": [
+   [
+    "af_heart",
+    "push",
+    [
+     "push it",
+     "pushy"
+    ]
+   ],
+   [
+    "af_heart",
+    "Push.",
+    [
+     "push",
+     "pushy"
+    ]
+   ],
+   [
+    "af_heart",
+    "push!",
+    [
+     "pushy",
+     "pushy"
+    ]
+   ],
+   [
+    "af_bella",
+    "push",
+    [
+     "push",
+     "push"
+    ]
+   ]
+  ]
+ },
+ "queen": {
+  "voice": "af_heart",
+  "text": "queen",
+  "tried": [
+   [
+    "af_heart",
+    "queen",
+    [
+     "queen",
+     "queen"
+    ]
+   ]
+  ]
+ },
+ "radio": {
+  "voice": "af_heart",
+  "text": "Radio.",
+  "tried": [
+   [
+    "af_heart",
+    "radio",
+    [
+     "radio",
+     "radia"
+    ]
+   ],
+   [
+    "af_heart",
+    "Radio.",
+    [
+     "radio",
+     "radio"
+    ]
+   ]
+  ]
+ },
+ "reach": {
+  "voice": "af_heart",
+  "text": "Reach.",
+  "tried": [
+   [
+    "af_heart",
+    "reach",
+    [
+     "reit",
+     "reit"
+    ]
+   ],
+   [
+    "af_heart",
+    "Reach.",
+    [
+     "reach",
+     "reach"
+    ]
+   ]
+  ]
+ },
+ "rich": {
+  "voice": "af_heart",
+  "text": "rich",
+  "tried": [
+   [
+    "af_heart",
+    "rich",
+    [
+     "rich",
+     "rich"
+    ]
+   ]
+  ]
+ },
+ "sat": {
+  "voice": "af_bella",
+  "text": "sat",
+  "tried": [
+   [
+    "af_heart",
+    "sat",
+    [
+     "sad",
+     "sad"
+    ]
+   ],
+   [
+    "af_heart",
+    "Sat.",
+    [
+     "sad",
+     "sat"
+    ]
+   ],
+   [
+    "af_heart",
+    "sat!",
+    [
+     "sad",
+     "sat"
+    ]
+   ],
+   [
+    "af_bella",
+    "sat",
+    [
+     "sat",
+     "sat"
+    ]
+   ]
+  ]
+ },
+ "sauce": {
+  "voice": "af_nicole",
+  "text": "sauce",
+  "tried": [
+   [
+    "af_heart",
+    "sauce",
+    [
+     "its us",
+     "is oz"
+    ]
+   ],
+   [
+    "af_heart",
+    "Sauce.",
+    [
+     "zoss",
+     "zos"
+    ]
+   ],
+   [
+    "af_heart",
+    "sauce!",
+    [
+     "its us",
+     "zos"
+    ]
+   ],
+   [
+    "af_bella",
+    "sauce",
+    [
+     "zaws",
+     "saws"
+    ]
+   ],
+   [
+    "af_bella",
+    "Sauce.",
+    [
+     "zaws",
+     "sauce"
+    ]
+   ],
+   [
+    "af_bella",
+    "sauce!",
+    [
+     "zaws",
+     "sos"
+    ]
+   ],
+   [
+    "af_sarah",
+    "sauce",
+    [
+     "its us",
+     "zos"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Sauce.",
+    [
+     "zoss",
+     "zos"
+    ]
+   ],
+   [
+    "af_sarah",
+    "sauce!",
+    [
+     "zoss",
+     "zos"
+    ]
+   ],
+   [
+    "af_nicole",
+    "sauce",
+    [
+     "sauce",
+     "sauce"
+    ]
+   ]
+  ]
+ },
+ "seat": {
+  "voice": "af_bella",
+  "text": "seat",
+  "tried": [
+   [
+    "af_heart",
+    "seat",
+    [
+     "see it",
+     "see it"
+    ]
+   ],
+   [
+    "af_heart",
+    "Seat.",
+    [
+     "see you there",
+     "see you later"
+    ]
+   ],
+   [
+    "af_heart",
+    "seat!",
+    [
+     "see it",
+     "see it"
+    ]
+   ],
+   [
+    "af_bella",
+    "seat",
+    [
+     "seat",
+     "seat"
+    ]
+   ]
+  ]
+ },
+ "send": {
+  "voice": "af_sarah",
+  "text": "send",
+  "tried": [
+   [
+    "af_heart",
+    "send",
+    [
+     "sander",
+     "sender"
+    ]
+   ],
+   [
+    "af_heart",
+    "Send.",
+    [
+     "sand",
+     "send"
+    ]
+   ],
+   [
+    "af_heart",
+    "send!",
+    [
+     "sand",
+     "send"
+    ]
+   ],
+   [
+    "af_bella",
+    "send",
+    [
+     "sand",
+     "send"
+    ]
+   ],
+   [
+    "af_bella",
+    "Send.",
+    [
+     "sand",
+     "send"
+    ]
+   ],
+   [
+    "af_bella",
+    "send!",
+    [
+     "sand",
+     "send"
+    ]
+   ],
+   [
+    "af_sarah",
+    "send",
+    [
+     "send",
+     "send"
+    ]
+   ]
+  ]
+ },
+ "sick": {
+  "voice": "af_bella",
+  "text": "sick",
+  "tried": [
+   [
+    "af_heart",
+    "sick",
+    [
+     "second",
+     "second"
+    ]
+   ],
+   [
+    "af_heart",
+    "Sick.",
+    [
+     "zek",
+     "z"
+    ]
+   ],
+   [
+    "af_heart",
+    "sick!",
+    [
+     "sega",
+     "seike"
+    ]
+   ],
+   [
+    "af_bella",
+    "sick",
+    [
+     "sick",
+     "sick"
+    ]
+   ]
+  ]
+ },
+ "sit": {
+  "voice": "af_bella",
+  "text": "sit!",
+  "tried": [
+   [
+    "af_heart",
+    "sit",
+    [
+     "z",
+     "z"
+    ]
+   ],
+   [
+    "af_heart",
+    "Sit.",
+    [
+     "said",
+     "z"
+    ]
+   ],
+   [
+    "af_heart",
+    "sit!",
+    [
+     "z",
+     "z"
+    ]
+   ],
+   [
+    "af_bella",
+    "sit",
+    [
+     "z",
+     "sit"
+    ]
+   ],
+   [
+    "af_bella",
+    "Sit.",
+    [
+     "zip",
+     "sit"
+    ]
+   ],
+   [
+    "af_bella",
+    "sit!",
+    [
+     "sit",
+     "sit"
+    ]
+   ]
+  ]
+ },
+ "solve": {
+  "voice": "af_heart",
+  "text": "Solve.",
+  "tried": [
+   [
+    "af_heart",
+    "solve",
+    [
+     "solve it",
+     "solve it"
+    ]
+   ],
+   [
+    "af_heart",
+    "Solve.",
+    [
+     "solve",
+     "solve"
+    ]
+   ]
+  ]
+ },
+ "space": {
+  "voice": "af_heart",
+  "text": "space",
+  "tried": [
+   [
+    "af_heart",
+    "space",
+    [
+     "space",
+     "space"
+    ]
+   ]
+  ]
+ },
+ "spent": {
+  "voice": "af_heart",
+  "text": "spent!",
+  "tried": [
+   [
+    "af_heart",
+    "spent",
+    [
+     "suspend",
+     "spent"
+    ]
+   ],
+   [
+    "af_heart",
+    "Spent.",
+    [
+     "suspend",
+     "spent"
+    ]
+   ],
+   [
+    "af_heart",
+    "spent!",
+    [
+     "spent",
+     "spent"
+    ]
+   ]
+  ]
+ },
+ "stay": {
+  "voice": "af_heart",
+  "text": "Stay.",
+  "tried": [
+   [
+    "af_heart",
+    "stay",
+    [
+     "stay it",
+     "stay"
+    ]
+   ],
+   [
+    "af_heart",
+    "Stay.",
+    [
+     "stay",
+     "stay"
+    ]
+   ]
+  ]
+ },
+ "strange": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "strange",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_heart",
+    "Strange.",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_heart",
+    "strange!",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_bella",
+    "strange",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_bella",
+    "Strange.",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_bella",
+    "strange!",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_sarah",
+    "strange",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Strange.",
+    [
+     "strained",
+     "strange"
+    ]
+   ],
+   [
+    "af_sarah",
+    "strange!",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_nicole",
+    "strange",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Strange.",
+    [
+     "strain",
+     "strain"
+    ]
+   ],
+   [
+    "af_nicole",
+    "strange!",
+    [
+     "strain",
+     "strain"
+    ]
+   ]
+  ]
+ },
+ "swan": {
+  "voice": "af_heart",
+  "text": "swan",
+  "tried": [
+   [
+    "af_heart",
+    "swan",
+    [
+     "swan",
+     "swan"
+    ]
+   ]
+  ]
+ },
+ "taught": {
+  "voice": "af_bella",
+  "text": "Taught.",
+  "tried": [
+   [
+    "af_heart",
+    "taught",
+    [
+     "tot",
+     "tot"
+    ]
+   ],
+   [
+    "af_heart",
+    "Taught.",
+    [
+     "tot",
+     "tot"
+    ]
+   ],
+   [
+    "af_heart",
+    "taught!",
+    [
+     "tot",
+     "tot"
+    ]
+   ],
+   [
+    "af_bella",
+    "taught",
+    [
+     "tot",
+     "taught"
+    ]
+   ],
+   [
+    "af_bella",
+    "Taught.",
+    [
+     "taught",
+     "taught"
+    ]
+   ]
+  ]
+ },
+ "teach": {
+  "voice": "af_bella",
+  "text": "Teach.",
+  "tried": [
+   [
+    "af_heart",
+    "teach",
+    [
+     "th",
+     "t h"
+    ]
+   ],
+   [
+    "af_heart",
+    "Teach.",
+    [
+     "teacher",
+     "teacher"
+    ]
+   ],
+   [
+    "af_heart",
+    "teach!",
+    [
+     "teacher",
+     "teacher"
+    ]
+   ],
+   [
+    "af_bella",
+    "teach",
+    [
+     "tiat",
+     "t it"
+    ]
+   ],
+   [
+    "af_bella",
+    "Teach.",
+    [
+     "teach",
+     "teach"
+    ]
+   ]
+  ]
+ },
+ "than": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "than",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_heart",
+    "Than.",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_heart",
+    "than!",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_bella",
+    "than",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_bella",
+    "Than.",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_bella",
+    "than!",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_sarah",
+    "than",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Than.",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_sarah",
+    "than!",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_nicole",
+    "than",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Than.",
+    [
+     "then",
+     "then"
+    ]
+   ],
+   [
+    "af_nicole",
+    "than!",
+    [
+     "then",
+     "then"
+    ]
+   ]
+  ]
+ },
+ "theater": {
+  "voice": "af_heart",
+  "text": "Theater.",
+  "tried": [
+   [
+    "af_heart",
+    "theater",
+    [
+     "theater",
+     "theatre"
+    ]
+   ],
+   [
+    "af_heart",
+    "Theater.",
+    [
+     "theater",
+     "theater"
+    ]
+   ]
+  ]
+ },
+ "took": {
+  "voice": "af_bella",
+  "text": "Took.",
+  "tried": [
+   [
+    "af_heart",
+    "took",
+    [
+     "tog",
+     "tug"
+    ]
+   ],
+   [
+    "af_heart",
+    "Took.",
+    [
+     "togi",
+     "tokyo"
+    ]
+   ],
+   [
+    "af_heart",
+    "took!",
+    [
+     "tog",
+     "tokyo"
+    ]
+   ],
+   [
+    "af_bella",
+    "took",
+    [
+     "tok",
+     "tok"
+    ]
+   ],
+   [
+    "af_bella",
+    "Took.",
+    [
+     "took",
+     "took"
+    ]
+   ]
+  ]
+ },
+ "toward": {
+  "voice": "af_heart",
+  "text": "toward",
+  "tried": [
+   [
+    "af_heart",
+    "toward",
+    [
+     "toward",
+     "toward"
+    ]
+   ]
+  ]
+ },
+ "umbrella": {
+  "voice": "af_heart",
+  "text": "Umbrella.",
+  "tried": [
+   [
+    "af_heart",
+    "umbrella",
+    [
+     "umbrella",
+     "umbrellae"
+    ]
+   ],
+   [
+    "af_heart",
+    "Umbrella.",
+    [
+     "umbrella",
+     "umbrella"
+    ]
+   ]
+  ]
+ },
+ "village": {
+  "voice": "af_heart",
+  "text": "Village.",
+  "tried": [
+   [
+    "af_heart",
+    "village",
+    [
+     "ville",
+     "ville it"
+    ]
+   ],
+   [
+    "af_heart",
+    "Village.",
+    [
+     "village",
+     "village"
+    ]
+   ]
+  ]
+ },
+ "volleyball": {
+  "voice": "af_heart",
+  "text": "volleyball",
+  "tried": [
+   [
+    "af_heart",
+    "volleyball",
+    [
+     "volleyball",
+     "volleyball"
+    ]
+   ]
+  ]
+ },
+ "wall": {
+  "voice": null,
+  "text": null,
+  "tried": [
+   [
+    "af_heart",
+    "wall",
+    [
+     "while",
+     "while"
+    ]
+   ],
+   [
+    "af_heart",
+    "Wall.",
+    [
+     "while",
+     "wow"
+    ]
+   ],
+   [
+    "af_heart",
+    "wall!",
+    [
+     "while",
+     "wow"
+    ]
+   ],
+   [
+    "af_bella",
+    "wall",
+    [
+     "while",
+     "wall"
+    ]
+   ],
+   [
+    "af_bella",
+    "Wall.",
+    [
+     "while",
+     "wal"
+    ]
+   ],
+   [
+    "af_bella",
+    "wall!",
+    [
+     "wol",
+     "wall"
+    ]
+   ],
+   [
+    "af_sarah",
+    "wall",
+    [
+     "wol",
+     "woah"
+    ]
+   ],
+   [
+    "af_sarah",
+    "Wall.",
+    [
+     "wol",
+     "world"
+    ]
+   ],
+   [
+    "af_sarah",
+    "wall!",
+    [
+     "wol",
+     "woah"
+    ]
+   ],
+   [
+    "af_nicole",
+    "wall",
+    [
+     "well",
+     "well"
+    ]
+   ],
+   [
+    "af_nicole",
+    "Wall.",
+    [
+     "wild",
+     "world"
+    ]
+   ],
+   [
+    "af_nicole",
+    "wall!",
+    [
+     "wild",
+     "wild"
+    ]
+   ]
+  ]
+ },
+ "win": {
+  "voice": "af_heart",
+  "text": "win",
+  "tried": [
+   [
+    "af_heart",
+    "win",
+    [
+     "win",
+     "win"
+    ]
+   ]
+  ]
+ },
+ "within": {
+  "voice": "af_heart",
+  "text": "Within.",
+  "tried": [
+   [
+    "af_heart",
+    "within",
+    [
+     "with n",
+     "within"
+    ]
+   ],
+   [
+    "af_heart",
+    "Within.",
+    [
+     "within",
+     "within"
     ]
    ]
   ]
