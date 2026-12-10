@@ -66,15 +66,14 @@ export const S04: React.FC = () => {
   const f = useCurrentFrame();
   const c = S('S04');
   const pA = win(f, 0, c(2) - 10);
-  const pB = win(f, c(2) - 10, c(8) - 10);
-  const pC = win(f, c(8) - 10, c(10) - 10);
-  const pD = win(f, c(10) - 10);
+  const pB = win(f, c(2) - 10, c(5) - 10);
+  const pC = win(f, c(5) - 10);
   return (
     <Bg>
       <SceneTitle label="ボスの尻尾と泡" />
       <div style={{opacity: pA}}>
-        <Clip src="video/hw_boss48.mp4" x={70} y={140} w={880} h={660} from={0} loop={480} color={C.green} />
-        <SrcTag k="hw" x={90} y={158} />
+        <Clip src="video/hw_full.mp4" x={50} y={200} w={920} h={518} from={60 * 66} color={C.green} />
+        <SrcTag k="hwCam" x={70} y={218} />
         <div style={{opacity: 1 - win(f, c(1) - 10)}}>
           <Fade at={c(0) + 40} style={{position: 'absolute', left: 1010, top: 300, width: 820, fontSize: 44, fontWeight: 800, lineHeight: 1.6}}>
             尻尾はスプライトではなく<br /><span style={{color: C.cyan}}>BG</span>
@@ -101,43 +100,30 @@ export const S04: React.FC = () => {
         </div>
       </div>
       <div style={{opacity: pB}}>
-        <div style={{opacity: 1 - win(f, c(4) - 10, c(5) - 10)}}>
+        <div style={{opacity: 1 - win(f, c(3) - 10, c(4) - 10)}}>
           <TailGrid t={f / 40} showChanged={0} x={90} y={150} k={5} />
         </div>
-        <div style={{opacity: win(f, c(4) - 10, c(5) - 10)}}>
-          <Clip src="video/ov_boss.mp4" x={90} y={140} w={760} h={712} from={0} at={c(4) - 10} color={C.amber} />
-          <SrcTag k="mesen" x={110} y={158} extra="書き換えたマス" />
+        <div style={{opacity: win(f, c(3) - 10, c(4) - 10)}}>
+          <Clip src="video/ov_boss.mp4" x={90} y={140} w={760} h={712} from={0} at={c(3) - 10} loop={136} color={C.amber} />
+          <SrcTag k="mesen" x={110} y={158} extra="書き換えたマス（フル装備・試射モード）" />
         </div>
         {[
           {at: c(2), t: <>9×10ドットの節 ×19個を <span style={{color: C.amber}}>1ドット単位</span>で並べ、胴体・ケーブルと合成した 8×8 タイル　<span style={{color: C.cyan}}>CHR 約54 KiB</span></>},
-          {at: c(3), t: <span style={{color: C.sub}}>8×8 は転送・切り替えの単位。関節が8ドット刻みで動くわけではない</span>},
-          {at: c(4), t: <>実行時は <span style={{color: C.amber}}>前のコマと変わるマスだけ</span>書き換える</>},
-          {at: c(5), t: <>157姿勢ぶんの「どこに何を書くか」の命令列　<span style={{color: C.amber}}>PRG 約176 KiB</span><br /><span style={{color: C.sub, fontSize: 26}}>（絵の約3倍。13.75 Mbit 版の値）</span></>},
-          {at: c(6), t: <span style={{color: C.sub}}>去ったマスは下地へ戻す。同じタイル番号で済むなら ExRAM だけ</span>},
-          {at: c(7), t: <>BG なので、尻尾そのものはスプライトの8枚制限で欠けない</>},
+          {at: c(3), t: <>実行時は <span style={{color: C.amber}}>前のコマと変わるマスだけ</span>書き換える</>},
+          {at: c(4), t: <>次の姿勢への書き換えを、157パターンすべて<br /><span style={{color: C.amber}}>コンパイルドスプライト的な最短手順の専用命令列</span>で用意<br /><span style={{color: C.cyan}}>PRG 約176 KiB</span><span style={{color: C.sub, fontSize: 24}}>（絵の約3倍）</span></>},
         ].map((x, i) => (
           <Fade key={i} at={x.at} style={{position: 'absolute', left: 1020, top: 150 + i * 122, width: 860, fontSize: 28, fontWeight: 800, lineHeight: 1.5}}>{x.t}</Fade>
         ))}
-        <Label x={90} y={700} size={22} color={C.sub} o={1 - win(f, c(4) - 10, c(5) - 10)}>説明用の図（節の形・動きは実物と同じではない）</Label>
+        <Label x={90} y={700} size={22} color={C.sub} o={1 - win(f, c(3) - 10, c(4) - 10)}>説明用の図（節の形・動きは実物と同じではない）</Label>
       </div>
       <div style={{opacity: pC}}>
-        <ZoomClip src="video/emu_bubble_ab.mp4" srcW={1060} srcH={530} crop={{x: 0, y: 0, w: 1060, h: 530}} x={110} y={140} w={1300} h={650} from={0} at={c(8) - 10} loop={415} />
-        <SrcTag k="mesenOld" x={130} y={800} extra="泡と眼と尻尾の重なり（修正前／修正後）" />
-        <Fade at={c(8) + 20} style={{position: 'absolute', left: 1460, top: 160, width: 400, fontSize: 30, fontWeight: 800, lineHeight: 1.7}}>
-          泡も BG。<br />通るマスだけ<br />番号を出し入れ、<br />重なり中の絵は<br /><span style={{color: C.green}}>ExRAM</span> で切り替え
+        <Clip src="video/hw_full.mp4" x={50} y={200} w={1160} h={653} from={60 * 80} at={c(5) - 10} color={C.green} />
+        <SrcTag k="hwCam" x={70} y={218} />
+        <Fade at={c(5) + 20} style={{position: 'absolute', left: 1260, top: 220, width: 600, fontSize: 30, fontWeight: 800, lineHeight: 1.7}}>
+          泡も BG。<br />通るマスだけ番号を出し入れ、<br />重なり中の絵は <span style={{color: C.green}}>ExRAM</span> で切り替え
         </Fade>
-        <Fade at={c(9)} style={{position: 'absolute', left: 1460, top: 560, width: 400, fontSize: 28, fontWeight: 700, color: C.sub, lineHeight: 1.7}}>
-          後期の版：軌道5本から<br />自機の位置に合わせて選ぶ<br /><span style={{color: C.amber}}>各コマで消す・足すマスを<br />事前生成：PRG 約296 KiB</span>
-        </Fade>
-      </div>
-      <div style={{opacity: pD}}>
-        <Pic src="img/R-Type-Bubble-Eye-and-Tail-Comparison.png" x={110} y={140} w={1150} h={577} color={C.line} />
-        <SrcTag k="mesenOld" x={130} y={730} />
-        <Fade at={c(10) + 20} style={{position: 'absolute', left: 1310, top: 170, width: 560, fontSize: 32, fontWeight: 800, lineHeight: 1.7}}>
-          尻尾 × 泡 × 眼の<br />すべての組み合わせの<br />絵は持たない
-        </Fade>
-        <Fade at={c(10) + 200} style={{position: 'absolute', left: 1310, top: 420, width: 560, fontSize: 30, fontWeight: 700, color: C.sub, lineHeight: 1.7}}>
-          縁の欠けは<br /><span style={{color: C.text}}>表示の優先順位</span>と<br /><span style={{color: C.text}}>補助のスプライト</span>で軽減<br />（補助スプライトは走査線制限を受ける）
+        <Fade at={c(6)} style={{position: 'absolute', left: 1260, top: 520, width: 600, fontSize: 28, fontWeight: 700, lineHeight: 1.7}}>
+          軌道5本から自機の位置に合わせて選ぶ<br /><span style={{color: C.amber}}>各コマで消す・足すマスを事前生成<br />PRG 約296 KiB</span>
         </Fade>
       </div>
     </Bg>
@@ -426,7 +412,7 @@ export const S09: React.FC = () => {
           絵を先に用意して、<br />ファミコンは <span style={{color: C.amber}}>どの絵を見るか</span> だけを変える
         </Fade>
         <Fade at={c(2)} style={{position: 'absolute', left: 0, right: 0, top: 690, textAlign: 'center', fontSize: 36, fontWeight: 800, color: C.sub}}>
-          その分 ROM を使い、足りない時間は黒帯で稼ぐ
+          その分、ROM の容量をたっぷり使う
         </Fade>
       </div>
       <div style={{opacity: end}}>
