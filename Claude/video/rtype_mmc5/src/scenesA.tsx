@@ -69,7 +69,8 @@ export const S02: React.FC = () => {
   const pC = win(f, c(4) - 10, c(6) - 10);     // 不採用案
   const pD = win(f, c(6) - 10, c(11) - 10);    // 拡張属性
   const pE = win(f, c(11) - 10, c(13) - 10);   // サイクル
-  const pF = win(f, c(13) - 10);               // 途切れ
+  const pL = win(f, c(13) - 10, c(16) - 10);   // 書き換えたマス（重ね表示）
+  const pF = win(f, c(16) - 10);               // 途切れ
   return (
     <Bg>
       <SceneTitle label="レーザーと黒い溝" />
@@ -129,14 +130,34 @@ export const S02: React.FC = () => {
           書き換えるのは <span style={{color: C.green}}>ExRAM の1バイト</span> だけ
         </Fade>
       </div>
+      {/* L: 書き換えたマスの重ね表示 */}
+      <div style={{opacity: pL}}>
+        <Label x={100} y={130} size={34}>そのフレームで書き換えたマス</Label>
+        <Label x={100} y={180} size={24} color={C.sub}><span style={{color: '#3ce678'}}>■ 緑：ExRAM だけ書き換え</span>　<span style={{color: '#ffaa28'}}>■ オレンジ：タイル番号も書き換え</span></Label>
+        <div style={{opacity: 1 - win(f, c(15) - 10)}}>
+          <Clip src="video/ov_reflect.mp4" x={100} y={230} w={720} h={675} from={0} at={c(13) - 10} loop={350} color={C.cyan} />
+          <SrcTag k="mesen" x={120} y={248} extra="終盤・反射レーザー" />
+        </div>
+        <div style={{opacity: win(f, c(15) - 10)}}>
+          <Clip src="video/ov_antiair.mp4" x={100} y={230} w={720} h={675} from={0} at={c(15) - 10} loop={260} color={C.cyan} />
+          <SrcTag k="mesen" x={120} y={248} extra="終盤・対空レーザー" />
+        </div>
+        <Card x={880} y={240} w={960} color={C.cyan} title="反射レーザー" sub="今の版：光の入ったマスを毎フレームまるごと書き直す（約25マス）" on={win(f, c(14))} fs={32}>
+          <div style={{fontSize: 26, fontWeight: 700, marginTop: 8, lineHeight: 1.6}}>値が本当に変わるのは <span style={{color: C.amber}}>先頭と末尾の2〜3マスだけ</span></div>
+        </Card>
+        <Card x={880} y={500} w={960} color={C.violet} title="対空レーザー" sub="弧が広がりながら進む → 値の変わるマスは1フレーム約9" on={win(f, c(15))} fs={32}>
+          <div style={{fontSize: 26, fontWeight: 700, marginTop: 8, lineHeight: 1.6}}>どちらも書き換えは 1フレーム 20〜30マス ほど</div>
+        </Card>
+        <Label x={880} y={790} size={22} color={C.sub}>Mesen ・ 13.75 Mbit版。装備は試射モードで付け、終盤の通路で撮影</Label>
+      </div>
       {/* F: 途切れ */}
       <div style={{opacity: pF}}>
         <PixImg src="img/reflection-detail.png" x={170} y={130} w={600} h={790} color={C.line} />
         <Label x={170} y={928} size={24} color={C.sub}>Mesen ・ 初期版 v004 の画面（2倍）</Label>
-        <Fade at={c(13) + 20} style={{position: 'absolute', left: 860, top: 260, width: 960, fontSize: 42, fontWeight: 800, lineHeight: 1.6}}>
+        <Fade at={c(16) + 20} style={{position: 'absolute', left: 860, top: 260, width: 960, fontSize: 42, fontWeight: 800, lineHeight: 1.6}}>
           光の絵を用意できたのは、<br />合成の準備があるタイルだけ。
         </Fade>
-        <Fade at={c(13) + 140} style={{position: 'absolute', left: 860, top: 470, width: 960, fontSize: 36, fontWeight: 700, color: C.sub, lineHeight: 1.6}}>
+        <Fade at={c(16) + 140} style={{position: 'absolute', left: 860, top: 470, width: 960, fontSize: 36, fontWeight: 700, color: C.sub, lineHeight: 1.6}}>
           壁の近くで光が途切れるのは、<br />合成を持たないタイルや、色の壊れる位置を避けた代償。<br />リング区間の反射の一部はスプライトで補う。
         </Fade>
       </div>
@@ -396,27 +417,29 @@ export const S03: React.FC = () => {
       </div>
       {/* E：実測の書き込み */}
       <div style={{opacity: pE}}>
-        <Label x={120} y={140} size={32}>1フレームごとの ExRAM への書き込み回数（実測）</Label>
-        <svg style={{position: 'absolute', left: 120, top: 190}} width={1680} height={400}>
+        <Clip src="video/ov_ring.mp4" x={60} y={130} w={700} h={656} from={10} at={c(14) - 10} color={C.cyan} />
+        <SrcTag k="mesen" x={80} y={148} extra="書き換えたマス" />
+        <Label x={60} y={796} size={22} color={C.sub}><span style={{color: '#3ce678'}}>■ 緑：そのフレームで ExRAM を書き換えたマス</span></Label>
+        <Label x={820} y={140} size={30}>1フレームごとの ExRAM への書き込み回数（実測）</Label>
+        <svg style={{position: 'absolute', left: 820, top: 190}} width={1040} height={380}>
           {W.ex.map((n, i) => {
-            const bw = 1680 / W.ex.length;
-            const h = (n / maxEx) * 260 * win(f, c(14) + i * 2);
+            const bw = 1040 / W.ex.length;
+            const h = (n / maxEx) * 250 * win(f, c(14) + i * 2);
             return (
               <g key={i}>
-                <rect x={i * bw + 4} y={280 - h} width={bw - 8} height={h} fill={n > 40 ? C.green : '#5d6a8f'} rx={3} />
-                <text x={i * bw + bw / 2} y={312} fill={C.violet} fontSize={20} fontWeight={800} textAnchor="middle" fontFamily={FONT}>{W.up[i]}</text>
+                <rect x={i * bw + 3} y={270 - h} width={bw - 6} height={h} fill={n > 40 ? C.green : '#5d6a8f'} rx={2} />
+                <text x={i * bw + bw / 2} y={300} fill={C.violet} fontSize={17} fontWeight={800} textAnchor="middle" fontFamily={FONT}>{W.up[i]}</text>
               </g>
             );
           })}
-          <line x1={0} x2={1680} y1={280} y2={280} stroke={C.line} strokeWidth={2} />
-          <text x={0} y={350} fill={C.sub} fontSize={22} fontWeight={700} fontFamily={FONT}>{`フレーム ${W.frames[0]}〜${W.frames[W.frames.length - 1]}　紫の数字：そのフレームの $5130　緑の山：表から裏への付け替え`}</text>
+          <line x1={0} x2={1040} y1={270} y2={270} stroke={C.line} strokeWidth={2} />
+          <text x={0} y={340} fill={C.sub} fontSize={20} fontWeight={700} fontFamily={FONT}>{`フレーム ${W.frames[0]}〜${W.frames[W.frames.length - 1]}　紫：$5130　緑の山：表から裏への付け替え`}</text>
         </svg>
-        <SrcTag k="mesen" x={1400} y={140} extra="リング区間" />
-        <div style={{position: 'absolute', left: 120, top: 580, opacity: win(f, c(15))}}>
-          {[{t: '最初の試作：付け替えを1フレームで', n: 256, col: C.red}, {t: '表と裏に分けた後：3フレームに分散（実測の山）', n: 80, col: C.green}].map((r, i) => (
+        <div style={{position: 'absolute', left: 820, top: 580, opacity: win(f, c(15))}}>
+          {[{t: '最初の試作：付け替えを1フレームで', n: 256, col: C.red, v: '最大256回'}, {t: '表と裏に分けた後（実測の山）', n: 80, col: C.green, v: '約75〜80回'}].map((r, i) => (
             <div key={i} style={{marginBottom: 14}}>
-              <div style={{fontSize: 26, fontWeight: 800}}>{r.t}　<span style={{color: r.col}}>{i === 0 ? '最大256回' : '約75〜80回'}</span></div>
-              <div style={{height: 34, width: (r.n / 256) * 1400 * win(f, c(15) + i * 20, undefined, 30), background: `${r.col}cc`, borderRadius: 4, marginTop: 4}} />
+              <div style={{fontSize: 24, fontWeight: 800}}>{r.t}　<span style={{color: r.col}}>{r.v}</span></div>
+              <div style={{height: 30, width: (r.n / 256) * 1000 * win(f, c(15) + i * 20, undefined, 30), background: `${r.col}cc`, borderRadius: 4, marginTop: 4}} />
             </div>
           ))}
         </div>

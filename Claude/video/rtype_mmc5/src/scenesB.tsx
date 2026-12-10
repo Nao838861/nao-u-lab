@@ -101,7 +101,13 @@ export const S04: React.FC = () => {
         </div>
       </div>
       <div style={{opacity: pB}}>
-        <TailGrid t={f / 40} showChanged={win(f, c(4))} x={90} y={150} k={5} />
+        <div style={{opacity: 1 - win(f, c(4) - 10, c(5) - 10)}}>
+          <TailGrid t={f / 40} showChanged={0} x={90} y={150} k={5} />
+        </div>
+        <div style={{opacity: win(f, c(4) - 10, c(5) - 10)}}>
+          <Clip src="video/ov_boss.mp4" x={90} y={140} w={760} h={712} from={0} at={c(4) - 10} color={C.amber} />
+          <SrcTag k="mesen" x={110} y={158} extra="書き換えたマス" />
+        </div>
         {[
           {at: c(2), t: <>9×10ドットの節 ×19個を <span style={{color: C.amber}}>1ドット単位</span>で並べ、胴体・ケーブルと合成した 8×8 タイル　<span style={{color: C.cyan}}>CHR 約54 KiB</span></>},
           {at: c(3), t: <span style={{color: C.sub}}>8×8 は転送・切り替えの単位。関節が8ドット刻みで動くわけではない</span>},
@@ -112,7 +118,7 @@ export const S04: React.FC = () => {
         ].map((x, i) => (
           <Fade key={i} at={x.at} style={{position: 'absolute', left: 1020, top: 150 + i * 122, width: 860, fontSize: 28, fontWeight: 800, lineHeight: 1.5}}>{x.t}</Fade>
         ))}
-        <Label x={90} y={700} size={22} color={C.sub}>説明用の図（節の形・動きは実物と同じではない）</Label>
+        <Label x={90} y={700} size={22} color={C.sub} o={1 - win(f, c(4) - 10, c(5) - 10)}>説明用の図（節の形・動きは実物と同じではない）</Label>
       </div>
       <div style={{opacity: pC}}>
         <ZoomClip src="video/emu_bubble_ab.mp4" srcW={1060} srcH={530} crop={{x: 0, y: 0, w: 1060, h: 530}} x={110} y={140} w={1300} h={650} from={0} at={c(8) - 10} loop={415} />
