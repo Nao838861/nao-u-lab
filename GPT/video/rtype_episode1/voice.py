@@ -3,7 +3,7 @@ from pathlib import Path
 import json, hashlib, subprocess as sp, concurrent.futures, time, wave, sys
 import numpy as np
 ROOT=Path(__file__).resolve().parent
-OUT=ROOT/'out'
+OUT=ROOT/'out'/'v2'
 CACHE=OUT/'voice'
 RATE=48000
 def read():
@@ -15,15 +15,15 @@ def read():
             scenes[key].append(('',float(row[1:])))
         elif row and not row.startswith('#'):
             line,_,gap=row.partition('~')
-            scenes[key].append((line,float(gap or .31)))
+            scenes[key].append((line,float(gap or .20)))
     return scenes
 
 def speech(line):
     text=line.replace('|','')
-    for word,s in [('R-TYPE','アールタイプ'),('MMC5','エムエムシーファイブ'),('MMC3','エムエムシースリー'),('ExRAM','イーエックスラム'),('CPU','シーピーユー'),('13.75','じゅうさんてんななご'),('1.3','いってんさん'),('2.6','にてんろく'),('1面','いちめん'),('2面','にめん'),('1周','いっしゅう'),('1秒','いちびょう'),('1フレーム','いちフレーム'),('1ドット','いちドット'),('1コマ','ひとコマ'),('1マス','ひとマス'),('1バイト','いちバイト'),('1回','いっかい'),('4色','よんしょく'),('1枚','いちまい'),('3倍','さんばい'),('4通り','よんとおり'),('4分の1','よんぶんのいち'),('何マス','なんマス'),('胴体','どうたい')]:
+    for word,s in [('MAX','マックス'),('VBLANK','ブイブランク'),('8×8','はちかけるはち'),('BG','ビージー'),('VRAM','ブイラム'),('PRG','ピーアールジー'),('CHR','キャラ'),('ROM','ロム'),('KiB','キビバイト'),('Mbit','メガビット'),('42番','よんじゅうにばん'),('1組','ひとくみ'),('60Hz','ろくじゅうヘルツ'),('1個','いっこ'),('BANK A','バンクエー'),('BANK B','バンクビー'),('R-TYPE','アールタイプ'),('MMC5','エムエムシーファイブ'),('ExRAM','イーエックスラム'),('CPU','シーピーユー'),('13.75','じゅうさんてんななご'),('1.3','いってんさん'),('2.6','にてんろく'),('1面','いちめん'),('2面','にめん'),('1周','いっしゅう'),('1秒','いちびょう'),('1フレーム','いちフレーム'),('1ドット','いちドット'),('1コマ','ひとコマ'),('1マス','ひとマス'),('1バイト','いちバイト'),('1回','いっかい'),('4色','よんしょく'),('1枚','いちまい'),('3倍','さんばい'),('4通り','よんとおり'),('4分の1','よんぶんのいち'),('何マス','なんマス'),('胴体','どうたい')]:
         text=text.replace(word,s)
     voice='ja-JP-NanamiNeural'
-    speed='+8%'
+    speed='+43%'
     p=CACHE/(hashlib.sha256((voice+speed+text).encode()).hexdigest()[:16]+'.wav')
     if not p.is_file():
         for i in range(5):
@@ -49,7 +49,7 @@ def generate():
         tasks={line:pool.submit(speech,line) for rows in scenes.values() for line,_ in rows if line}
         timeline={};total=0
         for name,rows in scenes.items():
-            t=12;sub=[]
+            t=8;sub=[]
             for line,gap in rows:
                 if line:
                     file,n=tasks[line].result()

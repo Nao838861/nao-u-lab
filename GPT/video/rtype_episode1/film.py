@@ -9,9 +9,14 @@ from PIL import Image, ImageDraw, ImageFont, ImageColor
 import numpy as np
 V=GPT.parent/'Claude/video/rtype_mmc5'
 IMG=V/'public/img'
-B26=GPT/'game/rtype_mmc3/b26/capture/B26.mp4'
+REF5=GPT/'game/rtype_mmc3/b26/capture/MMC5-B26.mp4'
 T=json.loads((OUT/'timing.json').read_text(encoding='utf8'))
 W,H=1920,1080
+_keys=list(T)
+sections={'intro':_keys[:_keys.index('duel')],
+          'laser':_keys[_keys.index('duel'):_keys.index('rings')],
+          'ring':_keys[_keys.index('rings'):_keys.index('tail')],
+          'end':_keys[_keys.index('tail'):]}
 A='#59f4d3'; RED='#ff7856'; Y='#ffd56b'; C='#f4f5ed'; D='#0a111d'; G='#29384a'; S='#a9bdce'; M='#16253a'; BLUE='#6dafff'; GREEN='#62f486'
 def rgb(c):return ImageColor.getrgb(c)
 def cap(x):return max(0,min(x,1))
@@ -53,7 +58,8 @@ def still(name,w,h):
 def put(name,x,y,w,h):canvas.paste(still(str(name),w,h),(x,y))
 class Movie:
     def __init__(self,name):
-        self.fp=av.open(str(B26 if name=='B26' else V/'public/video'/(name+'.mp4')))
+        path=REF5 if name=='ref5' else V/'public/video'/(name+'.mp4')
+        self.fp=av.open(str(path))
         self.s=self.fp.streams.video[0];self.s.thread_count=1
         self.i=-1000;self.fps=float(self.s.average_rate)
     def frame(self,n):
@@ -85,20 +91,20 @@ def paper():
     d.rectangle((0,923,W,H),fill='#060c15')
     return im
 GRID=paper()
-chapters=[('open','ファミコンで R-TYPE'),('rules','背景を動かす時間'),('duel','レーザーと消える溝'),('trace','58回の書き込み'),('rings','回転リング'),('tail','ドブケラドプスの尻尾'),('bill','速さの代金'),('recall','もうひとつの実験')]
+chapters=[('open','ファミコンで R-TYPE'),('rules','背景を動かす時間'),('duel','レーザーと消える溝'),('bank','ExRAM で描くレーザー'),('rings','回転リング'),('tail','ドブケラドプスの尻尾'),('bill','速さの代金')]
 def header():
     j=max(j for j,(k,_) in enumerate(chapters) if T[k]['start']<=info['start'])
-    label(68,35,'MMC5   /   01' if key!='hook' else 'MMC3   /   02',A if key!='hook' else RED,232)
+    label(68,35,'MMC5   /   01',A,232)
     txt(330,55,chapters[j][1],35)
     txt(1850,56,f'R-TYPE     //     STAGE 01     +     {j:02d}',29,S,670,'r')
     box(68,103,1784,2,G)
-    a=T[chapters[j][0]]['start'];b=T[chapters[j+1][0]]['start'] if j<7 else T['hook']['start']+T['hook']['n']
-    box(68,102,1784*(info['start']+F-a)/(b-a),4,A if j<7 else RED)
+    a=T[chapters[j][0]]['start'];b=T[chapters[j+1][0]]['start'] if j+1<len(chapters) else T['clear']['start']+T['clear']['n']
+    box(68,102,1784*(info['start']+F-a)/(b-a),4,A)
 def subs():
     if not lines:return
     if F<lines[I]['start']-3 or F>=lines[I]['end']+6:return
     parts=lines[I]['text'].split('|')
-    for i,s in enumerate(parts):mid(960,998+(i-(len(parts)-1)/2)*63,s,48,C,1760)
+    for i,s in enumerate(parts):mid(960,981+(i-(len(parts)-1)/2)*54,s,44,C,1750)
 def head(t,small=''):
     txt(86,170,t,54,C,1350)
     if small:txt(1836,173,small,28,S,470,'r')
@@ -114,175 +120,174 @@ def tiles(name,x,y,size):
     for a in range(9):
         t=a*size//8;line(x+t,y,x+t,y+size,'#162436',2);line(x,y+t,x+size,y+t,'#162436',2)
     rect(x,y,size,size,C)
-def trace_data():
-    before={};values={};sx=0;latch=0
-    with (V/'rec/late_r/vid.txt').open() as fh:
-        for l in fh:
-            q=l.split()
-            if len(q)<5:continue
-            f=int(q[0])
-            if f>2462:break
-            if q[3] in ('NMI','IRQ'):continue
-            a=int(q[3],16);v=int(q[4],16)
-            if a==0x2005:
-                if not latch:sx=v
-                latch^=1
-            if a==0x2006:latch^=1
-            if 0x5c00<=a<0x5fc0:
-                k=a-0x5c00
-                if f==2462:values.setdefault(k,[before.get(k)]).append(v)
-                before[k]=v
-    assert [sum(len(v)-1 for v in values.values()),len(values),sum(v[0]!=v[-1] for v in values.values())]==[58,26,3]
-    assert sx==235
-    (OUT/'frame2462.json').write_text(json.dumps([dict(x=(k%32*8-sx)%256,y=k//32*8,values=a) for k,a in values.items()]),encoding='utf8')
-@functools.lru_cache(1)
-def marks():return json.loads((OUT/'frame2462.json').read_text())
-@functools.lru_cache(70)
-def trace_img(mode,w,h,upto=26):
-    im=Image.open(V/'rec/late_r/png/02463.png').convert('RGB').crop((0,36,168,156)).resize((w,h),Image.Resampling.NEAREST)
-    d=ImageDraw.Draw(im,'RGBA')
-    for m in marks()[:upto]:
-        x=m['x']*w/168;y=(m['y']-36)*h/120;s=w*8/168
-        changed=m['values'][0]!=m['values'][-1]
-        if mode==0 or mode==2 and not changed:continue
-        c=rgb(RED if mode==2 else GREEN)
-        d.rectangle((x,y,x+s-2,y+s-2),fill=(*c,115),outline=(*c,255),width=3)
-    return im
+@functools.lru_cache(4)
+def floor_patch(style):
+    # Mesen切り出しの (58,16) にある同じ8×8を、配色図とバンク図の両方で追う。
+    normal=Image.open(IMG/'groove_before.png').convert('RGB')
+    glow=Image.open(IMG/'groove_after.png').convert('RGB')
+    if style=='single':
+        base=np.array(normal)
+        lit=np.array(glow).astype(int)
+        base[(lit[:,:,2]-lit[:,:,0]>42) & (lit[:,:,2]>135) & (np.indices(lit.shape[:2])[0]>=19) & (np.indices(lit.shape[:2])[0]<=21)]=(21,95,218)
+        return Image.fromarray(base)
+    return glow if style=='core' else normal
+
+def palette():
+    head('黒い溝を残すか、光に芯を入れるか','同じ床での配色比較   /   模式図')
+    for i,sty in enumerate(['single','core']):
+        x=91+i*901
+        active=I==1 and i==0 or I>=2 and i==1
+        col=(Y,A)[i]
+        label(x,239,['単色    /    溝を残す','芯入り    /    光を強く'][i],col if active else S,390)
+        floor=floor_patch(sty).crop((26,10,98,34)).resize((792,264),Image.Resampling.NEAREST)
+        canvas.paste(floor,(x,309))
+        if active:
+            rect(x-4,305,800,272,col,4)
+            if I==1:
+                # 灰、黒、赤、青を読む順に枠を点灯。
+                hi=[0,3,1,2][min(3,max(0,(L-22)//43))]
+            elif I==2:hi=3
+            else:hi=-1
+        if I>=1:
+            rect(x+352,375,88,88,col,3)
+            if I>=2:
+                line(x+396,463,x+396,588,col,3)
+                line(x+396,588,x+697,588,col,3)
+                arrow(x+697,588,x+697,610,col)
+        # 色の順と位置を揃え、4枠目だけが替わることを強調する。
+        for j,(name,c) in enumerate([('灰','#505050'),('赤','#da4231'),('青','#155fda'),('水色','#acf3ff') if i else ('黒','#000000')]):
+            u=x+j*201
+            box(u,612,189,100,c)
+            highlight=(active and hi==j) or (j==3 and I>=2)
+            rect(u,612,189,100,col if highlight else G,6 if highlight else 2)
+            mid(u+94,758,name,38,col if j==3 else C)
+    if I==0:mid(940,855,'8 × 8 ドット　 /　 1 タイル 4 色',41,Y)
+    if I==1:mid(940,855,'灰・赤・青 ＋ 黒',41,Y)
+    if I>=2:
+        mid(940,855,'黒  →  水色      溝はグレーに',41,A)
+        if I==3:label(1579,239,'採用',A,200)
+
+def banks():
+    # 横13マスの帯。42番の列だけを拡大し、光と同時にExRAM・参照線・出力を切り替える。
+    head('タイル番号は固定。バンクだけを切り替える','MMC5   /   拡張属性モードの例')
+    # ビームが対象マスに入る時点と抜ける時点を台詞に同期。
+    if key=='bank':
+        active=False
+        front=rear=0
+    else:
+        if I==0:
+            front=min(13,int(L/12));rear=0
+        elif I==1:
+            front=13;rear=min(13,int(L/8))
+        else:
+            front=min(13,int(L/12));rear=max(0,min(13,int((L-110)/12)))
+        active=rear<=7<front
+    chosen=1 if active else 0
+    colors=(Y,A);col=colors[chosen]
+    left=180;top=217;unit=120
+    for j in range(13):
+        img=floor_patch('core' if rear<=j<front else 'plain')
+        sx=2+8*j
+        part=img.crop((sx,12,sx+8,28)).resize((unit,unit*2),Image.Resampling.NEAREST)
+        canvas.paste(part,(left+unit*j,top))
+        line(left+unit*j,top,left+unit*j,top+unit*2,'#344052',1)
+    # 中央の実タイルと、出力拡大図を同色の枠で結ぶ。
+    target=left+7*unit
+    rect(target,top+60,unit,unit,col,6)
+    line(target+60,top+180,target+60,478,col,3)
+    line(target+60,478,1588,478,col,3)
+    arrow(1588,478,1588,532,col)
+    txt(106,561,'ネームテーブル',36,S)
+    txt(105,658,'42',109,C)
+    label(256,645,'固定',C,123)
+    txt(106,790,'ExRAM',45,S)
+    label(318,766,'B' if active else 'A',col,91)
+    # バンクは上下に置いて、切り替えの向きが判別できるようにする。
+    for j,y in enumerate([585,787]):
+        c=colors[j] if j==chosen else S
+        x=756
+        box(x,y-76,484,153,M)
+        rect(x,y-76,484,153,c if j==chosen else G,4 if j==chosen else 2)
+        txt(x+21,y-28,'BANK '+('B' if j else 'A')+'   /   42',35,c)
+        txt(x+21,y+31,'床 ＋ 光' if j else '床',32,c)
+        tiles('tile_after.png' if j else 'tile_before.png',x+348,y-60,120)
+        if key=='bank' and I==2 and L>127 and j==1:
+            rect(x-3,y-79,490,159,A,5)
+        if j==chosen:
+            line(412,789,580,789,c,4)
+            line(580,789,580,y,c,4)
+            arrow(580,y,750,y,c)
+            line(1240,y,1313,y,c,4)
+            line(1313,y,1313,691,c,4)
+            if key!='bank' or I>=2:arrow(1313,691,1415,691,c)
+            phase=(F%57)/57
+            dot(425+phase*141,789,8,c)
+    tiles('tile_after.png' if active else 'tile_before.png',1430,540,312)
+    rect(1427,537,318,318,col,5)
+    mid(1585,890,'表示中の1マス',28,col)
+    if key=='bank' and I<=1:
+        box(60,490,1320,415,D)
+        tiles('tile_before.png',144,511,336)
+        txt(574,587,'追跡する1マス',42,Y)
+        txt(575,693,'8 × 8 ドット' if I==0 else 'ネームテーブル',49,C)
+        if I==1:txt(570,806,'42 番で固定',60,Y)
+        else:
+            x=574+int(575*ease(L/110))
+            box(574,795,x-574,5,Y)
+            arrow(x,795,x+30,795,Y)
+
 def laser():
     if key=='duel':
-        head('同じ操作。どちらの光を残す？','Mesen   /   配色の試作')
+        head('同じ操作。どちらが光って見える？','Mesen   /   配色の試作')
         for i in range(2):
             x=72+903*i
-            clip('emu_laser',x,258,866,600,1,.5,crop=(i*512,88,(i+1)*512,443))
-            rect(x,258,866,600,[G,A if I>=2 else G][i],4)
+            clip('emu_laser',x,258,866,600,3.2,.86,crop=(i*512,88,(i+1)*512,443))
+            rect(x,258,866,600,[G,A][i],4)
             label(x,240,['A   単色','B   水色の芯'][i],[C,A][i],252)
-        if I>=2:label(1594,781,'採用',A,210)
-    elif key in ('groove','colors'):
-        head('光の通り道で、黒が消える' if key=='groove' else 'このマスに、あと何色入る？','Mesen   /   開発版から拡大')
-        for i in range(2):
-            y=226+i*340
-            put('groove_'+['before','after'][i]+'.png',88,y,840,300)
-            label(88,y,['通過前','通過中'][i],(C,A)[i],158)
-            if key=='groove' and I>=1:rect(195,y+119,571,77,Y,5)
-        if key=='groove':
-            mid(1390,335,'床の溝',45,S)
-            box(1120,416,550,64,'#010101');rect(1120,416,550,64,G)
-            arrow(1395,505,1395,610,Y);box(1120,640,550,64,'#55565b')
-            mid(1395,774,'黒  →  グレー' if I<2 else '通過後は黒に戻る',54,Y)
-            if I==2:
-                put('groove_before.png',88,566,840,300)
-                rect(195,685,571,77,Y,5)
-                label(88,566,'通過後',A,158)
-        else:
-            tiles('tile_after.png',1100,236,288)
-            txt(1440,310,'8 × 8',64,A,360);txt(1440,414,'1タイル',39,C)
-            for i,(s,c) in enumerate(zip(['灰','赤','青','水色'],['#686971','#f34b36','#2369fc','#79eeff'])):
-                show=I>3 or (I==3 and L>=(0,102,151,242)[i])
-                x=1040+192*i;box(x,602,177,111,c if show else M)
-                mid(x+88,764,s if show else str(i+1),36)
-            if I>=4:mid(1415,852,'黒の入る枠がない',38,Y)
-    elif key in ('bank','switch'):
-        head('同じ42番に、違う絵を仕込む' if key=='bank' else '番号を固定して、参照先だけを変える','拡張属性モード  /  模式図')
-        on=key=='switch' and ((I==3 and L>92) or (I==4 and L<56))
-        reveal=key=='switch' or I>=3
-        for i in range(2):
-            x=102+i*454
-            if i and not reveal:continue
-            hi=(i==int(on))
-            label(x,257,['BANK A    /    42','BANK B    /    42'][i],A if hi else S,366)
-            tiles(('tile_after' if i else 'tile_before')+'.png',x,334,368)
-            mid(x+184,779,['床','床 ＋ レーザー'][i],38,A if hi else S)
-        if key=='switch':
-            box(1040,258,754,572,M)
-            txt(1084,327,'ネームテーブル',35,S);txt(1736,325,'42',66,C,180,'r')
-            line(1088,396,1740,396,G)
-            txt(1084,470,'ExRAM',48,A);txt(1736,470,'BANK B' if on else 'BANK A',53,A,320,'r')
-            put('groove_'+('after' if on else 'before')+'.png',1088,551,658,235)
-            if I>=1:
-                y=268 if I==1 else 404
-                rect(1058,y,716,124,A if not on else Y,4)
-                if I>=2:
-                    x=556 if on else 102
-                    mid(x+184,855,'選択中',33,A)
-                    arrow(1003,480,946,480,A)
-        else:
-            if I<2:
-                mid(570,514,'+',103,A)
-                mid(1037,514,'=',103,A)
-                tiles('tile_after.png',1220,334,368)
-                label(1220,257,'事前に用意',Y,366)
-                mid(1404,779,'光が通った床',38,Y)
-                box(681,496,189,36,BLUE);box(681,508,189,11,C)
-                mid(776,779,'光',38,BLUE)
-            else:
-                txt(1120,338,'タイル番号の例',36,S);txt(1110,499,'42',171,A)
-                txt(1120,698,'同じ番号を使う' if reveal else '床を1枚選ぶ',45,C)
+    elif key=='groove':
+        head('一瞬だけ、床の黒い溝が消える','Mesen   /   開発版から拡大')
+        step=(F%135)/135
+        on=.32<step<.77
+        put('groove_'+('after' if on else 'before')+'.png',176,232,1568,560)
+        rect(176+14*58,232+16*14,112,112,Y,5)
+        label(177,233,'通過中' if on else '通過前' if step<=.32 else '通過後',A if on else C)
+        mid(960,853,'溝がグレーに' if on else '黒い溝',39,A if on else C)
+    elif key=='colors':palette()
+    elif key in ('bank','switch'):banks()
     elif key=='cycles':
-        head('離れた1マスに書き込むコスト','6502   /   即値ロードと絶対アドレス書き込み')
+        head('同じ18サイクルで、1マスと3マス','6502   /   離れたマスへの書き込み例')
+        for i,color in enumerate((BLUE,A)):
+            y=263+i*302
+            txt(95,y+53,('VRAM','ExRAM')[i],59,color)
+            txt(91,y+145,('6命令 / マス','2命令 / マス')[i],33,S)
+            for j in range(3):
+                x=464+339*j
+                box(x,y,325,96,color)
+                mid(x+162,y+48,(['アドレス上位','アドレス下位','タイル番号'][j] if not i else str(j+1)+'マス目'),36,D)
+                mid(x+162,y+139,('LDA #$'+(['20','40','2A'] if not i else ['03','03','03'])[j]),31,C)
+                mid(x+162,y+186,'STA $'+(['2006','2006','2007'] if not i else ['5C40','5C61','5C82'])[j],31,C)
+            box(465,y+214,1002*ease((F-6)/73),5,color)
+            txt(1531,y+96,('1 マス','3 マス')[i],64,color)
+        mid(960,862,'1マスあたり    18 cycles  →  6 cycles',41,Y)
+    elif key=='result':
         if I==0:
-            for j in range(16):
-                for n in range(4):
-                    x=472+j*80;y=300+n*88
-                    hit=(j,n) in [(1,3),(6,1),(10,2),(14,0)]
-                    box(x,y,74,82,Y if hit else M)
-            mid(1070,771,'離れた場所ごとに、アドレスを指定',44,Y)
-        for i in range(2):
-            y=300+i*263
-            if i and I<3:continue
-            if not i and I==0:continue
-            txt(90,y+55,['VRAM','ExRAM'][i],56,C)
-            for j,s in enumerate((['アドレス 上位','アドレス 下位','タイル番号'],['バンクと色'])[i]):
-                if i==0 and I==1 and (j==2 or (j==1 and L<181)):continue
-                x=448+363*j;box(x,y,350,116,A if i else BLUE)
-                mid(x+175,y+56,s,36,D,330)
-                mid(x+175,y+158,'$2006' if not i and j!=2 else '$2007' if not i else '$5C00 + offset',32,S)
-            if I>=2:
-                value=6*min(3,1+max(0,L-1)//36) if I==4 and i else (6 if i else 18)
-                txt(1580,y+52,str(value),90,A if i else BLUE);txt(1700,y+65,'cycles',30,C)
-        if I==4:
-            for j in (1,2):
-                if L>j*36:
-                    x=448+363*j
-                    box(x,563,350,116,A);mid(x+175,619,'バンクと色',36,D)
-                    mid(x+175,721,str(j+1)+'マス目',31,S)
-            mid(960,842,'同じ18サイクルで、3マス書ける',44,Y)
-    elif key=='trace':
-        n=min(2463,2290+int(F*.36))
-        put(V/f'rec/late_r/png/{n:05}.png',80,140,800,750)
-        label(80,140,'Mesen   /   13.75 Mbit',C,362)
-        milestone('反射レーザー','1フレーム','ExRAM の書き込みを追跡')
-        if n==2463:rect(80,252,525,375,Y,4)
-    elif key in ('writes','delta'):
-        yes=key=='delta'
-        head('値が変わったマス' if yes else '書き込みのあったマス','Mesen   /   書き込みログ #2462')
-        canvas.paste(trace_img(2 if yes else 1,924,660,26 if yes else min(26,1+F//4)),(86,237))
-        for j,(n,st,c) in enumerate([('58','回の書き込み',C),('26','マスに書き込み',GREEN),('03' if yes else '??','マスの値が変化',RED)]):
-            if not yes and ((I<1 and j!=1) or (I<2 and j==2)):continue
-            y=339+j*200
-            txt(1110,y,n,126,c);txt(1360,y+9,st,39,C,463)
-            if j<2:line(1115,y+98,1800,y+98)
-    elif key in ('compare','recall'):
-        head('同じ1フレームを、もう一度。' if key=='recall' else '書いた場所と、変わった場所','Mesen   /   書き込みログ #2462')
-        for i in range(2):
-            x=84+i*898
-            canvas.paste(trace_img(i+1,854,610),(x,269))
-            label(x,231,['書き込み  26マス','最終値の変化  3マス'][i],(GREEN,RED)[i],402)
-        if key=='compare' and I>=1:
-            box(86,778,1748,102,D)
-            txt(142,828,'直進の例',33,S)
-            txt(410,828,'消す',35,RED)
-            pos=(F//38)%3
-            for j in range(12):
-                box(534+70*j,803,63,50,RED if j==pos else A if j==pos+9 else G)
-                if pos<j<pos+9:box(534+70*j,824,63,9,BLUE)
-            txt(1415,828,'足す',35,A)
-    elif key=='enough':
-        clip('hw_full',0,0,W,H,53)
-        box(0,763,W,170,D);mid(960,842,'それでも、間に合う。',83,A)
+            head('光の通り道を、マスごとに切り替える','Mesen   /   13.75 Mbit   /   1/4速')
+            # ov_reflect の先頭は表示2340。左右とも同じフレームを同じ領域で比較。
+            f=2440+F//4
+            crop=(0,16,224,196)
+            im=Image.open(V/f'rec/late_r/png/{f:05}.png').convert('RGB')
+            canvas.paste(im.crop(crop).resize((838,674),Image.Resampling.NEAREST),(84,221))
+            clip('ov_reflect',990,221,838,674,local=f-2340,crop=tuple(a*4 for a in crop))
+            label(84,221,'反射レーザー',C,296)
+            label(990,221,'緑   /   ExRAM 更新',GREEN,367)
+        else:
+            clip('hw_full',0,0,W,H,53.4,local=L)
+            label(68,56,'ファミコン実機   /   MMC5',A,409)
+            box(0,923,1920,157,'#060c15')
 
 def intro():
     if key in ('open','montage'):
-        if key=='open':start=45.5;at=0
+        if key=='open':start=48.16;at=0
         else:start=[54.1,11.4,75][I];at=0 if I==0 else lines[I]['start']
         clip('hw_full',0,0,W,H,start,local=F-at)
         label(68,56,'ファミコン実機   /   MMC5',A,409)
@@ -299,13 +304,14 @@ def intro():
         txt(85,766,'第1面を動かす、3つの仕掛け',50,A,903)
         box(0,923,1920,157,'#060c15')
     elif key=='rules':
-        leftgame('mesen','Mesen   /   13.75 Mbit',2.2)
-        if I==0:milestone('ステージを形作る','背景  BG','壁・床・天井')
-        elif I==1:milestone('動くものも','背景  BG','レーザー・回転リング・尻尾')
+        put(V/f'rec/reflect/png/{270+F:05}.png',80,140,800,750)
+        label(80,140,'Mesen   /   反射レーザー試射',C,418)
+        if F<155:milestone('同じ BG で描く','壁とレーザー','1秒間に約60画面')
         else:milestone('1秒間に約60画面','いつ描く？','ファミコンの画面更新',Y)
     elif key=='vblank':
         head('次の画面が始まるまで','NTSC   /   時間配分の模式図')
-        put(V/'rec/a/png/00345.png',95,234,672,630)
+        put(V/'rec/reflect/png/00584.png',95,234,672,630)
+        label(95,234,'Mesen   /   試射',C,278)
         p=(F%175)/175
         if p<.915:
             y=234+int(628*p/.915);box(95,y,672,3,A)
@@ -316,37 +322,37 @@ def intro():
         box(890,413,826,90,BLUE);box(1716,413,78,90,Y)
         x=890+int(p*904);box(x,393,5,131,C)
         mid(1300,457,'画面表示など',33,D)
-        if I>=1:
-            line(1756,510,1756,610,Y,4);line(1756,610,1438,610,Y,4)
-            txt(896,607,'VBlank',66,Y)
-            if I==2:txt(893,766,'背景の更新 ＋ スプライト転送',41,C,920)
-            if I>=3:txt(890,763,'約 1.3 ms',91,Y)
+        line(1756,510,1756,610,Y,4);line(1756,610,1628,610,Y,4)
+        txt(889,607,'VBLANK',70,Y)
+        txt(1244,607,'約 1.3 ms',64,Y,378)
+        if I:txt(893,766,'BG 更新 ＋ スプライト転送',41,C,920)
     elif key=='chip':
-        leftgame('mesen','Mesen   /   13.75 Mbit',33)
+        clip('emu_laser',80,140,800,750,20.55,.66,crop=(512,40,1024,520))
+        label(80,140,'Mesen   /   反射レーザー試射',C,418)
         for x in range(1020,1760,54):
             for y in (276,627):box(x,y,25,47,S)
         box(982,320,817,307,'#192b39');rect(982,320,817,307,A,3);dot(1028,364,11,A)
         mid(1390,461,'MMC5',149,C);mid(1390,573,'EXRAM     /     1 KiB',28,A)
-        if I>0:mid(1390,774,'背景の絵を高速に切り替える',41,C,890)
+        if F>52:mid(1390,774,'拡張属性モード',41,C,890)
 def scene(name,f):
     global canvas,pen,key,F,I,lines,info,L
     key=name;F=f;info=T[key];lines=info['lines']
     I=max([0]+[i for i,l in enumerate(lines) if F>=l['start']-3])
-    L=max(0,F-lines[I]['start'])
+    L=max(0,F-lines[I]['start']) if lines else F
     canvas=GRID.copy();pen=ImageDraw.Draw(canvas)
     header()
-    if name in list(T)[:6]:intro()
-    elif name in list(T)[6:17] or name=='recall':laser()
-    elif name in list(T)[17:28]:ring()
+    if name in sections['intro']:intro()
+    elif name in sections['laser']:laser()
+    elif name in sections['ring']:ring()
     else:endgame()
-    if key!='enough':subs()
-    if F<8 or (key=='hook' and info['n']-F<65):
-        a=F/8 if F<8 else (info['n']-F)/65
-        if key in ('open','hook','title','recall','clear','rings','duel','tail','bill','enough'):canvas=Image.blend(Image.new('RGB',(W,H),'black'),canvas,cap(a))
+    subs()
+    if F<8 or (key=='clear' and info['n']-F<65):
+        a=F/8 if F<8 else (info['n']-1-F)/64
+        if key in ('open','title','clear','rings','duel','tail','bill'):canvas=Image.blend(Image.new('RGB',(W,H),'black'),canvas,cap(a))
     return canvas
 def encode(k):
     t0=time.monotonic();out=OUT/(k+'.mp4');tmp=OUT/(k+'.part.mp4')
-    static=k in ('groove','colors','bank','switch','cycles','delta','compare','recall','twosets','remove','writes','scan','swap')
+    static=k in ('twosets','scan','force')
     with av.open(str(tmp),'w') as mux:
         stream=mux.add_stream('libx264',rate=60)
         stream.width=W;stream.height=H;stream.pix_fmt='yuv420p'
@@ -355,9 +361,9 @@ def encode(k):
         old=None
         for f in range(T[k]['n']):
             idx=f
-            if k in ('period','tick','twelve','code','rom','answer','bill') and f>8:idx=f//3
-            if static and f>8 and (k!='writes' or f>110):
-                idx=(f//12,tuple((f>=l['start']-3,f>=l['end']+6) for l in T[k]['lines']))
+            if k in ('period','tick','twelve','swap','gap','code','rom','answer','bill','groove','colors','cycles') and f>8:idx=f//3
+            if static and f>8:
+                idx=(f//4,tuple((f>=l['start']-3,f>=l['end']+6) for l in T[k]['lines']))
             if old!=idx:
                 frame=av.VideoFrame.from_image(scene(k,f)).reformat(format='yuv420p')
                 old=idx
@@ -369,45 +375,68 @@ def encode(k):
 def preview(names,suffix):
     grid=Image.new('RGB',(1440,294*((len(names)+2)//3)))
     for i,k in enumerate(names):
-        n=T[k]['n'];t=T[k]['lines'];f=t[min(len(t)-1,int(len(t)*.72))]['start']+24
-        if k=='writes':f=n-123
+        n=T[k]['n'];t=T[k]['lines'];f=t[min(len(t)-1,int(len(t)*.72))]['start']+24 if t else n//2
         frame=scene(k,min(n-1,f))
         frame.save(OUT/(k+'.jpg'),quality=92)
         grid.paste(frame.resize((480,270)),(i%3*480,i//3*294))
         ImageDraw.Draw(grid).text((i%3*480,i//3*294+271),k,fill='white')
     grid.save(OUT/('grid'+suffix+'.jpg'),quality=95)
 def main():
-    trace_data()
     names=list(T)
-    groups={'a':names[:17],'b':names[17:28],'c':names[28:]}
+    groups={'a':sections['intro']+sections['laser'],'b':sections['ring'],'c':sections['end']}
     keys=groups.get(sys.argv[2],sys.argv[2:] if sys.argv[2]!='all' else names)
     if sys.argv[1]=='preview':preview(keys,sys.argv[2])
     elif sys.argv[1]=='build':
         with concurrent.futures.ProcessPoolExecutor(int(os.environ.get('RT_JOBS','6'))) as pool:
             list(pool.map(encode,keys))
 
-WAVES=json.loads((V/'src/ringswap.json').read_text())['waves']
-def wheel(cx,cy,r,phase=0,mark=False,gap=False):
-    pen.ellipse((cx-r,cy-r,cx+r,cy+r),outline=G,width=3)
-    for i in range(20):
-        a=(i+phase)*math.pi/10-math.pi/2
-        x=cx+r*math.cos(a);y=cy+r*math.sin(a)
-        if gap and i<3:
-            dot(x,y,6,RED);continue
-        col=Y if mark and i==0 else A
-        dot(x,y,r*.144,col);dot(x,y,r*.119,D);dot(x,y,r*.085,col if mark and i==0 else G)
-        dot(x,y,r*.036,D if mark and i==0 else C)
-    if mark:arrow(cx+math.sin(phase*math.pi/10)*r*.54,cy-math.cos(phase*math.pi/10)*r*.54,cx+math.sin(phase*math.pi/10)*r*.806,cy-math.cos(phase*math.pi/10)*r*.806,Y)
-def bankstrip(x,y,ids,k,t,c):
-    txt(x,y,t,31,c)
-    for i,a in enumerate(ids):
-        u=x+i*191
-        put(f'ring_step{a:02}.png',u,y+40,176,156)
-        rect(u,y+40,176,156,c if a==k else G,6 if a==k else 2)
-        mid(u+88,y+229,'コマ '+str(a),30,c if a==k else S)
+DEMO=OUT/'demo'
+@functools.lru_cache(128)
+def cropdemo(name,w,h,area):
+    return still(str(DEMO/(name+'.png')),256,240).crop(area).resize((w,h),Image.Resampling.NEAREST)
+def display(k,x=92,y=229,size=666):
+    name=f'pose{k:02}' if isinstance(k,int) else k
+    canvas.paste(cropdemo(name,size,size,(20,12,236,228)),(x,y))
+    rect(x,y,size,size,G,2)
+def framecard(x,y,k,hot=False,w=208,h=177,c=A,dim=False):
+    im=cropdemo(f'pose{k:02}',w,h,(20,24,236,216))
+    if dim:im=Image.blend(im,Image.new('RGB',(w,h),D),.80)
+    canvas.paste(im,(x,y))
+    rect(x,y,w,h,c if hot else G,5 if hot else 2)
+    label(x,y,f'{k+1:02}',c if hot else G if dim else S,60)
+    if dim:mid(x+30,y+22,f'{k+1:02}',26,S)
+def reel(k,limit=False,ask=False):
+    display(k)
+    for a in range(12):
+        x=877+(a%4)*239;y=233+(a//4)*222
+        framecard(x,y,a,a==k or (ask and a==4),225,205,RED if a==4 and ask else A,limit and a>=4)
+        if ask and a==4:mid(x+113,y+107,'?',100,RED)
+    if limit:rect(869,225,958,221,A,3)
+    label(92,229,f'表示中   {k+1:02}',A,198)
+def phasebar(k,y):
+    for a in range(12):
+        x=187+a*130
+        box(x,y,119,56,A if a==k else G if a<k else M)
+        mid(x+59,y+28,f'{a+1:02}',34,D if a==k else C if a<k else S)
+@functools.lru_cache(4)
+def mapframe(n):
+    waves=json.loads((DEMO/'waves.json').read_text())
+    im=cropdemo('pose03',600,600,(28,20,228,220))
+    im=Image.blend(im,Image.new('RGB',im.size,D),.66)
+    d=ImageDraw.Draw(im,'RGBA')
+    for j,wave in enumerate(waves):
+        for x,y in wave:
+            u=(x-28)*3;v=(y-20)*3
+            c=rgb(Y if j<n else A)
+            d.rectangle((u+1,v+1,u+22,v+22),fill=(*c,172),outline=(*c,220),width=1)
+    return im
+@functools.lru_cache(1)
+def cutwrites():return json.loads((DEMO/'cuts.json').read_text())
 def ring():
     if key=='rings':
-        leftgame('hw_ring','実機   /   MMC5',8.1)
+        # 同期比較の左側が MMC5。リングで対空が貫通する旧実機テイクは使わない。
+        clip('ref5',80,140,800,750,11.65,crop=(0,0,512,480))
+        label(80,140,'Mesen   /   MMC5   反射レーザー',C,490)
         milestone('02    /    回転リング','輪を回す','1つの円盤は 24 × 24 ドット')
     elif key=='sprite':
         leftgame('v004_sprite','Mesen   /   初期試作 v004',.3)
@@ -421,86 +450,169 @@ def ring():
                 for b in range(3):
                     rect(x-183+a*122,294+b*122,122,122,C,2)
                 n=j*3+a+1
-                if n==9 and I>=3:
+                if n==9 and I>=2 and F>lines[2]['start']+32:
                     box(x+61,416,122,122,RED)
                 mid(x+(a-1)*122,477,n,50,C)
         line(80,539,1800,539,Y,4)
-        txt(105,785,['8ドット × 3枚','3枚 × 2個','3枚 × 3個','3枚 × 3個','自機や弾の分も必要'][I],48,C)
+        txt(105,785,['8ドット × 3枚','3枚 × 2個','3枚 × 3個','自機や弾の分も必要'][I],48,C)
         txt(1802,783,str([3,6,9,9,9][I])+' / 8',105,RED if I>=2 else A,580,'r')
+    elif key=='force':
+        head('自機とフォースも、枚数を節約','Mesen   /   装着前後を拡大')
+        for j,idx in enumerate([4254,4310]):
+            x=87+j*917
+            if j and F<65:break
+            pic=still(str(V/f'rec/boss3/png/{idx:05}.png'),256,240).crop((5,110,55,135))
+            canvas.paste(pic.resize((800,400),Image.Resampling.NEAREST),(x,317))
+            label(x,269,['自機のみ','MAXフォース装着'][j],A if j else S,299)
+            if j:
+                arrow(911,506,978,506,A)
+                if F>132:
+                    rect(x+102,362,648,339,A,4)
+                    mid(x+400,819,'合体専用グラフィック' if not I else 'スプライトを最大 2 枚節約',47,Y if I else A)
+            else:mid(x+400,819,'R-9',47,S)
     elif key=='ringab':
         head('スプライトから、背景へ','開発段階の比較  /  異なるプレイ')
         for i in range(2):
             x=91+901*i
             if i==0:clip('v004_sprite',x,244,816,637,1,.7,crop=(0,80,1024,879))
-            else:clip('hw_ring',x,244,816,637,10,.62)
-            label(x,230,['初期試作   /   Mesen','背景版   /   実機'][i],C if not i else A,371)
+            else:clip('ref5',x,244,816,637,13.5,.62,crop=(0,40,512,440))
+            label(x,230,['初期試作   /   Mesen','背景版   /   Mesen'][i],C if not i else A,371)
     elif key=='period':
-        head('どこまで回すと、同じ絵になる？','円盤の周期   /   模式図')
-        p=ease((F-lines[3]['start']-10)/212)
-        wheel(491,560,298,p,2<=I<=4 and (I!=4 or L<35),I==0)
-        if I<2:milestone('まず切れ目をふさぐ','20か所','等間隔の円盤で考える')
+        head('どこまで回すと、同じ絵になる？','専用ROM   /   Mesen')
+        k=min(12,max(0,(F-lines[3]['start']+2)//9))
+        name='gap' if F<lines[1]['start']+34 else 'before' if I<2 else f'mark{k:02}' if F<lines[4]['start']+38 else 'after'
+        display(name)
+        if I<2:
+            closed=name!='gap'
+            rect(248,281,304,171,A if closed else Y,4)
+            txt(894,307,'切れ目をふさぐ' if closed else 'ここに、あと3個',49,A if closed else Y)
+            canvas.paste(cropdemo(name,900,414,(72,29,172,75)),(895,385))
+            label(895,385,'20 個' if closed else '17 個',A if closed else Y,142)
         elif I<5:
-            milestone('黄色の目印を追う','円盤 1個分','隣の円盤が、元の位置に来る',Y)
-            arrow(1300,776,1300+max(10,p*368),776,Y)
+            txt(892,297,'青い印を追ってください' if name!='after' else '目印を消すと……',47)
+            canvas.paste(cropdemo(name,912,504,(91,19,167,61)),(895,351))
+            if name!='after':
+                x=895+12*(48-20*k/12)
+                arrow(x,863,x,801,Y)
         else:
-            wheel(1377,560,298);mid(960,537,'=',116,Y);mid(489,556,'移動後',41);mid(1377,556,'移動前',41)
+            display('before',1162)
+            label(92,229,'回転後',A);label(1162,229,'回転前',S)
+            mid(960,492,'=',107,Y);mid(960,607,'差分 0 ドット',41,Y,362)
     elif key=='twelve':
-        head('12コマで、円盤1個分','Mesen  /  各コマの切り出し')
-        k=0 if I==0 else (min(11,L//13) if I==1 else ((F-lines[2]['start'])//7)%12)
-        put(f'ring_step{k:02}.png',92,238,729,648)
-        for a in range(12):
-            x=928+(a%4)*222;y=247+(a//4)*217
-            put(f'ring_step{a:02}.png',x,y,196,174)
-            rect(x,y,196,174,A if a==k else G,5 if a==k else 2)
-            label(x,y,f'{a:02}',A if a==k else S,61)
+        head('円盤1個分で、ひと周期','専用ROM   /   Mesen')
+        k=min(11,L//13) if I==0 else (L//6)%12
+        reel(k)
     elif key=='tick':
-        head('リングだけ、3フレームに1コマ','速度を落とした模式表示')
-        k=F//20%36
-        put(f'ring_step{k//3:02}.png',92,238,729,648)
-        txt(940,297,'画面の更新',37,S);txt(1778,297,'約 60 Hz',56,C,450,'r')
-        for i in range(12):
-            x=945+70*i
-            box(x,393,62,88,A if k%12==i else G)
-            mid(x+31,436,str(i+1),28,D if k%12==i else S)
-        for i in range(4):
-            x=945+210*i;hot=k//3%4==i
-            box(x,497,202,94,Y if hot else M);mid(x+101,544,'コマ '+str((k//12)*4+i),34,D if hot else C)
-        txt(940,679,'リングの絵',37,S);txt(1778,679,'約 20 コマ / 秒',50,Y,484,'r')
-        if I==2:mid(1360,817,'バンクの切り替えは 1回',43,A,875)
+        head(['バンクを選ぶだけで、輪が動く','一度に選べるのは、4コマ','5コマ目は、どう出す？'][I],'MMC5   /   $5130 の上位バンク指定')
+        k=min(3,F//78)
+        reel(k,True,I==2)
+        label(92,841,f'バンク選択    {k:02b}    /    2 bit',C,453)
     elif key=='twosets':
-        head('一度に選べるのは、4通り','MMC5   /   CHRバンクの配置例')
-        put('ring_step03.png',99,238,729,648)
-        label(99,238,'コマ 3',A)
-        bankstrip(957,274,[2,3,0,1],3,'表   /   現在の組',A)
-        if I>=2:bankstrip(957,599,[6,3,4,5],3 if I>=4 else -1,'裏   /   次の組',Y)
-        if I>=5:arrow(1236,534,1236,616,Y)
+        head('4コマ目を映す間に、次の組を準備','ダブルバッファ   /   再生順')
+        current=min(3,F//24)
+        display(current)
+        label(92,229,f'表示中   {current+1:02}',A,198)
+        for j in range(2):
+            if j==1 and (I<1 or (I==1 and L<58)):break
+            y=242+j*357;x=810+3*j*145;c=Y if j else A
+            txt(x+159*j,y+14,'裏   /   次に使う組' if j else '表   /   いまの組',37,c)
+            for a in range(4):
+                k=a+3*j;hot=k==current and (not j or I>=2)
+                u=x+145*a
+                if j and not a and I<2:
+                    box(u,y+58,138,161,M);mid(u+69,y+137,'?',61,S)
+                else:
+                    canvas.paste(cropdemo(f'pose{k:02}',138,121,(20,24,236,216)),(u,y+58))
+                    rect(u,y+58,138,121,c if hot else G,4 if hot else 2)
+                    box(u,y+179,138,54,c if hot else G)
+                    mid(u+69,y+206,f'{k+1:02}',37,D if hot else C)
+            if j and I>=2:
+                arrow(1314,487,1314,640,Y)
+                txt(1424,507,'同じ絵',47,Y)
+        if I==3:
+            rect(1238,291,152,549,Y,3)
     elif key=='swap':
-        head('見えている絵を変えず、裏へ移す','Mesen   /   3フレームの書き込み位置')
-        n=min(3,max(0,I-1))
-        if I==7:put('ring_step04.png',98,239,729,648)
+        # 左右を分離し、準備中は実画面の絵を動かさない。右だけ書き換えを表示。
+        n=0 if I==0 else min(2,1+L//170) if I==1 else 2 if I==2 else 3
+        advance=I==3 and L>=119
+        k=4 if advance else (4+L//6)%12 if I==4 else 3
+        head('12コマがつながった！' if I==4 else '準備完了。5コマ目へ！' if advance else '4コマ目のまま、裏へ切り替える','専用ROM   /   Mesen')
+        if I==4:
+            reel(k)
         else:
-            im=still('ring_swap_bg.png',768,720).copy()
-            d=ImageDraw.Draw(im,'RGBA')
-            for j,w in enumerate(WAVES):
-                for x,y in w:
-                    c=rgb(Y if j<n else A)
-                    d.rectangle((x*3,y*3,x*3+22,y*3+22),fill=(*c,141),outline=(*c,245),width=2)
-            canvas.paste(im.resize((730,684),Image.Resampling.NEAREST),(86,220))
-        for j,w in enumerate(WAVES):
-            y=302+j*119;co=Y if n>j else A
-            txt(977,y,f'{j+1} F',38,S)
-            box(1110,y-27,len(w)*7,55,co);txt(1612,y,f'{len(w)} マス',36,co,223)
-        msg=['同じコマを2組に用意','表を参照','1回目','2回目','3回目','表も裏も コマ3','裏を新しい表に','コマ3  →  コマ4'][I]
-        txt(976,682,msg,54,C,834)
-        label(978,779,'表の組',A,232);label(1236,779,'裏の組',Y,232)
+            canvas.paste(cropdemo(f'pose{k:02}',600,600,(28,20,228,220)),(135,221))
+            label(135,221,f'実際の表示   {k+1:02}',A,270)
+            if advance:
+                canvas.paste(cropdemo('pose04',600,600,(28,20,228,220)),(1185,221))
+                label(1185,221,'裏から表示   05',Y,270)
+                arrow(1140,529,780,529,Y)
+                mid(960,447,'バンク切替',47,Y)
+            else:
+                canvas.paste(mapframe(n),(1185,221))
+                label(1185,221,'ExRAM の参照先',C,280)
+                mid(960,344,'裏への切り替え',36,S)
+                for j in range(3):
+                    x=795+115*j
+                    box(x,407,102,88,Y if j<n else M)
+                    mid(x+51,451,str(j+1)+' F',35,D if j<n else S)
+                mid(960,564,['準備開始','1 / 3','2 / 3','準備完了'][n],43,Y if n==3 else C)
+                label(797,663,'表',A,147);label(977,663,'裏',Y,147)
+                if I==2:
+                    # 同じ位置を両側で強調し、参照先が違う境界でも絵がつながることを示す。
+                    y=221+(152-20)*3
+                    for x in [135,1185]:
+                        rect(x+55,y-54,132,108,C,4)
+                    rect(135,221,600,600,A,4)
+                    label(135,764,'絵の変化   0 ドット',A,341)
+            phasebar(k,847)
     elif key=='gap':
-        leftgame('ov_ring','Mesen   /   書き込み位置',0,.22,3.48)
-        wheel(1379,495,254,(F/112)%20,False,True)
-        mid(1380,839,'切れ目は別に更新',45,RED)
+        cut_at=lines[2]['start']+145
+        k=min(12,max(0,(F-lines[3]['start']-26)//15))
+        if I==5:k=min(72,12+max(0,L-75)//3)
+        compare=I==4 or (I==5 and L<75)
+        title=('このままだと、入れない。' if I==0 else 'ふさいだ切れ目は、どうする？' if I==1 else
+               '輪を描いて、3個分だけくり抜く' if I<4 else '輪は元通り。穴はひとつ先へ。' if compare else '12コマの輪 ＋ 動く切れ目')
+        head(title,'専用ROM   /   Mesen')
+        phase=(F//3)%12 if I==0 else k%12
+        display('cut00' if compare else phase,117,223,666)
+        label(117,223,'開始時' if compare else '閉じた輪   /   20個',A,310)
+        if F<cut_at:
+            if I==0:
+                txt(982,419,'どこから入る？',76,C)
+                arrow(976,555,682,555,RED)
+            else:
+                for x,y in [(83,64),(100,51),(119,45)]:
+                    u=117+round((x-20)*666/216);v=223+round((y-12)*666/216)
+                    pen.ellipse((u-34,v-34,u+34,v+34),outline=Y,width=5)
+                txt(1013,315,'この3個を……',49,Y)
+                canvas.paste(cropdemo('pose00',810,495,(62,31,147,83)),(1000,377))
+        else:
+            display(f'cut{k:02}',1137,223,666)
+            label(1137,223,f'{k} コマ後' if compare else '切れ目あり   /   17個',Y,339)
+            if I==3 or (I==2 and L>172):
+                for idx,val in cutwrites()[k]:
+                    u=1137+round((8*(idx%32)-20)*666/216)
+                    v=223+round((8*(idx//32)-12)*666/216)
+                    rect(u,v,24,24,Y,4)
+                label(1191,831,'黄色   /   切れ目用の書き込みだけ',Y,554)
+            if compare:
+                mid(960,445,f'+ {k:02}',68,C)
+                mid(960,513,'コマ',35,S)
+                if k==12:
+                    # 開口部の両端で、復帰した円盤と消えた円盤を同位置で比較。
+                    for off in [117,1137]:
+                        for u,v,col in [(71,82,Y),(119,45,A)]:
+                            x=off+round((u-20)*666/216);y=223+round((v-12)*666/216)
+                            pen.ellipse((x-35,y-35,x+35,y+35),outline=col,width=5)
+                    label(159,823,'円盤の位置は同じ',A,455)
+                    label(1181,823,'切れ目は円盤1個分、先へ',Y,532)
+            else:
+                mid(960,459,'− 3',72,Y)
+            arrow(825,583,1095,583,Y)
     elif key=='ringplay':
-        clip('hw_ring',362,124,1197,798,9.7)
-        label(87,149,'実機  /  MMC5',A,233)
-        if I<2:label(1601,149,['組を切り替え','切れ目を更新'][I],Y,246)
+        clip('hw_full',251,124,1418,798,11.88)
+        label(52,149,'実機  /  MMC5',A,233)
+        if I==0:label(1601,149,'円盤 17個',Y,246)
 
 def endgame():
     if key=='tail':
@@ -524,14 +636,14 @@ def endgame():
         txt(967,281,'動いたあとに残る仕事',55,C,830)
         for j,(c,st) in enumerate([(Y,'タイル番号を更新'),(GREEN,'ExRAM だけ更新')]):
             box(980,405+j*106,57,57,c);txt(1084,431+j*106,st,42,C,700)
-        txt(972,721,['変わる場所を追う','消えた部分は下地を復元','計算を毎回やる？','次の形はもう決まっている'][I],46,Y,830)
+        txt(972,721,['変わる場所を追う','計算を毎回やる？','次の形はもう決まっている'][I],46,Y,830)
     elif key=='code':
         head('絵と一緒に、書き込み手順も用意する','Mesen   /   転送の一例')
-        if I<3:
+        if I<2:
             im=Image.open(V/'rec/boss3/png/04322.png').convert('RGB').crop((80,116,240,220)).resize((960,624),Image.Resampling.NEAREST)
             canvas.paste(im,(89,252))
             codes=['E4','E2','E0','DE','DA','DB']
-            j=0 if I==0 else min(5,L//42) if I==1 else F//30%6
+            j=F//23%6 if I==0 else min(5,int(6*L/(lines[2]['start']-lines[1]['start'])))
             for i,val in enumerate(codes):
                 x=89+(150-80+i*8)*6;y=252+(184-116)*6
                 rect(x,y,48,48,Y if i==j else A,5 if i==j else 2)
@@ -540,7 +652,7 @@ def endgame():
             txt(1120,283,'書き込み先       タイル番号',31,S)
             label(89,252,'書き込みログ  #4321',C,337)
         else:
-            k=min(156,L//7+1) if I==3 else min(156,round(156*ease(L/201)))
+            k=min(156,round(156*ease((F-lines[2]['start'])/(info['n']-lines[2]['start']-48))))
             for j in range(157):
                 x=103+j%20*85;y=260+(j//20)*66
                 box(x,y,76,54,A if j<=k else G)
@@ -548,14 +660,14 @@ def endgame():
             mid(960,849,'姿勢ごとに、次のコマへの専用手順',43,Y)
     elif key=='cost':
         leftgame('mesen','Mesen   /   13.75 Mbit',77)
-        if I==0:milestone('変化を命令列にする','コンパイルド','スプライトの考え方を背景に応用')
-        elif I==1:milestone('157通りの手順','どこに何を書くか','すべて前もって決めておく')
+        if I==0:milestone('157通りの専用命令列','ほぼ書くだけ','コンパイルドスプライトの発想')
         else:milestone('尻尾のための PRG 領域','176 KiB','13.75 Mbit 版の割り当て',Y)
     elif key=='bill':
         head('絵の容量を一番使ったのは？','Mesen   /   13.75 Mbit')
         for j,(t,s) in enumerate([(80,'ボス'),(16,'回転リング'),(42,'レーザー')]):
             x=75+j*603
             if j==2:put(V/f'rec/late/png/{2685+F//3:05}.png',x,260,562,527)
+            elif j==1:clip('ref5',x,260,562,527,13.6,.55,crop=(0,0,512,480))
             else:clip('mesen',x,260,562,527,t,.55)
             if I>0 and j<2:
                 canvas.paste(Image.blend(canvas.crop((x,260,x+562,787)),Image.new('RGB',(562,527),D),.78),(x,260))
@@ -582,26 +694,6 @@ def endgame():
         if I>=1:txt(128,760,'1,760 KiB',83,C)
         if I>=2:txt(1794,755,'13.75 Mbit',128,Y,831,'r')
     elif key=='clear':
-        clip('hw_full',0,0,W,H,100.48)
+        clip('hw_full',0,0,W,H,106.38)
         label(68,56,'ファミコン実機   /   MMC5',A,409)
-        if F>195:box(0,923,1920,157,'#060c15')
-    elif key=='remove':
-        head('もし、ExRAM がなかったら。','今回と次回の構成')
-        for x,col,chip,vals in [(736,A,'MMC5',['あり','736 KiB','1,024 KiB','13.75 Mbit']),(1352,RED,'MMC3',['なし','512 KiB','256 KiB','6 Mbit'])]:
-            if x>1000 and I==0:continue
-            mid(x+108,274,chip,72,col)
-            for i,v in enumerate(vals):
-                y=414+i*126
-                line(140,y+66,1770,y+66)
-                if x==736:txt(165,y,['ExRAM','PRG ROM','CHR ROM','合計'][i],44,S)
-                mid(x+108,y,v,55,col if i in (0,2) else C)
-        if not I:mid(1460,530,'?',218,RED)
-    elif key=='hook':
-        clip('B26',706,0,1152,1080,10.3)
-        box(0,0,706,H,D)
-        label(68,120,'次回    /    後編',RED,300)
-        txt(57,330,'MMC3',175,C,592);txt(68,488,'ExRAM なし。',57,C,602)
-        txt(68,598,'CHR は 1/4。',57,RED,592)
-        txt(70,819,'Mesen  /  B26',35,S)
-        if F<147:box(0,923,1920,157,'#060c15')
     else:raise KeyError(key)
