@@ -116,13 +116,14 @@ def finish():
     for i,(k,t) in enumerate(chapters):
         end=T[chapters[i+1][0]]['start'] if i+1<len(chapters) else frames
         marks+=['[CHAPTER]','TIMEBASE=1/60','START='+str(T[k]['start']),'END='+str(end),'title='+t]
-    for f,rows in [('shots.txt',files),('chapters.txt',marks),('MMC5_04.srt',sub)]:
+    for f,rows in [('shots.txt',files),('chapters.txt',marks),('MMC5_05.srt',sub)]:
         (OUT/f).write_text('\n'.join(rows)+'\n',encoding='utf8')
-    sp.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i','shots.txt','-i','mix.wav','-i','chapters.txt','-map','0:v','-map','1:a','-map_metadata','2','-map_chapters','2','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart','MMC5_04.mp4'],cwd=OUT,check=True)
+    sp.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i','shots.txt','-i','mix.wav','-i','chapters.txt','-map','0:v','-map','1:a','-map_metadata','2','-map_chapters','2','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart','MMC5_05.mp4'],cwd=OUT,check=True)
     # 重要な実演を個別に確認できるようにする。
     excerpt('bank','duel','Laser.mp4')
     excerpt('saving','recap','Docking.mp4')
     excerpt('rings','tail','Ring.mp4')
+    excerpt('period','twelve','RingOrbit.mp4')
     excerpt('tail','bill','Boss.mp4')
     excerpt('recap',None,'Ending.mp4')
     print(frames,stamp(frames))
@@ -130,7 +131,7 @@ def finish():
 def excerpt(first,last,filename):
     assert filename.casefold() not in {k.casefold()+'.mp4' for k in T},filename
     n=(T[last]['start'] if last else frames)-T[first]['start']
-    sp.run(['ffmpeg','-y','-loglevel','error','-ss',str(seconds(first)),'-i','MMC5_04.mp4',
+    sp.run(['ffmpeg','-y','-loglevel','error','-ss',str(seconds(first)),'-i','MMC5_05.mp4',
             '-frames:v',str(n),'-t',str(n/60),'-map','0:v','-map','0:a','-map_chapters','-1',
             '-map_metadata','-1','-c','copy','-movflags','+faststart',filename],cwd=OUT,check=True)
 if __name__=='__main__':

@@ -6,7 +6,7 @@ from mix import stamp,frames,voice
 import numpy as np
 import ring_demo
 
-MAIN=OUT/'MMC5_04.mp4'
+MAIN=OUT/'MMC5_05.mp4'
 
 def check_script():
     script=read()
@@ -47,13 +47,39 @@ def check_script():
             i=next(i for i,r in enumerate(log) if r[0]==f'{0x5EF7+j:04X}')
             assert log[i-1]==['2007',value]
 
+def orbit(im):
+    # 動画をデコードして赤い中身を抽出。全20個が揃うときに真円の比率を調べる。
+    from scipy.ndimage import label,find_objects
+    pixels=np.asarray(im.crop((92,229,758,895)),dtype=float)
+    r,g,b=pixels.transpose(2,0,1)
+    mask,n=label((r>127)&(r>g*2.3)&(r>b*2.3))
+    sizes=np.bincount(mask.ravel())
+    xy=np.array([[(s.start+s.stop)/2 for s in v[::-1]] for i,v in enumerate(find_objects(mask),1) if sizes[i]>=18])
+    assert len(xy)==20,len(xy)
+    return xy
+
+def check_orbit():
+    with av.open(str(MAIN)) as c:
+        stream=c.streams.video[0]
+        start=T['twelve']['start']
+        c.seek(int(start/60/stream.time_base),stream=stream)
+        targets={start+20+i*28 for i in range(12)}
+        spans=[]
+        for frame in c.decode(stream):
+            number=round(frame.time*60)
+            if number in targets:
+                spans.append(np.ptp(orbit(frame.to_image()),axis=0))
+                if len(spans)==12:break
+        assert len(spans)==12 and max(abs(w-h) for w,h in spans)<=1.5,spans
+        print('円盤の中心間の幅・高さ 全12コマ',sorted(set(map(tuple,spans))))
+
 def movie():
     meta=json.loads(sp.check_output(['ffprobe','-v','error','-show_chapters','-show_format','-of','json',MAIN]))
     assert 'その1' in meta['format']['tags']['title']
     assert len(meta['chapters'])==len(chapters)
     for c,(k,t) in zip(meta['chapters'],chapters):
         assert c['tags']['title']==t and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('Boss.mp4','tail','bill'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None)]:
+    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('Boss.mp4','tail','bill'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None)]:
         p=OUT/file
         with av.open(str(p)) as c:
             vid,sound=c.streams.video[0],c.streams.audio[0]
@@ -104,4 +130,5 @@ if __name__=='__main__':
     else:
         check_script()
         movie()
+        check_orbit()
         gallery()

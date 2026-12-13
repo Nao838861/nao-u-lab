@@ -416,15 +416,46 @@ def main():
             list(pool.map(encode,keys))
 
 DEMO=OUT/'demo'
+# 専用ROMの全12姿勢で、円盤の中心軌道は横半径64、縦半径74ドット。
+# 図の幅を固定し、上下の切り出し量で調整。描画と注釈を同じ座標系に置く。
+RING_PAR=74/64
+class RingView:
+    def __init__(self,w,h,span,cx=126,cy=119):
+        self.w,self.h=w,h
+        self.sx=w/span
+        self.sy=self.sx/RING_PAR
+        self.left=cx-span/2
+        self.top=cy-h/self.sy/2
+        self.area=(self.left,self.top,self.left+span,self.top+h/self.sy)
+    def xy(self,x,y):
+        return round((x-self.left)*self.sx),round((y-self.top)*self.sy)
+    def bounds(self,x,y,w,h):
+        a,b=self.xy(x,y)
+        u,v=self.xy(x+w,y+h)
+        return a,b,u-a,v-b
+    def outline(self,ox,oy,area,col,width=4):
+        x,y,w,h=self.bounds(*area)
+        rect(ox+x,oy+y,w,h,col,width)
+    def picture(self,name):
+        return cropdemo(name,self.w,self.h,self.area)
+
+FULL=RingView(666,666,192)
+MAP=RingView(600,600,176)
+SMALL=RingView(138,121,192)
+CLOSE=RingView(870,522,50,190,111)
+DETAIL=RingView(432,432,24,190,111)
+OPENING=RingView(900,414,100,122,52)
+MARK=RingView(912,504,76,129,40)
+THREE=RingView(810,495,85,104.5,57)
 @functools.lru_cache(128)
 def cropdemo(name,w,h,area):
-    return still(str(DEMO/(name+'.png')),256,240).crop(area).resize((w,h),Image.Resampling.NEAREST)
-def display(k,x=92,y=229,size=666):
+    return still(str(DEMO/(name+'.png')),256,240).resize((w,h),Image.Resampling.NEAREST,box=area)
+def display(k,x=92,y=229):
     name=f'pose{k:02}' if isinstance(k,int) else k
-    canvas.paste(cropdemo(name,size,size,(20,12,236,228)),(x,y))
-    rect(x,y,size,size,G,2)
+    canvas.paste(FULL.picture(name),(x,y))
+    rect(x,y,FULL.w,FULL.h,G,2)
 def framecard(x,y,k,hot=False,w=208,h=177,c=A,dim=False):
-    im=cropdemo(f'pose{k:02}',w,h,(20,24,236,216))
+    im=RingView(w,h,192).picture(f'pose{k:02}')
     if dim:im=Image.blend(im,Image.new('RGB',(w,h),D),.80)
     canvas.paste(im,(x,y))
     rect(x,y,w,h,c if hot else G,5 if hot else 2)
@@ -446,68 +477,70 @@ def phasebar(k,y):
 @functools.lru_cache(4)
 def mapframe(n):
     waves=json.loads((DEMO/'waves.json').read_text())
-    im=cropdemo('pose03',600,600,(28,20,228,220))
+    im=MAP.picture('pose03')
     im=Image.blend(im,Image.new('RGB',im.size,D),.66)
     d=ImageDraw.Draw(im,'RGBA')
     for j,wave in enumerate(waves):
         for x,y in wave:
-            u=(x-28)*3;v=(y-20)*3
+            u,v,w,h=MAP.bounds(x,y,8,8)
             c=rgb(Y if j<n else A)
-            d.rectangle((u+1,v+1,u+22,v+22),fill=(*c,172),outline=(*c,220),width=1)
+            d.rectangle((u+1,v+1,u+w-2,v+h-2),fill=(*c,172),outline=(*c,220),width=1)
     return im
 @functools.lru_cache(1)
 def cutwrites():return json.loads((DEMO/'cuts.json').read_text())
 def ring():
     if key=='rings':
         # 同期比較の左側が MMC5。リングで対空が貫通する旧実機テイクは使わない。
-        clip('ref5',80,140,800,750,11.65,.73,crop=(0,0,512,480))
-        label(80,140,'Mesen   /   MMC5   反射レーザー',C,490)
+        clip('ref5',80,190,800,649,11.65,.73,crop=(0,0,512,480))
+        label(80,190,'Mesen   /   MMC5   反射レーザー',C,490)
         milestone('02    /    回転リング','なぜ BG？','円盤1個は 24 × 24 ドット')
     elif key=='sprite':
-        leftgame('v004_sprite','Mesen   /   初期試作 v004',.3)
+        clip('v004_sprite',80,190,800,649,.3)
+        label(80,190,'Mesen   /   初期試作 v004',C,350)
         milestone('初期のスプライト版','円盤が欠ける' if I else '試作映像','横一列の表示枚数に上限',RED)
     elif key=='scan':
         head('横一列に、何枚並べられる？','専用ROMの円盤で図解')
         count=min(3,I+1)
         for j in range(count):
             x=340+550*j
-            canvas.paste(cropdemo('pose00',366,366,(127,35,151,59)),(x-183,294))
-            canvas.paste(Image.blend(canvas.crop((x-183,416,x+183,538)),Image.new('RGB',(366,122),D),.67),(x-183,416))
+            canvas.paste(cropdemo('pose00',423,366,(127,35,151,59)),(x-211,294))
+            canvas.paste(Image.blend(canvas.crop((x-211,416,x+212,538)),Image.new('RGB',(423,122),D),.67),(x-211,416))
             for a in range(3):
                 for b in range(3):
-                    rect(x-183+a*122,294+b*122,122,122,C,2)
+                    rect(x-211+a*141,294+b*122,141,122,C,2)
                 n=j*3+a+1
                 if n==9 and I>=2 and F>lines[2]['start']+32:
-                    box(x+61,416,122,122,RED)
-                mid(x+(a-1)*122,477,n,50,C)
+                    box(x+71,416,141,122,RED)
+                mid(x+(a-1)*141,477,n,50,C)
         line(80,539,1800,539,Y,4)
         txt(105,785,['8ドット × 3枚','3枚 × 2個','3枚 × 3個','自機や弾の分も必要'][I],48,C)
         txt(1802,783,str([3,6,9,9,9][I])+' / 8',105,RED if I>=2 else A,580,'r')
     elif key=='ringab':
         head('円盤の外枠を背景に移す','開発段階の比較  /  異なるプレイ')
-        clip('v004_sprite',91,244,816,637,1,.70,crop=(0,80,1024,879))
-        clip('ref5',992,244,816,637,11.82,.64,crop=(0,40,512,440))
+        clip('v004_sprite',91,244,816,637,1,.70,crop=(0,18,1024,942))
+        clip('ref5',992,244,816,637,11.82,.64,crop=(0,9,512,471))
         label(91,230,'初期のスプライト版   /   Mesen',C,498)
         label(992,230,'外枠を BG に   /   Mesen',A,414)
     elif key=='core':
         head('円盤の外枠は BG、中身はスプライト','専用ROM   /   Mesen')
         name='intact' if F<51 else 'rim' if F<lines[1]['start']+60 else 'intact' if F<lines[2]['start']+85 else 'hit'
-        display(name,83,225,666)
-        rect(83+487,225+269,74,76,Y,4)
-        arrow(83+563,532,875,532,Y)
+        display(name,83,225)
+        FULL.outline(83,225,(178,99,24,24),Y)
+        u,v=FULL.xy(202,111)
+        arrow(83+u,225+v,875,225+v,Y)
         if I<3:
-            canvas.paste(cropdemo(name,870,522,(165,96,215,126)),(908,242))
+            canvas.paste(CLOSE.picture(name),(908,242))
             desc={'intact':'外枠 ＋ 中身','rim':'BG だけ','hit':'壊した後'}[name]
             label(908,242,desc,A if name=='intact' else Y,278)
             if I in (1,2):
-                rect(908+365,242+191,139,139,Y,4)
+                CLOSE.outline(908,242,(186,107,8,8),Y)
             mid(1343,835,{'rim':'外枠はそのまま残る','hit':'中身のスプライトだけ消える','intact':'中央の 8 × 8 ドットに注目'}[name],40,C)
         else:
             for j,n in enumerate(['intact','hit']):
                 x=894+480*j
-                canvas.paste(cropdemo(n,432,432,(178,99,202,123)),(x,298))
+                canvas.paste(DETAIL.picture(n),(x,298))
                 label(x,252,['壊す前','壊した後'][j],[A,Y][j],432)
-                rect(x+144,442,144,144,Y,4)
+                DETAIL.outline(x,298,(186,107,8,8),Y)
             mid(1350,812,'破壊による BG 書き換えは 0 マス',42,A)
     elif key=='period':
         head('どこまで回すと、同じ絵になる？','専用ROM   /   Mesen')
@@ -516,15 +549,15 @@ def ring():
         display(name)
         if I<2:
             closed=name!='gap'
-            rect(248,281,304,171,A if closed else Y,4)
+            FULL.outline(92,229,(72,OPENING.top,100,OPENING.h/OPENING.sy),A if closed else Y)
             txt(894,307,'切れ目をふさぐ' if closed else 'ここに、あと3個',49,A if closed else Y)
-            canvas.paste(cropdemo(name,900,414,(72,29,172,75)),(895,385))
+            canvas.paste(OPENING.picture(name),(895,385))
             label(895,385,'20 個' if closed else '17 個',A if closed else Y,142)
         elif I<5:
             txt(892,297,'青い印を追ってください' if name!='after' else '目印を消すと……',47)
-            canvas.paste(cropdemo(name,912,504,(91,19,167,61)),(895,351))
+            canvas.paste(MARK.picture(name),(895,351))
             if name!='after':
-                x=895+12*(48-20*k/12)
+                x=895+MARK.xy(139-20*k/12,47)[0]
                 arrow(x,863,x,801,Y)
         else:
             display('before',1162)
@@ -554,7 +587,7 @@ def ring():
                 if j and not a and I<3:
                     box(u,y+58,138,161,M);mid(u+69,y+137,'?',61,S)
                 else:
-                    canvas.paste(cropdemo(f'pose{k:02}',138,121,(20,24,236,216)),(u,y+58))
+                    canvas.paste(SMALL.picture(f'pose{k:02}'),(u,y+58))
                     rect(u,y+58,138,121,c if hot else G,4 if hot else 2)
                     box(u,y+179,138,54,c if hot else G)
                     mid(u+69,y+206,f'{k+1:02}',37,D if hot else C)
@@ -570,10 +603,10 @@ def ring():
             label(814,520,'違う絵が混ざると？',RED,398)
             arrow(1314,487,1314,640,RED)
             # 仮に裏の絵が別だった場合の比較。実機の映像と混同させない。
-            demo=cropdemo('pose03',666,666,(20,12,236,228)).copy()
+            demo=FULL.picture('pose03').copy()
             y=269+int(2*max(0,L-100))
             y=min(570,y)
-            demo.paste(cropdemo('pose06',666,666,(20,12,236,228)).crop((0,0,666,y-229)))
+            demo.paste(FULL.picture('pose06').crop((0,0,666,y-229)))
             canvas.paste(demo,(92,229))
             label(92,229,'仮に違う絵なら   /   模式図',RED,414)
             line(92,y,758,y,RED,4)
@@ -588,10 +621,10 @@ def ring():
         if I==4:
             reel(k)
         else:
-            canvas.paste(cropdemo(f'pose{k:02}',600,600,(28,20,228,220)),(135,221))
+            canvas.paste(MAP.picture(f'pose{k:02}'),(135,221))
             label(135,221,f'実際の表示   {k+1:02}',A,270)
             if advance:
-                canvas.paste(cropdemo('pose04',600,600,(28,20,228,220)),(1185,221))
+                canvas.paste(MAP.picture('pose04'),(1185,221))
                 label(1185,221,'裏から表示   05',Y,270)
                 arrow(1140,529,780,529,Y)
                 mid(960,447,'バンク切替',47,Y)
@@ -607,9 +640,8 @@ def ring():
                 label(797,663,'表',A,147);label(977,663,'裏',Y,147)
                 if I==2:
                     # 同じ位置を両側で強調し、参照先が違う境界でも絵がつながることを示す。
-                    y=221+(152-20)*3
                     for x in [135,1185]:
-                        rect(x+55,y-54,132,108,C,4)
+                        MAP.outline(x,221,(48,134,40,36),C)
                     rect(135,221,600,600,A,4)
                     label(135,764,'絵の変化   0 ドット',A,341)
             phasebar(k,847)
@@ -623,7 +655,7 @@ def ring():
                '輪を描いて、3個分だけくり抜く' if I<4 else '輪は元通り。穴はひとつ先へ。' if compare else '12コマの輪 ＋ 動く切れ目')
         head(title,'専用ROM   /   Mesen')
         phase=(F//3)%12 if I==0 else k%12
-        display('cut00' if compare else phase,117,223,666)
+        display('cut00' if compare else phase,117,223)
         label(117,223,'開始時' if compare else '閉じた輪   /   20個',A,310)
         if F<cut_at:
             if I==0:
@@ -631,18 +663,17 @@ def ring():
                 arrow(976,555,682,555,RED)
             else:
                 for x,y in [(83,64),(100,51),(119,45)]:
-                    u=117+round((x-20)*666/216);v=223+round((y-12)*666/216)
+                    u,v=FULL.xy(x,y)
+                    u+=117;v+=223
                     pen.ellipse((u-34,v-34,u+34,v+34),outline=Y,width=5)
                 txt(1013,315,'この3個を……',49,Y)
-                canvas.paste(cropdemo('pose00',810,495,(62,31,147,83)),(1000,377))
+                canvas.paste(THREE.picture('pose00'),(1000,377))
         else:
-            display(f'cut{k:02}',1137,223,666)
+            display(f'cut{k:02}',1137,223)
             label(1137,223,f'{k} コマ後' if compare else '切れ目あり   /   17個',Y,339)
             if I in (3,4) or (I==2 and L>206):
                 for idx,val in cutwrites()[k]:
-                    u=1137+round((8*(idx%32)-20)*666/216)
-                    v=223+round((8*(idx//32)-12)*666/216)
-                    rect(u,v,24,24,Y,4)
+                    FULL.outline(1137,223,(8*(idx%32),8*(idx//32),8,8),Y)
                 label(1191,831,'黄色   /   切れ目用の書き込みだけ',Y,554)
             if compare:
                 mid(960,445,f'+ {k:02}',68,C)
@@ -651,7 +682,8 @@ def ring():
                     # 開口部の両端で、復帰した円盤と消えた円盤を同位置で比較。
                     for off in [117,1137]:
                         for u,v,col in [(71,82,Y),(119,45,A)]:
-                            x=off+round((u-20)*666/216);y=223+round((v-12)*666/216)
+                            x,y=FULL.xy(u,v)
+                            x+=off;y+=223
                             pen.ellipse((x-35,y-35,x+35,y+35),outline=col,width=5)
                     label(159,823,'円盤の位置は同じ',A,455)
                     label(1181,823,'切れ目は円盤1個分、先へ',Y,532)
@@ -774,7 +806,7 @@ def endgame():
         for j,(t,s) in enumerate([(80,'ボス'),(16,'回転リング'),(42,'レーザー')]):
             x=75+j*603
             if j==2:put(V/f'rec/late/png/{2685+F//3:05}.png',x,260,562,527)
-            elif j==1:clip('ref5',x,260,562,527,11.7,.51,crop=(0,0,512,480))
+            elif j==1:clip('ref5',x,295,562,456,11.7,.51,crop=(0,0,512,480))
             else:clip('mesen',x,260,562,527,t,.55)
             if I>0 and j<2:
                 canvas.paste(Image.blend(canvas.crop((x,260,x+562,787)),Image.new('RGB',(562,527),D),.78),(x,260))
@@ -803,7 +835,7 @@ def endgame():
     elif key=='saving':
         head('背景に描くと、スプライトに余裕ができる','Mesen  /  MMC5')
         clip('emu_laser',91,244,816,637,20.4,.39,crop=(512,81,1024,481))
-        clip('ref5',992,244,816,637,11.62,.46,crop=(0,40,512,440))
+        clip('ref5',992,244,816,637,11.62,.46,crop=(0,9,512,471))
         label(91,230,'BG   /   反射レーザー',A,371)
         label(992,230,'BG   /   円盤の外枠',A,371)
         if I:
