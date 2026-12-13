@@ -1,0 +1,51 @@
+{
+  "best": {
+    "updates": 5477,
+    "ref_frame": 5528,
+    "b26_frame": 5539,
+    "variants": {
+      "fixed11": {
+        "publish_frame": 5539,
+        "transfer_count_changes": 14
+      },
+      "blue21": {
+        "publish_frame": 5539,
+        "transfer_count_changes": 14
+      },
+      "b27": {
+        "publish_frame": 5539,
+        "transfer_count_changes": 14
+      },
+      "cyan2c": {
+        "publish_frame": 5539,
+        "transfer_count_changes": 14
+      },
+      "pale31": {
+        "publish_frame": 5539,
+        "transfer_count_changes": 14
+      }
+    }
+  },
+  "base": {
+    "updates": 5786,
+    "ref_frame": 5853,
+    "b26_frame": 5837,
+    "variants": {
+      "b27": {
+        "publish_frame": 5837,
+        "transfer_count_changes": 16
+      }
+    }
+  },
+  "sha256": {
+    "fixed11": "52c6b24cccec337150a63ac9817da6b5a9063632a857256d26fce30d4ad9f161",
+    "blue21": "f7339605e4e4fc32647092cd1edea64c7ba0cb8f37ccc0cb6bfa1ea6bbe87b43",
+    "b27": "f7effb3360d652cfec5d67b3f8d7b84b67198cb052adb0cce5bf94132375300b",
+    "cyan2c": "fb0c46ae5ac5da8d8318ded1470c015915fcf683c5aa8014e3545e96563c32e3",
+    "pale31": "795cef210e924ef65c0cd526780abf99fb071a8d98c15a4658dcbff19e880a0a"
+  },
+  "boss_blue_pixels_same_palette": {
+    "b26": 383,
+    "fixed11": 44
+  }
+}

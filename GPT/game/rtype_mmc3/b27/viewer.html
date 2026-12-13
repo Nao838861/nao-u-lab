@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>R-Type　B27 描画比較</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:24px clamp(12px,3vw,48px);max-width:1650px;color:#f1f4f8;background:#101317;font:15px/1.6 "Yu Gothic UI",sans-serif}
+h1{font-size:24px;margin:0 0 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}h1 small{font:600 13px monospace;letter-spacing:.14em;color:#8cc7ff}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button{font:inherit;font-size:14px;padding:7px 12px;border:1px solid #414854;background:#1c2028;color:#d5deeb;border-radius:5px;cursor:pointer}
+button[aria-pressed=true]{background:#243b55;border-color:#88bdef;color:white}
+button:hover{border-color:white}
+i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:3px}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+figure{margin:0;background:#090a0c;border-radius:5px;overflow:hidden}
+img{display:block;width:100%;image-rendering:pixelated}
+figcaption{padding:8px 12px;color:#ccd4df;font-weight:bold;border-bottom:2px solid #3e4451}figure:last-child figcaption{color:#94c9ff;border-color:#64b0ff}
+#note{color:#ededed;border-left:3px solid #64b0ff;padding:0 12px}
+p{color:#a9b5c5;margin:8px 0}
+#step{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0}#step span{font:14px monospace}
+@media(max-width:840px){main{grid-template-columns:1fr 1fr}figure:first-child{order:3}button{font-size:13px}figcaption{font-size:13px}}
+@media(max-width:520px){main{grid-template-columns:1fr}figure:first-child{order:3}figure:last-child{order:-1}}
+</style>
+<h1>R-Type ｜ 1面 描画比較 <small>MMC3　B27</small></h1>
+<nav id="scene" aria-label="場面"></nav>
+<nav id="colors" aria-label="配色"></nav>
+<main>
+<figure><figcaption>MMC5　PRG736</figcaption><img alt="MMC5の比較元"></figure>
+<figure><figcaption>MMC3　B26</figcaption><img alt="修正前のB26"></figure>
+<figure><figcaption id="caption"></figcaption><img alt="修正後の候補"></figure>
+</main>
+<div id="step"><button id="prev">← 前のコマ</button><span id="number"></span><button id="next">次のコマ →</button></div>
+<p id="note"></p>
+<p>色番号は道中のBGの青と赤。Mesenの実行画像で、同じ入力列と同じ撮影条件を使っています。各版で弧の位相、形状、表示タイミングに差があります。</p>
+<p>対空は赤と青の単色。序盤の反射はB27で既存のスプライト内に薄い水色の芯を戻し、他の明色案ではシアンの単色にしています。道中の背景とレーザーは一部の色を共有します。</p>
+<script>
+const images=/*SCREENS*/null;
+const scenes=[
+ ['対空　34秒付近',[2060,2061,2062],'上下の弧の明るさを見比べてください。B27では青を一段明るくし、赤も少し明るくしました。'],
+ ['対空　環状の弧',[2423],'右側の輪と地形の赤い部分に注目してください。'],
+ ['反射　道中',[3100],'灰色の地形に重なる斜線の見え方を比較できます。'],
+ ['反射　ボス戦',[4700],'黒い背景での比較です。水色を明るくしすぎると線全体が白に近づきます。'],
+ ['修正①　環',[943,944,945],'中央のコマで環の上側を比較。B26は環の途中に地形が混ざります。'],
+ ['修正②　横線',[4471,4472,4473],'中央のコマで自機の横と尻尾の周りを比較。上下のコマも切り替えられます。'],
+ ['反射　序盤',[400],'右上の斜線は既存の反射用スプライトです。B27は同じ枚数で芯を明るくしました。']
+];
+const palette=[
+ ['fixed11','元の色','$11 / $16','#155fd9','#b53120'],
+ ['blue21','青のみ明るく','$21 / $16','#64b0ff','#b53120'],
+ ['b27','B27 推奨','$21 / $26','#64b0ff','#fe8170'],
+ ['cyan2c','シアン','$2C / $26','#48cdde','#fe8170'],
+ ['pale31','淡い水色','$31 / $26','#c0dfff','#fe8170']
+];
+const el=id=>document.getElementById(id);
+let select=0, color=2, idx=1;
+function render(){
+ const [label,keys,note]=scenes[select], k=keys[idx], [id,name,num]=palette[color];
+ const tags=['ref','b26',id];
+ document.querySelectorAll('img').forEach((im,j)=>im.src='data:image/png;base64,'+images[tags[j]][k]);
+ el('caption').textContent=name+'　'+num;
+ el('note').textContent=note;
+ el('number').textContent='撮影番号 '+k;
+ el('prev').hidden=el('next').hidden=keys.length===1;
+ el('prev').disabled=idx===0; el('next').disabled=idx===keys.length-1;
+ for(const [parent,value] of [['scene',select],['colors',color]])Array.from(el(parent).children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===value)));
+}
+for(const [j,[name,keys]] of scenes.entries()){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>{select=j;idx=keys.length>>1;render()};el('scene').appendChild(b);
+}
+for(const [i,[id,name,num,bg,red]] of palette.entries()){
+ const b=document.createElement('button');b.innerHTML='<i style="background:'+bg+'"></i><i style="background:'+red+'"></i> '+name+'　'+num;
+ b.onclick=()=>{color=i;render()};el('colors').appendChild(b);
+}
+el('prev').onclick=()=>{idx--;render()};el('next').onclick=()=>{idx++;render()};render();
+</script></html>
