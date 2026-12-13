@@ -6,7 +6,7 @@ from mix import stamp,frames,voice
 import numpy as np
 import ring_demo
 
-MAIN=OUT/'MMC5_05.mp4'
+MAIN=OUT/'MMC5_06.mp4'
 
 def check_script():
     script=read()
@@ -34,6 +34,7 @@ def check_script():
             idx=text.index(w,idx)+len(w)
     order(['VBLANK','42番','ExRAM','1バイト','ネームテーブル','3マス','3倍','緑','折り返し','対空レーザー','4色','グレー','かっこいい'])
     order(['外枠','中身','スプライト','壊す前と後','20個','12コマ','4コマ','5コマ','同じ4コマ目','3フレーム','くり抜','穴だけ','ドブケラドプス','19個','157通り','元の絵','専用のプログラム','別のプログラム','コンパイルドスプライト','176 KiB','656 KiB','ちらつき','MAXフォース','最大2枚','13.75 Mbit','同じ一枚の背景'])
+    assert 'MMC5のこの機能で選べるのは4コマまで' in T['tick']['lines'][1]['text']
     for k,low in dict(cycles=13,result=21,core=15,period=16,twosets=16,swap=23,gap=26,code=20,clear=23).items():
         assert T[k]['n']>=60*low,k
     assert T['clear']['n']-T['clear']['lines'][-1]['end']>=60*13
@@ -79,7 +80,7 @@ def movie():
     assert len(meta['chapters'])==len(chapters)
     for c,(k,t) in zip(meta['chapters'],chapters):
         assert c['tags']['title']==t and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('Boss.mp4','tail','bill'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None)]:
+    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('RingBank.mp4','tick','twosets'),('Boss.mp4','tail','bill'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None)]:
         p=OUT/file
         with av.open(str(p)) as c:
             vid,sound=c.streams.video[0],c.streams.audio[0]

@@ -3,7 +3,7 @@ from pathlib import Path
 import json, hashlib, subprocess as sp, concurrent.futures, time, wave, sys
 import numpy as np
 ROOT=Path(__file__).resolve().parent
-OUT=ROOT/'out'/'v5'
+OUT=ROOT/'out'/'v6'
 CACHE=OUT/'voice'
 RATE=48000
 def read():

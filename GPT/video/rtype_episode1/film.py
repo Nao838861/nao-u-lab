@@ -568,10 +568,18 @@ def ring():
         k=min(11,L//28) if I==0 else (L//6)%12
         reel(k)
     elif key=='tick':
-        head(['バンクを選ぶだけで、輪が動く','一度に選べるのは、4コマ','5コマ目は、どう出す？'][I],'MMC5   /   $5130 の上位バンク指定')
+        # 句読点の間を使い、声が「MMC5」に移るところで上位2ビットを示す。
+        limit=F>=lines[1]['start']+126
+        heading='バンクを選ぶだけで、輪が動く' if I==0 else 'VRAM の書き換えは不要'
+        if limit:heading='MMC5　/　2ビットで選べるのは4コマ'
+        if I==2:heading='5コマ目は、どう出す？'
+        head(heading,'MMC5   /   $5130 の上位バンク指定')
         k=min(3,max(0,(F-95)//95))
         reel(k,True,I==2)
-        label(92,841,f'バンク選択    {k:02b}    /    2 bit',C,453)
+        if limit:
+            label(92,841,'2 bit    /    00     01     10     11',Y,666)
+        else:
+            label(92,841,f'バンク選択    {k:02b}    /    2 bit',C,453)
     elif key=='twosets':
         head('4コマ目を映す間に、次の組を準備','ダブルバッファ   /   再生順')
         current=min(3,F//24)
