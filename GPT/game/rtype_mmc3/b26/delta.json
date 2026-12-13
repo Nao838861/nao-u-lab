@@ -1,0 +1,161 @@
+{
+  "best": {
+    "frames": {
+      "1636": [
+        1654,
+        1645,
+        1645
+      ],
+      "2124": [
+        2151,
+        2180,
+        2139
+      ],
+      "2401": [
+        2428,
+        2457,
+        2416
+      ],
+      "3047": [
+        3090,
+        3104,
+        3072
+      ],
+      "3707": [
+        3756,
+        3814,
+        3740
+      ],
+      "4377": [
+        4427,
+        4494,
+        4413
+      ],
+      "5477": [
+        5528,
+        5702,
+        5539
+      ]
+    },
+    "stage": {
+      "candidates": 53172,
+      "unique": 52386,
+      "blocked_before": 4927,
+      "blocked": 241,
+      "retained": 38106,
+      "draw": 14039,
+      "restore": 6280,
+      "writes_before": 53246,
+      "writes": 20319,
+      "pending": 18,
+      "peak": 53
+    },
+    "peak_candidates": 47,
+    "sample": {
+      "update": 2401,
+      "candidates": 42,
+      "unique": 42,
+      "blocked_before": 11,
+      "blocked": 0,
+      "retained": 37,
+      "draw": 5,
+      "restore": 3,
+      "writes_before": 30,
+      "writes": 8,
+      "pending": 0
+    },
+    "screenshot_area": {
+      "update": 2423,
+      "candidates": 37,
+      "unique": 37,
+      "blocked_before": 11,
+      "blocked": 0,
+      "retained": 34,
+      "draw": 3,
+      "restore": 1,
+      "writes_before": 24,
+      "writes": 4,
+      "pending": 0
+    },
+    "nearby": {
+      "candidates": 3133,
+      "unique": 3133,
+      "blocked_before": 894,
+      "blocked": 0,
+      "retained": 2121,
+      "draw": 1012,
+      "restore": 429,
+      "writes_before": 2474,
+      "writes": 1441,
+      "pending": 0,
+      "peak": 38
+    },
+    "max_aa": {
+      "candidates": 26366,
+      "unique": 26342,
+      "blocked_before": 4258,
+      "blocked": 74,
+      "retained": 17419,
+      "draw": 8849,
+      "restore": 3656,
+      "writes_before": 24560,
+      "writes": 12505,
+      "pending": 13,
+      "peak": 53
+    }
+  },
+  "base": {
+    "frames": {
+      "1636": [
+        1645,
+        1645,
+        1645
+      ],
+      "2124": [
+        2135,
+        2133,
+        2133
+      ],
+      "2401": [
+        2412,
+        2410,
+        2410
+      ],
+      "3047": [
+        3058,
+        3056,
+        3056
+      ],
+      "3707": [
+        3773,
+        3745,
+        3747
+      ],
+      "4377": [
+        4443,
+        4421,
+        4420
+      ],
+      "5786": [
+        5853,
+        5863,
+        5837
+      ]
+    },
+    "stage": {
+      "candidates": 25472,
+      "unique": 25132,
+      "blocked_before": 308,
+      "blocked": 287,
+      "retained": 17949,
+      "draw": 6896,
+      "restore": 3183,
+      "writes_before": 27542,
+      "writes": 10079,
+      "pending": 9,
+      "peak": 53
+    },
+    "peak_candidates": 57
+  },
+  "sha256": "fc81a844521a029bbb852bdeda968e596530e97c6e7b2ffed50d3a15b0c84f29"
+}
