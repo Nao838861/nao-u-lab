@@ -142,6 +142,13 @@ def make():
     # 72コマで先頭の組に戻る。開口部を閉じ、次の周回へ。
     write('restore',sorted(prior),0)
     add(0,50,op='restore')
+    # 角度を固定し、C字の輪の中身だけをOAMで出し入れする。
+    write('reopen',[i for i in dynamic if (tiles[i,12]!=tiles[i,0]).any()],4)
+    add(0,45,op='reopen',gap=True)
+    for hide in [range(20),(17,18,19),(4,17,18,19),(17,18,19)]:
+        sprite=sprites.setdefault(bytes(oam(0,omit=hide)),len(sprites))
+        steps.append((0,45,sprite,'patch_none'))
+    add(0,36,op='close_gap')
     print('steps',len(steps),'sprites',len(sprites),'cut writes',sum(map(len,cuts)))
     assert len(steps)<256
     (DIR/'cuts.json').write_text(json.dumps(cuts))
@@ -168,9 +175,9 @@ SEGMENTS { DATA: load=ROM,type=ro; CODE: load=ROM,type=ro,start=$FC00; VEC: load
     (DIR/'points.json').write_text(json.dumps(pos))
 
 def capture():
-    zero=DIR/'no_input.txt';zero.write_text('0\n'*900)
-    sp.run(['python',V/'tools/record.py',ROM,zero,DIR/'capture','--frames','900'],check=True)
-    assert (DIR/'capture/png/00900.png').exists()
+    zero=DIR/'no_input.txt';zero.write_text('0\n'*1180)
+    sp.run(['python',V/'tools/record.py',ROM,zero,DIR/'capture','--frames','1180'],check=True)
+    assert (DIR/'capture/png/01180.png').exists()
 def extract():
     from itertools import groupby
     src=DIR/'capture/png'
@@ -230,6 +237,23 @@ def extract():
         (DIR/f'cut{k:02}.png').write_bytes((src/f'{idx:05}.png').read_bytes())
     assert np.array_equal(read(cut_start),read(shots['gap']))
     assert np.array_equal(read(cut_start+55+216),a)
+    show=cut_start+55+216+50
+    for n,name in enumerate(['loaded','rim','intact','hit','reset']):
+        idx=show+45*n
+        shots[name]=idx
+        (DIR/f'{name}.png').write_bytes((src/f'{idx:05}.png').read_bytes())
+    assert all(np.array_equal(read(shots[n]),read(start)) for n in ['loaded','intact','reset'])
+    assert np.array_equal(read(show+225),a)
+    assert not any(events.get(q) for q in range(show-1,show+225-2))
+    changes=np.any(read(shots['intact'])!=read(shots['hit']),axis=2)
+    x,y=pos[0][4]
+    assert changes.any() and changes.sum()==changes[y-4:y+4,x-4:x+4].sum()
+    assert np.array_equal(read(shots['hit'])[y-10:y+10,x-10:x+10],read(shots['rim'])[y-10:y+10,x-10:x+10])
+    for row in (DIR/'capture/vid.txt').read_text().splitlines():
+        frame,_,scan,addr,val=row.split()
+        if show-2<int(frame)<show+225-2:
+            assert addr!='2007' and (addr!='5130' or val=='00')
+    print('OAM only: changed pixels inside 8x8 =',int(changes.sum()))
     (DIR/'waves.json').write_text(json.dumps(waves))
     (DIR/'shots.json').write_text(json.dumps(shots,indent=2))
     print('fixed camera, 12 poses x 3 frames x 3 loops, exact match. ExRAM:',list(map(len,waves)))

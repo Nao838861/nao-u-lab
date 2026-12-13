@@ -3,7 +3,7 @@ from pathlib import Path
 import json, hashlib, subprocess as sp, concurrent.futures, time, wave, sys
 import numpy as np
 ROOT=Path(__file__).resolve().parent
-OUT=ROOT/'out'/'v3'
+OUT=ROOT/'out'/'v4'
 CACHE=OUT/'voice'
 RATE=48000
 def read():
@@ -18,7 +18,7 @@ def read():
             scenes[key].append((line,float(gap or .20)))
     return scenes
 
-def speech(line,speed='+32%'):
+def speech(line,speed='+8%'):
     text=line.replace('|','')
     for word,s in [('MAX','マックス'),('VBLANK','ブイブランク'),('8×8','はちかけるはち'),('BG','ビージー'),('VRAM','ブイラム'),('PRG','ピーアールジー'),('CHR','キャラ'),('ROM','ロム'),('KiB','キビバイト'),('Mbit','メガビット'),('42番','よんじゅうにばん'),('1組','ひとくみ'),('60Hz','ろくじゅうヘルツ'),('1個','いっこ'),('BANK A','バンクエー'),('BANK B','バンクビー'),('R-TYPE','アールタイプ'),('MMC5','エムエムシーファイブ'),('ExRAM','イーエックスラム'),('CPU','シーピーユー'),('13.75','じゅうさんてんななご'),('1.3','いってんさん'),('2.6','にてんろく'),('1面','いちめん'),('2面','にめん'),('1周','いっしゅう'),('1秒','いちびょう'),('1フレーム','いちフレーム'),('1ドット','いちドット'),('1コマ','ひとコマ'),('1マス','ひとマス'),('1バイト','いちバイト'),('1回','いっかい'),('4色','よんしょく'),('1枚','いちまい'),('3倍','さんばい'),('4通り','よんとおり'),('4分の1','よんぶんのいち'),('何マス','なんマス'),('胴体','どうたい')]:
         text=text.replace(word,s)
@@ -41,11 +41,20 @@ def speech(line,speed='+32%'):
     with wave.open(str(p)) as w:
         return p.name,(w.getnframes()+799)//800
 
+def narration(line):
+    # 比較用の冒頭と同じ声とテンポ。無音の間隔は速度変更に含めない。
+    src,_=speech(line)
+    path=CACHE/('x110-'+src)
+    if not path.is_file():
+        sp.run(['ffmpeg','-v','error','-y','-i',CACHE/src,'-af','atempo=1.1',path],check=True)
+    with wave.open(str(path),'rb') as w:
+        return path.name,(w.getnframes()+799)//800
+
 def generate():
     CACHE.mkdir(exist_ok=True,parents=True)
     scenes=read()
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        tasks={line:pool.submit(speech,line) for rows in scenes.values() for line,_ in rows if line}
+        tasks={line:pool.submit(narration,line) for line in dict.fromkeys(t for rows in scenes.values() for t,_ in rows if t)}
         timeline={};total=0
         for name,rows in scenes.items():
             t=8;sub=[]
@@ -54,6 +63,9 @@ def generate():
                     file,n=tasks[line].result()
                     sub.append(dict(start=t,end=t+n,text=line,file=file));t+=n
                 t+=round(gap*60)
+            if name=="open":
+                assert t+8<=1800
+                t=1792
             timeline[name]=dict(start=total,n=t+8,lines=sub)
             print(name,round(total/60,1),round(t/60,1),flush=True)
             total+=t+8

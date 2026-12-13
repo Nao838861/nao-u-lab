@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ファミコンで R-TYPE　その1 ｜ 編集のビフォー・アフター</title>
+<style>
+*{box-sizing:border-box}body{background:#080f1a;color:#f5f4ee;font:16px/1.75 "Yu Gothic UI",Meiryo,sans-serif;margin:0}
+main{width:min(1510px,94%);margin:2rem auto}header,nav,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #304255;padding-bottom:16px}
+header b,time,small,.tag{font:700 15px/1.7 Consolas,monospace;color:#5cf4d5;letter-spacing:.07em}
+h1{font-size:clamp(21px,2.1vw,34px);margin:0}h2{font-size:25px;line-height:1.45;margin:12px 0 22px}
+nav{margin:22px 0}button,a{cursor:pointer;text-decoration:none;font-weight:bold;color:#d3e4ee;background:#18293c;border:1px solid #304255;border-radius:5px;padding:10px 18px}
+button{font:inherit;font-weight:bold}button[aria-pressed=true],a.primary{background:#5cf4d5;color:#071220;border-color:transparent}
+button:hover,a:hover{border-color:#5cf4d5}article{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(305px,1fr);gap:28px}
+video{width:100%;aspect-ratio:16/9;background:black;display:block}
+aside{border-left:2px solid #304255;padding-left:25px}
+p{margin:7px 0 20px}.tag{color:#ffd56b}#clips{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}#clips button{padding:7px 13px;font-size:15px}
+#clips button[aria-pressed=true]{background:#243844;border-color:#5cf4d5;color:#5cf4d5}
+.row{margin-bottom:12px}time{margin-left:auto}#old[aria-pressed=true]{background:#ffd56b}footer{font-size:14px;margin-top:22px;color:#a9bdce}#look{color:#5cf4d5}
+@media(max-width:930px){article{grid-template-columns:1fr}aside{border:0;padding:0}time{margin:0}main{margin-top:14px}nav{gap:5px}button,a{padding:8px}}
+</style>
+<main>
+<header><div><b>R-TYPE　 /　 MMC5　 /　 その1</b><h1>同じ場面を、編集の前と後で見る</h1></div><a class="primary" href="out/v4/MMC5_04.mp4">本編を通して見る　↗</a></header>
+<nav id="passes" aria-label="見直しの観点"></nav>
+<article>
+<section>
+<div class="row"><button id="old">短縮版</button><button id="fresh">改訂版</button><time id="range"></time></div>
+<video controls playsinline preload="auto" id="v"></video>
+<div id="clips"></div>
+</section>
+<aside aria-live="polite">
+<small id="nr"></small><h2 id="title"></h2>
+<div class="tag">短縮版で気になったこと</div><p id="issue"></p>
+<div class="tag">今回の編集</div><p id="change"></p>
+<div class="tag">ここを見てください</div><p id="look"></p>
+</aside></article>
+<footer>比較元は4分31秒の短縮版です。改訂版は冒頭の比較で選んだ1.1倍。ボスは11分09秒版の説明をもとに再編集しました。各ボタンで該当区間の頭から再生します。</footer>
+</main>
+<script>
+const passes=['01　話のつながり','02　絵を追う時間','03　最後に残すもの']
+const scenes=[
+[0,'斜めの3マス',78.9,89.5,77.67,118.53,'何と比べて、何が3倍？','比較対象を聞いたときには、もう次の映像に移っていました。','まず斜めの3マスを示し、同じ18サイクルでネームテーブルなら1マス、ExRAMなら3マスと順に点灯。すぐに実際の書き込みと見比べます。','下の光が壁で跳ね返るところ。緑のマスも、同じところで折り返します。'],
+[0,'色を選ぶ理由',28,58,111,161.56,'水色を足すと、なぜ黒が消える？','BGの速度の話から突然、レーザーの好みを聞いていました。','背景と光を同じタイルに描くところまで見せてから、色数の話に移りました。黒い溝を残すか、芯を光らせるか、両方を並べました。','4枠目が黒から水色に替わる瞬間。発光のために何をあきらめたかが見えます。'],
+[0,'尻尾の157本',213.5,242.9,368.05,432.85,'次に書く場所を、いつ決める？','別々のプログラムを作ったと聞いても、なぜそんなことができるのかが抜けていました。','元の背景に戻す手間、決まった動き、先に作れる手順の順に戻しました。1→2コマ目と2→3コマ目で同じ場所に違う値を書きます。','6個のマスが順に光ります。最後の157本目がどこに戻るかにも注目です。'],
+[1,'外枠と中身',111,122.7,188.35,212.13,'壊れたとき、どこが変わった？','背景に移したという説明だけだと、円盤の中まで背景に見えます。','専用ROMで角度を止め、外枠だけの状態と中身のスプライトを見せ、同じ円盤を壊す前後で並べました。','変わるのは中央の8×8ドット内だけ。外枠のBGはそのままです。'],
+[1,'4コマ目の仕掛け',138,177.9,248.7,306.42,'4コマしか選べないのに、5コマ目をどう出す？','表と裏を切り替える理由が見える前に、手順の説明が始まっていました。','違う絵が混ざる仮の例を挟み、両方に同じ4コマ目を置きました。左の表示と右の参照先を分け、3フレームを引き伸ばしました。','右の輪が黄色に変わっても、左は動きません。全部が黄色になってから5コマ目です。'],
+[1,'動く切れ目',177.9,200,306.42,342.67,'輪の絵は元通り。入口は？','切れ目の処理が、輪全体の更新に紛れていました。','切れ目に使った追加の書き込みだけを黄色にし、くり抜く場所を動かしながら12コマ数えます。','最初と最後の色つきの丸。片側に円盤が戻り、反対側から消えます。'],
+[2,'自機とフォース',105,120,461.2,485.45,'節約したスプライトをどこに使う？','装着時の工夫を輪の途中に入れたので、話が一度途切れていました。','終盤に独立させました。レーザーと外枠を背景に移した効果から、装着時に専用の絵でさらに最大2枚を節約する工夫へつなぎました。','コックピットの先で、フォースと機体の絵が一体になります。'],
+[2,'最後の一発',257,270.9,485.45,530.81,'最初のレーザーが、今はどう見える？','容量の数字が最後の印象になり、ゲームを楽しむ前に終わっていました。','レーザーとボスの尻尾を同時に見せます。最後の言葉を撃破の直前に置き、実機録画のままクリア音までつなぎました。','自機から伸びるレーザーと、うねる尻尾。両方とも同じ一枚の背景です。']
+]
+const $=id=>document.getElementById(id), video=$('v')
+let pos=0,end=0
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+function buttons(place,items,fn,active){
+ $(place).replaceChildren(...items.map(([i,name])=>{
+ const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',i===active);b.onclick=()=>fn(i);return b}))
+}
+function play(idx,old=false,run=true){
+ pos=idx
+ const [p,name,a,b,c,d,title,issue,change,look]=scenes[idx],start=old?a:c
+ end=old?b:d
+ for (const [id,val] of Object.entries({title,issue,change,look,nr:passes[p],range:clock(start)+' – '+clock(end)}))$(id).textContent=val
+ buttons('passes',passes.map((n,i)=>[i,n]),i=>play(scenes.findIndex(x=>x[0]===i)),p)
+ buttons('clips',scenes.map((s,i)=>[i,s[1]]).filter(([i])=>scenes[i][0]===p),i=>play(i),idx)
+ $('old').setAttribute('aria-pressed',old);$('fresh').setAttribute('aria-pressed',!old)
+ video.pause()
+ const path=old?'out/v2/MMC5_02.mp4':'out/v4/MMC5_04.mp4'
+ if(video.getAttribute('src')!==path)video.src=path
+ video.currentTime=start
+ if(run)video.play().catch(()=>{})
+}
+$('old').onclick=()=>play(pos,true);$('fresh').onclick=()=>play(pos)
+video.ontimeupdate=()=>{if(!video.paused && video.currentTime>=end)video.pause()}
+play(0,false,false)
+</script>
+</html>

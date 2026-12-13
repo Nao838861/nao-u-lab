@@ -24,7 +24,7 @@ def master():
     return [wavfile.read(CACHE/f)[1] for f in files]
 
 FPS=60
-CLIPS=[(0,7.6,49.93),(16,21.2,11.5),(21.2,30,70.0)]
+CLIPS=[(0,7.6,49.47),(16,21.2,11.5),(21.2,30,70.0)]
 def soundtrack():
     track=np.zeros(RATE*30,np.float32)
     raw=np.frombuffer(sp.check_output(['ffmpeg','-loglevel','error','-i',V/'public/video/hw_full.mp4','-ac','1','-vn','-ar',str(RATE),'-f','f32le','-']),dtype='<f4')
@@ -81,6 +81,7 @@ def plate(i,r):
         bind(fr.reformat(width=W,height=H,format='rgb24',interpolation='BILINEAR').to_image())
         if t>=24.85:
             f.box(0,0,877,925,D)
+            f.label(69,192,'その1',A,164)
             f.txt(68,336,'ファミコンで',76,C)
             f.txt(55,514,'R-TYPE',208,C,760)
             f.box(68,650,713,6,A)

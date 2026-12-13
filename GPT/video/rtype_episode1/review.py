@@ -1,0 +1,107 @@
+"""その1の再検査。台本、収録ログ、書き出した本編の映像と音声を突き合わせる。"""
+import json,re,sys,subprocess as sp
+from film import av,OUT,T,chapters,Image,V
+from voice import read,CACHE
+from mix import stamp,frames,voice
+import numpy as np
+import ring_demo
+
+MAIN=OUT/'MMC5_04.mp4'
+
+def check_script():
+    script=read()
+    assert list(script)==list(T)
+    sub=[]
+    for k,rows in script.items():
+        t=8
+        lines=iter(T[k]['lines'])
+        for words,gap in rows:
+            if words:
+                line=next(lines)
+                assert t==line['start'] and words==line['text'],(k,words)
+                assert line['file'].startswith('x110-') and (CACHE/line['file']).exists()
+                a=T[k]['start']
+                t=line['end']
+                sub.extend([str(len(sub)//4+1),stamp(a+line['start'])+' --> '+stamp(a+t),words.replace('|','\n'),''])
+            t+=round(60*gap)
+        assert T[k]['n']==(1800 if k=='open' else t+8)
+    text='\n'.join(sub)+'\n'
+    assert MAIN.with_suffix('.srt').read_text(encoding='utf8')==text
+    assert not re.search('前編|後編|MMC3|次回|[２2]面|58回|ブイ.?ブランク|それでも、?間に合う|マッパー|泡|原作',text,re.I)
+    def order(words):
+        idx=0
+        for w in words:
+            idx=text.index(w,idx)+len(w)
+    order(['VBLANK','42番','ExRAM','1バイト','ネームテーブル','3マス','3倍','緑','折り返し','対空レーザー','4色','グレー','かっこいい'])
+    order(['外枠','中身','スプライト','壊す前と後','20個','12コマ','4コマ','5コマ','同じ4コマ目','3フレーム','くり抜','穴だけ','ドブケラドプス','19個','157通り','元の絵','専用のプログラム','別のプログラム','コンパイルドスプライト','176 KiB','656 KiB','ちらつき','MAXフォース','最大2枚','13.75 Mbit','同じ一枚の背景'])
+    for k,low in dict(cycles=13,result=21,core=15,period=16,twosets=16,swap=23,gap=26,code=20,clear=23).items():
+        assert T[k]['n']>=60*low,k
+    assert T['clear']['n']-T['clear']['lines'][-1]['end']>=60*13
+    assert T['result']['lines'][4]['start']>=60*18
+    print('字幕と台本',len(sub)//4,'件。項目の順、除外項目、実演時間 OK')
+    ring_demo.extract()
+    rows=(V/'rec/boss3/vid.txt').read_text().splitlines()
+    for f,expected in [(4321,'E4 E2 E0 DE DA DB'),(4322,'7B 79 FF FD F9 FA')]:
+        log=[r.split()[-2:] for r in rows if r.startswith(str(f)+' ')]
+        for j,value in enumerate(expected.split()):
+            i=next(i for i,r in enumerate(log) if r[0]==f'{0x5EF7+j:04X}')
+            assert log[i-1]==['2007',value]
+
+def movie():
+    meta=json.loads(sp.check_output(['ffprobe','-v','error','-show_chapters','-show_format','-of','json',MAIN]))
+    assert 'その1' in meta['format']['tags']['title']
+    assert len(meta['chapters'])==len(chapters)
+    for c,(k,t) in zip(meta['chapters'],chapters):
+        assert c['tags']['title']==t and abs(float(c['start_time'])-T[k]['start']/60)<.002
+    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('Boss.mp4','tail','bill'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None)]:
+        p=OUT/file
+        with av.open(str(p)) as c:
+            vid,sound=c.streams.video[0],c.streams.audio[0]
+            n=(T[b]['start'] if b else frames)-(T[a]['start'] if a else 0)
+            print(p.name,vid.frames,n,round(float(sound.duration*sound.time_base)-n/60,4))
+            assert (vid.width,vid.height,vid.average_rate,vid.frames)==(1920,1080,60,n)
+            assert abs(float(sound.duration*sound.time_base)-n/60)<.055
+    pcm=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-xerror','-i',MAIN,'-map','0:a:0','-ar','48000','-ac','1','-f','f32le','-']),'<f4')
+    reference,_=voice()
+    scores=[]
+    for k,u in T.items():
+        for l in u['lines']:
+            sl=slice(800*(l['start']+u['start']),800*(l['end']+u['start']))
+            x,y=reference[sl],pcm[sl]
+            scores.append((float((x@y)/np.sqrt((x@x)*(y@y))),k,l['start']))
+    print('合成後の声の波形相関 最小',min(scores),'ピーク',abs(pcm).max())
+    assert min(scores)[0]>.70 and abs(pcm).max()<1
+    sp.run(['ffmpeg','-v','error','-xerror','-i',MAIN,'-map','0:v','-f','null','-'],check=True)
+    print('全編デコード OK',frames,stamp(frames))
+
+def gallery():
+    # 本編から抜き取る。単独の描画関数を呼ぶと、古いカットの混入を見落とす。
+    groups=[
+        dict(open=[5,28],chip=[4],bank=[3,10],switch=[2,5.9],cycles=[3,6,9,12,15]),
+        dict(result=[3,7.7,10,13,16,21],duel=[10],groove=[1.5],colors=[8,17],rings=[4],ringab=[3]),
+        dict(core=[2,6,10,15],period=[2,5,9,12,16],twelve=[4,8],tick=[15]),
+        dict(twosets=[6,14,19],swap=[3,7,11,14,17.5,20,22,24],gap=[3]),
+        dict(gap=[6,9,11,14,17,19,21,25,27],ringplay=[3],tail=[6],tailpose=[11]),
+        dict(tailwrite=[6,10,18,24],code=[1,7,11,16,20,22],cost=[2,11]),
+        dict(bill=[3,8],answer=[2,5,14,16],saving=[3,8],force=[2,7,11],recap=[5]),
+        dict(rom=[6,10],clear=[1,4.4,7.2,10,12.5,16,20.6,22.8,25,26.5])]
+    with av.open(str(MAIN)) as c:
+        stream=c.streams.video[0]
+        for page,group in enumerate(groups,1):
+            g=Image.new('RGB',(1600,675))
+            j=0
+            for k,times in group.items():
+                for d in times:
+                    assert 0<=d*60<T[k]['n'],k
+                    t=T[k]['start']/60+d
+                    c.seek(round(t/stream.time_base),stream=stream)
+                    frame=next(r for r in c.decode(stream) if r.time>=t-.001)
+                    g.paste(frame.to_image().resize((400,225)),(400*(j%4),225*(j//4)))
+                    j+=1
+            g.save(OUT/f'review{page}.jpg',quality=95)
+if __name__=='__main__':
+    if 'gallery' in sys.argv:gallery()
+    else:
+        check_script()
+        movie()
+        gallery()
