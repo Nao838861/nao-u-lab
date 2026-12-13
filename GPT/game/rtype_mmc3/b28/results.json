@@ -1,0 +1,37 @@
+{
+  "sha256": "1ce1e6067ef511c24f4d3acb3bf10071f935f996552bc6a75bff08ce7bab4d0c",
+  "best": {
+    "updates": 5477,
+    "frames": [
+      5528,
+      5539,
+      5539
+    ],
+    "same_oam_first_111": 111,
+    "tail_phase": 121,
+    "tip_xy": [
+      56,
+      183
+    ],
+    "noise_writes": 99,
+    "last_spark": 157,
+    "latest_ppumask": 260
+  },
+  "base": {
+    "updates": 5786,
+    "frames": [
+      5853,
+      5837,
+      5837
+    ],
+    "same_oam_first_111": 105,
+    "tail_phase": 116,
+    "tip_xy": [
+      52,
+      182
+    ],
+    "noise_writes": 99,
+    "last_spark": 157,
+    "latest_ppumask": 260
+  }
+}
