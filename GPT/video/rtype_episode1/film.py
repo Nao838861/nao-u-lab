@@ -72,10 +72,10 @@ class Movie:
             self.frame0=q;self.i=round(q.time*self.fps)
         return self.frame0
 @functools.lru_cache(5)
-def reader(name):return Movie(name)
-def clip(name,x,y,w,h,t=0,rate=1,loop=None,crop=None,local=None):
+def reader(name,track=0):return Movie(name)
+def clip(name,x,y,w,h,t=0,rate=1,loop=None,crop=None,local=None,track=0):
     seconds=(F if local is None else local)/60*rate
-    r=reader(name);sec=t+(seconds%loop if loop else seconds)
+    r=reader(name,track);sec=t+(seconds%loop if loop else seconds)
     fr=r.frame(max(0,min(r.s.frames-1,round(sec*r.fps))))
     if crop:
         im=fr.to_image().crop(crop).resize((w,h),Image.Resampling.NEAREST)
@@ -91,7 +91,7 @@ def paper():
     d.rectangle((0,923,W,H),fill='#060c15')
     return im
 GRID=paper()
-chapters=[('open','ファミコンで R-TYPE'),('rules','背景を動かす時間'),('duel','レーザーと消える溝'),('bank','ExRAM で描くレーザー'),('rings','回転リング'),('tail','ドブケラドプスの尻尾'),('bill','速さの代金')]
+chapters=[('open','ファミコンで R-TYPE'),('rules','背景を動かす時間'),('duel','レーザーと消える溝'),('bank','ExRAM で描くレーザー'),('rings','回転リング'),('tail','ドブケラドプスの尻尾'),('bill','時間とROM容量')]
 def header():
     j=max(j for j,(k,_) in enumerate(chapters) if T[k]['start']<=info['start'])
     label(68,35,'MMC5   /   01',A,232)
@@ -138,7 +138,7 @@ def palette():
         x=91+i*901
         active=I==1 and i==0 or I>=2 and i==1
         col=(Y,A)[i]
-        label(x,239,['単色    /    溝を残す','芯入り    /    光を強く'][i],col if active else S,390)
+        label(x,239,['赤と青    /    溝を残す','芯入り    /    光を強く'][i],col if active else S,390)
         floor=floor_patch(sty).crop((26,10,98,34)).resize((792,264),Image.Resampling.NEAREST)
         canvas.paste(floor,(x,309))
         if active:
@@ -180,7 +180,7 @@ def banks():
         elif I==1:
             front=13;rear=min(13,int(L/8))
         else:
-            front=min(13,int(L/12));rear=max(0,min(13,int((L-110)/12)))
+            front=min(13,int(L/15));rear=max(0,min(13,int((L-140)/15)))
         active=rear<=7<front
     chosen=1 if active else 0
     colors=(Y,A);col=colors[chosen]
@@ -211,7 +211,7 @@ def banks():
         txt(x+21,y-28,'BANK '+('B' if j else 'A')+'   /   42',35,c)
         txt(x+21,y+31,'床 ＋ 光' if j else '床',32,c)
         tiles('tile_after.png' if j else 'tile_before.png',x+348,y-60,120)
-        if key=='bank' and I==2 and L>127 and j==1:
+        if key=='bank' and I==2 and L>148 and j==1:
             rect(x-3,y-79,490,159,A,5)
         if j==chosen:
             line(412,789,580,789,c,4)
@@ -243,7 +243,7 @@ def laser():
             x=72+903*i
             clip('emu_laser',x,258,866,600,3.2,.86,crop=(i*512,88,(i+1)*512,443))
             rect(x,258,866,600,[G,A][i],4)
-            label(x,240,['A   単色','B   水色の芯'][i],[C,A][i],252)
+            label(x,240,['A   赤と青','B   水色の芯'][i],[C,A][i],252)
     elif key=='groove':
         head('一瞬だけ、床の黒い溝が消える','Mesen   /   開発版から拡大')
         step=(F%135)/135
@@ -333,7 +333,7 @@ def intro():
             for y in (276,627):box(x,y,25,47,S)
         box(982,320,817,307,'#192b39');rect(982,320,817,307,A,3);dot(1028,364,11,A)
         mid(1390,461,'MMC5',149,C);mid(1390,573,'EXRAM     /     1 KiB',28,A)
-        if F>52:mid(1390,774,'拡張属性モード',41,C,890)
+        if F>52:mid(1390,774,'拡張属性モード' if F<192 else '1マスずつ、絵を選ぶ',43,C,890)
 def scene(name,f):
     global canvas,pen,key,F,I,lines,info,L
     key=name;F=f;info=T[key];lines=info['lines']
@@ -513,7 +513,7 @@ def ring():
         display(current)
         label(92,229,f'表示中   {current+1:02}',A,198)
         for j in range(2):
-            if j==1 and (I<1 or (I==1 and L<58)):break
+            if j==1 and I==0 and L<44:break
             y=242+j*357;x=810+3*j*145;c=Y if j else A
             txt(x+159*j,y+14,'裏   /   次に使う組' if j else '表   /   いまの組',37,c)
             for a in range(4):
@@ -529,12 +529,14 @@ def ring():
             if j and I>=2:
                 arrow(1314,487,1314,640,Y)
                 txt(1424,507,'同じ絵',47,Y)
+        if I==1:
+            label(862,540,'一度に全マス？',RED,330)
         if I==3:
             rect(1238,291,152,549,Y,3)
     elif key=='swap':
         # 左右を分離し、準備中は実画面の絵を動かさない。右だけ書き換えを表示。
-        n=0 if I==0 else min(2,1+L//170) if I==1 else 2 if I==2 else 3
-        advance=I==3 and L>=119
+        n=int(L>=194) if I==0 else min(2,1+L//170) if I==1 else 2 if I==2 else 3
+        advance=I==3 and L>=129
         k=4 if advance else (4+L//6)%12 if I==4 else 3
         head('12コマがつながった！' if I==4 else '準備完了。5コマ目へ！' if advance else '4コマ目のまま、裏へ切り替える','専用ROM   /   Mesen')
         if I==4:
@@ -566,7 +568,7 @@ def ring():
                     label(135,764,'絵の変化   0 ドット',A,341)
             phasebar(k,847)
     elif key=='gap':
-        cut_at=lines[2]['start']+145
+        cut_at=lines[2]['start']+158
         k=min(12,max(0,(F-lines[3]['start']-26)//15))
         if I==5:k=min(72,12+max(0,L-75)//3)
         compare=I==4 or (I==5 and L<75)
@@ -618,9 +620,10 @@ def endgame():
     if key=='tail':
         clip('hw_full',0,0,W,H,69.5)
         label(68,58,'ファミコン実機   /   MMC5',A,409)
+        if I:label(68,116,'同じ形に戻るまで、何コマ？',C,504)
         box(0,923,1920,157,'#060c15')
     elif key=='tailpose':
-        head('1ドット刻みでうねる、19個の節','Mesen   /   ボス戦')
+        head('1ドット刻みでうねる、19個の節' if I<2 else '輪は12コマ。尻尾は157コマ。','Mesen   /   ボス戦')
         step=F%157
         put(V/f'rec/a/png/{4400+step:05}.png',88,229,716,671)
         for j in range(6):
@@ -631,9 +634,9 @@ def endgame():
         txt(888,865,'1周  約2.6秒',32,S)
         txt(1788,865,f'{1+step:03d} / 157',40,Y,360,'r')
     elif key=='tailwrite':
-        leftgame('ov_boss','Mesen   /   試射モード',0,.25,2.3)
-        label(78,837,'1/4速   /   繰り返し',C,350)
-        txt(967,281,'動いたあとに残る仕事',55,C,830)
+        leftgame('ov_boss','Mesen   /   試射モード',0,.16,2.3)
+        label(78,837,'スロー再生',C,350)
+        txt(967,281,'描くマスと、元に戻すマス',55,C,830)
         for j,(c,st) in enumerate([(Y,'タイル番号を更新'),(GREEN,'ExRAM だけ更新')]):
             box(980,405+j*106,57,57,c);txt(1084,431+j*106,st,42,C,700)
         txt(972,721,['変わる場所を追う','計算を毎回やる？','次の形はもう決まっている'][I],46,Y,830)
@@ -663,7 +666,7 @@ def endgame():
         if I==0:milestone('157通りの専用命令列','ほぼ書くだけ','コンパイルドスプライトの発想')
         else:milestone('尻尾のための PRG 領域','176 KiB','13.75 Mbit 版の割り当て',Y)
     elif key=='bill':
-        head('絵の容量を一番使ったのは？','Mesen   /   13.75 Mbit')
+        head('絵の容量を一番使ったのは？','Mesen   /   CHR ROM')
         for j,(t,s) in enumerate([(80,'ボス'),(16,'回転リング'),(42,'レーザー')]):
             x=75+j*603
             if j==2:put(V/f'rec/late/png/{2685+F//3:05}.png',x,260,562,527)
@@ -675,8 +678,17 @@ def endgame():
             mid(x+281,849,s,40,A if I and j==2 else C)
     elif key=='answer':
         head('対空レーザーと背景の組み合わせ','Mesen   /   13.75 Mbit')
-        put(V/f'rec/late/png/{2669+F//4:05}.png',88,226,709,665)
-        label(88,226,'1/4速   /   対空レーザー',C,375)
+        if I==1:
+            # 42番で見せた床と光を呼び戻し、先に作る絵と、その容量を結び付ける。
+            for j,name in enumerate(['tile_before.png','tile_after.png']):
+                x=101+371*j
+                tiles(name,x,310,307)
+                label(x,617,['床   /   42','床 ＋ 光   /   42'][j],Y if j==0 else A,307)
+            arrow(416,467,464,467,C)
+            mid(441,795,'背景の柄 × 光の位置と向き',41,C,753)
+        else:
+            put(V/f'rec/late/png/{2669+F//4:05}.png',88,226,709,665)
+            label(88,226,'1/4速   /   対空レーザー',C,375)
         txt(889,317,'CHR ROM     /     1,024 KiB',43,S)
         txt(875,478,'656 KiB' if I>=2 else '??? KiB',128,Y,900)
         bar=round(910*.640625*ease((F-lines[2]['start'])/72))
@@ -684,6 +696,21 @@ def endgame():
         for j in range(1,16):box(895+j*910/16,596,3,98,D)
         txt(893,781,'合成パターンの参照範囲',37,C)
         if I>=3:txt(1800,780,'64.1%',56,Y,240,'r')
+    elif key=='recap':
+        head('限られた描画時間に収めるために','実機録画   /   MMC5')
+        for j,(start,caption) in enumerate([(53.4,'反射レーザー'),(11.88,'回転リング'),(69.5,'尻尾')]):
+            x=84+590*j
+            if j==2 and not I:
+                box(x,246,566,448,M)
+                mid(x+283,471,'?',110,S)
+                continue
+            clip('hw_full',x,246,566,448,start,crop=(256,69,1024,677),track=j)
+            label(x,246,caption,A if j<2 else Y,253)
+        box(84,711,1156,91,M)
+        mid(662,757,'動いた先の絵を用意',47,A)
+        if I:
+            box(1264,711,566,91,M)
+            mid(1547,757,'書き換え手順も用意',44,Y,536)
     elif key=='rom':
         head('1面に使った ROM 容量','容量削減版   /   Mesen で確認')
         for j,(name,n,c) in enumerate([('PRG',736,BLUE),('CHR',1024,A)]):

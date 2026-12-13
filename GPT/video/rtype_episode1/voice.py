@@ -3,7 +3,7 @@ from pathlib import Path
 import json, hashlib, subprocess as sp, concurrent.futures, time, wave, sys
 import numpy as np
 ROOT=Path(__file__).resolve().parent
-OUT=ROOT/'out'/'v2'
+OUT=ROOT/'out'/'v3'
 CACHE=OUT/'voice'
 RATE=48000
 def read():
@@ -18,12 +18,11 @@ def read():
             scenes[key].append((line,float(gap or .20)))
     return scenes
 
-def speech(line):
+def speech(line,speed='+32%'):
     text=line.replace('|','')
     for word,s in [('MAX','マックス'),('VBLANK','ブイブランク'),('8×8','はちかけるはち'),('BG','ビージー'),('VRAM','ブイラム'),('PRG','ピーアールジー'),('CHR','キャラ'),('ROM','ロム'),('KiB','キビバイト'),('Mbit','メガビット'),('42番','よんじゅうにばん'),('1組','ひとくみ'),('60Hz','ろくじゅうヘルツ'),('1個','いっこ'),('BANK A','バンクエー'),('BANK B','バンクビー'),('R-TYPE','アールタイプ'),('MMC5','エムエムシーファイブ'),('ExRAM','イーエックスラム'),('CPU','シーピーユー'),('13.75','じゅうさんてんななご'),('1.3','いってんさん'),('2.6','にてんろく'),('1面','いちめん'),('2面','にめん'),('1周','いっしゅう'),('1秒','いちびょう'),('1フレーム','いちフレーム'),('1ドット','いちドット'),('1コマ','ひとコマ'),('1マス','ひとマス'),('1バイト','いちバイト'),('1回','いっかい'),('4色','よんしょく'),('1枚','いちまい'),('3倍','さんばい'),('4通り','よんとおり'),('4分の1','よんぶんのいち'),('何マス','なんマス'),('胴体','どうたい')]:
         text=text.replace(word,s)
     voice='ja-JP-NanamiNeural'
-    speed='+43%'
     p=CACHE/(hashlib.sha256((voice+speed+text).encode()).hexdigest()[:16]+'.wav')
     if not p.is_file():
         for i in range(5):
@@ -58,7 +57,7 @@ def generate():
             timeline[name]=dict(start=total,n=t+8,lines=sub)
             print(name,round(total/60,1),round(t/60,1),flush=True)
             total+=t+8
-            (OUT/'timing.json').write_text(json.dumps(timeline,ensure_ascii=False,indent=1),encoding='utf8')
+        (OUT/'timing.json').write_text(json.dumps(timeline,ensure_ascii=False,indent=1),encoding='utf8')
     print('total',total/60)
 
 if __name__=='__main__':generate()

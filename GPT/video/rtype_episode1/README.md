@@ -4,6 +4,14 @@
 
 1920×1080、60 fps、字幕焼き込み。レーザー、回転リング、尻尾の順に、描画時間をROM容量で買う工夫を見せる。最後は容量削減版の13.75 Mbitを示し、実機のクリア音で締める。実機録画のROM容量は未特定。11分09秒の[旧版](out/MMC5_01.mp4)は保存してある。
 
+## 冒頭の速度比較
+
+[1.1倍](out/v3/opening/Opening-1.1x.mp4) ・ [1.2倍](out/v3/opening/Opening-1.2x.mp4) ・ [連続比較](out/v3/opening/Compare.mp4)
+
+両方30秒。旧版と同じ設定で合成した同一の声を、ピッチを保って時間伸縮した。台詞間は0.39秒で固定。映像、伴奏、ゲーム音は共通。字幕のタイミングと最後の余白は読み上げに合わせた。レーザーが壁で反射するところを見せ、通り道の絵を差し替える動きを挟んでから輪と尻尾につなぐ。速度の選択前なので、この冒頭は本編と分けている。
+
+上の4分31秒の版はコミット `7de2fceb25` の出力。以下の比較と時刻もその版に対応する。現在の編集台本は全体を見直した作業稿で、1マスから輪全体、輪の12コマから尻尾の157コマへ話をつなぎ、終盤の容量の話で床と光の合成を再掲する。生成先は `out/v3`。冒頭の試聴用台本は `opening.py` の `SCRIPT` で独立に調整できる。
+
 ## 旧版との差
 
 | 内容 | 旧版 | 改訂版 | 編集方針 |
@@ -42,6 +50,7 @@ Windows、Python 3.10、FFmpeg、Pillow、NumPy、SciPy、PyAV 17、edge-tts、N
 
 ```powershell
 python -X utf8 voice.py
+python -X utf8 opening.py
 python -X utf8 ring_demo.py
 python -X utf8 render.py preview a
 python -X utf8 render.py preview b

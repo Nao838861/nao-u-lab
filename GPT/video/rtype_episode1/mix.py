@@ -72,10 +72,10 @@ def score(bed):
     for k,ids in [('swap',[0,2]),('gap',[1,5]),('period',[4]),('scan',[1,2]),('switch',[0,1]),('answer',[2])]:
         for j,i in enumerate(ids):note(bed,cue(k,i)-.078,[76,79,83,88][j],.22,-27,0)
     for i in range(3):
-        note(bed,[cue('swap',1),cue('swap',1)+170/60,cue('swap',3)][i],64+i*3,.15,-28,0)
+        note(bed,[cue('swap',0)+194/60,cue('swap',1)+170/60,cue('swap',3)][i],64+i*3,.15,-28,0)
     for i in range(3):
-        note(bed,cue('gap',2)+145/60+i*.07,76-5*i,.22,-24,1)
-        note(bed,cue('swap',3)+119/60+i*.07,72+4*i,.23,-25,1)
+        note(bed,cue('gap',2)+158/60+i*.07,76-5*i,.22,-24,1)
+        note(bed,cue('swap',3)+129/60+i*.07,72+4*i,.23,-25,1)
     for i in range(3):note(bed,seconds('title')+i*.085,[50,57,64][i],.75,-24,1)
     for i in range(6):note(bed,cue('code',1)+i*(cue('code',2)-cue('code',1))/6,71+i,.097,-33,1)
 def sound():
@@ -114,12 +114,12 @@ def finish():
     for i,(k,t) in enumerate(chapters):
         end=T[chapters[i+1][0]]['start'] if i+1<len(chapters) else frames
         marks+=['[CHAPTER]','TIMEBASE=1/60','START='+str(T[k]['start']),'END='+str(end),'title='+t]
-    for f,rows in [('shots.txt',files),('chapters.txt',marks),('MMC5_02.srt',sub)]:
+    for f,rows in [('shots.txt',files),('chapters.txt',marks),('MMC5_03.srt',sub)]:
         (OUT/f).write_text('\n'.join(rows)+'\n',encoding='utf8')
-    sp.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i','shots.txt','-i','mix.wav','-i','chapters.txt','-map','0:v','-map','1:a','-map_metadata','2','-map_chapters','2','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart','MMC5_02.mp4'],cwd=OUT,check=True)
+    sp.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i','shots.txt','-i','mix.wav','-i','chapters.txt','-map','0:v','-map','1:a','-map_metadata','2','-map_chapters','2','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart','MMC5_03.mp4'],cwd=OUT,check=True)
     # 回転リングの章だけを無劣化で確認するための抜粋。
     n=T['tail']['start']-T['rings']['start']
-    sp.run(['ffmpeg','-y','-loglevel','error','-ss',str(seconds('rings')),'-i','MMC5_02.mp4',
+    sp.run(['ffmpeg','-y','-loglevel','error','-ss',str(seconds('rings')),'-i','MMC5_03.mp4',
             '-frames:v',str(n),'-t',str(n/60),'-map','0:v','-map','0:a','-map_chapters','-1',
             '-map_metadata','-1','-c','copy','-movflags','+faststart','Ring.mp4'],cwd=OUT,check=True)
     print(frames,stamp(frames))
