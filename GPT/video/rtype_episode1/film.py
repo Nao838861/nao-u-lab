@@ -356,7 +356,7 @@ def intro():
         for x in range(1020,1760,54):
             for y in (276,627):box(x,y,25,47,S)
         box(982,320,817,307,'#192b39');rect(982,320,817,307,A,3);dot(1028,364,11,A)
-        mid(1390,461,'MMC5',149,C);mid(1390,573,'EXRAM     /     1 KiB',28,A)
+        mid(1390,461,'MMC5',149,C);mid(1390,573,'EXRAM     /     1 KB',28,A)
         if F>52:mid(1390,774,'拡張属性モード' if I==0 else '番号を変えずに、絵を選ぶ',43,C,890)
 def scene(name,f):
     global canvas,pen,key,F,I,lines,info,L
@@ -808,7 +808,7 @@ def endgame():
             txt(966,494,'コンパイルドスプライト',73,A,866)
             txt(970,670,'その発想を背景の書き換えに応用',36,S,850)
         elif I==1:milestone('あらかじめ用意した157本','実行時は書くだけ','位置の計算も、差分の検索も不要')
-        else:milestone('尻尾のための PRG 領域','176 KiB','13.75 Mbit 版の割り当て',Y)
+        else:milestone('尻尾のための PRG 領域','176 KB','13.75 Mbit 版の割り当て',Y)
     elif key=='bill':
         head('絵の容量を一番使ったのは？','Mesen   /   CHR ROM')
         for j,(t,s) in enumerate([(80,'ボス'),(16,'回転リング'),(42,'レーザー')]):
@@ -833,8 +833,8 @@ def endgame():
         else:
             put(V/f'rec/late/png/{2669+F//4:05}.png',88,226,709,665)
             label(88,226,'1/4速   /   対空レーザー',C,375)
-        txt(889,317,'CHR ROM     /     1,024 KiB',43,S)
-        txt(875,478,'656 KiB' if I>=2 else '??? KiB',128,Y,900)
+        txt(889,317,'CHR ROM     /     1,024 KB',43,S)
+        txt(875,478,'656 KB' if I>=2 else '??? KB',128,Y,900)
         bar=round(910*.640625*ease((F-lines[2]['start'])/72))
         box(895,596,910,98,G);box(895,596,bar,98,Y)
         for j in range(1,16):box(895+j*910/16,596,3,98,D)
@@ -880,8 +880,8 @@ def endgame():
             y=300+j*166
             txt(122,y+51,name,54,C)
             box(374,y,1024,100,G);box(374,y,n*ease((F-23-j*26)/58),100,c)
-            txt(1785,y+53,f'{n:,} KiB',58,c,360,'r')
-        if I>=1:txt(128,760,'1,760 KiB',83,C)
+            txt(1785,y+53,f'{n:,} KB',58,c,360,'r')
+        if I>=1:txt(128,760,'1,760 KB',83,C)
         if I>=2:txt(1794,755,'13.75 Mbit',128,Y,831,'r')
     elif key=='clear':
         # 反射レーザーと尻尾が同時に動く実機テイクを、撃破から精算までノーカットで。
