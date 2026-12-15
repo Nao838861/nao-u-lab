@@ -14,6 +14,15 @@
 
 締めのひと言は本編に追加せず、[A 一面クリア](out/v7/closing/A.mp4) ・ [B 背景の働き](out/v7/closing/B.mp4) ・ [C 尻尾の消える瞬間](out/v7/closing/C.mp4) の3案を試聴用に用意した。本編の生成後に `python -X utf8 ending_options.py` で作り直せる。
 
+### 尻尾のひと言からつなぐ締め
+
+「あれだけ苦労して動かした尻尾も、消えるときは一瞬ですね。」のあとに1秒置いて、クリア表示に合わせて二言目を入れる。各約19秒の試聴版で、本編の末尾は変更していない。`python -X utf8 ending_options.py --pairs` で再生成する。
+
+- [実機で見たかった画面](out/v7/closing/pairs/screen.mp4)
+- [ROMの空き](out/v7/closing/pairs/rom.mp4)
+- [もう少し粘ってほしい](out/v7/closing/pairs/boss.mp4)
+- 従来案をつないだ比較用の [C → A　一面クリア](out/v7/closing/pairs/clear.mp4) と [C → B　背景](out/v7/closing/pairs/bg.mp4)
+
 ## 4コマの制約（v6）
 
 04:08の台詞と字幕に、MMC5のこの機能で選べるのは4コマまでと明記。04:10に上位バンク指定の2ビットと4通りの値を表示し、5コマ目の問いにつなぐ。章の尺と後続のタイミングはv5と同じ。
