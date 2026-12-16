@@ -1,0 +1,306 @@
+{
+  "laser": {
+    "sha256": "41ee38e11be55b2427ea8068a25819e9bd5420b8ddb6ee2087581935450fc58a",
+    "best": {
+      "kill_update": 5477,
+      "kill_frames_mmc5_b31_b32": [
+        5528,
+        5517,
+        5517
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "matching_b31_updates": 6351,
+      "other_screen_diffs": [],
+      "removed_ids": [
+        1,
+        2,
+        3,
+        4,
+        10,
+        13,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "pending_updates": 12,
+      "ceiling": {
+        "mmc5": 7468,
+        "mmc3": 7486,
+        "common": 7468,
+        "same_tile_attr": 7468,
+        "same_index": 3209,
+        "differing_scanlines": 0,
+        "clipped_mmc5": 4,
+        "clipped_mmc3": 4
+      },
+      "floor": {
+        "mmc5": 1641,
+        "mmc3": 1641,
+        "common": 1641,
+        "same_tile_attr": 1641,
+        "same_index": 1025,
+        "differing_scanlines": 0,
+        "clipped_mmc5": 0,
+        "clipped_mmc3": 0
+      }
+    },
+    "base": {
+      "kill_update": 5786,
+      "kill_frames_mmc5_b31_b32": [
+        5853,
+        5820,
+        5820
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "matching_b31_updates": 6366,
+      "other_screen_diffs": [
+        [
+          4167,
+          5,
+          200
+        ],
+        [
+          4168,
+          5,
+          200
+        ],
+        [
+          4169,
+          5,
+          200
+        ],
+        [
+          4172,
+          5,
+          200
+        ],
+        [
+          4177,
+          5,
+          200
+        ],
+        [
+          4178,
+          5,
+          200
+        ],
+        [
+          4179,
+          5,
+          200
+        ],
+        [
+          4180,
+          5,
+          200
+        ],
+        [
+          4182,
+          5,
+          200
+        ],
+        [
+          4187,
+          5,
+          200
+        ],
+        [
+          4309,
+          4,
+          200
+        ]
+      ],
+      "removed_ids": [
+        2,
+        4,
+        8,
+        10,
+        12,
+        14,
+        11
+      ],
+      "pending_updates": 8,
+      "ceiling": {
+        "mmc5": 11476,
+        "mmc3": 11478,
+        "common": 11476,
+        "same_tile_attr": 11476,
+        "same_index": 1423,
+        "differing_scanlines": 0,
+        "clipped_mmc5": 0,
+        "clipped_mmc3": 0
+      },
+      "floor": {
+        "mmc5": 308,
+        "mmc3": 308,
+        "common": 308,
+        "same_tile_attr": 308,
+        "same_index": 105,
+        "differing_scanlines": 146,
+        "clipped_mmc5": 175,
+        "clipped_mmc3": 118
+      }
+    }
+  },
+  "std": {
+    "sha256": "fd1fea4a773bd1ecf4858ba31c1efac7f7fba476d8aaafcd168bc15d00bea0f7",
+    "best": {
+      "kill_update": 5477,
+      "kill_frames_mmc5_b31_b32": [
+        5528,
+        5517,
+        5517
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "matching_b31_updates": 6351,
+      "other_screen_diffs": [],
+      "removed_ids": [
+        1,
+        2,
+        3,
+        4,
+        10,
+        13,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "pending_updates": 12,
+      "ceiling": {
+        "mmc5": 7468,
+        "mmc3": 7486,
+        "common": 7468,
+        "same_tile_attr": 7468,
+        "same_index": 3209,
+        "differing_scanlines": 0,
+        "clipped_mmc5": 4,
+        "clipped_mmc3": 4
+      },
+      "floor": {
+        "mmc5": 1641,
+        "mmc3": 1641,
+        "common": 1641,
+        "same_tile_attr": 1641,
+        "same_index": 1025,
+        "differing_scanlines": 0,
+        "clipped_mmc5": 0,
+        "clipped_mmc3": 0
+      }
+    },
+    "base": {
+      "kill_update": 5786,
+      "kill_frames_mmc5_b31_b32": [
+        5853,
+        5820,
+        5820
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "matching_b31_updates": 6366,
+      "other_screen_diffs": [
+        [
+          4167,
+          5,
+          200
+        ],
+        [
+          4168,
+          5,
+          200
+        ],
+        [
+          4169,
+          5,
+          200
+        ],
+        [
+          4172,
+          5,
+          200
+        ],
+        [
+          4177,
+          5,
+          200
+        ],
+        [
+          4178,
+          5,
+          200
+        ],
+        [
+          4179,
+          5,
+          200
+        ],
+        [
+          4180,
+          5,
+          200
+        ],
+        [
+          4182,
+          5,
+          200
+        ],
+        [
+          4187,
+          5,
+          200
+        ],
+        [
+          4309,
+          4,
+          200
+        ]
+      ],
+      "removed_ids": [
+        2,
+        4,
+        8,
+        10,
+        12,
+        14,
+        11
+      ],
+      "pending_updates": 8,
+      "ceiling": {
+        "mmc5": 11476,
+        "mmc3": 11478,
+        "common": 11476,
+        "same_tile_attr": 11476,
+        "same_index": 1423,
+        "differing_scanlines": 0,
+        "clipped_mmc5": 0,
+        "clipped_mmc3": 0
+      },
+      "floor": {
+        "mmc5": 308,
+        "mmc3": 308,
+        "common": 308,
+        "same_tile_attr": 308,
+        "same_index": 105,
+        "differing_scanlines": 146,
+        "clipped_mmc5": 175,
+        "clipped_mmc3": 118
+      }
+    }
+  }
+}
