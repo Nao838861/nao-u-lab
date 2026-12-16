@@ -1,0 +1,168 @@
+{
+  "b31laser": {
+    "sha256": "4f0b728e627db6831f826546825e976b27a37ab9e055cd3e102c6a35ac63e45e",
+    "best": {
+      "updates": 5477,
+      "frames_mmc5_old_new": [
+        5528,
+        5535,
+        5517
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "screen": {
+        "ring": {
+          "updates": 1271,
+          "target_pixels": 61649,
+          "old_pixels": 58210,
+          "new_pixels": 58210,
+          "old_empty": 2,
+          "new_empty": 2
+        },
+        "road": {
+          "updates": 635,
+          "target_pixels": 83027,
+          "old_pixels": 82011,
+          "new_pixels": 82731,
+          "old_empty": 0,
+          "new_empty": 0
+        },
+        "entry": {
+          "updates": 589,
+          "target_pixels": 81846,
+          "old_pixels": 74173,
+          "new_pixels": 77967,
+          "old_empty": 4,
+          "new_empty": 4
+        },
+        "boss": {
+          "updates": 1059,
+          "target_pixels": 134886,
+          "old_pixels": 117722,
+          "new_pixels": 123472,
+          "old_empty": 0,
+          "new_empty": 0
+        }
+      }
+    },
+    "base": {
+      "updates": 5786,
+      "frames_mmc5_old_new": [
+        5853,
+        5832,
+        5820
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "screen": {
+        "ring": {
+          "updates": 596,
+          "target_pixels": 32616,
+          "old_pixels": 30971,
+          "new_pixels": 30971,
+          "old_empty": 0,
+          "new_empty": 0
+        },
+        "road": {
+          "updates": 469,
+          "target_pixels": 37557,
+          "old_pixels": 36247,
+          "new_pixels": 37167,
+          "old_empty": 1,
+          "new_empty": 0
+        },
+        "entry": {
+          "updates": 565,
+          "target_pixels": 84813,
+          "old_pixels": 74551,
+          "new_pixels": 80711,
+          "old_empty": 4,
+          "new_empty": 4
+        },
+        "boss": {
+          "updates": 1280,
+          "target_pixels": 160018,
+          "old_pixels": 146379,
+          "new_pixels": 150121,
+          "old_empty": 0,
+          "new_empty": 0
+        }
+      }
+    },
+    "near": {
+      "updates": 4149,
+      "frames_mmc5_old_new": [
+        4198,
+        4182,
+        4177
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "bounce_rows_mmc5_old_new": [
+        6,
+        0,
+        8
+      ],
+      "screen": {
+        "entry": {
+          "updates": 147,
+          "target_pixels": 19407,
+          "old_pixels": 17979,
+          "new_pixels": 18557,
+          "old_empty": 1,
+          "new_empty": 1
+        }
+      }
+    }
+  },
+  "b31std": {
+    "sha256": "20aa8186033b59151f9bbd6c035a40da924d6fdb18ef91900c5c0bbc617cb933",
+    "best": {
+      "updates": 5477,
+      "frames_mmc5_old_new": [
+        5528,
+        5535,
+        5517
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "updates": 5786,
+      "frames_mmc5_old_new": [
+        5853,
+        5832,
+        5820
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "near": {
+      "updates": 4149,
+      "frames_mmc5_old_new": [
+        4198,
+        4182,
+        4177
+      ],
+      "ppu_last_line": 260,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ],
+      "bounce_rows_mmc5_old_new": [
+        6,
+        0,
+        8
+      ]
+    }
+  }
+}
