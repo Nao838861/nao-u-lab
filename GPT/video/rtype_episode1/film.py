@@ -909,19 +909,20 @@ def endgame():
             box(92,805,1715,78,D)
             mid(949,843,'横一列8枚の制限にかかりにくくなり、ちらつきが減る',40,A)
     elif key=='force':
-        head('装着したときだけ、一体で描く','Mesen   /   装着前後を拡大')
-        for j,idx in enumerate([4254,4310]):
+        head('装着したときだけ、一体で描く','Mesen   /   分離時と装着時を拡大')
+        # 同じ向きのフォースを、両側とも同じ窓・整数倍率で切り出す。
+        for j,idx in enumerate([4343,4412]):
             x=87+j*917
             if j and F<lines[1]['start']+25:break
-            pic=still(str(V/f'rec/boss3/png/{idx:05}.png'),256,240).crop((5,110,55,132))
-            canvas.paste(pic.resize((800,352),Image.Resampling.NEAREST),(x,349))
-            label(x,303,['自機のみ','MAXフォース装着'][j],A if j else S,299)
+            pic=still(str(OUT/f'force_test/{idx:05}.png'),256,240).crop((9,110,66,136))
+            canvas.paste(pic.resize((798,364),Image.Resampling.NEAREST),(x,343))
+            label(x,297,['分離中','MAXフォース装着'][j],A if j else S,299)
             if j:
-                arrow(911,506,978,506,A)
+                arrow(911,525,978,525,A)
                 if L>156 or I==2:
-                    rect(x+102,387,648,312,A,4)
-                    mid(x+400,799,'合体専用グラフィック' if I==1 else 'スプライトを最大 2 枚節約',47,Y if I==2 else A)
-            else:mid(x+400,799,'R-9',47,S)
+                    rect(x+30,373,570,304,A,4)
+                    mid(x+399,799,'合体専用グラフィック' if I==1 else 'スプライトを最大 2 枚節約',47,Y if I==2 else A)
+            else:mid(x+399,799,'自機とフォースを別々に描画',42,S,772)
     elif key=='recap':
         head('限られた描画時間に収めるために','実機録画   /   スロー再生')
         for j,(start,caption) in enumerate([(53.68,'反射レーザー'),(11.88,'回転リング'),(69.5,'尻尾')]):

@@ -6,7 +6,7 @@ from mix import stamp,frames,voice
 import numpy as np
 import ring_demo
 
-MAIN=OUT/'MMC5_09.mp4'
+MAIN=OUT/'MMC5_10.mp4'
 
 def check_script():
     script=read()
@@ -42,6 +42,12 @@ def check_script():
     assert len({art[n,b].tobytes() for n in WALLS for b in BEAMS})==96
     assert f'{(736+1024)/1024:.2f} MB' in T['rom']['lines'][-1]['text']
     assert T['answer']['lines'][5]['start']-T['answer']['lines'][3]['start']>=60*5
+    pair=[np.asarray(Image.open(OUT/f'force_test/{i:05}.png').convert('RGB'))[110:136,9:66] for i in (4343,4412)]
+    # 装着時は列19からフォースが重なる。重ならない機体後部とフォース先端を照合。
+    assert np.array_equal(pair[0][:,:19],pair[1][:,:19])
+    assert np.array_equal(pair[0][:,43:54],pair[1][:,31:42])
+    assert np.flatnonzero(~pair[0][:,3:54].any(axis=(0,2))).tolist()==[24,25,26,27]
+    assert pair[1][:,3:42].any(axis=(0,2)).all()
     close=T['clear']['lines']
     assert '尻尾も、|消えるときは一瞬ですね。' in close[-2]['text']
     assert close[-1]['text']=='今回はここまでです。|ご視聴ありがとうございました。'
@@ -90,7 +96,7 @@ def movie():
     assert len(meta['chapters'])==len(chapters)
     for c,(k,t) in zip(meta['chapters'],chapters):
         assert c['tags']['title']==t and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('RingBank.mp4','tick','twosets'),('Boss.mp4','tail','bill'),('Capacity.mp4','cost','saving'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None),('Goodbye.mp4','clear',None),('Patterns.mp4','answer','saving'),('RomSize.mp4','rom','clear')]:
+    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('RingBank.mp4','tick','twosets'),('Boss.mp4','tail','bill'),('Capacity.mp4','cost','saving'),('Docking.mp4','saving','recap'),('DockingCloseup.mp4','force','recap'),('Ending.mp4','recap',None),('Goodbye.mp4','clear',None),('Patterns.mp4','answer','saving'),('RomSize.mp4','rom','clear')]:
         p=OUT/file
         with av.open(str(p)) as c:
             vid,sound=c.streams.video[0],c.streams.audio[0]
