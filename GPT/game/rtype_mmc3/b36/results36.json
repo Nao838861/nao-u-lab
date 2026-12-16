@@ -1,0 +1,253 @@
+{
+  "laser": {
+    "sha256": "10e37b6b88b636cca3d260c35d2330a8ce795e2ee56fdf4e7e12664d9ffcc422",
+    "head_tiles": {
+      "16": 5,
+      "17": 31
+    },
+    "best": {
+      "kill_update": 5477,
+      "B35": {
+        "kill_frame": 5494,
+        "repeats": 9,
+        "ids": [
+          1836,
+          1848,
+          2073,
+          3012,
+          3017,
+          3300,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "B36": {
+        "kill_frame": 5491,
+        "repeats": 6,
+        "ids": [
+          1836,
+          1848,
+          2073,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "MMC5_frame": 5528,
+      "stage_images_identical": 3705,
+      "render_scanline_range": [
+        243,
+        260
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "kill_update": 5786,
+      "B35": {
+        "kill_frame": 5798,
+        "repeats": 4,
+        "ids": [
+          3540,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "B36": {
+        "kill_frame": 5798,
+        "repeats": 4,
+        "ids": [
+          3540,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "MMC5_frame": 5853,
+      "stage_images_identical": 3705,
+      "render_scanline_range": [
+        243,
+        260
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    }
+  },
+  "uniform": {
+    "sha256": "5aa573ecd8fb6a93f3e600bec3fba6733d1e865d4b4f48a2631e2d7608d2cb2d",
+    "head_tiles": {
+      "16": 5,
+      "17": 31
+    },
+    "best": {
+      "kill_update": 5477,
+      "B35": {
+        "kill_frame": 5494,
+        "repeats": 9,
+        "ids": [
+          1836,
+          1848,
+          2073,
+          3012,
+          3017,
+          3300,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "B36": {
+        "kill_frame": 5491,
+        "repeats": 6,
+        "ids": [
+          1836,
+          1848,
+          2073,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "MMC5_frame": 5528,
+      "stage_images_identical": 3705,
+      "render_scanline_range": [
+        243,
+        260
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "kill_update": 5786,
+      "B35": {
+        "kill_frame": 5798,
+        "repeats": 4,
+        "ids": [
+          3540,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "B36": {
+        "kill_frame": 5798,
+        "repeats": 4,
+        "ids": [
+          3540,
+          3706,
+          3706,
+          3706
+        ]
+      },
+      "MMC5_frame": 5853,
+      "stage_images_identical": 3705,
+      "render_scanline_range": [
+        243,
+        260
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    }
+  },
+  "shots": {
+    "best": {
+      "normal": {
+        "active": 1704,
+        "B35_diff": 99,
+        "B36_diff": 0
+      },
+      "wave": {
+        "active": 0,
+        "B35_diff": 0,
+        "B36_diff": 0
+      },
+      "bit": {
+        "active": 1771,
+        "B35_diff": 51,
+        "B36_diff": 0
+      },
+      "type6": {
+        "active": 952,
+        "B35_diff": 22,
+        "B36_diff": 0
+      },
+      "impacts": 59,
+      "MMC5_OAM": {
+        "registered": 700,
+        "at_least_one_scanline": 686
+      },
+      "B36_OAM": {
+        "registered": 700,
+        "at_least_one_scanline": 683
+      }
+    },
+    "base": {
+      "normal": {
+        "active": 1367,
+        "B35_diff": 74,
+        "B36_diff": 0
+      },
+      "wave": {
+        "active": 162,
+        "B35_diff": 0,
+        "B36_diff": 0
+      },
+      "bit": {
+        "active": 2064,
+        "B35_diff": 32,
+        "B36_diff": 0
+      },
+      "type6": {
+        "active": 1062,
+        "B35_diff": 22,
+        "B36_diff": 0
+      },
+      "impacts": 57,
+      "MMC5_OAM": {
+        "registered": 676,
+        "at_least_one_scanline": 654
+      },
+      "B36_OAM": {
+        "registered": 676,
+        "at_least_one_scanline": 639
+      }
+    },
+    "wave": {
+      "normal": {
+        "active": 501,
+        "B35_diff": 21,
+        "B36_diff": 0
+      },
+      "wave": {
+        "active": 172,
+        "B35_diff": 0,
+        "B36_diff": 0
+      },
+      "bit": {
+        "active": 239,
+        "B35_diff": 0,
+        "B36_diff": 0
+      },
+      "type6": {
+        "active": 347,
+        "B35_diff": 0,
+        "B36_diff": 0
+      },
+      "impacts": 16,
+      "MMC5_OAM": {
+        "registered": 192,
+        "at_least_one_scanline": 192
+      },
+      "B36_OAM": {
+        "registered": 192,
+        "at_least_one_scanline": 188
+      }
+    }
+  }
+}
