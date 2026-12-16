@@ -1,0 +1,89 @@
+{
+  "b33laser": {
+    "sha256": "d6632c73be2f540d4c2b682ac71e1de9c16759410aa4b7ec661a4a87986b14fb",
+    "best": {
+      "matching_updates": 6351,
+      "kill_update": 5477,
+      "kill_frame": 5517,
+      "laser_sprites": 8454,
+      "changed_sprite_updates": 1915,
+      "changed_sprite_pixels": 130861,
+      "shared_color_updates": 0,
+      "shared_color_pixels": 0,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "matching_updates": 6366,
+      "kill_update": 5786,
+      "kill_frame": 5820,
+      "laser_sprites": 5538,
+      "changed_sprite_updates": 1370,
+      "changed_sprite_pixels": 83409,
+      "shared_color_updates": 0,
+      "shared_color_pixels": 0,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    }
+  },
+  "b33std": {
+    "sha256": "12416f26fdfd0c2e10406629574863817c2f629715cfb53ccb621130a1920a7f",
+    "best": {
+      "matching_updates": 6351,
+      "kill_update": 5477,
+      "kill_frame": 5517,
+      "laser_sprites": 8454,
+      "changed_sprite_updates": 1917,
+      "changed_sprite_pixels": 142772,
+      "shared_color_updates": 0,
+      "shared_color_pixels": 0,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "matching_updates": 6366,
+      "kill_update": 5786,
+      "kill_frame": 5820,
+      "laser_sprites": 5538,
+      "changed_sprite_updates": 1381,
+      "changed_sprite_pixels": 92004,
+      "shared_color_updates": 0,
+      "shared_color_pixels": 0,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    }
+  },
+  "b33uniform": {
+    "sha256": "9f04be4b940d5945dcee9fc9f695c8991e3f874aac6eba9368639c2c059df6f9",
+    "best": {
+      "matching_updates": 6351,
+      "kill_update": 5477,
+      "kill_frame": 5517,
+      "laser_sprites": 8454,
+      "changed_sprite_updates": 1915,
+      "changed_sprite_pixels": 132387,
+      "shared_color_updates": 5144,
+      "shared_color_pixels": 1072682,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "matching_updates": 6366,
+      "kill_update": 5786,
+      "kill_frame": 5820,
+      "laser_sprites": 5538,
+      "changed_sprite_updates": 1370,
+      "changed_sprite_pixels": 84271,
+      "shared_color_updates": 5435,
+      "shared_color_pixels": 901612,
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    }
+  }
+}
