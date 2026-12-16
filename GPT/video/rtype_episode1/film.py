@@ -709,6 +709,69 @@ def ring():
         label(52,149,'実機  /  MMC5',A,233)
         if I==0:label(1601,149,'円盤 17個',Y,246)
 
+# 同じタイル番号を保ったまま、対空レーザーのバンクだけが変わる。
+# CHRの先頭の組から、光の芯と赤青の違いが読み取れるものを選ぶ。
+WALLS=(26,143,27)
+BEAMS=(5,6,14,23,13,17,18,4,11,15,16,8,24,19,36,9,
+       2,7,20,29,22,21,37,30,33,35,28,31,26,27,3,39)
+@functools.lru_cache(1)
+def laser_tiles():
+    rom=(GPT/'game/rtype_mmc3/baseline/R-Type-MMC5-PRG736-13p75Mbit.nes').read_bytes()
+    assert rom[:6]==b'NES\x1a\x2e\x80'
+    data=np.frombuffer(rom,np.uint8,offset=16+736*1024)
+    planes=np.unpackbits(data).reshape(256,256,2,8,8)
+    colors=planes[:,:,0]+2*planes[:,:,1]
+    # Mesenで収録した壁と対空レーザーのBGパレット。
+    gray,black,red,blue,light=(79,79,79),(0,0,0),(181,49,32),(21,95,217),(181,235,242)
+    bg=np.array([gray,black,red,blue],np.uint8)
+    glow=np.array([gray,red,blue,light],np.uint8)
+    return {(n,b):Image.fromarray((glow if b else bg)[colors[b,n]])
+            for n in WALLS for b in (0,*BEAMS)}
+
+@functools.lru_cache(380)
+def enlarged(n,b,size):
+    return laser_tiles()[n,b].resize((size,size),Image.Resampling.NEAREST)
+
+def pattern_table():
+    head('対空レーザーと背景の組み合わせ','容量削減版   /   CHR ROM から抜粋')
+    if I==2:
+        label(110,263,'壁   /   8×8',S,277)
+        canvas.paste(enlarged(WALLS[0],0,272),(112,407))
+        arrow(419,542,495,542)
+        x,y=555,236
+        # ひとつの壁から広がる32枚。最初だけ一枚ずつ見せる。
+        count=min(32,1+min(L,60)//12+max(0,L-60)//5)
+        for j,b in enumerate(BEAMS[:count]):
+            canvas.paste(enlarged(WALLS[0],b,152),(x+j%8*160,y+j//8*161))
+        mid(247,783,f'{count} 枚',56,A,300)
+        return
+    compact=I>=5
+    size,gap,x,y=(56,5,218,376) if compact else (96,5,221,257)
+    stride=size+gap
+    group=stride*2+(20 if compact else 14)
+    for g,n in enumerate(WALLS):
+        elapsed=F-lines[3]['start']-g*46+37
+        if g and elapsed<0:continue
+        top=y+group*g
+        cy=top+size+gap//2
+        canvas.paste(enlarged(n,0,96),(80,cy-48))
+        arrow(183,cy,207,cy)
+        count=32 if g==0 else min(32,max(0,elapsed-7))
+        for j,b in enumerate(BEAMS[:count]):
+            canvas.paste(enlarged(n,b,size),(x+j%16*stride,top+j//16*stride))
+    if compact:
+        txt(79,276,'壁の柄  3 種類    ×    光のパターン  32 種類',38,C,1110)
+        mid(637,846,'抜粋した合成タイル    /    96 枚',37,A)
+        line(1231,239,1231,864,G,3)
+        txt(1280,315,'全パターンの参照範囲',37,C,550)
+        txt(1276,472,'656 KB',130,Y,555)
+        w=530
+        box(1283,594,w,74,G)
+        box(1283,594,w*656/1024*ease((L-40)/86 if I==5 else 1),74,Y)
+        for j in range(1,16):box(1283+j*w/16,594,3,74,D)
+        txt(1280,722,'CHR 全体   /   1,024 KB',34,S,551)
+        if I==6:txt(1280,830,'全体の 64.1 %',54,Y,548)
+
 def endgame():
     if key=='tail':
         clip('hw_full',0,0,W,H,69.5)
@@ -802,13 +865,13 @@ def endgame():
                 mid(x+28,y+23,f'{j+1:03}',22,D if j<=k else S)
             mid(1340,847,f'プログラム  {k+1:03}     /     {k+1:03} → {(k+1)%157+1:03} コマ目',40,Y,974)
     elif key=='cost':
-        leftgame('mesen','Mesen   /   13.75 Mbit',77)
+        leftgame('mesen','Mesen   /   容量削減版',77)
         if I==0:
             txt(970,325,'描画手順をコードにする',46,C,850)
             txt(966,494,'コンパイルドスプライト',73,A,866)
             txt(970,670,'その発想を背景の書き換えに応用',36,S,850)
         elif I==1:milestone('あらかじめ用意した157本','実行時は書くだけ','位置の計算も、差分の検索も不要')
-        else:milestone('尻尾のための PRG 領域','176 KB','13.75 Mbit 版の割り当て',Y)
+        else:milestone('尻尾のための PRG 領域','176 KB','容量削減版の割り当て',Y)
     elif key=='bill':
         head('絵の容量を一番使ったのは？','Mesen   /   CHR ROM')
         for j,(t,s) in enumerate([(80,'ボス'),(16,'回転リング'),(42,'レーザー')]):
@@ -821,25 +884,21 @@ def endgame():
                 line(x+157,424,x+414,630,RED,7);line(x+414,424,x+157,630,RED,7)
             mid(x+281,849,s,40,A if I and j==2 else C)
     elif key=='answer':
-        head('対空レーザーと背景の組み合わせ','Mesen   /   13.75 Mbit')
-        if I==1:
-            # 42番で見せた壁と光を呼び戻し、先に作る絵と、その容量を結び付ける。
-            for j,name in enumerate(['tile_before.png','tile_after.png']):
-                x=101+371*j
-                tiles(name,x,310,307)
-                label(x,617,['壁   /   42','壁 ＋ 光   /   42'][j],Y if j==0 else A,307)
-            arrow(416,467,464,467,C)
-            mid(441,795,'背景の柄 × 光の位置と向き',41,C,753)
-        else:
+        if I>=2:
+            pattern_table()
+            return
+        head('対空レーザーと背景の組み合わせ','Mesen   /   容量削減版' if not I else 'バンク切り替えの例   /   再掲')
+        if not I:
             put(V/f'rec/late/png/{2669+F//4:05}.png',88,226,709,665)
             label(88,226,'1/4速   /   対空レーザー',C,375)
-        txt(889,317,'CHR ROM     /     1,024 KB',43,S)
-        txt(875,478,'656 KB' if I>=2 else '??? KB',128,Y,900)
-        bar=round(910*.640625*ease((F-lines[2]['start'])/72))
-        box(895,596,910,98,G);box(895,596,bar,98,Y)
-        for j in range(1,16):box(895+j*910/16,596,3,98,D)
-        txt(893,781,'合成パターンの参照範囲',37,C)
-        if I>=3:txt(1800,780,'64.1%',56,Y,240,'r')
+            txt(925,396,'いちばん容量を使った絵',45,C)
+            txt(918,552,'対空レーザー',105,A)
+        else:
+            for j,name in enumerate(['tile_before.png','tile_after.png']):
+                x=410+653*j
+                tiles(name,x,254,448)
+                label(x,744,['壁   /   42','壁 ＋ 光   /   42'][j],S if j==0 else A,448)
+            arrow(904,477,1013,477,C)
     elif key=='saving':
         head('背景に描くと、スプライトに余裕ができる','Mesen  /  MMC5')
         clip('emu_laser',91,244,816,637,20.4,.39,crop=(512,81,1024,481))
@@ -882,7 +941,9 @@ def endgame():
             box(374,y,1024,100,G);box(374,y,n*ease((F-23-j*26)/58),100,c)
             txt(1785,y+53,f'{n:,} KB',58,c,360,'r')
         if I>=1:txt(128,760,'1,760 KB',83,C)
-        if I>=2:txt(1794,755,'13.75 Mbit',128,Y,831,'r')
+        if I>=2:
+            arrow(737,755,901,755,S)
+            txt(1794,755,'約 1.72 MB',116,Y,831,'r')
     elif key=='clear':
         # 反射レーザーと尻尾が同時に動く実機テイクを、撃破から精算までノーカットで。
         if F<1425:

@@ -6,7 +6,7 @@ from mix import stamp,frames,voice
 import numpy as np
 import ring_demo
 
-MAIN=OUT/'MMC5_08.mp4'
+MAIN=OUT/'MMC5_09.mp4'
 
 def check_script():
     script=read()
@@ -27,16 +27,21 @@ def check_script():
         assert T[k]['n']==(1800 if k=='open' else t+8)
     text='\n'.join(sub)+'\n'
     assert MAIN.with_suffix('.srt').read_text(encoding='utf8')==text
-    assert not re.search('前編|後編|MMC3|次回|[２2]面|58回|ブイ.?ブランク|それでも、?間に合う|マッパー|泡|原作',text,re.I)
+    assert not re.search('前編|後編|MMC3|次回|[２2]面|58回|ブイ.?ブランク|それでも、?間に合う|マッパー|泡|原作|Mbit|メガビット',text,re.I)
     def order(words):
         idx=0
         for w in words:
             idx=text.index(w,idx)+len(w)
     order(['VBLANK','42番','ExRAM','1バイト','ネームテーブル','3マス','3倍','緑','折り返し','対空レーザー','4色','グレー','かっこいい'])
-    order(['外枠','中身','スプライト','壊す前と後','20個','12コマ','4コマ','5コマ','同じ4コマ目','3フレーム','くり抜','穴だけ','ドブケラドプス','19個','157通り','元の絵','専用のプログラム','別のプログラム','コンパイルドスプライト','176 KB','656 KB','ちらつき','MAXフォース','最大2枚','13.75 Mbit','同じ一枚の背景'])
+    order(['外枠','中身','スプライト','壊す前と後','20個','12コマ','4コマ','5コマ','同じ4コマ目','3フレーム','くり抜','穴だけ','ドブケラドプス','19個','157通り','元の絵','専用のプログラム','別のプログラム','コンパイルドスプライト','176 KB','656 KB','ちらつき','MAXフォース','最大2枚','約1.72 MB','同じ一枚の背景'])
     assert 'MMC5のこの機能で選べるのは4コマまで' in T['tick']['lines'][1]['text']
     for k,low in dict(cycles=13,result=21,core=15,period=16,twosets=16,swap=23,gap=26,code=20,clear=23).items():
         assert T[k]['n']>=60*low,k
+    from film import laser_tiles, WALLS, BEAMS
+    art=laser_tiles()
+    assert len({art[n,b].tobytes() for n in WALLS for b in BEAMS})==96
+    assert f'{(736+1024)/1024:.2f} MB' in T['rom']['lines'][-1]['text']
+    assert T['answer']['lines'][5]['start']-T['answer']['lines'][3]['start']>=60*5
     close=T['clear']['lines']
     assert '尻尾も、|消えるときは一瞬ですね。' in close[-2]['text']
     assert close[-1]['text']=='今回はここまでです。|ご視聴ありがとうございました。'
@@ -85,7 +90,7 @@ def movie():
     assert len(meta['chapters'])==len(chapters)
     for c,(k,t) in zip(meta['chapters'],chapters):
         assert c['tags']['title']==t and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('RingBank.mp4','tick','twosets'),('Boss.mp4','tail','bill'),('Capacity.mp4','cost','saving'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None),('Goodbye.mp4','clear',None)]:
+    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('RingBank.mp4','tick','twosets'),('Boss.mp4','tail','bill'),('Capacity.mp4','cost','saving'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None),('Goodbye.mp4','clear',None),('Patterns.mp4','answer','saving'),('RomSize.mp4','rom','clear')]:
         p=OUT/file
         with av.open(str(p)) as c:
             vid,sound=c.streams.video[0],c.streams.audio[0]
@@ -115,7 +120,7 @@ def gallery():
         dict(twosets=[6,14,19],swap=[3,7,11,14,17.5,20,22,24],gap=[3]),
         dict(gap=[6,9,11,14,17,19,21,25,27],ringplay=[3],tail=[6],tailpose=[11]),
         dict(tailwrite=[6,10,18,24],code=[1,7,11,16,20,22],cost=[2,11]),
-        dict(bill=[3,8],answer=[2,5,14,16],saving=[3,8],force=[2,7,11],recap=[5]),
+        dict(bill=[8],answer=[2,5,12.5,16,23,25],saving=[3,8],force=[2,11],recap=[5]),
         dict(rom=[6,10],clear=[1,4.4,7.2,10,12.5,16,20.6,22.8,25,26.5])]
     with av.open(str(MAIN)) as c:
         stream=c.streams.video[0]
