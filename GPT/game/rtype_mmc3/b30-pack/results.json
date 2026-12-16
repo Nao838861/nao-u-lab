@@ -1,0 +1,143 @@
+{
+  "saved_bytes": 8511,
+  "free_prg_bank": 10,
+  "mask_bytes_saved": {
+    "60": 1440,
+    "61": 1912
+  },
+  "transfers": {
+    "stale": 5159,
+    "relocations": [
+      [
+        "9EA4",
+        5,
+        "9ABF",
+        322
+      ],
+      [
+        "8721",
+        7,
+        "9945",
+        349
+      ],
+      [
+        "94F0",
+        36,
+        "9820",
+        360
+      ],
+      [
+        "91EF",
+        60,
+        "9D48",
+        389
+      ],
+      [
+        "8000",
+        36,
+        "9DA6",
+        387
+      ],
+      [
+        "9374",
+        61,
+        "9C48",
+        380
+      ],
+      [
+        "97AC",
+        43,
+        "9D54",
+        371
+      ],
+      [
+        "991F",
+        42,
+        "9C19",
+        370
+      ],
+      [
+        "9A91",
+        42,
+        "9D8B",
+        360
+      ],
+      [
+        "8183",
+        32,
+        "99D7",
+        351
+      ],
+      [
+        "9BF9",
+        32,
+        "9B36",
+        343
+      ],
+      [
+        "9099",
+        32,
+        "9C8D",
+        342
+      ],
+      [
+        "9658",
+        32,
+        "9DE3",
+        340
+      ]
+    ]
+  },
+  "replay": {
+    "B30-Pack.nes": {
+      "sha256": "ee0062c614cc4ee9c1b5beed75b25c2cd79afe35c7006eed2b9df47eb8f42f7e",
+      "best": {
+        "bank10_before_after": [
+          143,
+          0
+        ],
+        "frame_events": 6400,
+        "png_frames_equal": 6399,
+        "frames_sha256": "c5762c805c4c04e76fc90a2608e7b6122fae5435ff471033cbbeabebe2b93621",
+        "kill_update": 5477,
+        "kill_frame": 5535
+      },
+      "base": {
+        "bank10_before_after": [
+          169,
+          0
+        ],
+        "frame_events": 6400,
+        "png_frames_equal": 6399,
+        "frames_sha256": "e196a7841e2d48e2468fdaa5bd6f37f528f003e9fb64127709ab627a4305f212",
+        "kill_update": 5786,
+        "kill_frame": 5832
+      }
+    },
+    "B30-Laser-Pack.nes": {
+      "sha256": "d51f2ebcab0f79ddfd1234fa66e1022022e24126f60592627009eee50d73c0ad",
+      "best": {
+        "bank10_before_after": [
+          143,
+          0
+        ],
+        "frame_events": 6400,
+        "png_frames_equal": 6399,
+        "frames_sha256": "339d1e9131375d52f437655327002d239d280be3bb364a5be94866cdef7f737f",
+        "kill_update": 5477,
+        "kill_frame": 5535
+      },
+      "base": {
+        "bank10_before_after": [
+          169,
+          0
+        ],
+        "frame_events": 6400,
+        "png_frames_equal": 6399,
+        "frames_sha256": "289b5a590c1421d1566a9a8a371f59b8e1d1b5c9eac04a7531c48b7765ae33e6",
+        "kill_update": 5786,
+        "kill_frame": 5832
+      }
+    }
+  }
+}
