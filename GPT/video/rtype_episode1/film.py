@@ -893,6 +893,12 @@ def endgame():
                 label(68,56,'ファミコン実機   /   MMC5',A,409)
                 box(0,923,W,157,'#060c15')
                 canvas.paste(Image.blend(mask,canvas,alpha))
+        # 撃破音を残し、尻尾のひと言から挨拶まで字幕帯を戻す。
+        first,last=lines[-2]['start'],lines[-1]['end']
+        if first-18<=F<last+19:
+            opacity=cap(min(F-first+18,last+19-F)/12)
+            band=canvas.crop((0,923,W,H))
+            canvas.paste(Image.blend(band,GRID.crop((0,923,W,H)),opacity),(0,923))
         if F>=1350:
             live=canvas.copy()
             box(0,0,W,H,D)

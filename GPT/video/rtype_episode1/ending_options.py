@@ -22,7 +22,9 @@ FOLLOW = {
     'clear': IDEAS['A'],
     'bg': IDEAS['B'],
 }
-DEST = OUT / 'closing'
+# 試聴用の元映像と音声は、挨拶をまだ入れていないv7を使う。
+BASE = OUT.parent / 'v7'
+DEST = BASE / 'closing'
 START = 8 * 60
 def add_line(key,line,audio,start=None):
     file,n=narration(line)
@@ -71,7 +73,7 @@ def encode(task):
         prev='0:v' if i==1 else f'v{i-1}'
         filters.append(f"[{prev}][{i}:v]overlay=0:923:enable='between(n,{start-START-3},{end-START+6})'[v{i}]")
     filters.append(f'[v{len(cues)}]scale=1280:720[v]')
-    sp.run(['ffmpeg','-y','-v','error','-ss',str(START/60),'-i',OUT/'clear.mp4',
+    sp.run(['ffmpeg','-y','-v','error','-ss',str(START/60),'-i',BASE/'clear.mp4',
         *inputs,'-i',DEST/(key+'.wav'),'-filter_complex',';'.join(filters),
         '-map','[v]','-map',f'{len(cues)+1}:a','-c:v','libx264','-threads','4','-preset','veryfast',
         '-crf','17','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart',
@@ -84,7 +86,7 @@ if __name__=='__main__':
     pairs='--pairs' in sys.argv
     if pairs:DEST=DEST/'pairs'
     DEST.mkdir(exist_ok=True)
-    sr,data=wavfile.read(OUT/'mix.wav',mmap=True)
+    sr,data=wavfile.read(BASE/'mix.wav',mmap=True)
     assert sr==RATE
     source=data[800*f.T['clear']['start']:].astype(float)/32767
     tasks=[prepare(k,source,pairs) for k in (FOLLOW if pairs else IDEAS)]

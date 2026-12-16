@@ -6,7 +6,7 @@ from mix import stamp,frames,voice
 import numpy as np
 import ring_demo
 
-MAIN=OUT/'MMC5_07.mp4'
+MAIN=OUT/'MMC5_08.mp4'
 
 def check_script():
     script=read()
@@ -37,7 +37,12 @@ def check_script():
     assert 'MMC5のこの機能で選べるのは4コマまで' in T['tick']['lines'][1]['text']
     for k,low in dict(cycles=13,result=21,core=15,period=16,twosets=16,swap=23,gap=26,code=20,clear=23).items():
         assert T[k]['n']>=60*low,k
-    assert T['clear']['n']-T['clear']['lines'][-1]['end']>=60*13
+    close=T['clear']['lines']
+    assert '尻尾も、|消えるときは一瞬ですね。' in close[-2]['text']
+    assert close[-1]['text']=='今回はここまでです。|ご視聴ありがとうございました。'
+    assert close[-2]['start']-close[-3]['end']>=60*3
+    assert close[-1]['start']-close[-2]['end']>=42
+    assert close[-1]['end']+18<1350 and T['clear']['n']-close[-1]['end']>=60*4
     assert T['result']['lines'][4]['start']>=60*18
     print('字幕と台本',len(sub)//4,'件。項目の順、除外項目、実演時間 OK')
     ring_demo.extract()
@@ -80,7 +85,7 @@ def movie():
     assert len(meta['chapters'])==len(chapters)
     for c,(k,t) in zip(meta['chapters'],chapters):
         assert c['tags']['title']==t and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('RingBank.mp4','tick','twosets'),('Boss.mp4','tail','bill'),('Capacity.mp4','cost','saving'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None)]:
+    for file,a,b in [(MAIN,None,None),('Laser.mp4','bank','duel'),('Ring.mp4','rings','tail'),('RingOrbit.mp4','period','twelve'),('RingBank.mp4','tick','twosets'),('Boss.mp4','tail','bill'),('Capacity.mp4','cost','saving'),('Docking.mp4','saving','recap'),('Ending.mp4','recap',None),('Goodbye.mp4','clear',None)]:
         p=OUT/file
         with av.open(str(p)) as c:
             vid,sound=c.streams.video[0],c.streams.audio[0]
