@@ -385,7 +385,7 @@ def encode(k):
         old=None
         for f in range(T[k]['n']):
             idx=f
-            if k in ('period','tick','twelve','swap','gap','code','rom','answer','bill','groove','colors','cycles') and f>8:idx=f//3
+            if k in ('period','tick','twelve','swap','gap','code','rom','bill','groove','colors','cycles') and f>8:idx=f//3
             if k=='result' and f<T[k]['lines'][4]['start'] and f>8:idx=f//3
             if static and f>8:
                 idx=(f//4,tuple((f>=l['start']-3,f>=l['end']+6) for l in T[k]['lines']))
@@ -709,68 +709,66 @@ def ring():
         label(52,149,'実機  /  MMC5',A,233)
         if I==0:label(1601,149,'円盤 17個',Y,246)
 
-# 同じタイル番号を保ったまま、対空レーザーのバンクだけが変わる。
-# CHRの先頭の組から、光の芯と赤青の違いが読み取れるものを選ぶ。
-WALLS=(26,143,27)
-BEAMS=(5,6,14,23,13,17,18,4,11,15,16,8,24,19,36,9,
-       2,7,20,29,22,21,37,30,33,35,28,31,26,27,3,39)
+# 画面の一部を切り出した例。同じ中央8枚を保って周囲へ広げる。
 @functools.lru_cache(1)
-def laser_tiles():
-    rom=(GPT/'game/rtype_mmc3/baseline/R-Type-MMC5-PRG736-13p75Mbit.nes').read_bytes()
-    assert rom[:6]==b'NES\x1a\x2e\x80'
-    data=np.frombuffer(rom,np.uint8,offset=16+736*1024)
-    planes=np.unpackbits(data).reshape(256,256,2,8,8)
-    colors=planes[:,:,0]+2*planes[:,:,1]
-    # Mesenで収録した壁と対空レーザーのBGパレット。
-    gray,black,red,blue,light=(79,79,79),(0,0,0),(181,49,32),(21,95,217),(181,235,242)
-    bg=np.array([gray,black,red,blue],np.uint8)
-    glow=np.array([gray,red,blue,light],np.uint8)
-    return {(n,b):Image.fromarray((glow if b else bg)[colors[b,n]])
-            for n in WALLS for b in (0,*BEAMS)}
+def pattern_sheet():
+    with Image.open(OUT/'patterns/sheet.png') as im:
+        assert im.size==(3840,1408)
+        return im.convert('RGB')
 
-@functools.lru_cache(380)
-def enlarged(n,b,size):
-    return laser_tiles()[n,b].resize((size,size),Image.Resampling.NEAREST)
+def smooth(u):
+    u=cap(u)
+    return u*u*(3-2*u)
+
+@functools.lru_cache(8)
+def contact_view(level,width):
+    image=pattern_sheet()
+    scale=2**level
+    bounds=(1920-120*scale,704-44*scale,1920+120*scale,704+44*scale)
+    # 大写しはドットを残し、縮小時は細い光のちらつきを抑える。
+    mode=Image.Resampling.NEAREST if level==0 else Image.Resampling.BILINEAR
+    return image.resize((width,round(width*88/240)),mode,box=bounds)
+
+@functools.lru_cache(1)
+def plain_wall():
+    # 一覧の中央8例と同じ配管の、光が来る前の画面。
+    path=OUT/'patterns/03280.png'
+    with Image.open(path) as image:
+        return image.convert('RGB').crop((171,80,227,120)).resize((392,280),Image.Resampling.NEAREST)
 
 def pattern_table():
-    head('対空レーザーと背景の組み合わせ','容量削減版   /   CHR ROM から抜粋')
+    head('同じ壁に、違う軌道' if I==2 else '対空レーザーと背景の組み合わせ',
+         'Mesen   /   BGのみ・画面から抜粋')
+    # 最初の8例は壁を固定。次に別の壁を見せ、「ほんの一部」でさらに引く。
+    t=F-lines[3]['start']
+    u=F-lines[4]['start']
+    v=F-lines[5]['start']
+    level=(smooth(t/42)+smooth((t-106)/46)+smooth((u-8)/41)+smooth((u-72)/46))
+    dock=smooth((v-40)/42)
+    width=round(1680-546*dock)
+    left=round(120-40*dock)
+    top=round(213+100*dock)
+    view=contact_view(level,width)
+    canvas.paste(view,(left,top))
     if I==2:
-        label(110,263,'壁   /   8×8',S,277)
-        canvas.paste(enlarged(WALLS[0],0,272),(112,407))
-        arrow(419,542,495,542)
-        x,y=555,236
-        # ひとつの壁から広がる32枚。最初だけ一枚ずつ見せる。
-        count=min(32,1+min(L,60)//12+max(0,L-60)//5)
-        for j,b in enumerate(BEAMS[:count]):
-            canvas.paste(enlarged(WALLS[0],b,152),(x+j%8*160,y+j//8*161))
-        mid(247,783,f'{count} 枚',56,A,300)
-        return
-    compact=I>=5
-    size,gap,x,y=(56,5,218,376) if compact else (96,5,221,257)
-    stride=size+gap
-    group=stride*2+(20 if compact else 14)
-    for g,n in enumerate(WALLS):
-        elapsed=F-lines[3]['start']-g*46+37
-        if g and elapsed<0:continue
-        top=y+group*g
-        cy=top+size+gap//2
-        canvas.paste(enlarged(n,0,96),(80,cy-48))
-        arrow(183,cy,207,cy)
-        count=32 if g==0 else min(32,max(0,elapsed-7))
-        for j,b in enumerate(BEAMS[:count]):
-            canvas.paste(enlarged(n,b,size),(x+j%16*stride,top+j//16*stride))
-    if compact:
-        txt(79,276,'壁の柄  3 種類    ×    光のパターン  32 種類',38,C,1110)
-        mid(637,846,'抜粋した合成タイル    /    96 枚',37,A)
-        line(1231,239,1231,864,G,3)
-        txt(1280,315,'全パターンの参照範囲',37,C,550)
-        txt(1276,472,'656 KB',130,Y,555)
-        w=530
-        box(1283,594,w,74,G)
-        box(1283,594,w*656/1024*ease((L-40)/86 if I==5 else 1),74,Y)
-        for j in range(1,16):box(1283+j*w/16,594,3,74,D)
-        txt(1280,722,'CHR 全体   /   1,024 KB',34,S,551)
-        if I==6:txt(1280,830,'全体の 64.1 %',54,Y,548)
+        # 壁を先に置き、同じ場所に光の通り方だけが違う8例を順に見せる。
+        count=min(8,max(0,(L-7)//22))
+        for j in range(count,8):
+            canvas.paste(plain_wall(),(left+14+(j%4)*420,top+14+(j//4)*308))
+        mid(960,865,'画面の一部を拡大    /    1カットに 7 × 5 タイル',36,A)
+    else:
+        # 端で一部しか見えていないカットは数えない。
+        count=4*int(2*2**level)*int(2**level)
+        mid(left+width/2,865,f'画面の切り抜き    {count:,} 例',38,A)
+    if v>=82:
+        line(1248,247,1248,877,G,3)
+        txt(1290,299,'合成タイルの参照範囲',39,C,547)
+        txt(1285,443,'656 KB',126,Y,548)
+        box(1293,553,526,69,G)
+        box(1293,553,526*656/1024*ease((v-83)/87),69,Y)
+        for j in range(1,16):box(1293+j*526/16,553,3,69,D)
+        txt(1291,685,'CHR 全体   /   1,024 KB',35,S,544)
+        if I==6:txt(1291,802,'全体の 64.1 %',54,Y,548)
 
 def endgame():
     if key=='tail':

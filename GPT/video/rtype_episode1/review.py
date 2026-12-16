@@ -6,7 +6,7 @@ from mix import stamp,frames,voice
 import numpy as np
 import ring_demo
 
-MAIN=OUT/'MMC5_11.mp4'
+MAIN=OUT/'MMC5_12.mp4'
 
 def check_script():
     script=read()
@@ -37,9 +37,14 @@ def check_script():
     assert 'MMC5のこの機能で選べるのは4コマまで' in T['tick']['lines'][1]['text']
     for k,low in dict(cycles=13,result=21,core=15,period=16,twosets=16,swap=23,gap=26,code=20,clear=23).items():
         assert T[k]['n']>=60*low,k
-    from film import laser_tiles, WALLS, BEAMS
-    art=laser_tiles()
-    assert len({art[n,b].tobytes() for n in WALLS for b in BEAMS})==96
+    from film import pattern_sheet, plain_wall
+    a=np.asarray(pattern_sheet()).reshape(32,44,64,60,3).transpose(0,2,1,3,4)[:,:,2:42,2:58]
+    assert len({q.tobytes() for q in a.reshape(-1,40,56,3)})==2048
+    assert ((a[:,:,:,:,1]==235).sum(axis=(2,3))>=22).all()
+    assert (np.isin(a[:,:,:,:,0],[173,247,255]).sum(axis=(2,3))>=174).all()
+    base=np.asarray(plain_wall())[::7,::7]
+    assert ((a[15:17,30:34,:,:,0]==173)==(base[:,:,0]==173)).all()
+    print('画面の切り抜き2,048例の重複なし、光と壁、冒頭の配管の位置 OK')
     assert f'{(736+1024)/1024:.2f} MB' in T['rom']['lines'][-1]['text']
     assert T['answer']['lines'][5]['start']-T['answer']['lines'][3]['start']>=60*5
     pair=[np.asarray(Image.open(OUT/f'force_test/{i:05}.png').convert('RGB'))[110:136,9:66] for i in (4343,4412)]
@@ -135,7 +140,7 @@ def gallery():
         dict(twosets=[6,14,19],swap=[3,7,11,14,17.5,20,22,24],gap=[3]),
         dict(gap=[6,9,11,14,17,19,21,25,27],ringplay=[3],tail=[6],tailpose=[11]),
         dict(tailwrite=[6,10,18,24],code=[1,7,11,16,20,22],cost=[2,11]),
-        dict(bill=[8],answer=[2,5,12.5,16,23,25],saving=[3,8],force=[2,11],recap=[5]),
+        dict(bill=[8],answer=[12.5,14.6,16,17.6,19,23],saving=[3,8],force=[2,11],recap=[5]),
         dict(rom=[6,10],clear=[1,4.4,7.2,10,12.5,16,20.6,22.8,25,26.5])]
     with av.open(str(MAIN)) as c:
         stream=c.streams.video[0]
