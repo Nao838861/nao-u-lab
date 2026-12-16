@@ -1,0 +1,260 @@
+{
+  "laser": {
+    "sha256": "36c65135b718506a157399d88105827e512609a7c59e61fe50bcff4edbec77f1",
+    "gap_counts": [
+      280,
+      0
+    ],
+    "best": {
+      "matching_updates": 6351,
+      "aa_transfer_max": [
+        53,
+        53
+      ],
+      "aa_transfer_sum": [
+        19082,
+        19434
+      ],
+      "aa_extra_frames": [
+        14,
+        12
+      ],
+      "kill_update": 5477,
+      "kill_frames": {
+        "B33": 5517,
+        "B34": 5514,
+        "MMC5": 5528
+      },
+      "changed_aa": [
+        1638,
+        3056,
+        1367
+      ],
+      "other_diffs": [
+        [
+          4183,
+          5,
+          200,
+          200
+        ],
+        [
+          4189,
+          5,
+          200,
+          200
+        ],
+        [
+          4191,
+          5,
+          200,
+          200
+        ]
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "matching_updates": 6366,
+      "aa_transfer_max": [
+        53,
+        53
+      ],
+      "aa_transfer_sum": [
+        9099,
+        9263
+      ],
+      "aa_extra_frames": [
+        22,
+        17
+      ],
+      "kill_update": 5786,
+      "kill_frames": {
+        "B33": 5820,
+        "B34": 5815,
+        "MMC5": 5853
+      },
+      "changed_aa": [
+        2806,
+        3562,
+        757
+      ],
+      "other_diffs": [
+        [
+          4172,
+          5,
+          200,
+          200
+        ],
+        [
+          4173,
+          5,
+          200,
+          200
+        ],
+        [
+          4178,
+          5,
+          200,
+          200
+        ],
+        [
+          4180,
+          5,
+          200,
+          200
+        ],
+        [
+          4181,
+          5,
+          200,
+          200
+        ],
+        [
+          4183,
+          5,
+          200,
+          200
+        ],
+        [
+          4185,
+          5,
+          200,
+          200
+        ]
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    }
+  },
+  "uniform": {
+    "sha256": "53e0842cbe2920b5574d07a4d1c90c3a8d3a0686613dac9960bcc646dfa2116b",
+    "gap_counts": [
+      280,
+      0
+    ],
+    "best": {
+      "matching_updates": 6351,
+      "aa_transfer_max": [
+        53,
+        53
+      ],
+      "aa_transfer_sum": [
+        19082,
+        19434
+      ],
+      "aa_extra_frames": [
+        14,
+        12
+      ],
+      "kill_update": 5477,
+      "kill_frames": {
+        "B33": 5517,
+        "B34": 5514,
+        "MMC5": 5528
+      },
+      "changed_aa": [
+        1638,
+        3056,
+        1367
+      ],
+      "other_diffs": [
+        [
+          4183,
+          5,
+          200,
+          200
+        ],
+        [
+          4189,
+          5,
+          200,
+          200
+        ],
+        [
+          4191,
+          5,
+          200,
+          200
+        ]
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    },
+    "base": {
+      "matching_updates": 6366,
+      "aa_transfer_max": [
+        53,
+        53
+      ],
+      "aa_transfer_sum": [
+        9099,
+        9263
+      ],
+      "aa_extra_frames": [
+        22,
+        17
+      ],
+      "kill_update": 5786,
+      "kill_frames": {
+        "B33": 5820,
+        "B34": 5815,
+        "MMC5": 5853
+      },
+      "changed_aa": [
+        2806,
+        3562,
+        757
+      ],
+      "other_diffs": [
+        [
+          4172,
+          5,
+          200,
+          200
+        ],
+        [
+          4173,
+          5,
+          200,
+          200
+        ],
+        [
+          4178,
+          5,
+          200,
+          200
+        ],
+        [
+          4180,
+          5,
+          200,
+          200
+        ],
+        [
+          4181,
+          5,
+          200,
+          200
+        ],
+        [
+          4183,
+          5,
+          200,
+          200
+        ],
+        [
+          4185,
+          5,
+          200,
+          200
+        ]
+      ],
+      "warnings": [
+        "[CPU] Uninitialized memory read: $07A9"
+      ]
+    }
+  }
+}
