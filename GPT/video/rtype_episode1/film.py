@@ -755,20 +755,24 @@ def pattern_table():
         count=min(8,max(0,(L-7)//22))
         for j in range(count,8):
             canvas.paste(plain_wall(),(left+14+(j%4)*420,top+14+(j//4)*308))
-        mid(960,865,'画面の一部を拡大    /    1カットに 7 × 5 タイル',36,A)
-    else:
-        # 端で一部しか見えていないカットは数えない。
-        count=4*int(2*2**level)*int(2**level)
-        mid(left+width/2,865,f'画面の切り抜き    {count:,} 例',38,A)
+        mid(960,868,'同じ壁   ×   光の位置と向き',41,A)
+        return
+    if u<72:
+        mid(960,868,'全部で、何パターン必要？',41,A)
+        return
+    # 一覧は使用例。下の数値は容量削減版の合成タイルを画素で比較した結果。
+    from pattern_count import totals
+    _,unique,kb=totals()
+    mid(left+width/2,875-55*dock,f'8×8ドットの合成タイル     {unique:,} パターン',53,A,1100)
     if v>=82:
         line(1248,247,1248,877,G,3)
         txt(1290,299,'合成タイルの参照範囲',39,C,547)
-        txt(1285,443,'656 KB',126,Y,548)
+        txt(1285,443,f'{kb} KB',126,Y,548)
         box(1293,553,526,69,G)
-        box(1293,553,526*656/1024*ease((v-83)/87),69,Y)
+        box(1293,553,526*kb/1024*ease((v-83)/87),69,Y)
         for j in range(1,16):box(1293+j*526/16,553,3,69,D)
         txt(1291,685,'CHR 全体   /   1,024 KB',35,S,544)
-        if I==6:txt(1291,802,'全体の 64.1 %',54,Y,548)
+        if I==6:txt(1291,802,f'全体の {kb/1024:.1%}',54,Y,548)
 
 def endgame():
     if key=='tail':
