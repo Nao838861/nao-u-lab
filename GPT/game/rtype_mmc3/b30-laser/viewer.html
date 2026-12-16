@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R-TYPE ｜ レーザーの太さと色</title>
+<style>
+*{box-sizing:border-box}body{background:#0c1016;color:#eef2fa;font:14px/1.6 system-ui,'Yu Gothic UI',sans-serif;margin:0}main{max-width:2160px;margin:auto;padding:18px clamp(12px,2.5vw,56px)}
+header,nav,.flex,footer,figcaption,#pal{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,figcaption,footer{justify-content:space-between}header{margin-bottom:14px}
+h1{font-size:clamp(19px,1.6vw,28px);font-weight:700;margin:0;letter-spacing:.04em}small,footer,p{color:#afbcca;font-size:13px}
+small,.num{font:13px Consolas,monospace;letter-spacing:.04em}small{color:#87bbf2}
+button,select{cursor:pointer;border-radius:6px;background:#171d26;color:#d5dfea;padding:7px 12px;font:inherit;border:1px solid #303b4c}
+button:hover,select:hover{border-color:#719cc9}button[aria-pressed=true]{color:white;border-color:#76baff;background:#18395a}
+#pal{margin:10px 0 16px}#pal button{display:flex;align-items:center;gap:6px}i{width:12px;height:12px;background:var(--c);display:inline-block;border-radius:50%}
+#views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}figure{min-width:0;margin:0;background:black;border:1px solid #2b3543;border-radius:8px;overflow:hidden}figcaption{background:#151c25;padding:8px 12px;min-height:49px}
+figcaption select{padding:4px;font:13px Consolas,monospace}figure:nth-child(3){border-color:#598bbb}figure:nth-child(3) b{color:#8cc6ff}
+canvas{display:block;width:100%;image-rendering:pixelated;cursor:crosshair}
+#controls{margin-top:16px;padding:12px 0;border-block:1px solid #303b4c}input{accent-color:#82c0ff;flex:1;min-width:90px}output{min-width:89px}
+p{margin:13px 0}#note{font-size:15px;color:#e6edf7}#play{min-width:86px;background:#90c7ff;color:#0a1523;font-weight:bold}footer{margin-top:16px}
+@media(max-width:1100px){#views{grid-template-columns:1fr 1fr}figcaption{padding:6px 8px}#views{gap:6px}}
+@media(max-width:600px){button,select{font-size:12px;padding:5px 7px}figcaption{min-height:64px;gap:2px;font-size:12px}#pal .num{display:none}input{flex-basis:100%}small{font-size:11px}}
+</style>
+<main>
+<header><h1>レーザーの太さと色</h1><small>R-TYPE &nbsp; / &nbsp; MMC5 PRG736 &nbsp; × &nbsp; MMC3 B30</small></header>
+<nav id="stages" aria-label="場面"></nav>
+<div id="pal" aria-label="3案の色を一括変更"></div>
+<div id="views"></div>
+<div class="flex" id="controls">
+<button id="play">▶ 再生</button><button id="prev" aria-label="1コマ前">＜</button><button id="next" aria-label="1コマ後">＞</button>
+<output class="num" id="num"></output><input aria-label="ゲーム更新" type="range" min="0" max="95" id="pos" value="0">
+<select id="speed" aria-label="再生速度"><option value="60">60 更新 / 秒</option><option value="30" selected>30 更新 / 秒</option><option value="10">10 更新 / 秒</option></select>
+<button id="zoom">拡大 ×2</button><button id="reset">基準に戻す</button>
+</div>
+<p id="note" aria-live="polite"></p>
+<p id="hint">色ボタンで3案をまとめて変更。各画面の上でも個別に選べます。比較したい位置をクリックすると全画面を同じ位置で拡大します。</p>
+<footer><span>同じ入力・同じゲーム更新の Mesen 出力。スロー再生を含み、実時間の処理落ちは再現しません。</span><span>再生・停止 ［Space］　コマ送り ［←］［→］</span></footer>
+</main>
+<script>
+const data=CLIP_DATA;
+const $=id=>document.getElementById(id);
+const scenes=[
+ [4918,4931,'反射・ボス'],[3543,3618,'反射・黒背景'],[3151,3168,'反射・道中'],
+ [2292,2340,'対空・前半'],[2504,2574,'対空・後半'],[923,947,'反射・リング']
+];
+const names={sky:'現行',ice:'淡青',mist:'薄水色',aqua:'青緑',iris:'青紫',dark:'濃色'};
+const hex=(n,w)=>n.toString(16).padStart(w,'0').toUpperCase();
+const code=k=>data.palettes[k].map(n=>'$'+hex(n,2)).join(' / ');
+function button(parent,name,fn){
+ const b=document.createElement('button');b.innerHTML=name;b.onclick=fn;$(parent).append(b);return b
+}
+const tabs=scenes.map((s,i)=>button('stages',s[2],()=>loadScene(i)));
+const swatches=Object.keys(names).map(k=>button('pal',data.palettes[k].map(n=>'<i style="--c:#'+hex(data.rgb[n],6)+'"></i>').join('')+names[k]+' <span class="num">'+code(k)+'</span>',()=>color(k)));
+let sel=0,start=0,idx=0,buf=null,playing=false,time=0,crop=null,version=0;
+const size=256*240, options=Object.keys(names).map(k=>'<option value="'+k+'">'+code(k)+'</option>').join('');
+const views=['MMC5','1 ドット','2 ドット','3 ドット'].map((name,i)=>{
+ const f=document.createElement('figure');
+ f.innerHTML='<figcaption><b>'+name+'</b>'+(i?'<select aria-label="'+name+'の色">'+options+'</select>':'<small>PRG736</small>')+'</figcaption><canvas width="256" height="240"></canvas>';
+ $('views').append(f);
+ const menu=f.querySelector('select'),canvas=f.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false}),img=ctx.createImageData(256,240);
+ if(menu)menu.onchange=render;
+ canvas.onclick=e=>{const r=canvas.getBoundingClientRect();zoom((e.clientX-r.left)*256/r.width,(e.clientY-r.top)*240/r.height)};
+ return {menu,ctx,img,pixels:new Uint32Array(img.data.buffer)}
+});
+const tables={};
+for(const [key,pair] of Object.entries(data.palettes)){
+ tables[key]=new Uint32Array([...data.rgb,...pair.map(i=>data.rgb[i])].map(c=>0xff000000|(c&255)<<16|(c&65280)|c>>16));
+}
+function color(k){for(const v of views.slice(1))v.menu.value=k;render()}
+function zoom(x,y){crop=crop?null:[Math.min(128,Math.max(0,Math.round(x)-64)),Math.min(120,Math.max(0,Math.round(y)-60))];$('zoom').textContent=crop?'全体に戻す':'拡大 ×2';render()}
+function render(){
+ if(!buf)return;
+ $('num').value='更新 '+(start+idx);$('pos').value=idx;
+ swatches.forEach((b,i)=>{b.setAttribute('aria-pressed',views.slice(1).every(v=>v.menu.value===Object.keys(names)[i]))});
+ views.forEach(({menu,ctx,img,pixels},i)=>{
+  const offset=(idx*4+i)*size,table=tables[menu?.value||'sky'];
+  if(crop){
+   for(let y=0;y<240;y++){
+    const line=offset+(crop[1]+(y>>1))*256+crop[0];
+    for(let x=0;x<256;x++)pixels[256*y+x]=table[buf[line+(x>>1)]];
+   }
+  }else for(let n=0;n<size;n++)pixels[n]=table[buf[offset+n]];
+  ctx.putImageData(img,0,0)
+ });
+}
+function pause(){playing=false;$('play').textContent='▶ 再生'}
+function step(d){pause();idx=(idx+d+96)%96;render()}
+function animate(now){
+ if(!playing)return;
+ const period=1000/Number($('speed').value),n=Math.floor((now-time)/period);
+ if(n>0){time+=n*period;idx=(idx+n)%96;render()}
+ requestAnimationFrame(animate)
+}
+async function loadScene(i){
+ pause();const rev=++version;sel=i;start=scenes[i][0];idx=scenes[i][1]-start;buf=null;
+ if(crop)zoom();
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ $('note').textContent='読み込み中…';
+ const blob=new Blob([Uint8Array.from(atob(data.clips[start]),c=>c.charCodeAt(0))]);
+ const bytes=await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+ if(version!==rev)return;
+ buf=new Uint8Array(bytes);
+ $('note').textContent=i===5?'リング付近の反射は元から水色の芯があるスプライトです。色ボタンで反射光の色は変わりません。推奨版はここだけ現行の3ドットです。':
+ (i===3||i===4)?'対空は赤青それぞれ単色のBGです。MMC5とは同じ更新でも弧の表示位置に差があります。色を変えると背景の点も変わります。':
+ '反射は斜線と水平線の両方を見比べてください。現行色の3ドットがB30です。背景とパレットを共有する箇所では、背景の色も変わります。';
+ render()
+}
+$('reset').onclick=()=>{color('sky');loadScene(sel)};
+$('zoom').onclick=()=>zoom(128,120);
+$('play').onclick=()=>{if(playing)return pause();playing=true;$('play').textContent='Ⅱ 停止';time=performance.now();requestAnimationFrame(animate)};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('pos').oninput=e=>{pause();idx=Number(e.target.value);render()};
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT')return;
+ if(e.code==='Space'){e.preventDefault();$('play').click()}
+ if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();step(e.code==='ArrowLeft'?-1:1)}
+});
+loadScene(0).catch(e=>{$('note').textContent='現行の Chrome または Edge で開いてください。 '+e});
+</script>
+</html>
