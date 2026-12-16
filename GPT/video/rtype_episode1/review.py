@@ -6,7 +6,7 @@ from mix import stamp,frames,voice
 import numpy as np
 import ring_demo
 
-MAIN=OUT/'MMC5_10.mp4'
+MAIN=OUT/'MMC5_11.mp4'
 
 def check_script():
     script=read()
@@ -104,6 +104,15 @@ def movie():
             print(p.name,vid.frames,n,round(float(sound.duration*sound.time_base)-n/60,4))
             assert (vid.width,vid.height,vid.average_rate,vid.frames)==(1920,1080,60,n)
             assert abs(float(sound.duration*sound.time_base)-n/60)<.055
+    with av.open(str(OUT/'Title.mp4')) as c:
+        assert c.streams.video[0].frames==8*60
+        assert abs(float(c.streams.audio[0].duration*c.streams.audio[0].time_base)-8)<.055
+        for i,frame in enumerate(c.decode(video=0)):
+            if i>=180:
+                # 帯の右端の内側は濃紺、旧レイアウトで隠れていた位置には映像。
+                band=np.asarray(frame.to_image().crop((720,0,855,903)),float)
+                assert band[:,:24].std(axis=(0,1)).max()<6
+                assert band[:,40:].mean()>18
     pcm=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-xerror','-i',MAIN,'-map','0:a:0','-ar','48000','-ac','1','-f','f32le','-']),'<f4')
     reference,_=voice()
     scores=[]

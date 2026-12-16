@@ -78,14 +78,19 @@ def plate(i,r):
     else:
         start,_,at=next(c for c in CLIPS if c[0]<=t<c[1])
         fr=r.frame(round((at+t-start)*r.fps))
-        bind(fr.reformat(width=W,height=H,format='rgb24',interpolation='BILINEAR').to_image())
         if t>=24.85:
-            f.box(0,0,877,925,D)
+            # 右端のテレビの枠を外し、頭から尻尾、自機まで収める固定窓。
+            panel=748
+            bind(Image.new('RGB',(W,H),D))
+            view=fr.to_image().crop((232,30,972,613))
+            f.canvas.paste(view.resize((W-panel,923),Image.Resampling.BILINEAR),(panel,0))
             f.label(69,192,'その1',A,164)
-            f.txt(68,336,'ファミコンで',76,C)
-            f.txt(55,514,'R-TYPE',208,C,760)
-            f.box(68,650,713,6,A)
-            f.txt(70,741,'背景を、どう動かす？',51,A,755)
+            f.txt(68,336,'ファミコンで',70,C)
+            f.txt(55,514,'R-TYPE',188,C,648)
+            f.box(68,650,618,6,A)
+            f.txt(70,741,'背景を、どう動かす？',49,A,630)
+        else:
+            bind(fr.reformat(width=W,height=H,format='rgb24',interpolation='BILINEAR').to_image())
         f.label(70,54,'ファミコン実機   /   MMC5',A,423)
         if 16<=t<24.85:f.label(70,119,'回転リング' if t<21.2 else 'ボスの尻尾',C,288)
     f.box(0,923,W,157,'#060c15')

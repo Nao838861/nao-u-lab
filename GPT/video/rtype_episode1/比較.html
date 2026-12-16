@@ -20,7 +20,7 @@ p{margin:7px 0 20px}.tag{color:#ffd56b}#clips{display:flex;gap:8px;flex-wrap:wra
 @media(max-width:930px){article{grid-template-columns:1fr}aside{border:0;padding:0}time{margin:0}main{margin-top:14px}nav{gap:5px}button,a{padding:8px}}
 </style>
 <main>
-<header><div><b>R-TYPE　 /　 MMC5　 /　 その1</b><h1>同じ場面を、編集の前と後で見る</h1></div><a class="primary" href="out/v10/MMC5_10.mp4">本編を通して見る　↗</a></header>
+<header><div><b>R-TYPE　 /　 MMC5　 /　 その1</b><h1>同じ場面を、編集の前と後で見る</h1></div><a class="primary" href="out/v11/MMC5_11.mp4">本編を通して見る　↗</a></header>
 <nav id="passes" aria-label="見直しの観点"></nav>
 <article>
 <section>
@@ -67,7 +67,7 @@ function play(idx,old=false,run=true){
  buttons('clips',scenes.map((s,i)=>[i,s[1]]).filter(([i])=>scenes[i][0]===p),i=>play(i),idx)
  $('old').setAttribute('aria-pressed',old);$('fresh').setAttribute('aria-pressed',!old)
  video.pause()
- const path=old?'out/v2/MMC5_02.mp4':'out/v10/MMC5_10.mp4'
+ const path=old?'out/v2/MMC5_02.mp4':'out/v11/MMC5_11.mp4'
  if(video.getAttribute('src')!==path)video.src=path
  video.currentTime=start
  if(run)video.play().catch(()=>{})
