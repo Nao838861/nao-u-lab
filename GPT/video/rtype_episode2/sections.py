@@ -321,22 +321,46 @@ def final():
         if I==0:stat('レーザーは','試行錯誤の連続','転送・配色・判定',O,1055)
         else:stat('ところが、回転リングは','むしろ簡単に','前回の5コマ目、覚えていますか？',A,1055)
     elif k=='bank':
-        title('ひとつ分の回転に、12コマ','その1の専用ROM   /   切り替えの模式図')
-        if I<2:
-            reel((F//18)%12 if I==0 else min(L//37,3),I==1)
-        else:
+        if I==0:
+            title('ひとつ分の回転に、12コマ','その1の専用ROM   /   切り替えの模式図')
+            reel((F//18)%12,False)
+        elif I==1:
+            title('背景の1マスに、どの絵を置く？','MMC5   /   拡張属性モード')
             p.display(3)
-            label(92,229,'表示中   /   4コマ目',A,355)
-            txt(918,291,'表に出ている4枚',40,A)
-            for a in range(4):
-                p.framecard(910+221*a,355,a,a==3,208,166,A)
-            txt(918,609,'裏で次の組を準備',40,Y)
-            for a in range(4):
-                p.framecard(910+221*a,679,a+4,a==0,208,166,Y,L<190)
-            if L<190:
-                for j in range(3):
-                    box(910+292*j,748,277,52,Y if L>j*60 else M)
-                    mid(1048+292*j,774,str(j+1)+' F',31,D if L>j*60 else C)
+            # 同じ画面上のマスを順に選び、実際の8×8ドットを拡大する。
+            j=min(2,max(0,(L-68)//77))
+            px,py,w,h=p.FULL.bounds(112,40,8*(1+j),8)
+            rect(92+px-3,229+py-3,w+6,h+6,Y,4)
+            line(92+px+w+3,229+py+h//2,802,229+py+h//2,Y,3)
+            arrow(802,229+py+h//2,866,375,Y)
+            for a in range(3):
+                if a>j:continue
+                xx=897+291*a
+                image(still(str(PRE/'demo/pose03.png'),256,240),xx,261,232,232,(112+8*a,40,120+8*a,48))
+                rect(xx,261,232,232,Y if a==j else G,5)
+            mid(1310,552,'8×8ドットごとに選択',37,C)
+            if L>=153:
+                mid(1310,657,'タイル番号 256通り   ×   ExRAM 64通り',36,S,920)
+            if L>=218:mid(1310,793,'16,384 パターン',86,A)
+        elif I==2:
+            title('輪全体を一斉に切り替えると、4通り','MMC5   /   $5130 の上位バンク指定')
+            reel(min(L//44,3),True)
+        else:
+            # 専用ROMで4コマ目を表示中に記録したExRAMの更新位置を順に重ねる。
+            n=sum(L>=t for t in (77,156,235))
+            advance=L>=370
+            title('5コマ目へ切り替え' if advance else '4コマ目を映したまま、5コマ目を準備','その1の専用ROM   /   Mesen')
+            p.canvas.paste(p.MAP.picture('pose04' if advance else 'pose03'),(105,237))
+            label(105,237,'表示中   /   5コマ目' if advance else '表示中   /   4コマ目',A,343)
+            p.canvas.paste(p.mapframe(n),(1204,237))
+            label(1204,237,'黄色   /   ExRAM 更新',Y,356)
+            mid(954,360,'書き換えに3フレーム',37,C,461)
+            for j in range(3):
+                x=754+139*j
+                box(x,449,124,88,Y if j<n else M)
+                mid(x+62,493,f'{j+1} F',40,D if j<n else S)
+            mid(953,644,['準備開始','69 マス','137 マス','205 マス'][n],66,Y if n else S)
+            if n:mid(953,735,'累計   /   この収録例',31,S)
     elif k=='fifth':
         title('MMC3では、5コマ目もそのまま選べる' if I>=2 else '今回は、4枚の制約がない','前回の12枚を使った模式図')
         n=(F//12)%12 if I==0 else min(3,L//28) if I==1 else min(11,4+max(0,since(2)-88)//32)
