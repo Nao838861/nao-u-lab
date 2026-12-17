@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ファミコンでR-TYPE　その2｜構成プレビュー</title>
+<style>
+*{box-sizing:border-box}body{background:#09111c;color:#f6f4e9;margin:0;font:16px/1.7 "Yu Gothic UI",Meiryo,sans-serif;--a:#58ecd0;--m:#adc1cf;--l:#293c50;--y:#ffda7f}main{max-width:1420px;margin:auto;padding:24px 3vw}header,footer,.bar,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}b,small,time{font:600 14px/1.65 Consolas,Meiryo,sans-serif;color:var(--a)}small{color:var(--m)}h1,h2,p{margin:0}h1{font-size:clamp(24px,2.6vw,37px);letter-spacing:.02em}h2{font-size:clamp(21px,2vw,30px);line-height:1.4;margin:6px 0 16px}nav{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin:21px 0 25px}
+button{cursor:pointer;color:inherit;border:1px solid var(--l);border-radius:5px;background:#111e2e;padding:7px 12px;line-height:1.55;font-family:inherit;font-size:14px}button:hover,button:focus-visible{border-color:var(--a)}button:disabled{opacity:.3;cursor:default}button[aria-pressed=true]{color:#041b25;background:var(--a);border-color:var(--a);font-weight:bold}nav button{padding:9px 4px}nav time{display:block}nav button[aria-pressed=true] time{color:inherit}
+article{display:grid;grid-template-columns:1.12fr 1fr;gap:3.4%;align-items:start}
+#screen{display:grid;place-items:center;background:black;aspect-ratio:16/10;overflow:hidden;margin:9px 0 14px;border:1px solid var(--l)}
+video,canvas{width:100%;height:100%;max-height:100%;min-height:0;object-fit:contain;image-rendering:pixelated}canvas{aspect-ratio:16/10}#clips{justify-content:flex-start;gap:6px}
+#voice{font-size:clamp(16px,1.2vw,19px);line-height:1.82}#voice p+p{margin-top:.68em}
+#link{border-left:3px solid var(--a);margin-top:19px;padding:3px 0 3px 17px;color:var(--a);font-size:17px}
+#note{margin-top:16px;color:var(--m);font-size:15px}#note b{color:var(--y)}footer{margin-top:25px;border-top:1px solid var(--l);padding-top:15px}a{color:var(--a)}#all{display:none}#all section{max-width:800px;margin:16px auto 36px}#all p{white-space:pre-line}#all aside{color:var(--m);margin:12px 0}body.read #all{display:block}body.read article,body.read nav,body.read footer{display:none}
+@media(max-width:1120px){nav{grid-template-columns:repeat(5,1fr)}nav time{display:inline;margin-right:6px}}@media(max-width:830px){article{display:block}article section+section{margin-top:25px}nav{grid-template-columns:repeat(3,1fr)}nav time{display:block}nav button{font-size:12px}}
+@media print{article,footer,nav,button{display:none}#all{display:block}body,small,b,#all aside{background:white;color:black}section{break-inside:avoid}}
+</style>
+<main>
+<header><div><b>R-TYPE　 /　 その2　 +　 MMC3</b><h1>ファミコンでR-TYPE　MMC3で動いてしまった</h1></div>
+<div><small>構成案 01　｜　想定 8分20秒　</small><button id="read">通して読む</button></div></header>
+<nav id="steps" aria-label="章を選択"></nav>
+<article>
+<section><div class="bar"><b id="label"></b><small id="source"></small></div><div id="screen"></div><div class="row" id="clips"></div>
+<div id="note"><b>画面の見せ方</b><p id="hint"></p></div></section>
+<section><b id="idx"></b><h2 id="title"></h2><div id="voice"></div><p id="link"></p></section>
+</article>
+<footer><button id="back">← 前の章</button><small>章ごとの素材プレビュー　／　ナレーションは仮原稿　／　<a href="構成メモ.md">数値の根拠と編集メモ</a></small><button id="next">次の章 →</button></footer>
+<div id="all"></div>
+</main>
+<script>
+const game='../../game/rtype_mmc3/', prev='../rtype_episode1/out/v13/'
+const play=game+'b36/capture/B36-Blue.mp4', sync=game+'b36/capture/SameUpdate.mp4'
+const scenes=[
+['00:00','動いてしまった','この映像、もうMMC3です。',
+'前回、このレーザーを背景で描くのに、MMC5がどれだけ速いか、ずいぶん時間をかけて説明しました。\n……で、いま見ていただいているのが、そのMMC5を使っていないほうです。\nファミコンでR-TYPE、その2。MMC3で、動いてしまいました。',
+'最初の数秒はゲーム音だけ。反射が壁を往復するところで機種名を伏せ、ひと呼吸置いて「MMC3」を出す。撃破は取っておく。',
+'きっかけは二つあります。どちらも、前回お見せしたレーザーです。',
+[['冒頭の反射',play,51.9,56.4],['前回の緑のマス',prev+'Laser.mp4',43.45,51.6]]],
+['00:26','緑のマスの盲点','26マスに書いて、変わったのは3マス。',
+'前回、レーザーを描くために書き込んだ場所を、緑でお見せしました。では、前のコマと比べて、実際に絵が変わったのは、どこでしょう？\n……26マスも書いたのに、変わったのは、ここ。たった3マスです。まっすぐ一マス進むだけなら、先頭を足して、後ろを消せばいい。真ん中はそのままです。\n最初は、ここまで削らないと間に合わないと思っていました。ところがMMC5では、毎回ぜんぶ描き直しても、間に合ってしまったんです。',
+'同じ静止画のまま緑を橙に切り替える。まず3マスを探してもらう。次に直線の模式図で両端を動かす。実測の3マスは根元側。直線の例と区別する。',
+'前回の斜めの例では、ネームテーブルに1マス書く間に、MMC5のExRAMなら3マス。では、書く数を減らしたらどうでしょう。ExRAMのないMMC3でも、ネームテーブルだけで間に合うんじゃないか？',
+[['書いた場所','writes'],['変わった場所','delta'],['前回の速さ比較',prev+'cycles.mp4',4,15.7]]],
+['01:32','灰色の壁','4,418種類も、何が違ったんだろう？',
+'ただ、今回のMMC3版は、絵を入れるROMが前回の4分の1です。そこで、もう一つの手がかり。対空レーザーです。壁の柄と光を組み合わせた絵が、重複を除いても4,418パターン。\nでも、前回、光に水色の芯を入れるために、黒い溝を消しましたよね。じゃあ今、レーザーの下には何が残っているでしょう。\nこの壁も、この壁も……ほとんどグレーです。だったら、壁ごとに絵を用意しなくても、同じ光の絵を使い回せそうです。',
+'まずCHR 1,024 KB → 256 KBと前回の参照範囲656 KBを同じ縮尺で重ねる。前回の一覧から、溝の位置が違う壁を三つに絞る。背景だけ、黒を灰色にした状態、同じ弧を重ねた状態の順に見せる。点や装甲が残る例も一つ置く。',
+'書く場所を減らせそう。用意する絵も減らせそう。そこで、まずは灰色の壁で撃ってみました。',
+[['前回の一覧',prev+'Patterns.mp4',12.8,22],['黒い溝',prev+'colors.mp4',1,15],['灰色の区間',play,29,35],['弧の39枠','tiles']]],
+['02:38','芯を諦めた理由','隣の黒まで、消していい？',
+'道中で、この赤と青の弧に用意したのは、空白を入れても、たった39枚。絵のデータは624バイトです。ただ、黒い溝を消したのに、光る芯までなくなっています。\n前回は8ドット四方の一枚だけ、黒を水色に替えられました。今度は16ドット四方。隣もまとめて、四枚が同じパレットを使います。\n光の真下の溝なら、一瞬消えても気になりません。でも、隣の溝まで水色に光ったら、さすがに変ですよね。そこで黒は残して、芯を諦めました。',
+'同じ位置に8×8の枠を置き、16×16に広げる。隣の溝が光る例は「もし色だけ替えたら」と明示した模式図。最後に実際の赤青の弧を等速で見せる。',
+'これなら、ほとんどの場所は大丈夫。色がぶつかるのは、遠くの壁と、手前の地形の境目くらい。……その「くらい」が、いちばん大変でした。',
+[['弧の39枠','tiles'],['前回の芯あり・なし',prev+'duel.mp4',4,14.8],['両版の道中',sync,29,34],['構造物が迫る',play,33.4,39.3]]],
+['03:27','上下の構造物','ここ、レーザーの右側を見てください。',
+'上下から白い爪がせり出してきます。間はちゃんと空いているのに……ほら、レーザーの輪が途中で切れました。\n当たり判定で、壁にぶつかったわけじゃありません。爪の先と、その奥の通路が、同じ16ドット四方に入ってしまうんです。\n爪の明るい色を優先すると、ここには赤や青がない。試作では、色の合わないところを描かずに飛ばしていました。\nそこで、境目の爪だけ陰影を少し減らして、レーザーと色を分け合えるように描き直しました。もう一度、さっきと同じところを通します。……今度は、つながりました。',
+'この章がいちばんの見せ場。先に失敗を動きで見せ、更新2423で停止。右の弧を拡大する。枠を外した同じ絵で修正前後を往復し、最後は説明を止めて数秒流す。',
+'これで描ける場所は増えました。ということは、書き込む量も増えてしまいそうですよね。',
+[['修正前','before'],['修正後','after'],['同じ更新で比較',game+'b26/capture/laser.mp4',3.7,8.3],['仕上がり',play,37,46]]],
+['04:48','差分の答え合わせ','描けるところが増えて、書く量は減った。',
+'ここで、最初に見た緑のマスの話に戻ります。いまの輪を描くのに使うのは、37マス。ところが、前のコマと場所も絵も同じマスが、34もあります。\n新しく描いたのは、この3マス。あと、光が去った1マスに壁を戻します。つまり、このコマで書くのは、合わせて4マスです。\n実際には、同じかどうかを調べるのにも時間がかかります。そこで、敵にも地形にも当たらない場所では、ひとマスずつ判定せず、弧をまとめて作るようにしました。\nところで、さっきの絵は624バイトでしたよね。こうして対空レーザー専用のプログラムや表に割り当てたのは、約56キロバイト。……絵のほうが、ずっと小さいんです。',
+'直前の改良版の絵を残し、37のうち34を暗くする。3＋1は別の色で数える。位置ログがない場合は37個のマスを並べた集計図。最後は39枠を再掲し、「絵 624バイト」と「専用コードと表の割り当て 約56 KB」を並べる。',
+'レーザーには、ずいぶん手をかけました。ところが、前回あんなに苦労した回転リングは、逆でした。',
+[['改良版の同じコマ','after'],['道中で連射',play,40,48.5],['天井の砲台',play,48.5,54],['弧の39枠','tiles']]],
+['05:43','回転リングの逆転','5コマ目も、そのまま選べた。',
+'この輪が、円盤ひとつ分だけ回るのに12コマ。前回は、使っていたMMC5の切り替え方では、一度に選べるのが4コマまででした。\nそこで、見えている間に裏側をせっせと作って、表と裏を入れ替えていました。\nところが、MMC3でこの輪に使ったバンク切り替えには、その4コマの縛りがありません。次に見せたい絵を、順番に選べます。あの、5コマ目を出すための苦労は、何だったんでしょうね。',
+'前回の4枚＋裏面の図を短く再掲。5コマ目が来た瞬間に、今度はそのまま5、6、7と進む。切れ目や中身の処理と、輪の基本の絵の切り替えを分ける。映像は反射のみ。',
+'さて、もうひとつ、前回やたらと手のかかったものがありました。あの尻尾です。',
+[['前回の4コマ',prev+'RingBank.mp4',5,15.9],['MMC3の輪',play,8.7,18.8],['同じ動きで比較',sync,10.5,18]]],
+['06:27','尻尾と泡','今度は、動くもの同士が同居します。',
+'さっきは、通路と爪が同じ16ドット四方に入って困りました。今度は、赤い尻尾と、口から出てくる泡です。どちらも動きます。\n泡の位置は4ドット刻みにそろえて、尻尾と色を分け合う場所では、尻尾の赤を優先しました。よく見ると、泡の縁まで赤くなっています。\nさらに真ん中のコア。ここも一部を胴体と一緒に背景に描いて、使うスプライトを最大18枚から11枚に減らしました。\nでは、全部いっぺんに動かすと、どうなるか。',
+'前の16×16枠を一度だけ再利用。口元、泡と尻尾の交差、コアの順。泡は見た目と表示方法の変更に限定。後半は解説を切って、着弾から撃破までゲーム音を残す。',
+'……倒せました。起動からここまで、パッドの入力だけで通せました。',
+[['泡と尻尾',play,75,82.7],['比較用',sync,74,80],['撃破まで',play,84.4,96.8]]],
+['07:32','1面の、その先','小さくした1面を、大きなROMに戻したら？',
+'前回のMMC5版は、1面で約1.72 MB。今回のMMC3版は、プログラムも絵も合わせて768 KBです。\nここで、ちょっと欲が出てきました。この節約の仕方を、今度はMMC5で使ったら、どうなるでしょう。\nもちろん、次の面には、また別の仕掛けが要ります。でも、2面は入るかもしれない。うまくいけば、3面も。\n……まずは、1面。MMC3で、ここまで動きました。ご視聴ありがとうございました。',
+'撃破後の余韻に重ねてPRGとCHRを別々の棒で比較。残りに「2面？」「3面？」を断定的に描き込まない。最後はクリア表示とゲーム音で3秒。予告にはしない。',
+'その2の結論を「1面が動いた」で閉じる。次の面の話は、作ってみたくなる問いとして残す。',
+[['前回の容量',prev+'RomSize.mp4',3,11.3],['撃破後',play,93.6,105.9]]]
+]
+const $=id=>document.getElementById(id)
+let current=0
+function button(parent,name,fn){
+ const b=document.createElement('button');b.textContent=name;b.onclick=fn;$(parent).append(b);return b
+}
+function active(id,n){Array.from($(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)))}
+function still(which){
+ const c=document.createElement('canvas'),x=c.getContext('2d')
+ c.width=960;c.height=600;x.imageSmoothingEnabled=false;$('screen').append(c)
+ const caption=(s,color)=>{x.fillStyle=color;x.font='bold 35px Meiryo';x.textAlign='center';x.fillText(s,480,557)}
+ if(which==='tiles'){
+  const raw=atob('AAAAAAAAAAAwMBgAAAAAAAAAAAAAADAwAAAAAAAAMDAAAAAAAAAAAAAAAIDAwGBgYGDAwIAAAABgYMDAgAAAAAAAAAAAAAAAYGAwMDAYGBgAGBgwMDBgYBgYGDAwMGBgwGBgMDAYGADAYGAwMBgYGAAAAAAAAAAAGBgYMDBgYMAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAADH/zgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4PwfAwAAAADg/B8DAAAAADAwYGAYGBgYPDxmYwAAAAAAAAAAwPg/BwAAAADAYDAgAAAAAMNmPDwYGBgYAAAAAAc/+MAAAAAABz/4wAMGDAQAAAAAY2Y8PBgYGBjA+D8HAAAAAMD4PwcAAAAAAx/84AAAAAADH/zgAAAAAAAAAAAAAAAAAADw/g8BAAAAAAAAAAAAAAAAAAAHP/jAAAAAAAQMBgMYGBgYPDxmwwAAAAAAAAAAAAAAAOD8HwMAAAABAwMGDAAAAAEDAwYMAACA8H8PAAAAAIDwfw8AAAAAAAAAAAAAAAAPf/CAAAAYDgcBAAAAABgOBwEAAAAAAAABD/7wAAAAAAEP/vAAAAAAAAAAAAAADAYDAwEAAAAAAACAwMBgMAAAAIDAwGAwAQAAAAAAAACBAAAAAAAAAAAAAAAAAAAAMGDAwIAAAAAAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAAAAAAAQcOGAMGDAQAAAAAw2Y8PBgYGBgYcOCAAAAAABhw4IAAAAAAAAAAAAAAAIAAAAAAAAAAgQAAAAAAAAAAAAAAAIDgcBiAAAAAAAAAAIEAAAAAAAAA'),colors=['#505050','#000','#1763ed','#c03519']
+  for(let n=0;n<39;n++)for(let y=0;y<8;y++)for(let a=0;a<8;a++){
+   const v=(raw.charCodeAt(n*16+y)>>(7-a)&1)+2*(raw.charCodeAt(n*16+y+8)>>(7-a)&1)
+   x.fillStyle=colors[v];x.fillRect(22+n%13*71+a*8,156+Math.floor(n/13)*71+y*8,8,8)
+  }
+  caption('赤と青の弧に使う部品　39枠（空白含む）','#58ecd0')
+  $('source').textContent='B36-Blue　/　CHR 255　配色は説明用';return
+ }
+ const im=new Image(),map=which==='writes'||which==='delta'
+ im.onerror=()=>{caption('素材への相対パスを確認してください','#ffda7f')}
+ im.onload=()=>{
+  if(map){
+   x.drawImage(im,4,58,192,96,0,13,960,480)
+   const call=which==='writes',color=call?'#56ef9e':'#ff9261'
+   x.strokeStyle=color;x.fillStyle=color+'46';x.lineWidth=3
+   for(const [i,j] of [[13, 16], [3, 9], [4, 8], [5, 8], [6, 9], [7, 10], [8, 11], [9, 12], [10, 13], [11, 14], [12, 15], [8, 10], [3, 10], [4, 10], [5, 10], [6, 10], [9, 10], [10, 10], [3, 11], [4, 12], [5, 13], [6, 14], [7, 15], [8, 16], [9, 17], [10, 18]]){
+    if(!call&&i!==3)continue
+    const a=5*(i*8+21-4),b=13+5*(j*8-58)
+    x.fillRect(a,b,40,40);x.strokeRect(a+1,b+1,38,38)
+   }
+   caption(call?'書き込んだ場所　26マス':'最後に値が変わった場所　3マス',color)
+  }else{
+   x.drawImage(im,125,74,128,68,0,0,960,510)
+   caption(which==='before'?'改良前　右の輪に注目':'改良後　爪の先でもつながる',which==='before'?'#ffda7f':'#58ecd0')
+  }
+ }
+ $('source').textContent=map?'MMC5　/　ExRAM 記録 2462':'MMC3　/　更新 2423　'+(which==='before'?'B25':'B26')
+ im.src=map?'../../../Claude/video/rtype_mmc5/rec/late_r/png/02462.png':game+'b26/capture/'+(which==='before'?'b25':'b26')+'-2423.png'
+}
+function stop(){const v=$('screen').querySelector('video');if(v)v.pause();$('screen').replaceChildren()}
+function clip(n){
+ const [label,path,start,end]=scenes[current][6][n];stop();active('clips',n);$('label').textContent=label
+ if(start==null){still(path);return}
+ $('source').textContent=(path===play?'B36-Blue　等速':path===sync?'MMC5 / B35 / B36　更新同期':path.startsWith(prev)?'その1　再掲':'MMC5 / B25 / B26　30更新/秒')+'　'+start+'–'+end+'秒'
+ const v=document.createElement('video');v.controls=true;v.muted=true;v.playsInline=true
+ v.onloadedmetadata=()=>{v.currentTime=start;v.play().catch(()=>{})}
+ v.ontimeupdate=()=>{if(!v.seeking&&v.currentTime>=end)v.currentTime=start}
+ v.onerror=()=>{$('source').textContent='収録素材が見つかりません'}
+ $('screen').append(v);v.src=path
+}
+function at(i){
+ if(i<0||i>=scenes.length)return;current=i
+ const [time,name,title,speech,note,link,list]=scenes[i]
+ active('steps',i);$('idx').textContent=time+' — '+(scenes[i+1]?.[0]||'08:20')+'　 /　 '+name
+ $('title').textContent=title;$('voice').replaceChildren()
+ for(const s of speech.split('\n')){const p=document.createElement('p');p.textContent=s;$('voice').append(p)}
+ $('hint').textContent=note;$('link').textContent=link;$('clips').replaceChildren()
+ list.forEach(([name],j)=>button('clips',name,()=>clip(j)));clip(0)
+ $('back').disabled=i===0;$('next').disabled=i===scenes.length-1
+ history.replaceState(null,'','#'+(i+1))
+}
+scenes.forEach(([time,name,title,speech,note,link],i)=>{
+ const b=button('steps',name,()=>at(i)),t=document.createElement('time');t.textContent=time;b.prepend(t)
+ const part=document.createElement('section')
+ for(const [tag,words] of [['b',time+'　'+name],['h2',title],['p',speech],['aside','画面　'+note],[i===8?'aside':'p',link]]){
+  const el=document.createElement(tag);el.textContent=words;part.append(el)
+ }
+ $('all').append(part)
+})
+$('back').onclick=()=>at(current-1);$('next').onclick=()=>at(current+1)
+$('read').onclick=()=>{const read=document.body.classList.toggle('read');$('read').textContent=read?'映像と見る':'通して読む';if(read)stop();else at(current)}
+at(Math.max(1,Math.min(9,parseInt(location.hash.slice(1),10)||1))-1)
+</script></html>
