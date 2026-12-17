@@ -13,12 +13,16 @@ def verify():
     recap=''.join(l['text'] for l in T['bank']['lines'])
     assert all(w in recap for w in ('16,384種類','4通り','3フレーム','ExRAMを200マス以上'))
     assert [len(row) for row in json.loads((PRE/'demo/waves.json').read_text())]==[69,68,68]
+    assert '輪を回すだけなら、VRAMは1バイトも書き換えません。' in caption
+    assert 'パッドの入力' not in caption and '1面まるごと' in caption
+    data=json.loads((WORK/'cells.json').read_text())
+    assert len(data['same'])==34 and data['add']==[[110,112],[110,120],[110,128]] and data['erase']==[[174,128]]
     assert len(log())==26 and len(parts())==39
     chapters=json.loads(sp.check_output(['ffprobe','-v','error','-show_chapters','-of','json',MAIN]))['chapters']
     assert len(chapters)==len(CH)
     for c,(k,title) in zip(chapters,CH):
         assert c['tags']['title']==title and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for name,n in [(MAIN,END),('Opening.mp4',T['green']['start']),('Ring.mp4',T['last']['start']-T['ring']['start']),('Palette.mp4',T['cost']['start']-T['broken']['start']),('Ending.mp4',END-T['kill']['start'])]:
+    for name,n in [(MAIN,END),('Opening.mp4',T['green']['start']),('Delta.mp4',T['cost']['start']-T['delta']['start']),('Ring.mp4',T['last']['start']-T['ring']['start']),('Palette.mp4',T['cost']['start']-T['broken']['start']),('Ending.mp4',END-T['kill']['start'])]:
         with av.open(str(DEST/name)) as c:
             v,a=c.streams.video[0],c.streams.audio[0]
             print(name,v.frames,n,float(a.duration*a.time_base)-n/60,flush=True)

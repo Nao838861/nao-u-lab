@@ -99,8 +99,19 @@ def frozen(mode):
 def opening():
     if k=='intro':
         if F<at(2):
-            panel(GAME,51.91+F/60 if F<248 else 52.25+(F-248)*.25/60,0,0,1920,921,(16,116,496,346) if F<248 else (31,134,449,335))
-            if F>=at(1)+72:label(65,58,'MMC3   /   Mesen',O,358)
+            # 上下の壁を常に画面に残し、スローでは同一フレームの反射点も拡大。
+            slow=F>=248
+            t=51.68+(F-248)/240 if slow else 51.91+F/60
+            r=p.reader(str(GAME)[:-4])
+            im=r.frame(round(t*r.fps)).to_image()
+            x=33 if slow else 420
+            image(im,x,0,1080,918,(16,32,496,440))
+            if slow:
+                for j,(y,top) in enumerate([(66,46),(520,306)]):
+                    image(im,1145,y,742,371,(201,top,449,top+124))
+                    rect(1145,y,742,371,G,3)
+                    label(1145,y-46,['上の壁   /   1/4速','下の壁   /   1/4速'][j],C,302)
+                if F>=at(1)+72:label(1529,20,'MMC3   /   Mesen',O,358)
         else:
             box(0,0,1920,925,D)
             panel(GAME,36.8+since(2)/60*.72,793,0,1127,925,(16,45,496,439))

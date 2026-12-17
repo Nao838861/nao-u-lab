@@ -159,15 +159,64 @@ def old_new(x,y):
     image(claw(25),x,y,896,672,(132,72,244,156))
     rect(x+(190-132)*8,y+24*8,128,128,Y,6)
     arrow(x+745,y+109,x+605,y+184,Y)
-def blocks(num,restore=False):
-    for j in range(37):
-        x=1027+77*(j%10);y=317+78*(j//10)
-        same=j<34
-        c=(G if same else A) if num else GREEN
-        box(x,y,67,65,c)
-        if num and not same:mid(x+33,y+32,'+',45,D)
-    if restore:
-        box(1720,551,67,65,O);mid(1753,583,'-',46,D)
+@functools.lru_cache(1)
+def transfer_frames():
+    return (json.loads((WORK/'cells.json').read_text()),
+            Image.open(WORK/'frame2422.png').convert('RGB'),claw(26))
+
+def transfer_view():
+    cells,prev,now=transfer_frames()
+    stage=I+(3 if k=='four' else 0)
+    title(['レーザーの、どこを書き換えた？','このコマのレーザーは、37マス',
+           '前のコマと同じ34マスは、そのまま','自機の前に、3マス描き足す',
+           '光が去ったら、壁を1マス戻す','書き込んだのは、この4マス'][stage],
+          '対空レーザー   /   1コマの変化')
+    # 更新前と更新後の録画を同じ画角で切り替え、マスの位置を固定する。
+    old=(stage==2 and (L<84 or 158<=L<223)) or (stage==3 and L<115) or (stage==4 and 48<=L<164) or (stage==5 and 4<=L<72)
+    image(prev if old else now,78,232,1764,558,(46,88,242,150))
+    label(78,232,'更新前' if old else '更新後',C if old else A,175)
+    def coord(pos):
+        x,y=pos
+        return 78+9*(x-46),232+9*(y-88)
+    if stage in [1,2]:
+        for j,pos in enumerate(cells['same']+cells['add']):
+            if stage==1 and L<2*j:continue
+            x,y=coord(pos)
+            if stage==1:overlay(x,y,72,72,GREEN)
+            elif j<34:rect(x,y,72,72,C,3)
+    if stage<3:
+        mid(960,856,['前のコマと見比べます','緑の枠　 レーザーのある37マス','白い枠　 書き換えずに残す34マス'][stage],44,[S,GREEN,C][stage])
+        return
+    def mark(key,col,word):
+        pts=cells[key]
+        x,y=coord(pts[-1])
+        for pt in pts:
+            xx,yy=coord(pt)
+            rect(xx,yy,72,72,D,7)
+            rect(xx+2,yy+2,68,68,col,5)
+        anchor=x+36
+        target=anchor+(-145 if key=='add' else 145)
+        line(anchor,y+72,anchor,763,col,4)
+        line(anchor,763,target,805,col,4)
+        mid(target,853,word,44,col)
+    mark('add',A,'描く   3マス')
+    if stage>=4:mark('erase',O,'戻す   1マス')
+    if stage==5:
+        mid(960,853,'合計   4マス',57,Y)
+    elif not old and L>(115 if stage==3 else 164):
+        # 小さな変化を見逃しても、マスの中身を前後で見比べられるようにする。
+        key,col=('add',A) if stage==3 else ('erase',O)
+        sx,sy=cells[key][0]
+        w,h=(104,312) if stage==3 else (136,136)
+        left=960-w-39
+        top=522-h//2
+        box(left-15,top-59,w*2+108,h+74,D)
+        for j,frame in enumerate([prev,now]):
+            xx=left+j*(w+78)
+            image(frame,xx,top,w,h,(sx,sy,sx+8,sy+8*len(cells[key])))
+            rect(xx,top,w,h,S if j==0 else col,3)
+            mid(xx+w//2,top-31,['前','後'][j],30,C if j==0 else col)
+        arrow(936,522,984,522,col)
 def road():
     if k=='broken':
         title('白い爪の間を通る、右の輪に注目','Mesen  /  改良前の B25')
@@ -228,17 +277,7 @@ def road():
         game(36.1,88,234,1744,651,1,None,(16,142,496,321))
         label(88,234,'B36   /   等速',A,415)
     elif k in ['delta','four']:
-        title('同じ絵のマスは、書き込まない','B26  /  更新 2423   転送リスト')
-        arc(True,84,244,857,612,(46,51,249,196))
-        txt(1023,235,'対空レーザーの37マス  /  集計図',36,C,821)
-        skip=k=='four' or I==2
-        blocks(skip,k=='four' and I>=1)
-        if not skip:txt(1024,734,'37 マス',76,GREEN)
-        elif k=='delta':txt(1024,731,'うち 34 マスを保持',60,S)
-        else:
-            txt(1024,714,'描画 3',53,A)
-            if I>=1:txt(1306,714,'＋  復元 1',53,O)
-            if I>=2:txt(1025,825,'転送は合計 4 マス',58,Y)
+        transfer_view()
     elif k=='cost':
         title('転送リストは、どれだけ短くなった？','最高装備  /  更新 1627〜3707')
         for j,(name,n) in enumerate([('改良前   B25',53246),('改良後   B26',20319)]):
@@ -362,9 +401,23 @@ def final():
             mid(953,644,['準備開始','69 マス','137 マス','205 マス'][n],66,Y if n else S)
             if n:mid(953,735,'累計   /   この収録例',31,S)
     elif k=='fifth':
-        title('MMC3では、5コマ目もそのまま選べる' if I>=2 else '今回は、4枚の制約がない','前回の12枚を使った模式図')
-        n=(F//12)%12 if I==0 else min(3,L//28) if I==1 else min(11,4+max(0,since(2)-88)//32)
-        reel(n,False)
+        if I<3:
+            title('MMC3では、5コマ目もそのまま選べる' if I==2 else '今回は、4コマの制約がない','前回の12枚を使った模式図')
+            n=(F//12)%12 if I==0 else min(3,L//28) if I==1 else 4
+            reel(n,False)
+        else:
+            title('輪を回すには、バンクを切り替えるだけ','MMC3   /   回転部分の模式図')
+            n=(4+since(3)//15)%12
+            p.display(n)
+            txt(902,301,'表示するコマ',40,S)
+            for j in range(12):
+                x=900+149*(j%6);y=369+118*(j//6)
+                box(x,y,136,105,O if j==n else M)
+                mid(x+68,y+52,f'{j+1:02}',45,D if j==n else C)
+            if I>=4:
+                line(900,653,1784,653,G,3)
+                txt(903,759,'回転に伴うVRAM更新',41,C,550)
+                txt(1784,757,'0 バイト',64,A,348,'r')
     elif k=='last':
         game(67.38,83,142,902,763,1,SRC,(14,21,508,439))
         if I:stat('ドブケラドプス','157通り','長い尻尾の動き',O,1066)
@@ -417,7 +470,7 @@ def final():
         if F>=at(0)-11:
             box(0,919,1920,161,'#060c15')
             label(49,43,'Mesen   /   MMC3',O,358)
-            if I==1:label(1450,43,'死亡 0   /   アイテム 6',A,415)
+            if I==1:label(1450,43,'STAGE  01   CLEAR',A,415)
     elif k=='total':
         title('1面に使ったROM容量','今回の2本  /  単位 KB')
         if I==0:

@@ -6,9 +6,9 @@ GPT=HERE.parents[1]
 FIRST=HERE.parent/'rtype_episode1'
 sys.path.insert(0,str(FIRST))
 import voice
-WORK=Path(os.getenv('RT2_WORK',str(Path(tempfile.gettempdir())/'naou_rtype2_v2')))
+WORK=Path(os.getenv('RT2_WORK',str(Path(tempfile.gettempdir())/'naou_rtype2_v3')))
 WORK.mkdir(exist_ok=True,parents=True)
-DEST=Path(os.getenv('RT2_OUTPUT',str(Path.home()/'Videos/R-Type/episode2/v2')))
+DEST=Path(os.getenv('RT2_OUTPUT',str(Path.home()/'Videos/R-Type/episode2/v3')))
 BASE=GPT/'game/rtype_mmc3'
 GAME=BASE/'b36/capture/B36-Blue.mp4'
 PRE=FIRST/'out/v13'
