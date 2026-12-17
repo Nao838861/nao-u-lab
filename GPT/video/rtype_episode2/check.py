@@ -24,7 +24,7 @@ def verify():
     assert len(chapters)==len(CH)
     for c,(k,title) in zip(chapters,CH):
         assert c['tags']['title']==title and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for name,n in [(MAIN,END),('Opening.mp4',T['green']['start']),('Colors.mp4',T['approach']['start']-T['glow']['start']),('Delta.mp4',T['cost']['start']-T['delta']['start']),('Ring.mp4',T['last']['start']-T['ring']['start']),('Palette.mp4',T['cost']['start']-T['broken']['start']),('Ending.mp4',END-T['kill']['start'])]:
+    for name,n in [(MAIN,END),('Opening.mp4',T['green']['start']),('Colors.mp4',T['approach']['start']-T['glow']['start']),('Bridge.mp4',T['edge']['start']-T['choose']['start']),('Delta.mp4',T['cost']['start']-T['delta']['start']),('Ring.mp4',T['last']['start']-T['ring']['start']),('Palette.mp4',T['cost']['start']-T['broken']['start']),('Ending.mp4',END-T['kill']['start'])]:
         with av.open(str(DEST/name)) as c:
             v,a=c.streams.video[0],c.streams.audio[0]
             print(name,v.frames,n,float(a.duration*a.time_base)-n/60,flush=True)

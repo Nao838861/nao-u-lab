@@ -66,7 +66,7 @@ def files():
 def finish():
     files()
     sp.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','order.txt','-i','mix.wav','-i','chapters.txt','-map','0:v','-map','1:a','-map_metadata','2','-map_chapters','2','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',MAIN],cwd=WORK,check=True)
-    for a,e,name in [('intro','green','Opening'),('glow','approach','Colors'),('ring','last','Ring'),('delta','cost','Delta'),('broken','cost','Palette'),('kill',None,'Ending')]:
+    for a,e,name in [('intro','green','Opening'),('glow','approach','Colors'),('choose','edge','Bridge'),('ring','last','Ring'),('delta','cost','Delta'),('broken','cost','Palette'),('kill',None,'Ending')]:
         start=T[a]['start'];end=T[e]['start'] if e else END
         sp.run(['ffmpeg','-v','error','-y','-ss',str(start/60),'-i',MAIN,'-frames:v',str(end-start),'-t',str((end-start)/60),'-map','0:v','-map','0:a','-map_chapters','-1','-map_metadata','-1','-c','copy','-movflags','+faststart',DEST/(name+'.mp4')],check=True)
     print(MAIN,END,m.stamp(END))

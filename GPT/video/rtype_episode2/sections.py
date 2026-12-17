@@ -141,11 +141,27 @@ def wall():
         txt(933,706,desc,44,Y,870)
         if test and (I==4 or k=='choose'):txt(935,803,'隣の溝まで光ってしまう',42,O)
     elif k=='approach':
-        title('グレーの壁なら、うまくいく','Mesen   /   MMC3')
-        game(29.55,tag='MMC3   /   道中',r=.85)
-        if I<2:stat('壁とレーザーの4色','グレーの通路','遠景の色は、この4色で足りる')
-        else:stat('この先にあるのは','地形の境目','明るい色が必要になる',O)
-        if I<2:swatch(979,775,[GRAY,BLACK,AZ,RUST],142)
+        title('壁とレーザーで、ちょうど4色' if I<2 else '白はどこに入れる？','Mesen   /   MMC3   道中')
+        game(29.55,80,232,828,656,.7,None,(16,43,496,423))
+        # 壁と光で4枠が埋まってから、爪の白を枠の外に示す。
+        for j,(c,name) in enumerate(zip([GRAY,BLACK,RUST,AZ],['グレー','黒','赤','青'])):
+            xx=1031+192*j
+            rect(xx,395,180,113,G,3)
+            if F>=[9,58,135,166][j]:
+                box(xx,395,180,113,c)
+                rect(xx,395,180,113,S,3)
+                mid(xx+90,554,name,35,C)
+        for j,name in enumerate(['壁','レーザー']):
+            if F>=[9,117][j]:
+                x=1031+j*384
+                mid(x+186,302,name,43)
+                line(x,354,x+372,354,S,3)
+        if I==2:
+            box(1031,673,180,113,'#ffffff')
+            mid(1121,729,'白',39,D)
+            txt(1260,729,'どの色と替える？',49,Y,570)
+        elif F>199:
+            mid(1409,731,'4色すべて使用中',54,A)
 
 @functools.lru_cache(2)
 def claw(b):
