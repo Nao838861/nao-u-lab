@@ -1,0 +1,160 @@
+{
+  "laser": {
+    "sha256": "eb7586b2d97162456095461389365453365d525f9c1b8363f8e07f58f6312156",
+    "banks_free": [
+      10,
+      42,
+      43,
+      48,
+      49
+    ],
+    "bytes": {
+      "common": 10746,
+      "clip": 922,
+      "guard": 340,
+      "tiles": 582,
+      "ptr": 128,
+      "fast": 7164,
+      "slow": 5270,
+      "other": 3080
+    },
+    "aa_bytes": 25152,
+    "best": {
+      "frame_records_equal": 6400,
+      "png_equal": 6399,
+      "frames_sha256": "24bf288d4fb86d5864802f15df3d6d6fb2773e0842f9caa9b5e6e4a1703e828a",
+      "kill_update": 5477,
+      "kill_frame": 5491,
+      "ref_kill_frame": 5528,
+      "repeats": [
+        1836,
+        1848,
+        2073,
+        3706,
+        3706,
+        3706
+      ],
+      "ppu_timing_changes": 414,
+      "ppu_change_dots": [
+        -6,
+        9
+      ]
+    },
+    "base": {
+      "frame_records_equal": 6400,
+      "png_equal": 6399,
+      "frames_sha256": "564ec2d216416d68f6953b0e4f207a595ce512b274ab34b1fa94631289bca7bd",
+      "kill_update": 5786,
+      "kill_frame": 5798,
+      "ref_kill_frame": 5853,
+      "repeats": [
+        3540,
+        3706,
+        3706,
+        3706
+      ],
+      "ppu_timing_changes": 191,
+      "ppu_change_dots": [
+        -6,
+        6
+      ]
+    }
+  },
+  "uniform": {
+    "sha256": "badea74edbc5f051528d9aa5b853ab612711e57079726e8e2a703dfc266192cf",
+    "banks_free": [
+      10,
+      42,
+      43,
+      48,
+      49
+    ],
+    "bytes": {
+      "common": 10746,
+      "clip": 922,
+      "guard": 340,
+      "tiles": 582,
+      "ptr": 128,
+      "fast": 7164,
+      "slow": 5270,
+      "other": 3080
+    },
+    "aa_bytes": 25152,
+    "best": {
+      "frame_records_equal": 6400,
+      "png_equal": 6399,
+      "frames_sha256": "ccf2b43478953fe6a2589c64779525d558d710edac5837cea3adc1f3eeac3c2f",
+      "kill_update": 5477,
+      "kill_frame": 5491,
+      "ref_kill_frame": 5528,
+      "repeats": [
+        1836,
+        1848,
+        2073,
+        3706,
+        3706,
+        3706
+      ],
+      "ppu_timing_changes": 414,
+      "ppu_change_dots": [
+        -6,
+        9
+      ]
+    },
+    "base": {
+      "frame_records_equal": 6400,
+      "png_equal": 6399,
+      "frames_sha256": "f01bf9efd7ef9d14f36748652d6b8ea3cf5b271c77671434f31bc9475f4c36b3",
+      "kill_update": 5786,
+      "kill_frame": 5798,
+      "ref_kill_frame": 5853,
+      "repeats": [
+        3540,
+        3706,
+        3706,
+        3706
+      ],
+      "ppu_timing_changes": 191,
+      "ppu_change_dots": [
+        -6,
+        6
+      ]
+    }
+  },
+  "cycles": {
+    "best": {
+      "batch": {
+        "calls": 1612,
+        "B36_mean": 767.4,
+        "B37_mean": 768.4,
+        "median_delta": 0.0
+      },
+      "individual": {
+        "calls": 780,
+        "B36_mean": 2636.2,
+        "B37_mean": 2931.4,
+        "median_delta": 264.0
+      },
+      "poses": 32,
+      "peak_extra_per_update": 931,
+      "total_extra_cycles": 231786
+    },
+    "base": {
+      "batch": {
+        "calls": 1094,
+        "B36_mean": 1101.2,
+        "B37_mean": 1100.2,
+        "median_delta": 0.0
+      },
+      "individual": {
+        "calls": 41,
+        "B36_mean": 2084.2,
+        "B37_mean": 2300.0,
+        "median_delta": 227.0
+      },
+      "poses": 32,
+      "peak_extra_per_update": 423,
+      "total_extra_cycles": 7757
+    }
+  }
+}
