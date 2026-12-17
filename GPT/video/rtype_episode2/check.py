@@ -1,0 +1,52 @@
+"""本編と抜粋を読み返して音、章、字幕、画面の対応を点検する。"""
+from finish import *
+from sections import parts
+import re
+def verify():
+    with (HERE/'台本.txt').open(encoding='utf8') as text:
+        words=[x.strip().split('~')[0] for x in text if x.strip() and x[0] not in '@-#']
+    assert [l['text'] for d in T.values() for l in d['lines']]==words
+    caption=MAIN.with_suffix('.srt').read_text(encoding='utf8')
+    assert all(w.replace('|','\n') in caption for w in words)
+    assert not re.search(r'KiB|Mbit|前編|後編|ファミコン実機',caption)
+    assert all(s in caption for s in ['26マス','3マス','4,418','39枚','624バイト','37マス','56 KB','5コマ目','18枚','11枚','768 KB','2面','3面'])
+    assert len(log())==26 and len(parts())==39
+    chapters=json.loads(sp.check_output(['ffprobe','-v','error','-show_chapters','-of','json',MAIN]))['chapters']
+    assert len(chapters)==len(CH)
+    for c,(k,title) in zip(chapters,CH):
+        assert c['tags']['title']==title and abs(float(c['start_time'])-T[k]['start']/60)<.002
+    for name,n in [(MAIN,END),('Opening.mp4',T['green']['start']),('Palette.mp4',T['cost']['start']-T['broken']['start']),('Ending.mp4',END-T['kill']['start'])]:
+        with av.open(str(DEST/name)) as c:
+            v,a=c.streams.video[0],c.streams.audio[0]
+            print(name,v.frames,n,float(a.duration*a.time_base)-n/60,flush=True)
+            assert (v.width,v.height,v.average_rate,v.frames)==(1920,1080,60,n)
+            assert abs(float(a.duration*a.time_base)-n/60)<.055
+    audio=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-xerror','-i',MAIN,'-map','0:a','-ar','48000','-ac','1','-f','f32le','-']),'<f4')
+    ref,_=m.voice();checks=[]
+    for k,s in T.items():
+        for l in s['lines']:
+            a=slice((s['start']+l['start'])*800,(s['start']+l['end'])*800)
+            x,y=ref[a],audio[a]
+            checks.append((float(x@y/np.sqrt((x@x)*(y@y))),k,l['start']))
+    print('音声',len(checks),'最小相関',min(checks),'peak',abs(audio).max(),flush=True)
+    assert min(checks)[0]>.7 and abs(audio).max()<1
+    with av.open(str(MAIN)) as c:
+        v=c.streams.video[0]
+        targets={s['start']+min(s['n']-80,l['start']+70):(k,i) for k,s in T.items() for i,l in enumerate(s['lines'])}
+        samples=0;sheet=Image.new('RGB',(1440,810))
+        for j,frame in enumerate(c.decode(v)):
+            if j%5000==0:print('decode',j,flush=True)
+            if j not in targets:continue
+            k,i=targets[j]
+            assert abs(frame.time-j/60)<.002
+            im=frame.to_image()
+            assert np.std(im.crop((0,0,1920,900)))>10,(k,i)
+            sheet.paste(im.resize((360,202)),((samples%4)*360,(samples%16//4)*202))
+            samples+=1
+            if samples%16==0 or samples==len(targets):
+                sheet.save(WORK/f'check{(samples-1)//16}.jpg',quality=96)
+                sheet=Image.new('RGB',sheet.size)
+        assert j+1==END and samples==len(targets)
+    print('全編確認',END,len(T),samples)
+if __name__=='__main__':
+    verify()
