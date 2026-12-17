@@ -7,7 +7,16 @@ def verify():
         words=[x.strip().split('~')[0] for x in text if x.strip() and x[0] not in '@-#']
     assert [l['text'] for d in T.values() for l in d['lines']]==words
     caption=MAIN.with_suffix('.srt').read_text(encoding='utf8')
-    assert all(w.replace('|','\n') in caption for w in words)
+    # 前稿のSRTが紛れても、文面が同じだけでは合格にしない。
+    cues=caption.strip().split('\n\n')
+    timings=[(s['start']+l['start'],s['start']+l['end'])
+             for s in T.values() for l in s['lines']]
+    assert len(cues)==len(timings)==len(words)
+    previous_end=0
+    for i,(cue,word,(a,b)) in enumerate(zip(cues,words,timings),1):
+        assert previous_end<=a<b<=END
+        assert cue.splitlines()==[str(i),m.stamp(a)+' --> '+m.stamp(b),*word.split('|')],i
+        previous_end=b
     assert not re.search(r'KiB|Mbit|前編|後編|ファミコン実機',caption)
     assert all(s in caption for s in ['26マス','3マス','4,418','39枚','624バイト','37マス','56 KB','5コマ目','18枚','11枚','768 KB','2面','3面'])
     assert '上下の白い爪' in caption and '爪の白は' in caption and 'この白を' not in caption
@@ -42,13 +51,13 @@ def verify():
     assert min(checks)[0]>.7 and abs(audio).max()<1
     with av.open(str(MAIN)) as c:
         v=c.streams.video[0]
-        targets={s['start']+min(s['n']-80,l['start']+70):(k,i) for k,s in T.items() for i,l in enumerate(s['lines'])}
+        targets={s['start']+(l['start']+l['end'])//2:(k,i) for k,s in T.items() for i,l in enumerate(s['lines'])}
         samples=0;sheet=Image.new('RGB',(1440,810))
         for j,frame in enumerate(c.decode(v)):
             if j%5000==0:print('decode',j,flush=True)
+            assert abs(frame.time-j/60)<.002,j
             if j not in targets:continue
             k,i=targets[j]
-            assert abs(frame.time-j/60)<.002
             im=frame.to_image()
             assert np.std(im.crop((0,0,1920,900)))>10,(k,i)
             sheet.paste(im.resize((360,202)),((samples%4)*360,(samples%16//4)*202))

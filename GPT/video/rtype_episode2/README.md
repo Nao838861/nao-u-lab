@@ -1,8 +1,8 @@
 # ファミコンでR-TYPE　その2　MMC3で動いてしまった
 
-[本編](file:///C:/Users/owner/Videos/R-Type/episode2/v7/R-Type_02_MMC3.mp4) ・ [冒頭](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Opening.mp4) ・ [光る芯とパレット 48秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Colors.mp4) ・ [白い爪への導入 40秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Bridge.mp4) ・ [爪の境目から差分まで](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Palette.mp4) ・ [差分更新 33秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Delta.mp4) ・ [回転リング 60秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Ring.mp4) ・ [撃破から締めまで](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Ending.mp4) ・ [台本](台本.txt)
+[本編](file:///C:/Users/owner/Videos/R-Type/episode2/v8/R-Type_02_MMC3.mp4) ・ [字幕](file:///C:/Users/owner/Videos/R-Type/episode2/v8/R-Type_02_MMC3.srt) ・ [冒頭](file:///C:/Users/owner/Videos/R-Type/episode2/v8/Opening.mp4) ・ [光る芯とパレット 48秒](file:///C:/Users/owner/Videos/R-Type/episode2/v8/Colors.mp4) ・ [白い爪への導入 40秒](file:///C:/Users/owner/Videos/R-Type/episode2/v8/Bridge.mp4) ・ [爪の境目から差分まで](file:///C:/Users/owner/Videos/R-Type/episode2/v8/Palette.mp4) ・ [差分更新 33秒](file:///C:/Users/owner/Videos/R-Type/episode2/v8/Delta.mp4) ・ [回転リング 60秒](file:///C:/Users/owner/Videos/R-Type/episode2/v8/Ring.mp4) ・ [撃破から締めまで](file:///C:/Users/owner/Videos/R-Type/episode2/v8/Ending.mp4) ・ [台本](台本.txt)
 
-第7稿は9分53秒450、1920×1080、60fps。9章、38カット、125台詞。日本語字幕焼き込みと同内容のSRTを付けた。開発中のB25・B26、仕上げのB36-BlueはいずれもMesen収録。その1のMMC5版と同じ声と速度を使う。実機での検証、2面以降の容量見積もりは含まない。
+第8稿は9分53秒450、1920×1080、60fps。9章、38カット、125台詞。日本語字幕焼き込みと同内容のSRTを付けた。開発中のB25・B26、仕上げのB36-BlueはいずれもMesen収録。その1のMMC5版と同じ声と速度を使う。実機での検証、2面以降の容量見積もりは含まない。
 
 | 本編 | 内容 |
 |---|---|
@@ -17,6 +17,10 @@
 | 09:06 | 前回の約1.72 MBと今回の768 KBを比較。MMC5での応用の可能性とクリア画面 |
 
 [構成プレビュー](構成.html)と[計測メモ](構成メモ.md)は制作前の案。完成尺と仮の章時刻は異なる。比較を読める長さと、音声なしで実演を見る間を優先した。
+
+## 第8稿での変更
+
+第7稿の冒頭と台本を使い、38カットすべてを再描画した。ナレーションは同じ1.1倍の音声を使い、ゲーム音と音楽を再度ミックスした。コアの拡大映像は泡の解説で止めた収録位置から始め、ボス戦の全景に戻るところでプレイが巻き戻らないようにした。
 
 ## 第7稿での変更
 
@@ -57,6 +61,6 @@ python -X utf8 finish.py
 python -X utf8 check.py
 ```
 
-- 音声用の入力だけをedge-ttsで合成し、ピッチを保って1.1倍にする。素材と中間ファイルの処理はローカル。中間ファイルは既定で `%TEMP%\naou_rtype2_v7`。出力先は `%USERPROFILE%\Videos\R-Type\episode2\v7`。別の場所を使うときは環境変数 `RT2_WORK` と `RT2_OUTPUT` で指定する。
+- 音声用の入力だけをedge-ttsで合成し、ピッチを保って1.1倍にする。素材と中間ファイルの処理はローカル。中間ファイルは既定で `%TEMP%\naou_rtype2_v8`。出力先は `%USERPROFILE%\Videos\R-Type\episode2\v8`。別の場所を使うときは環境変数 `RT2_WORK` と `RT2_OUTPUT` で指定する。
 - 映像だけの変更なら `python -X utf8 picture.py edge conflict repair` のように指定してから `python -X utf8 finish.py join`。台詞や尺を変えたときは進行バーと音楽も作り直す。
-- check.py は本編と抜粋の長さ、章位置、台詞の音声波形、全フレームのデコードを検査し、作業フォルダに各台詞の確認用一覧を作る。
+- check.py は本編と抜粋の長さ、章位置、字幕の文面と開始・終了時刻、台詞の音声波形、全フレームのデコードと表示時刻を検査し、作業フォルダに各台詞の確認用一覧を作る。

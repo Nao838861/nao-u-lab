@@ -42,7 +42,7 @@ def bedmusic(b):
 def audio():
     vox,duck=m.voice()
     b=np.zeros_like(vox);bedmusic(b)
-    for k,t,d in [('intro',INTRO_START,INTRO_NORMAL),('trial',27.14,None),('pass',36.1,None),('last',67.38,None),('kill',84,None),('bye',97.6,8.68)]:
+    for k,t,d in [('intro',INTRO_START,INTRO_NORMAL),('trial',27.14,None),('pass',36.1,None),('last',67.38,None),('kill',BOSS_PLAY,None),('bye',97.6,8.68)]:
         m.recording(b,GAME,k,t,duration=d,vol=-20.7 if k!='kill' else -19.8)
     b*=1-.73*duck
     wave=m.fade(np.tanh((vox+b)*1.44)*.94,.07,.65)
