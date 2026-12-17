@@ -6,10 +6,12 @@ GPT=HERE.parents[1]
 FIRST=HERE.parent/'rtype_episode1'
 sys.path.insert(0,str(FIRST))
 import voice
-WORK=Path(os.getenv('RT2_WORK',str(Path(tempfile.gettempdir())/'naou_rtype2_v6')))
+WORK=Path(os.getenv('RT2_WORK',str(Path(tempfile.gettempdir())/'naou_rtype2_v7')))
 WORK.mkdir(exist_ok=True,parents=True)
-DEST=Path(os.getenv('RT2_OUTPUT',str(Path.home()/'Videos/R-Type/episode2/v6')))
+DEST=Path(os.getenv('RT2_OUTPUT',str(Path.home()/'Videos/R-Type/episode2/v7')))
 BASE=GPT/'game/rtype_mmc3'
+INTRO_START=51.12
+INTRO_NORMAL=2.25
 GAME=BASE/'b36/capture/B36-Blue.mp4'
 PRE=FIRST/'out/v13'
 CH=[('intro','MMC3で動いてしまった'),('green','緑のマスの盲点'),('rom','灰色の壁'),('tiles','光る芯と隣の黒'),('broken','上下の構造物'),('delta','差分更新の答え合わせ'),('ring','回転リングの5コマ目'),('last','尻尾と泡'),('total','1面の、その先')]

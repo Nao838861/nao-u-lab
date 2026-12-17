@@ -1,8 +1,8 @@
 # ファミコンでR-TYPE　その2　MMC3で動いてしまった
 
-[本編](file:///C:/Users/owner/Videos/R-Type/episode2/v6/R-Type_02_MMC3.mp4) ・ [冒頭](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Opening.mp4) ・ [光る芯とパレット 48秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Colors.mp4) ・ [白い爪への導入 40秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Bridge.mp4) ・ [爪の境目から差分まで](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Palette.mp4) ・ [差分更新 33秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Delta.mp4) ・ [回転リング 60秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Ring.mp4) ・ [撃破から締めまで](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Ending.mp4) ・ [台本](台本.txt)
+[本編](file:///C:/Users/owner/Videos/R-Type/episode2/v7/R-Type_02_MMC3.mp4) ・ [冒頭](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Opening.mp4) ・ [光る芯とパレット 48秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Colors.mp4) ・ [白い爪への導入 40秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Bridge.mp4) ・ [爪の境目から差分まで](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Palette.mp4) ・ [差分更新 33秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Delta.mp4) ・ [回転リング 60秒](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Ring.mp4) ・ [撃破から締めまで](file:///C:/Users/owner/Videos/R-Type/episode2/v7/Ending.mp4) ・ [台本](台本.txt)
 
-第6稿は9分53秒450、1920×1080、60fps。9章、38カット、125台詞。日本語字幕焼き込みと同内容のSRTを付けた。開発中のB25・B26、仕上げのB36-BlueはいずれもMesen収録。その1のMMC5版と同じ声と速度を使う。実機での検証、2面以降の容量見積もりは含まない。
+第7稿は9分53秒450、1920×1080、60fps。9章、38カット、125台詞。日本語字幕焼き込みと同内容のSRTを付けた。開発中のB25・B26、仕上げのB36-BlueはいずれもMesen収録。その1のMMC5版と同じ声と速度を使う。実機での検証、2面以降の容量見積もりは含まない。
 
 | 本編 | 内容 |
 |---|---|
@@ -18,6 +18,10 @@
 
 [構成プレビュー](構成.html)と[計測メモ](構成メモ.md)は制作前の案。完成尺と仮の章時刻は異なる。比較を読める長さと、音声なしで実演を見る間を優先した。
 
+## 第7稿での変更
+
+冒頭は上下の壁まで見える一画面のまま、同じプレイをタイトルまで続ける。語り始めに合わせて等速から1/4速に移り、拡大窓や巻き戻しは入れない。ゲーム音も同じ収録位置から等速部分に合わせた。
+
 ## 第5稿・第6稿での変更
 
 3分57秒から、壁のグレーと黒、レーザーの赤と青が4枠を埋める。第5稿では何の白か分かりにくかったので、第6稿では「画面の右からせり出す、上下の白い爪」と名指しする。映像を止めて上下の先端を丸と矢印で示し、色見本にも「爪の白」と表示してから、試作版でレーザーが途切れる場面につなぐ。
@@ -28,7 +32,7 @@
 
 ## 第3稿での変更
 
-- 冒頭で上下の壁を画面に収め、スローでは同じ瞬間の反射点を上下に拡大した。
+- 冒頭で上下の壁を画面に収めた。
 - 差分更新の集計図を外し、レーザーの37マスを録画上に表示。前のコマと同じ34マス、描き足す3マス、壁に戻す1マスを順に見せる。更新後の画面に前後の拡大比較を添えた。
 - 回転に限ればMMC3版でVRAM更新が不要なことを、12コマの番号と輪の動きで示した。
 - クリア時には冒頭のレーザーの話に戻り、1面全体を動かせたことを伝える。右上は「STAGE 01 CLEAR」に変更した。
@@ -53,6 +57,6 @@ python -X utf8 finish.py
 python -X utf8 check.py
 ```
 
-- 音声用の入力だけをedge-ttsで合成し、ピッチを保って1.1倍にする。素材と中間ファイルの処理はローカル。中間ファイルは既定で `%TEMP%\naou_rtype2_v6`。出力先は `%USERPROFILE%\Videos\R-Type\episode2\v6`。別の場所を使うときは環境変数 `RT2_WORK` と `RT2_OUTPUT` で指定する。
+- 音声用の入力だけをedge-ttsで合成し、ピッチを保って1.1倍にする。素材と中間ファイルの処理はローカル。中間ファイルは既定で `%TEMP%\naou_rtype2_v7`。出力先は `%USERPROFILE%\Videos\R-Type\episode2\v7`。別の場所を使うときは環境変数 `RT2_WORK` と `RT2_OUTPUT` で指定する。
 - 映像だけの変更なら `python -X utf8 picture.py edge conflict repair` のように指定してから `python -X utf8 finish.py join`。台詞や尺を変えたときは進行バーと音楽も作り直す。
 - check.py は本編と抜粋の長さ、章位置、台詞の音声波形、全フレームのデコードを検査し、作業フォルダに各台詞の確認用一覧を作る。
