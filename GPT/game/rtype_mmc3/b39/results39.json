@@ -1,0 +1,41 @@
+{
+  "laser": "841cef28031f22de203079948b1e10bb650d0ef15ab5a9a66a794c126e71e260",
+  "uniform": "84c7707887b6c2528ef7946507a2933fc06034cb57eee10c7fc1e54cc9908158",
+  "best": {
+    "kill": 5477,
+    "frame": 5490,
+    "repeats": [
+      1836,
+      1848,
+      3706,
+      3706,
+      3706
+    ],
+    "gap_pixels": 8768,
+    "filled_pixels": 2742,
+    "gap_updates": 127,
+    "filled_updates": 89,
+    "eye_pink38": 37831,
+    "eye_pink39": 22893,
+    "tip_registered": 938,
+    "tip_green_visible": 869
+  },
+  "base": {
+    "kill": 5786,
+    "frame": 5798,
+    "repeats": [
+      3540,
+      3706,
+      3706,
+      3706
+    ],
+    "gap_pixels": 11662,
+    "filled_pixels": 9061,
+    "gap_updates": 111,
+    "filled_updates": 106,
+    "eye_pink38": 48138,
+    "eye_pink39": 28903,
+    "tip_registered": 1331,
+    "tip_green_visible": 1249
+  }
+}
