@@ -6,9 +6,9 @@ GPT=HERE.parents[1]
 FIRST=HERE.parent/'rtype_episode1'
 sys.path.insert(0,str(FIRST))
 import voice
-WORK=Path(os.getenv('RT2_WORK',str(Path(tempfile.gettempdir())/'naou_rtype2_v3')))
+WORK=Path(os.getenv('RT2_WORK',str(Path(tempfile.gettempdir())/'naou_rtype2_v4')))
 WORK.mkdir(exist_ok=True,parents=True)
-DEST=Path(os.getenv('RT2_OUTPUT',str(Path.home()/'Videos/R-Type/episode2/v3')))
+DEST=Path(os.getenv('RT2_OUTPUT',str(Path.home()/'Videos/R-Type/episode2/v4')))
 BASE=GPT/'game/rtype_mmc3'
 GAME=BASE/'b36/capture/B36-Blue.mp4'
 PRE=FIRST/'out/v13'
@@ -19,7 +19,7 @@ def script():
     voice.CACHE=WORK/'voice'
     speech=voice.speech
     def talk(line):
-        for a,b in [('16,384','いちまんろくせんさんびゃくはちじゅうよん'),('MMC3','エムエムシースリー'),('その2。','そのに。'),('5コマ目','ごこまめ'),('4枚','よんまい'),('4マス','よんます'),('2面','にめん'),('3面','さんめん'),('26マス','にじゅうろくます'),('4分の1','よんぶんのいち'),('16ドット','じゅうろくドット'),('1、2、3、4。','いち、に、さん、よん。'),('弧','こ'),('爪','つめ'),('絵柄','えがら')]:
+        for a,b in [('縦横2枚','縦横にまい'),('16,384','いちまんろくせんさんびゃくはちじゅうよん'),('MMC3','エムエムシースリー'),('その2。','そのに。'),('5コマ目','ごこまめ'),('4枚','よんまい'),('4マス','よんます'),('2面','にめん'),('3面','さんめん'),('26マス','にじゅうろくます'),('4分の1','よんぶんのいち'),('16ドット','じゅうろくドット'),('1、2、3、4。','いち、に、さん、よん。'),('弧','こ'),('爪','つめ'),('絵柄','えがら')]:
             line=line.replace(a,b)
         return speech(line)
     voice.speech=talk

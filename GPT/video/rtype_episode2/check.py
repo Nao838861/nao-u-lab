@@ -10,6 +10,8 @@ def verify():
     assert all(w.replace('|','\n') in caption for w in words)
     assert not re.search(r'KiB|Mbit|前編|後編|ファミコン実機',caption)
     assert all(s in caption for s in ['26マス','3マス','4,418','39枚','624バイト','37マス','56 KB','5コマ目','18枚','11枚','768 KB','2面','3面'])
+    colors=''.join(l['text'] for l in T['palette']['lines'])
+    assert all(w in colors for w in ('MMC5','8×8ドットのタイル1枚ごと','MMC3','ハードの制約','4枚が同じパレット'))
     recap=''.join(l['text'] for l in T['bank']['lines'])
     assert all(w in recap for w in ('16,384種類','4通り','3フレーム','ExRAMを200マス以上'))
     assert [len(row) for row in json.loads((PRE/'demo/waves.json').read_text())]==[69,68,68]
@@ -22,7 +24,7 @@ def verify():
     assert len(chapters)==len(CH)
     for c,(k,title) in zip(chapters,CH):
         assert c['tags']['title']==title and abs(float(c['start_time'])-T[k]['start']/60)<.002
-    for name,n in [(MAIN,END),('Opening.mp4',T['green']['start']),('Delta.mp4',T['cost']['start']-T['delta']['start']),('Ring.mp4',T['last']['start']-T['ring']['start']),('Palette.mp4',T['cost']['start']-T['broken']['start']),('Ending.mp4',END-T['kill']['start'])]:
+    for name,n in [(MAIN,END),('Opening.mp4',T['green']['start']),('Colors.mp4',T['approach']['start']-T['glow']['start']),('Delta.mp4',T['cost']['start']-T['delta']['start']),('Ring.mp4',T['last']['start']-T['ring']['start']),('Palette.mp4',T['cost']['start']-T['broken']['start']),('Ending.mp4',END-T['kill']['start'])]:
         with av.open(str(DEST/name)) as c:
             v,a=c.streams.video[0],c.streams.audio[0]
             print(name,v.frames,n,float(a.duration*a.time_base)-n/60,flush=True)

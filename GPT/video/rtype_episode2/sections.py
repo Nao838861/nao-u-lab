@@ -108,9 +108,9 @@ def wall():
             if I:mid(x+425,849,['真ん中に水色の芯','赤と青の単色'][j],41,[A,O][j])
     elif k in ('palette','choose'):
         title('光の下の黒と、隣の黒','パレットの共有   /   模式図')
-        start=k=='palette' and I==0
-        test=(k=='palette' and F>at(2)+148) or (k=='choose' and I<2)
-        colored=start or test
+        start=k=='palette' and I<2
+        test=(k=='palette' and F>=at(3)+145) or (k=='choose' and I<2)
+        colored=(start and I==1 and L>=153) or test
         pal=[GRAY,BLACK,AZ,RUST,ICE]
         a=np.block([[example(1),example(0)],[example(0),example(2)]])
         a[:8,:8]=0
@@ -119,20 +119,27 @@ def wall():
         if test:a[a==1]=4
         x,y=126,248
         pixels(a,pal,x,y,608,True)
-        for j in range(2):
-            line(x,y+304,x+608,y+304,S,4);line(x+304,y,x+304,y+608,S,4)
-        size=304 if start else 608
-        rect(x,y,size,size,A if start else O,7)
+        line(x,y+304,x+608,y+304,S,4)
+        line(x+304,y,x+304,y+608,S,4)
+        if start:
+            # 四つの独立した枠から、レーザーが通る左上の1枚に注目を移す。
+            for j in range(4):
+                if I==0 and L<j*38:continue
+                active=I==0 or j==0
+                rect(x+304*(j%2)+4,y+304*(j//2)+4,296,296,A if active else S,6 if active else 2)
+        else:
+            rect(x,y,608,608,O,7)
         if test:arrow(835,327,710,327,Y)
         txt(935,311,'MMC5    /    8 × 8' if start else 'MMC3    /    16 × 16',61,A if start else O)
-        txt(935,425,'1枚ずつ選択' if start else '4枚で同じパレットを共有',43)
+        txt(935,425,'タイル1枚ごとにパレットを選べる' if start else 'タイル4枚でひとつのパレット',43,C,879)
         swatch(941,511,[GRAY,AZ,RUST,ICE if colored else BLACK],181)
-        if start:desc='光が通る1枚だけ、水色を使う'
-        elif test:desc='もし黒を水色に替えたら？'
-        elif k=='palette':desc='隣の3枚も、同じ4色'
+        if colored:rect(1484,511,172,72,A if start else Y,5)
+        if start:desc='左上の1枚だけ、黒を水色に' if I else '8 × 8 ドットで1枚'
+        elif test:desc='黒を水色に替えると……'
+        elif k=='palette':desc='縦2枚 × 横2枚でひと組'
         else:desc='黒を残す。芯は入れない。'
         txt(933,706,desc,44,Y,870)
-        if test and (I==3 or k=='choose'):txt(935,803,'隣の溝まで光ってしまう',42,O)
+        if test and (I==4 or k=='choose'):txt(935,803,'隣の溝まで光ってしまう',42,O)
     elif k=='approach':
         title('グレーの壁なら、うまくいく','Mesen   /   MMC3')
         game(29.55,tag='MMC3   /   道中',r=.85)
