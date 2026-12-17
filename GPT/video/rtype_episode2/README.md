@@ -1,8 +1,8 @@
 # ファミコンでR-TYPE　その2　MMC3で動いてしまった
 
-[本編](file:///C:/Users/owner/Videos/R-Type/episode2/v5/R-Type_02_MMC3.mp4) ・ [冒頭](file:///C:/Users/owner/Videos/R-Type/episode2/v5/Opening.mp4) ・ [光る芯とパレット 48秒](file:///C:/Users/owner/Videos/R-Type/episode2/v5/Colors.mp4) ・ [白い爪への導入 38秒](file:///C:/Users/owner/Videos/R-Type/episode2/v5/Bridge.mp4) ・ [爪の境目から差分まで](file:///C:/Users/owner/Videos/R-Type/episode2/v5/Palette.mp4) ・ [差分更新 33秒](file:///C:/Users/owner/Videos/R-Type/episode2/v5/Delta.mp4) ・ [回転リング 60秒](file:///C:/Users/owner/Videos/R-Type/episode2/v5/Ring.mp4) ・ [撃破から締めまで](file:///C:/Users/owner/Videos/R-Type/episode2/v5/Ending.mp4) ・ [台本](台本.txt)
+[本編](file:///C:/Users/owner/Videos/R-Type/episode2/v6/R-Type_02_MMC3.mp4) ・ [冒頭](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Opening.mp4) ・ [光る芯とパレット 48秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Colors.mp4) ・ [白い爪への導入 40秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Bridge.mp4) ・ [爪の境目から差分まで](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Palette.mp4) ・ [差分更新 33秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Delta.mp4) ・ [回転リング 60秒](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Ring.mp4) ・ [撃破から締めまで](file:///C:/Users/owner/Videos/R-Type/episode2/v6/Ending.mp4) ・ [台本](台本.txt)
 
-第5稿は9分51秒650、1920×1080、60fps。9章、38カット、125台詞。日本語字幕焼き込みと同内容のSRTを付けた。開発中のB25・B26、仕上げのB36-BlueはいずれもMesen収録。その1のMMC5版と同じ声と速度を使う。実機での検証、2面以降の容量見積もりは含まない。
+第6稿は9分53秒450、1920×1080、60fps。9章、38カット、125台詞。日本語字幕焼き込みと同内容のSRTを付けた。開発中のB25・B26、仕上げのB36-BlueはいずれもMesen収録。その1のMMC5版と同じ声と速度を使う。実機での検証、2面以降の容量見積もりは含まない。
 
 | 本編 | 内容 |
 |---|---|
@@ -10,17 +10,17 @@
 | 00:28 | 同じコマの書き込み26マスと最終値が変わった3マス。直線を使った模式図と、離れたマスの転送時間 |
 | 01:40 | 前回の合成タイルと、黒を消すと同じグレーになる壁 |
 | 02:55 | 弧の部品39枠。芯の水色が隣のマスにも及ぶ仕組み |
-| 04:11 | 右の輪が切れるB25。更新2423の16×16ドットを拡大してB26に切り替える |
-| 05:33 | 37候補から34を保持。描画3と復元1。624バイトの絵と約56 KBのコード・表 |
-| 06:50 | 前回の専用ROMの12枚を使い5コマ目を選ぶ手順を比較。プレイ場面はB36 |
-| 07:50 | 泡と尻尾の色、コアの背景合成。08:45から等速の撃破場面 |
-| 09:04 | 前回の約1.72 MBと今回の768 KBを比較。MMC5での応用の可能性とクリア画面 |
+| 04:14 | 右の輪が切れるB25。更新2423の16×16ドットを拡大してB26に切り替える |
+| 05:34 | 37候補から34を保持。描画3と復元1。624バイトの絵と約56 KBのコード・表 |
+| 06:52 | 前回の専用ROMの12枚を使い5コマ目を選ぶ手順を比較。プレイ場面はB36 |
+| 07:52 | 泡と尻尾の色、コアの背景合成。08:47から等速の撃破場面 |
+| 09:06 | 前回の約1.72 MBと今回の768 KBを比較。MMC5での応用の可能性とクリア画面 |
 
 [構成プレビュー](構成.html)と[計測メモ](構成メモ.md)は制作前の案。完成尺と仮の章時刻は異なる。比較を読める長さと、音声なしで実演を見る間を優先した。
 
-## 第5稿での変更
+## 第5稿・第6稿での変更
 
-3分57秒からの導入で、壁のグレーと黒、レーザーの赤と青が4枠を埋める。白い爪が見えたところで「さて、この白を、どこに入れましょう？」と問いかけ、試作版でレーザーが途切れる場面につなぐ。ゲーム映像が見出しに重なっていたので表示範囲も調整した。
+3分57秒から、壁のグレーと黒、レーザーの赤と青が4枠を埋める。第5稿では何の白か分かりにくかったので、第6稿では「画面の右からせり出す、上下の白い爪」と名指しする。映像を止めて上下の先端を丸と矢印で示し、色見本にも「爪の白」と表示してから、試作版でレーザーが途切れる場面につなぐ。
 
 ## 第4稿での変更
 
@@ -53,6 +53,6 @@ python -X utf8 finish.py
 python -X utf8 check.py
 ```
 
-- 音声用の入力だけをedge-ttsで合成し、ピッチを保って1.1倍にする。素材と中間ファイルの処理はローカル。中間ファイルは既定で `%TEMP%\naou_rtype2_v5`。出力先は `%USERPROFILE%\Videos\R-Type\episode2\v5`。別の場所を使うときは環境変数 `RT2_WORK` と `RT2_OUTPUT` で指定する。
+- 音声用の入力だけをedge-ttsで合成し、ピッチを保って1.1倍にする。素材と中間ファイルの処理はローカル。中間ファイルは既定で `%TEMP%\naou_rtype2_v6`。出力先は `%USERPROFILE%\Videos\R-Type\episode2\v6`。別の場所を使うときは環境変数 `RT2_WORK` と `RT2_OUTPUT` で指定する。
 - 映像だけの変更なら `python -X utf8 picture.py edge conflict repair` のように指定してから `python -X utf8 finish.py join`。台詞や尺を変えたときは進行バーと音楽も作り直す。
 - check.py は本編と抜粋の長さ、章位置、台詞の音声波形、全フレームのデコードを検査し、作業フォルダに各台詞の確認用一覧を作る。

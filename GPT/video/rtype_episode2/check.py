@@ -10,6 +10,7 @@ def verify():
     assert all(w.replace('|','\n') in caption for w in words)
     assert not re.search(r'KiB|Mbit|前編|後編|ファミコン実機',caption)
     assert all(s in caption for s in ['26マス','3マス','4,418','39枚','624バイト','37マス','56 KB','5コマ目','18枚','11枚','768 KB','2面','3面'])
+    assert '上下の白い爪' in caption and '爪の白は' in caption and 'この白を' not in caption
     colors=''.join(l['text'] for l in T['palette']['lines'])
     assert all(w in colors for w in ('MMC5','8×8ドットのタイル1枚ごと','MMC3','ハードの制約','4枚が同じパレット'))
     recap=''.join(l['text'] for l in T['bank']['lines'])

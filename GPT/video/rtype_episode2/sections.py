@@ -141,8 +141,16 @@ def wall():
         txt(933,706,desc,44,Y,870)
         if test and (I==4 or k=='choose'):txt(935,803,'隣の溝まで光ってしまう',42,O)
     elif k=='approach':
-        title('壁とレーザーで、ちょうど4色' if I<2 else '白はどこに入れる？','Mesen   /   MMC3   道中')
-        game(29.55,80,232,828,656,.7,None,(16,43,496,423))
+        title('壁とレーザーで、ちょうど4色' if I<2 else '爪の先の白は、どこに入れる？','Mesen   /   MMC3   道中')
+        # 上下の爪が見えた瞬間に止め、矢印を先端に合わせる。
+        stop=at(1)+201
+        panel(GAME,29.55+(38.12-29.55)*min(F/stop,1),80,232,828,656,(16,43,496,423))
+        if F>=stop:
+            label(409,547,'白い爪',Y,158)
+            for j,(cx,cy) in enumerate([(646,482),(646,659)]):
+                if F<stop+13*j:continue
+                arrow(564,559+22*j,cx-28,cy,Y)
+                p.pen.ellipse((cx-24,cy-24,cx+24,cy+24),outline=Y,width=5)
         # 壁と光で4枠が埋まってから、爪の白を枠の外に示す。
         for j,(c,name) in enumerate(zip([GRAY,BLACK,RUST,AZ],['グレー','黒','赤','青'])):
             xx=1031+192*j
@@ -158,7 +166,8 @@ def wall():
                 line(x,354,x+372,354,S,3)
         if I==2:
             box(1031,673,180,113,'#ffffff')
-            mid(1121,729,'白',39,D)
+            mid(1121,729,'爪の白',39,D)
+            rect(1031,673,180,113,Y,5)
             txt(1260,729,'どの色と替える？',49,Y,570)
         elif F>199:
             mid(1409,731,'4色すべて使用中',54,A)
