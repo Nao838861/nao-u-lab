@@ -124,3 +124,7 @@ Windowsファイアウォールには、このPython 3.13のpythonwについてP
 - esptool は PlatformIO の `D:\sc-pio\penv\Scripts\python.exe` で、`PYTHONUTF8=1` を付けて動かす
   （cp932 では進捗表示で落ちる）。
 - サーボを実際に動かす確認は、ユーザーが操作画面で行う段階。
+- 2台目の StickC（MAC末尾 47:d2:14）にも書き込み、`stickc-47d214` として接続を確認した（HAT は旧版）。
+  元のフラッシュは `%LOCALAPPDATA%\StackChan\backup\stickc-2-before-servo-node.bin` に保存した。
+- PC が `eoGW-210443c-6`（6GHz）につながると、`-2` 側の端末と通信できない（SSID 間で分離されている）。
+  ユーザーが PC を `-5` へ切り替えたら動いた。
