@@ -92,6 +92,51 @@ uint32_t last_probe_ms = 0;
 uint32_t last_draw_ms = 0;
 char node_id[32] = {};
 String last_screen;
+bool diagnostics = kHasDisplay;
+String lastPulse = "PWM: waiting";
+uint32_t pulseCount = 0;
+
+// AXP192 が見るのは共通の BAT 端子。HAT 単体の残量や電流とは限らない。
+struct PowerSample
+{
+  bool ok = false;
+  float batV, inMA, outMA, usbV, usbMA;
+  bool usb, charging, present;
+} sample, reference;
+
+void samplePower()
+{
+  if (!kHasDisplay) return;
+  static uint32_t last = 0;
+  const uint32_t now = millis();
+  if (now - last < 500) return;
+  last = now;
+  uint8_t state[2], usb[4], bat[6];
+  auto &axp = M5.Power.Axp192;
+  sample.ok = M5.Power.getType() == m5::Power_Class::pmic_axp192
+           && axp.readRegister(0x00, state, sizeof(state))
+           && axp.readRegister(0x5a, usb, sizeof(usb))
+           && axp.readRegister(0x78, bat, sizeof(bat));
+  if (!sample.ok)
+  {
+    Serial.println("BAT,ERROR,AXP192");
+    return;
+  }
+  // AXP192 の電圧・VBUS 電流は12ビット、充放電電流は13ビット。
+  auto adc12 = [](const uint8_t *p) { return (p[0] << 4) | (p[1] & 15); };
+  auto adc13 = [](const uint8_t *p) { return (p[0] << 5) | (p[1] & 31); };
+  sample.usb = state[0] & 0x20;
+  sample.charging = state[1] & 0x40;
+  sample.present = state[1] & 0x20;
+  sample.batV = adc12(bat) * 0.0011f;
+  sample.inMA = adc13(bat + 2) * 0.5f;
+  sample.outMA = adc13(bat + 4) * 0.5f;
+  sample.usbV = adc12(usb) * 0.0017f;
+  sample.usbMA = adc12(usb + 2) * 0.375f;
+  Serial.printf("BAT,%lu,%.3f,%.1f,%.1f,%.3f,%.1f,%d,%d,%d\n",
+                (unsigned long)now, sample.batV, sample.inMA, sample.outMA,
+                sample.usbV, sample.usbMA, sample.usb, sample.charging, sample.present);
+}
 
 uint8_t hatAddress()
 {
@@ -141,7 +186,16 @@ bool writePulse(int index, int us)
     return false;
   }
   const uint8_t data[2] = {static_cast<uint8_t>(us >> 8), static_cast<uint8_t>(us & 0xFF)};
-  return M5.Ex_I2C.writeRegister(hatAddress(), kRegPulseBase + index * 2, data, 2, kI2cFreq);
+  const bool ok = M5.Ex_I2C.writeRegister(hatAddress(), kRegPulseBase + index * 2, data, 2, kI2cFreq);
+  if (kHasDisplay)
+  {
+    char line[32];
+    snprintf(line, sizeof(line), "CH%d %dus %s #%03u", index + 1, us, ok ? "ACK" : "ERR",
+             unsigned(++pulseCount % 1000));
+    lastPulse = line;
+    Serial.println(line);
+  }
+  return ok;
 }
 
 void setPower(bool on)
@@ -269,8 +323,10 @@ void handleMessage(const uint8_t *payload, size_t length)
   }
   else if (strcmp(type, "move") == 0)
   {
+    Serial.println("RX move");
     if (hat == Hat::None)
     {
+      lastPulse = "RX move: NO HAT";
       return;
     }
     if (!powered)
@@ -391,24 +447,50 @@ void drawStatus()
   {
     return;
   }
-  const int battery = batteryLevel();
   String screen;
-  screen += node_id;
-  screen += "\nWiFi: ";
-  screen += wifi ? WiFi.localIP().toString() : String("connecting");
-  screen += "\nPC  : ";
-  screen += ws_connected ? "connected" : NODE_SERVER_HOST;
-  screen += "\nHAT : ";
-  screen += hat == Hat::None ? "not found" : hatName();
-  screen += "\nServo: ";
-  screen += powered ? "ON" : "OFF";
-  if (battery >= 0)
+  if (diagnostics)
   {
-    screen += "  Bat ";
-    screen += battery;
-    screen += "%";
+    char buf[128];
+    snprintf(buf, sizeof(buf), "PC:%s HAT:%s\n", ws_connected ? "OK" : "--",
+             hat == Hat::V10 ? "38" : hat == Hat::V11 ? "36" : "--");
+    screen = buf;
+    screen += lastPulse + "\n";
+    if (sample.ok)
+    {
+      snprintf(buf, sizeof(buf), "BAT %.3fV %s %s\nIN %4.1f OUT %4.1f mA\nUSB %.3fV %.1fmA %s\n",
+               sample.batV, sample.present ? "DET" : "---", sample.charging ? "CHG" : "",
+               sample.inMA, sample.outMA, sample.usbV, sample.usbMA, sample.usb ? "ON" : "--");
+      screen += buf;
+      if (reference.ok)
+      {
+        snprintf(buf, sizeof(buf), "REF %.3fV %+.0fmV\n", reference.batV,
+                 (sample.batV - reference.batV) * 1000);
+        screen += buf;
+      }
+    }
+    else screen += "AXP192: no sample\n";
+    screen += "B:status  hold B:ref";
   }
-  screen += "\n[BtnA] center/off";
+  else
+  {
+    const int battery = batteryLevel();
+    screen += node_id;
+    screen += "\nWiFi: ";
+    screen += wifi ? WiFi.localIP().toString() : String("connecting");
+    screen += "\nPC  : ";
+    screen += ws_connected ? "connected" : NODE_SERVER_HOST;
+    screen += "\nHAT : ";
+    screen += hat == Hat::None ? "not found" : hatName();
+    screen += "\nServo: ";
+    screen += powered ? "ON" : "OFF";
+    if (battery >= 0)
+    {
+      screen += "  Bat ";
+      screen += battery;
+      screen += "%";
+    }
+    screen += "\nA:center/off  B:diag";
+  }
   if (screen == last_screen)
   {
     return;
@@ -466,6 +548,7 @@ void setup()
 
   M5.Ex_I2C.begin(I2C_NUM_0, kHatSda, kHatScl);
   probeHat();
+  if (kHasDisplay) Serial.println("BAT,ms,bat_V,in_mA,out_mA,usb_V,usb_mA,usb,charging,detected");
 
   WiFi.mode(WIFI_STA);
   uint8_t mac[6] = {};
@@ -483,8 +566,6 @@ void setup()
 void loop()
 {
   M5.update();
-  const uint32_t now = millis();
-
   const wl_status_t wifi_status = checkWifi();
   if (!ws_started && wifi_status == WL_CONNECTED)
   {
@@ -501,7 +582,17 @@ void loop()
   {
     toggleLocalTest();
   }
+  if (kHasDisplay && M5.BtnB.wasClicked()) diagnostics = !diagnostics;
+  if (kHasDisplay && M5.BtnB.wasHold() && sample.ok)
+  {
+    reference = sample;
+    diagnostics = true;
+    Serial.printf("REF,%.3f,%.1f,%.1f\n", sample.batV, sample.inMA, sample.outMA);
+  }
+  samplePower();
 
+  // ws.loop() 内で last_server_ms が進む。受信前の時刻との差は符号なしで桁あふれする。
+  const uint32_t now = millis();
   if (now - last_update_ms >= kUpdateIntervalMs)
   {
     last_update_ms = now;
