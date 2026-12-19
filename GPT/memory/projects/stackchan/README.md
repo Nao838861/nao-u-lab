@@ -109,3 +109,18 @@ Windowsファイアウォールには、このPython 3.13のpythonwについてP
   `board_build.variant = m5stack_stickc` を指定した。アプリ領域は `huge_app.csv`。
 - 両方の env のビルド、全129テスト、常駐サーバの再起動は確認済み。**実機への書き込みと
   サーボの動作確認は未実施**（作業時点で COM5 に FTDI の機器が1台つながっていた）。
+
+### 2026-12-19 実機書き込みとWi-Fi変更
+
+- 家の Wi-Fi が変わっていた。旧 `IODATA-c8e96c-2G` は既に無い。新しい 2.4GHz は `eoGW-210443c-2`
+  （PC が使う `eoGW-210443c-5` の末尾を -2 にしたもの、とユーザーが指定）。パスワードは PC の
+  `-5` のプロファイルと同じものを使って接続できた。PC の LAN アドレスは `192.168.0.3` に変わった。
+  これに合わせて `stackchan.local.json` を更新した（旧ファイルは
+  `%LOCALAPPDATA%\StackChan\backup\stackchan.local.before-eoGW.json`）。
+- **スタックちゃん本体（CoreS3）は旧 Wi-Fi・旧アドレスのまま**。使うには本体ファームの再書き込みが必要。
+- StickC（MAC末尾 53:bb:f0）にサーボ端末ファームを書き込み、`stickc-53bbf0` として接続を確認した。
+  HAT は旧版（0x38、電源のプログラム制御なし）。元のフラッシュ4MBは
+  `%LOCALAPPDATA%\StackChan\backup\stickc-before-servo-node.bin` に保存した。
+- esptool は PlatformIO の `D:\sc-pio\penv\Scripts\python.exe` で、`PYTHONUTF8=1` を付けて動かす
+  （cp932 では進捗表示で落ちる）。
+- サーボを実際に動かす確認は、ユーザーが操作画面で行う段階。
