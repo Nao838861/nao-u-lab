@@ -7,3 +7,4 @@
 #define NODE_SERVER_HOST "__HOST__"
 #define NODE_SERVER_PORT __PORT__
 #define NODE_SERVER_PATH "/ws/servo-node"
+#define NODE_OTA_KEY {__OTA_KEY__}

@@ -19,6 +19,7 @@
 #include <esp_mac.h>
 
 #include "node_config.h"
+#include "node_ota.h"
 
 #ifndef SERVO_NODE_VERSION
 #define SERVO_NODE_VERSION "dev"
@@ -577,6 +578,9 @@ void loop()
   {
     ws.loop();
   }
+#if defined(SERVO_NODE_BOARD_STICKC)
+  if (wifi_status == WL_CONNECTED) pollNodeOta(node_id, powered);
+#endif
 
   if (M5.BtnA.wasClicked())
   {
