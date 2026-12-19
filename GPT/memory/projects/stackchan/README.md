@@ -90,3 +90,22 @@ Windowsファイアウォールには、このPython 3.13のpythonwについてP
 タスク `StackChan Avatar` が Running、`/api/status` が `ok: true`、
 実機1台（192.168.0.13）が `idle` で接続済みであることを確認した。
 今回はサーバ起動のみで、ファームウェアの書き込みや音声動作試験は行っていない。
+
+## 2026-12-19 サーボ端末（M5StickC / ATOM + 8Servos HAT）
+
+ユーザーの手持ち: M5StickC 複数、ATOM Lite + Atom Mate、8Servos HAT 2個（16340電池）、
+レゴ対応サーボ約10個。StickC と ATOM 共通のファームと、サーバ側の登録・操作画面・LLM用の道具を
+`624ed71d8e`（`origin/codex/stackchan-windows-resident`）で追加した。説明はアプリ内
+`docs/SERVO_NODE_JA.md`。
+
+- ファーム: `servo_node/`。書き込みは `scripts/servo_node.py upload --board stickc|atom --port COMx`。
+  ATOM は Atom Mate 経由で SDA=G19 / SCL=G22。HAT は v1.1(0x36) と旧版(0x38) を自動で判定する。
+- 設定: アプリ直下の `servo_nodes.json`（Git対象外。例は `servo_nodes.example.json`）。
+- 回路図の確認結果: v1.1 HAT の電池は BAT ピンへ直結しており、StickC の USB 充電で一緒に充電される。
+  ATOM（Atom Mate の対応表に BAT なし）では充電されない。
+- D ドライブの空きが約300MBしかなく、ライブラリの展開に失敗した。そのため PlatformIO の
+  workspace と cache を `%LOCALAPPDATA%\StackChan\servo-node-pio` に置いた。
+- pioarduino 55.03.36 の `m5stick-c` ボード定義は variant 名が古いので、
+  `board_build.variant = m5stack_stickc` を指定した。アプリ領域は `huge_app.csv`。
+- 両方の env のビルド、全129テスト、常駐サーバの再起動は確認済み。**実機への書き込みと
+  サーボの動作確認は未実施**（作業時点で COM5 に FTDI の機器が1台つながっていた）。
