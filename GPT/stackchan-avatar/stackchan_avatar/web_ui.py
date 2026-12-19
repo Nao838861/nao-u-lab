@@ -74,6 +74,14 @@ button.secondary{background:#4f6d7a}button:disabled{opacity:.45;cursor:wait}.sta
 <textarea id="text" placeholder="スタックちゃんに話しかける"></textarea>
 <div class="row"><button id="send">話す</button></div><p id="reply" class="reply"></p>
 </section>
+<section class="card"><h2>6. サーボ端末（M5StickC / ATOM + 8Servos HAT）</h2>
+<p class="hint">端末の電源を入れると自動で接続します。スライダーは各チャンネルのパルス幅で、1500が中央（回転サーボでは停止）です。最初は<strong>レゴを外すか、ぶつからない位置で</strong>少しずつ動かしてください。</p>
+<p class="hint">関節の名前・安全範囲・動きは、アプリのフォルダの <code>servo_nodes.json</code> に書きます（例：<code>servo_nodes.example.json</code>）。保存すれば再起動なしで反映されます。</p>
+<div id="servoConfigError" class="status error" style="display:none"></div>
+<div id="servoNodes" class="status warn">サーボ端末を確認中…</div>
+<div id="servoMotions" class="row"></div>
+<p id="servoResult" class="hint"></p>
+</section>
 <div class="row"><button id="stopApp" class="secondary">アプリを終了</button></div>
 <script>
 const $=s=>document.querySelector(s);let jobRunning=false;
@@ -92,7 +100,29 @@ $('#setVolume').onclick=async()=>{try{const j=await jsonFetch('/api/device/volum
 $('#takePhoto').onclick=async()=>{if(!confirm('スタックちゃんの正面を静止画で1枚撮影します。続けますか？'))return;$('#deviceResult').textContent='撮影中…';try{const j=await jsonFetch('/api/device/camera',{method:'POST'});$('#cameraPreview').src=j.image_url;$('#cameraPreview').style.display='block';$('#deviceResult').textContent=`撮影しました（${j.width}×${j.height}）`;}catch(e){$('#deviceResult').textContent=e.message}};
 $('#send').onclick=async()=>{const text=$('#text').value.trim();if(!text)return;$('#reply').textContent='考え中…';try{const j=await jsonFetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text,speak:true})});$('#reply').textContent=j.reply}catch(e){$('#reply').textContent=e.message}refreshStatus()};
 $('#stopApp').onclick=async()=>{if(!confirm('StackChan Avatarを終了しますか？'))return;try{await jsonFetch('/api/app/stop',{method:'POST'});document.body.innerHTML='<main class="card"><h1>終了しました</h1><p>このタブを閉じてください。</p></main>'}catch(e){alert(e.message)}};
-refreshStatus();refreshSetup();setInterval(refreshStatus,3000);
+let servoKey='';const servoTimers={};
+function servoPost(url,body){return jsonFetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})}
+function servoSend(id,ch,us){const k=id+':'+ch;clearTimeout(servoTimers[k]);servoTimers[k]=setTimeout(()=>servoPost(`/api/servo-nodes/${encodeURIComponent(id)}/move`,{moves:[{ch,us,ms:150}]}).then(()=>$('#servoResult').textContent=`${id} CH${ch} → ${us}µs`).catch(e=>$('#servoResult').textContent=e.message),80)}
+function renderServo(s){const err=$('#servoConfigError');err.style.display=s.config_error?'block':'none';err.textContent=s.config_error||'';
+const key=JSON.stringify([s.nodes.map(n=>n.id),s.joints,s.motions]);
+if(key!==servoKey){servoKey=key;buildServo(s)}
+for(const n of s.nodes){const st=document.getElementById('st-'+n.id);if(st)st.textContent=`${n.board} / ${n.hat||'HATなし'} / ${n.ip} / 電池 ${n.battery??'-'}% / サーボ電源 ${n.powered?'ON':'OFF'}`}}
+function buildServo(s){const box=$('#servoNodes');
+if(!s.nodes.length){box.className='status warn';box.textContent='サーボ端末は未接続です。端末の電源とWi-Fiを確認してください。'}else{box.className='';box.innerHTML='';
+for(const n of s.nodes){const card=document.createElement('div');card.className='status ok';card.style.marginBottom='.8rem';
+const title=document.createElement('b');title.textContent=n.alias?`${n.alias}（${n.id}）`:`${n.id}（servo_nodes.json に未登録）`;card.append(title);
+const st=document.createElement('div');st.id='st-'+n.id;st.className='hint';card.append(st);
+for(let ch=1;ch<=8;ch++){const j=s.joints.find(j=>j.ch===ch&&s.aliases[j.node]===n.id);const lab=document.createElement('label');const val=document.createElement('span');val.textContent='1500';
+lab.textContent=`CH${ch}${j?' '+(j.label||j.key)+(j.kind==='continuous'?'（回転）':''):''}：`;lab.append(val);
+const r=document.createElement('input');r.type='range';r.min=500;r.max=2500;r.step=10;r.value=1500;r.oninput=()=>{val.textContent=r.value;servoSend(n.id,ch,Number(r.value))};card.append(lab,r)}
+const row=document.createElement('div');row.className='row';
+const on=document.createElement('button');on.className='secondary';on.textContent='サーボ電源ON';on.onclick=()=>servoPost(`/api/servo-nodes/${encodeURIComponent(n.id)}/power`,{on:true}).catch(e=>$('#servoResult').textContent=e.message);
+const off=document.createElement('button');off.textContent='サーボ電源OFF（脱力）';off.onclick=()=>servoPost(`/api/servo-nodes/${encodeURIComponent(n.id)}/power`,{on:false}).catch(e=>$('#servoResult').textContent=e.message);
+row.append(on,off);card.append(row);box.append(card)}}
+const m=$('#servoMotions');m.innerHTML='';if(s.joints.length){const h=document.createElement('button');h.className='secondary';h.textContent='基準姿勢へ戻す';h.onclick=()=>servoPost('/api/servo-home',{}).then(()=>$('#servoResult').textContent='基準姿勢へ戻しました').catch(e=>$('#servoResult').textContent=e.message);m.append(h)}
+for(const mo of s.motions){const b=document.createElement('button');b.textContent=mo.description||mo.name;b.title=mo.name;b.onclick=()=>{$('#servoResult').textContent=`${mo.name} を実行中…`;servoPost(`/api/servo-motions/${encodeURIComponent(mo.name)}/play`,{repetitions:1}).then(()=>$('#servoResult').textContent=`${mo.name} を実行しました`).catch(e=>$('#servoResult').textContent=e.message)};m.append(b)}}
+async function refreshServo(){try{renderServo(await jsonFetch('/api/servo-nodes'))}catch(e){$('#servoNodes').textContent=e.message}}
+refreshStatus();refreshSetup();refreshServo();setInterval(refreshStatus,3000);setInterval(refreshServo,2000);
 </script></body></html>"""
 
 

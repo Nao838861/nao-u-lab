@@ -6,7 +6,7 @@ from collections.abc import Callable
 from logging import getLogger
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -24,10 +24,12 @@ from .config import Settings
 from .diagnostic_audio import DiagnosticSpeechRecognizer, DiagnosticSpeechSynthesizer
 from .fillers import FillerSelector
 from .openai_audio import OpenAISpeechRecognizer, OpenAISpeechSynthesizer
+from .servo_nodes import ServoNodeError, ServoNodeRegistry
 from .system_setup import FirmwareJobRequest, SetupRequest, SetupService
 from .web_ui import page
 
 logger = getLogger(__name__)
+
 
 def _select_filler(text: str) -> str | None:
     return FillerSelector().select(text)
@@ -105,6 +107,24 @@ class VolumeRequest(BaseModel):
     level: int = Field(ge=0, le=230)
 
 
+class ServoMove(BaseModel):
+    ch: int = Field(ge=1, le=8)
+    us: int = Field(ge=500, le=2500)
+    ms: int = Field(default=200, ge=0, le=10000)
+
+
+class ServoMoveRequest(BaseModel):
+    moves: list[ServoMove] = Field(min_length=1, max_length=8)
+
+
+class ServoPowerRequest(BaseModel):
+    on: bool
+
+
+class MotionRequest(BaseModel):
+    repetitions: int = Field(default=1, ge=1, le=3)
+
+
 async def _nod(proxy: WsProxy) -> None:
     await proxy.move_servo(
         [
@@ -130,9 +150,12 @@ def create_application(
     speech_synthesizer=None,
     project_root: Path | None = None,
     stop_callback: Callable[[], None] | None = None,
+    servo_nodes: ServoNodeRegistry | None = None,
 ) -> StackChanApp:
     settings = settings or Settings()
-    brain = brain or create_brain(settings)
+    root = project_root or Path(__file__).resolve().parents[1]
+    servo_nodes = servo_nodes or ServoNodeRegistry(root / "servo_nodes.json")
+    brain = brain or create_brain(settings, servo_nodes=servo_nodes)
     if settings.brain == "echo":
         recognizer = speech_recognizer or DiagnosticSpeechRecognizer()
         synthesizer = speech_synthesizer or DiagnosticSpeechSynthesizer()
@@ -146,7 +169,7 @@ def create_application(
         speech_recognizer=recognizer,
         speech_synthesizer=synthesizer,
     )
-    setup_service = SetupService(project_root or Path(__file__).resolve().parents[1])
+    setup_service = SetupService(root)
     filler_selector = FillerSelector()
 
     @application.setup
@@ -260,6 +283,69 @@ def create_application(
             "height": photo.height,
             "image_url": f"data:{photo.mime_type};base64,{encoded}",
         }
+
+    @application.fastapi.websocket("/ws/servo-node")
+    async def servo_node_ws(websocket: WebSocket) -> None:
+        await servo_nodes.handle_websocket(websocket)
+
+    @application.fastapi.get("/api/servo-nodes")
+    async def servo_node_list() -> dict[str, object]:
+        config = servo_nodes.config
+        return {
+            "ok": True,
+            "nodes": await servo_nodes.list_nodes(),
+            "aliases": config.node_ids,
+            "joints": [
+                {
+                    "key": j.key,
+                    "node": j.node,
+                    "ch": j.ch,
+                    "kind": j.kind,
+                    "label": j.label,
+                }
+                for j in config.joints.values()
+            ],
+            "motions": [
+                {"name": m.name, "description": m.description} for m in config.motions.values()
+            ],
+            "config_error": servo_nodes.config_error,
+        }
+
+    async def _servo_call(coro):
+        try:
+            return await coro
+        except ServoNodeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @application.fastapi.post("/api/servo-nodes/{node_id}/move")
+    async def servo_node_move(
+        request: Request, node_id: str, body: ServoMoveRequest
+    ) -> dict[str, bool]:
+        _require_local(request)
+        await _servo_call(servo_nodes.move_raw(node_id, [(m.ch, m.us, m.ms) for m in body.moves]))
+        return {"ok": True}
+
+    @application.fastapi.post("/api/servo-nodes/{node_id}/power")
+    async def servo_node_power(
+        request: Request, node_id: str, body: ServoPowerRequest
+    ) -> dict[str, bool]:
+        _require_local(request)
+        await _servo_call(servo_nodes.set_power(node_id, body.on))
+        return {"ok": True}
+
+    @application.fastapi.post("/api/servo-motions/{name}/play")
+    async def servo_motion_play(
+        request: Request, name: str, body: MotionRequest
+    ) -> dict[str, object]:
+        _require_local(request)
+        result = await _servo_call(servo_nodes.play_motion(name, body.repetitions))
+        return {"ok": True, **result}
+
+    @application.fastapi.post("/api/servo-home")
+    async def servo_home(request: Request) -> dict[str, bool]:
+        _require_local(request)
+        await _servo_call(servo_nodes.home())
+        return {"ok": True}
 
     @application.fastapi.post("/api/chat", response_model=ChatResponse)
     async def chat(request: ChatRequest) -> ChatResponse:

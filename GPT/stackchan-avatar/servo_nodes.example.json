@@ -1,0 +1,51 @@
+{
+  "nodes": {
+    "arms": {
+      "id": "stickc-000000",
+      "channels": {
+        "right_shoulder": {"ch": 1, "label": "右肩", "range_deg": 180, "min_deg": 20, "max_deg": 160, "home_deg": 90},
+        "left_shoulder": {"ch": 2, "label": "左肩", "range_deg": 180, "min_deg": 20, "max_deg": 160, "home_deg": 90, "invert": true}
+      }
+    },
+    "car": {
+      "id": "atom-000000",
+      "channels": {
+        "left_wheel": {"ch": 1, "label": "左車輪", "kind": "continuous"},
+        "right_wheel": {"ch": 2, "label": "右車輪", "kind": "continuous", "invert": true}
+      }
+    }
+  },
+  "motions": {
+    "wave": {
+      "description": "右手を振る",
+      "steps": [
+        {"move": {"arms.right_shoulder": 150}, "ms": 350},
+        {"move": {"arms.right_shoulder": 120}, "ms": 250},
+        {"move": {"arms.right_shoulder": 150}, "ms": 250},
+        {"move": {"arms.right_shoulder": 90}, "ms": 400}
+      ]
+    },
+    "banzai": {
+      "description": "両手を上げてばんざい",
+      "steps": [
+        {"move": {"arms.right_shoulder": 160, "arms.left_shoulder": 160}, "ms": 400},
+        {"wait_ms": 600},
+        {"move": {"arms.right_shoulder": 90, "arms.left_shoulder": 90}, "ms": 500}
+      ]
+    },
+    "forward": {
+      "description": "車で少し前へ進む",
+      "steps": [
+        {"move": {"car.left_wheel": 60, "car.right_wheel": 60}, "ms": 0},
+        {"wait_ms": 1000}
+      ]
+    },
+    "spin": {
+      "description": "車でその場で一回転",
+      "steps": [
+        {"move": {"car.left_wheel": 60, "car.right_wheel": -60}, "ms": 0},
+        {"wait_ms": 1500}
+      ]
+    }
+  }
+}

@@ -10,6 +10,8 @@ from typing import Any, Protocol, runtime_checkable
 
 from stackchan_server.ws_proxy import ServoCommand, ServoMoveType, ServoWaitType
 
+from .servo_nodes import SERVO_TOOL_NAMES, ServoNodeRegistry
+
 
 class DeviceController(Protocol):
     async def set_volume(self, level: int) -> int: ...
@@ -191,6 +193,7 @@ class OpenAIBrain:
         web_search_enabled: bool = True,
         web_search_context_size: str = "low",
         client: object | None = None,
+        servo_nodes: ServoNodeRegistry | None = None,
     ) -> None:
         self.model = model or os.getenv("OPENAI_CHAT_MODEL", "gpt-5.6-luna")
         self.api_key = api_key
@@ -200,6 +203,7 @@ class OpenAIBrain:
         self.web_search_context_size = web_search_context_size
         self._history: deque[dict[str, str]] = deque(maxlen=max_history_turns * 2)
         self._client = client
+        self.servo_nodes = servo_nodes
         self._lock = asyncio.Lock()
 
     def _get_client(self):
@@ -260,6 +264,9 @@ class OpenAIBrain:
             )
         if device is not None:
             tools.extend(DEVICE_TOOLS)
+        if self.servo_nodes is not None:
+            # サーボ端末の道具は、スタックちゃん本体の接続とは独立に使える。
+            tools.extend(self.servo_nodes.tool_definitions())
         if tools:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
@@ -273,7 +280,17 @@ class OpenAIBrain:
         device: DeviceController | None,
     ) -> None:
         image_message: dict[str, Any] | None = None
-        if device is None:
+        if call.name in SERVO_TOOL_NAMES:
+            if self.servo_nodes is None:
+                result = {"ok": False, "error": "サーボ端末の機能が無効です"}
+            else:
+                try:
+                    result = await self.servo_nodes.execute_tool(
+                        call.name, json.loads(call.arguments or "{}")
+                    )
+                except Exception as exc:  # noqa: BLE001 - tool failures are returned to the model
+                    result = {"ok": False, "error": str(exc)}
+        elif device is None:
             result = {"ok": False, "error": "スタックちゃん本体が接続されていません"}
         else:
             try:
@@ -332,7 +349,7 @@ class OpenAIBrain:
             messages.append(image_message)
 
 
-def create_brain(settings) -> Brain:
+def create_brain(settings, *, servo_nodes: ServoNodeRegistry | None = None) -> Brain:
     if settings.brain.lower() == "echo":
         return EchoBrain()
     if settings.brain.lower() == "openai":
@@ -346,6 +363,7 @@ def create_brain(settings) -> Brain:
             max_reply_chars=settings.max_reply_chars,
             web_search_enabled=settings.web_search_enabled,
             web_search_context_size=settings.web_search_context_size,
+            servo_nodes=servo_nodes,
         )
     raise ValueError(f"Unknown STACKCHAN_AVATAR_BRAIN: {settings.brain}")
 

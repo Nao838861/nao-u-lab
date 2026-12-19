@@ -12,3 +12,8 @@ __pycache__/
 .ruff_cache/
 firmware/include/config.h
 stackchan_server/recordings/
+
+# サーボ端末
+/servo_nodes.json
+servo_node/include/node_config.h
+servo_node/.pio/
