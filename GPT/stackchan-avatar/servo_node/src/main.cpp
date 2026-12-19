@@ -16,6 +16,7 @@
 #include <M5Unified.h>
 #include <WebSocketsClient.h>
 #include <WiFi.h>
+#include <esp_mac.h>
 
 #include "node_config.h"
 
@@ -418,6 +419,37 @@ void drawStatus()
   M5.Display.setTextColor(ws_connected ? TFT_GREEN : TFT_YELLOW, TFT_BLACK);
   M5.Display.print(screen);
 }
+wl_status_t last_wifi = WL_IDLE_STATUS;
+
+void scanAndRetry()
+{
+  // 設定のSSIDが見えない時は、届いている2.4GHzのネットワークを出して原因を探せるようにする。
+  WiFi.disconnect(); // 接続処理中はスキャンできない
+  delay(100);
+  const int count = WiFi.scanNetworks();
+  Serial.printf("WiFi: '%s' not found. visible 2.4GHz networks: %d\n", NODE_WIFI_SSID, count);
+  for (int i = 0; i < count; ++i)
+  {
+    Serial.printf("  ch%2d %4ddBm %s\n", static_cast<int>(WiFi.channel(i)), static_cast<int>(WiFi.RSSI(i)), WiFi.SSID(i).c_str());
+  }
+  WiFi.scanDelete();
+  WiFi.begin(NODE_WIFI_SSID, NODE_WIFI_PASSWORD);
+}
+
+wl_status_t checkWifi()
+{
+  const wl_status_t status = WiFi.status();
+  if (status != last_wifi)
+  {
+    Serial.printf("WiFi status: %d\n", static_cast<int>(status));
+    last_wifi = status;
+    if (status == WL_NO_SSID_AVAIL)
+    {
+      scanAndRetry();
+    }
+  }
+  return status;
+}
 } // namespace
 
 void setup()
@@ -437,11 +469,12 @@ void setup()
 
   WiFi.mode(WIFI_STA);
   uint8_t mac[6] = {};
-  WiFi.macAddress(mac);
+  esp_read_mac(mac, ESP_MAC_WIFI_STA); // Wi-Fi開始前でも読める(efuse)
   snprintf(node_id, sizeof(node_id), "%s-%02x%02x%02x", kIdPrefix, mac[3], mac[4], mac[5]);
   Serial.printf("servo node %s fw %s\n", node_id, SERVO_NODE_VERSION);
   WiFi.setSleep(false); // 命令の遅れを減らす
   WiFi.begin(NODE_WIFI_SSID, NODE_WIFI_PASSWORD);
+  Serial.printf("WiFi: connecting to %s\n", NODE_WIFI_SSID);
 
   ws.onEvent(onWebSocketEvent);
   ws.setReconnectInterval(2000);
@@ -452,7 +485,8 @@ void loop()
   M5.update();
   const uint32_t now = millis();
 
-  if (!ws_started && WiFi.status() == WL_CONNECTED)
+  const wl_status_t wifi_status = checkWifi();
+  if (!ws_started && wifi_status == WL_CONNECTED)
   {
     Serial.printf("WiFi connected: %s\n", WiFi.localIP().toString().c_str());
     ws.begin(NODE_SERVER_HOST, NODE_SERVER_PORT, NODE_SERVER_PATH);
