@@ -175,28 +175,28 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .legend{font-size:14px;color:var(--soft);}
 
 /* ランキング */
-#ranking .full{padding:18px 22px;gap:14px;}
+#ranking .full{padding:14px 18px;gap:12px;}
 .rank-head{display:flex;align-items:center;justify-content:space-between;gap:16px;}
 .rank-head p,.rank-card p{margin:4px 0 0;}
-.rank-scroll{flex:1;min-height:0;overflow:auto;}
-.rank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;height:100%;}
-.rank-extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;}
-.rank-extras > :only-child{grid-column:1/-1;}
-.rank-extras .rank-list{max-height:196px;}
-.rank-card{display:flex;flex-direction:column;gap:8px;min-height:0;padding:12px 14px;border:2px solid #dbe7f4;border-radius:18px;background:#f7fafd;}
+.rank-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;}
+.rank-card{display:flex;flex-direction:column;gap:8px;min-height:0;padding:10px 12px;border:2px solid #dbe7f4;border-radius:18px;background:#f7fafd;}
+.rank-goal{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:10px;background:white;color:#536c89;font-size:15px;}
+.rank-goal b{font-size:18px;color:#33507a;}
+.rank-goal canvas{width:112px;height:80px;}
 .rank-card.score{border-color:#f3c4d1;background:#fff6f8;}
 .rank-card h3{margin:0;font-size:21px;color:#33507a;}
-.rank-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
-.rank-filters{display:flex;gap:8px;}
+.rank-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;height:52px;flex:none;}
+.rank-filters{display:flex;gap:6px;}
 .rank-filters label{display:grid;gap:3px;font-size:12px;color:var(--soft);}
-.rank-filters select{font:inherit;font-size:16px;color:var(--ink);background:#fff;padding:4px 8px;border:2px solid var(--line);border-radius:9px;cursor:pointer;}
+.rank-filters select{font:inherit;font-size:15px;color:var(--ink);background:#fff;padding:4px;border:2px solid var(--line);border-radius:9px;cursor:pointer;}
 .rank-list{list-style:none;margin:0;padding:0;overflow:auto;min-height:0;}
-.rank-list li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:36px;margin:0 0 4px;padding:4px 10px;border-radius:9px;background:#fff;}
+.rank-list li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:36px;margin:0 0 4px;padding:4px 10px;border-radius:9px;background:#fff;}
 .rank-list li:last-child{margin-bottom:0;}
 .rank-list .rank-self{background:#e5effc;}
 .rank-place{font-size:15px;font-weight:bold;color:#536c89;white-space:nowrap;}
 .rank-place.first{color:#97580d;}
-.rank-player{font-size:18px;overflow-wrap:anywhere;}
+.rank-player{display:flex;align-items:baseline;font-size:18px;white-space:nowrap;}
+.rank-player span{overflow:hidden;text-overflow:ellipsis;}
 .rank-player small{margin-left:8px;color:#3d618b;font-size:12px;white-space:nowrap;}
 .rank-value{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .rank-value.pending{color:var(--soft);font-size:14px;font-weight:normal;}
@@ -231,6 +231,6 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
     <div class="scr" id="ranking"></div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=rank-titles"></script>
+<script type="module" src="js/main.js?v=rank-grid"></script>
 </body>
 </html>
