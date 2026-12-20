@@ -373,13 +373,16 @@ function openRanking() {
   go('ranking');
   // 旧版が作った、誰も遊んでいないゲストの記録は表示しない。
   const players = Object.entries(S.players).filter(([name, p]) => name !== 'ゲスト' || p.plays > 0 || S.last.name === name);
+  const learned = p => learnedCount(p.words || {}, ALL_WORDS);
+  const showLearned = players.some(([, p]) => learned(p) > 0);
   const card = (heading, description, rows) => `<section class="rank-card"><div class="rank-card-head"><div>
     <h3>${heading}</h3><p class="legend">${description}</p>
     </div></div><ol class="rank-list" aria-label="${heading}">${rows}</ol></section>`;
   $('#ranking').innerHTML = `<div class="full panel">
     <div class="rank-head"><div><h2 tabindex="-1">みんなの ランキング</h2><p class="legend">この ブラウザーに ほぞんされた きろく</p></div>
-    <button class="btn small" id="rankBack">もどる <span class="kbd">Esc</span></button></div>
-    ${players.length ? `<div class="rank-grid">
+    <div class="row">${showLearned ? '<button class="btn small" id="rankLearnedJump">おぼえた 単語 ↓</button>' : ''}
+    <button class="btn small" id="rankBack">もどる <span class="kbd">Esc</span></button></div></div>
+    ${players.length ? `<div class="rank-scroll"><div class="rank-grid">
       <section class="rank-card score">
         <div class="rank-card-head"><div><h3>ベスト スコア</h3><p class="legend">1回で あつめた シマエナガ</p></div>
           <div class="rank-filters">
@@ -390,11 +393,20 @@ function openRanking() {
         <ol class="rank-list" id="rankScores" aria-label="ベスト スコア" aria-live="polite"></ol>
       </section>
       ${card('ミスなし れんぞく', 'ミスせず つづけて 打てた さいこうの 数', rankingRows(players, p => p.streakMax, '打'))}
-      ${card('おぼえた 単語', '「日本語だけ」で さいきん 3回 ミスなし', rankingRows(players, p => learnedCount(p.words || {}, ALL_WORDS), '語'))}
+      ${card('じょうずな 単語', 'たんご帳で「じょうず」の 単語（ぜんステージ）', rankingRows(players, p => bookWordsByStatus(p.words || {}, ALL_WORDS, 'good').length, '語'))}
       ${card('シマエナガの ごうけい', 'いままで あつめた シマエナガ', rankingRows(players, p => p.enaga, '羽'))}
+    </div>
+    ${showLearned ? `<div class="rank-extra" id="rankLearned" tabindex="-1">
+      ${card('おぼえた 単語', '「日本語だけ」で さいきん 3回 ミスなし', rankingRows(players, learned, '語'))}
+    </div>` : ''}
     </div>` : '<p class="rank-empty">なまえを 入れて あそぶと、ここに きろくが ならぶよ。</p>'}
   </div>`;
   $('#rankBack').onclick = closeRanking;
+  if (showLearned) $('#rankLearnedJump').onclick = () => {
+    const scroll = $('#ranking .rank-scroll');
+    scroll.scrollTop = scroll.scrollHeight;
+    $('#rankLearned').focus({preventScroll: true});
+  };
   $('#ranking h2').focus();
   if (players.length) {
     const stage = $('#rankStage'), mode = $('#rankMode'), scores = $('#rankScores');
@@ -413,13 +425,14 @@ function closeRanking() {
 
 // ---------- たんご帳 ----------
 let bookTheme = 'all';
+const bookWordsByStatus = (rec, words, status) => words.filter(w => overall(rec[w.w.toLowerCase()]) === status);
 function openBook() { if (needName()) return; go('book'); renderBook(); }
 function renderBook() {
   const themes = DATA[S.last.stage].themes; if (!themes[bookTheme]) bookTheme = 'all';
   const p = P(), W = words().filter(w => bookTheme === 'all' || w.t === bookTheme);
   const seen = W.filter(w => p.words[w.w.toLowerCase()]);
-  const by = s => seen.filter(w => overall(p.words[w.w.toLowerCase()]) === s);
-  const marks = w => { const e = p.words[w.w.toLowerCase()]; return `<span class="marks">${MODES.map(m => { const s = statusOf(e, m.id); return `<i class="${{good: 'g', weak: 'w', practice: 'p'}[s] || ''}" title="${m.name}">${m.short}</i>`; }).join('')}</span>`; };
+  const by = status => bookWordsByStatus(p.words, seen, status);
+  const marks = w => { const e = p.words[w.w.toLowerCase()]; return `<span class="marks">${MODES.map(m => `<i data-status="${statusOf(e, m.id)}" title="${m.name}">${m.short}</i>`).join('')}</span>`; };
   const item = w => `<div class="wl"><span class="w">${esc(w.w)}</span><span class="j">${esc(w.ja)}</span>${marks(w)}<button data-say="${esc(w.w)}">▶</button></div>`;
   const mode = modeById(S.last.mode), weakN = weakWords(p.words, words(), mode.id).length;
   $('#book').innerHTML = `<div class="full panel">
@@ -428,11 +441,11 @@ function renderBook() {
       <button class="btn small primary" id="weakGo" ${weakN ? '' : 'disabled'}>にがて れんしゅう（${mode.name}・${weakN}語）</button>
       <button class="btn small" id="bBack">もどる <span class="kbd">Esc</span></button></div>
     <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">ぜんぶ</button>${Object.entries(themes).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}</button>`).join('')}</div>
-    <div class="legend">しるし：<span class="marks"><i class="g">見</i></span> じょうず　<span class="marks"><i class="p">見</i></span> れんしゅう中　<span class="marks"><i class="w">見</i></span> にがて　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）</div>
+    <div class="legend">しるし：<span class="marks"><i data-status="good">見</i></span> じょうず　<span class="marks"><i data-status="practice">見</i></span> れんしゅう中　<span class="marks"><i data-status="weak">見</i></span> にがて　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）</div>
     <div class="bookcols">
-      <div class="col bad"><h3>にがて ${by('weak').length}語</h3><div class="list">${by('weak').map(item).join('')}</div></div>
-      <div class="col mid"><h3>れんしゅう中 ${by('practice').length}語</h3><div class="list">${by('practice').map(item).join('')}</div></div>
       <div class="col good"><h3>じょうず ${by('good').length}語</h3><div class="list">${by('good').map(item).join('')}</div></div>
+      <div class="col mid"><h3>れんしゅう中 ${by('practice').length}語</h3><div class="list">${by('practice').map(item).join('')}</div></div>
+      <div class="col bad"><h3>にがて ${by('weak').length}語</h3><div class="list">${by('weak').map(item).join('')}</div></div>
     </div></div>`;
   document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { bookTheme = b.dataset.th; renderBook(); });
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));

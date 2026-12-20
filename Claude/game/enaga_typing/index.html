@@ -158,13 +158,17 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 /* たんご帳・しょうごう */
 .full{position:absolute;left:18px;right:18px;top:16px;bottom:16px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;}
 .full h2{margin:0;font-size:26px;color:#33507a;}
-.bookcols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;flex:1;min-height:0;}
+.bookcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:1;min-height:0;}
 .bookcols .col{display:flex;flex-direction:column;}
 .bookcols .list{overflow:auto;flex:1;}
+.bookcols .wl{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto auto;}
+.bookcols .wl .w,.bookcols .wl .j{min-width:0;overflow-wrap:anywhere;}
 .col.mid h3{color:var(--gold);}
 .marks{display:inline-flex;gap:2px;}
 .marks i{font-style:normal;font-size:11px;width:18px;height:18px;line-height:18px;text-align:center;border-radius:5px;background:#e7edf5;color:#a6b2c2;}
-.marks i.g{background:#3f9a6b;color:#fff;} .marks i.w{background:#f3b1bd;color:#fff;} .marks i.p{background:#ffe09a;color:#8a5a00;}
+.marks [data-status="good"]{background:#3f9a6b;color:#fff;}
+.marks [data-status="weak"]{background:#f3b1bd;color:#fff;}
+.marks [data-status="practice"]{background:#ffe09a;color:#8a5a00;}
 .tgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
 .tscroll{overflow:auto;flex:1;}
 .tscroll h3{margin:10px 0 6px;font-size:18px;color:#5a3c8c;}
@@ -174,7 +178,10 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 #ranking .full{padding:18px 22px;gap:14px;}
 .rank-head{display:flex;align-items:center;justify-content:space-between;gap:16px;}
 .rank-head p,.rank-card p{margin:4px 0 0;}
-.rank-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;flex:1;min-height:0;}
+.rank-scroll{flex:1;min-height:0;overflow:auto;}
+.rank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;height:100%;}
+.rank-extra{margin-top:12px;}
+.rank-extra .rank-list{max-height:196px;}
 .rank-card{display:flex;flex-direction:column;gap:8px;min-height:0;padding:12px 14px;border:2px solid #dbe7f4;border-radius:18px;background:#f7fafd;}
 .rank-card.score{border-color:#f3c4d1;background:#fff6f8;}
 .rank-card h3{margin:0;font-size:21px;color:#33507a;}
@@ -223,6 +230,6 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
     <div class="scr" id="ranking"></div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=heart"></script>
+<script type="module" src="js/main.js?v=book-rank"></script>
 </body>
 </html>

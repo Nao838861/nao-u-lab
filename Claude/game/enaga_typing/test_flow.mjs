@@ -152,8 +152,8 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 
 // たんご帳・しょうごう
 await page.click('#goBook'); await page.waitForTimeout(300);
-const book = await page.$eval('#book', e => e.textContent);
-ok(book.includes('にがて') && book.includes('れんしゅう中') && book.includes('じょうず'), 'たんご帳：3つに 分けて ならぶ');
+const bookHeadings = page.locator('.bookcols h3');
+ok((await bookHeadings.allTextContents()).map(t => t.split(' ')[0]).join('/') === 'じょうず/れんしゅう中/にがて', 'たんご帳：じょうずが いちばん左に ならぶ');
 await shot('06_book');
 await page.keyboard.press('Escape'); await page.click('#goTitles'); await page.waitForTimeout(300);
 await shot('07_titles');
@@ -195,20 +195,38 @@ ok((await page.locator('#title .count b').textContent()) === originalCount, '元
 // 5人で 4つの 記録を 比べる。同じ点は 同じ順位、未プレイは 順位なし。
 await page.evaluate(() => {
   const key = 'enaga_typing_v1', data = JSON.parse(localStorage.getItem(key)), sample = data.players['しん'];
-  const known = {m: {jp: [1, 1, 1]}};
+  const known = {m: {see: [1, 1, 1]}}, weak = {m: {see: [0, 0]}};
   data.players['あき'] = {...sample, best: {'elem/see': {score: 500}}, words: {apple: known}, streakMax: 90, enaga: 1000};
   data.players['はる'] = {...sample, best: {'elem/see': {score: 500}, 'jh1/jp': {score: 700}}, words: {apple: known, book: known}, streakMax: 35, enaga: 800};
-  data.players['ふゆ'] = {...sample, best: {'elem/see': {score: 450}, 'weak/jp': {score: 9999}}, words: {}, streakMax: 55, enaga: 3000};
+  const words = {mouse: known, cat: {m: {see: [1]}}, elephant: weak, pineapple: weak, orange: {m: {see: [1, 1, 1], jp: [0, 0]}}};
+  data.players['ふゆ'] = {...sample, best: {'elem/see': {score: 450}, 'weak/jp': {score: 9999}}, words, streakMax: 55, enaga: 3000};
   data.players['ゲスト'] = {...sample, best: {}, words: {}, plays: 0, streakMax: 0, enaga: 0};
   localStorage.setItem(key, JSON.stringify(data));
 });
 await page.reload();
 await page.click('[data-mode="see"]');
+await nameToggle.click();
+await page.locator('#names').getByRole('button', {name: 'ふゆ', exact: true}).click();
+await page.click('#goBook');
+ok((await bookHeadings.allTextContents()).join('/') === 'じょうず 1語/れんしゅう中 1語/にがて 3語', 'たんご帳と ランキングで 使う「じょうず」の 数');
+const weakList = page.locator('.bookcols .bad .list');
+ok(await weakList.evaluate(list => list.scrollWidth <= list.clientWidth && Array.from(list.children).every(row => {
+  const word = row.querySelector('.w'), meaning = row.querySelector('.j'), marks = row.querySelectorAll('.marks i');
+  return word.textContent && meaning.textContent && meaning.getBoundingClientRect().width >= 70 &&
+    Array.from(marks).every(i => Math.abs(i.getBoundingClientRect().width - 18) < 1);
+})), 'にがての 単語・意味・しるしが 横に おさまる');
+await shot('08_book_order');
+await page.keyboard.press('Escape');
+await nameToggle.click();
+await page.locator('#names').getByRole('button', {name: 'テスト', exact: true}).click();
 await page.click('#goRanking');
 const lists = page.locator('#ranking .rank-list');
 ok(await lists.count() === 4 && await lists.evaluateAll(els => els.every(e => e.children.length === 5 && e.scrollHeight <= e.clientHeight)), '5人ぶんの 4つの ランキングが 1画面に おさまる');
 const leaders = await lists.evaluateAll(els => els.slice(1).map(e => e.querySelector('.rank-player').textContent));
-ok(leaders.join('/') === 'あき/はる/ふゆ', 'れんぞく・おぼえた 単語・羽の ごうけいを それぞれの 順位で 見られる');
+ok(leaders.join('/') === 'あき/はる/ふゆ', 'れんぞく・じょうずな 単語・羽の ごうけいを それぞれの 順位で 見られる');
+const goodRank = page.getByRole('list', {name: 'じょうずな 単語', exact: true});
+ok((await goodRank.getByRole('listitem').filter({hasText: 'ふゆ'}).locator('.rank-value').textContent()) === '1 語' &&
+  await page.locator('#rankLearned').count() === 0, 'じょうずは たんご帳と 同じ数で、おぼえた人が いないときは 4つだけ');
 const places = page.locator('#rankScores .rank-place');
 ok((await places.allTextContents()).slice(0, 3).join('/') === '1位/1位/3位' && await page.locator('#rankScores .rank-self').count() === 1, '同点は 同じ順位で じぶんの 行も 分かる');
 await shot('08_ranking');
@@ -219,6 +237,21 @@ ok((await page.locator('#rankScores li').first().textContent()).includes('700') 
   '同じ ステージ・モードの ベストだけを 比べ、にがて れんしゅうを 混ぜない');
 await page.keyboard.press('Escape');
 ok(await scene() === 'title' && await page.locator('[data-stage="elem"].sel').isVisible() && await page.locator('[data-mode="see"].sel').isVisible(), 'ランキングで 選んだ 条件は タイトルの 設定を かえない');
+await page.evaluate(() => {
+  const key = 'enaga_typing_v1', data = JSON.parse(localStorage.getItem(key));
+  data.players['あき'].words.apple.m.jp = [1, 1, 1];
+  localStorage.setItem(key, JSON.stringify(data));
+});
+await page.reload();
+await page.click('#goRanking');
+const learnedRank = page.getByRole('list', {name: 'おぼえた 単語', exact: true});
+ok(await page.locator('.rank-grid .rank-list').count() === 4 &&
+  (await learnedRank.getByRole('listitem').first().textContent()).includes('あき') &&
+  (await learnedRank.locator('.rank-value').first().textContent()) === '1 語', '1人でも おぼえたら 5つめの ランキングが 下に 出る');
+await page.click('#rankLearnedJump');
+ok(await page.locator('.rank-scroll').evaluate(e => e.scrollTop > 0), 'おぼえた 単語へ 移動できる');
+await shot('08_ranking_learned');
+await page.keyboard.press('Escape');
 
 // 中学の ステージ：その ステージの 単語が 出る、たんご帳の テーマも かわる、記録は ステージごと
 for (const [st, label] of [['jh1', '中1'], ['jh2', '中2'], ['jh3', '中3']]) {
