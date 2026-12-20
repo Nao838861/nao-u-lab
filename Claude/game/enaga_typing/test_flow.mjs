@@ -130,6 +130,31 @@ await page.reload(); await page.waitForTimeout(500);
 ok(await page.$eval('#nameIn', e => e.value) === 'テスト', 'リロードしても なまえと 記録が のこる');
 await shot('08_title_after');
 
+// なまえが 入っていても、右の三角から べつの 記録を 選べる
+const originalCount = await page.locator('#title .count b').textContent();
+await page.evaluate(() => {
+  const key = 'enaga_typing_v1', data = JSON.parse(localStorage.getItem(key));
+  data.players['しん'] = {...data.players['テスト'], best: {'elem/see': {score: 150}}, words: {}, enaga: 321, equip: null};
+  localStorage.setItem(key, JSON.stringify(data));
+});
+await page.reload();
+const nameToggle = page.locator('#namePicker summary');
+const otherPlayer = page.locator('#names').getByRole('button', {name: 'しん', exact: true});
+await nameToggle.click();
+ok(await otherPlayer.isVisible() && await page.locator('#names [aria-current="true"]').textContent() === 'テスト', '三角を 押すと 入力済みの なまえ以外も 出る');
+await otherPlayer.click();
+ok(await page.inputValue('#nameIn') === 'しん' && !(await otherPlayer.isVisible()), 'なまえを 選ぶと 一覧が 閉じる');
+ok((await page.locator('#title .count').textContent()).includes('321') && (await page.locator('[data-mode="see"] i').textContent()).includes('150羽') &&
+  (await page.locator('#stageProgress').textContent()).includes('まだ 0語') && await page.locator('#title .equip .ttl').count() === 0, '選んだ なまえの 羽数・ベスト・たんご帳・しょうごうに 切りかわる');
+await page.reload();
+await nameToggle.press('Space');
+ok(await page.inputValue('#nameIn') === 'しん' && await scene() === 'title' && await otherPlayer.isVisible(), '選んだ なまえが 残り、キーボードでも 一覧を 開ける');
+await page.keyboard.press('Escape');
+ok(!(await otherPlayer.isVisible()), 'Esc で 一覧が 閉じる');
+await nameToggle.click();
+await page.locator('#names').getByRole('button', {name: 'テスト', exact: true}).click();
+ok((await page.locator('#title .count b').textContent()) === originalCount, '元の なまえの 記録に 戻れる');
+
 // 中学の ステージ：その ステージの 単語が 出る、たんご帳の テーマも かわる、記録は ステージごと
 for (const [st, label] of [['jh1', '中1'], ['jh2', '中2'], ['jh3', '中3']]) {
   await page.click(`[data-stage="${st}"]`); await page.click('[data-mode="see"]'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
