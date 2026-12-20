@@ -1,6 +1,6 @@
 // シマエナガの えいご タイピング：画面・入力・記録・描画
 import {drawEnaga, snowyBranch, blinkNow, LINE, rr} from './enaga.js';
-import {snd, sfx, say, preload, ac} from './sound.js';
+import {snd, sfx, say, preload, ac} from './sound.js?v=heart';
 import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf, rankIdx, nextRank} from './score.mjs';
 import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
 import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';

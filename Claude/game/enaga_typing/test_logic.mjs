@@ -46,7 +46,9 @@ const audioMiss = ws.filter(w => !fs.existsSync(new URL(`./audio/normal/${w}.mp3
 ok(!audioMiss.length, `全語に 声（ふつう・ゆっくり）が ある ${audioMiss.slice(0, 10).join(',')}`);
 // 声の 選び直しでも 2つの モデルが 聞き取れなかった語は、人の 耳で 確かめる（落とさずに 一覧だけ 出す）
 const pickF = new URL('./tools/audio_pick.json', import.meta.url);
-const byEar = new Set(fs.existsSync(pickF) ? Object.entries(JSON.parse(fs.readFileSync(pickF, 'utf8'))).filter(([, v]) => !v.voice).map(([k]) => k) : []);
+const picks = fs.existsSync(pickF) ? Object.entries(JSON.parse(fs.readFileSync(pickF, 'utf8'))) : [];
+ok(picks.every(([, v]) => !v.voice || v.voice === 'af_heart'), '発音を 選び直した 語も 同じ af_heart の 声');
+const byEar = new Set(picks.filter(([, v]) => !v.voice || v.needs_review).map(([k]) => k));
 // 聞き取りモデルは 同じ 音でも 回によって ゆれるので、small.en と medium.en の 両方が 外した 語だけを 問題にする
 {
   const load = f => { const u = new URL(`./tools/audio_check_${f}.json`, import.meta.url); return fs.existsSync(u) ? JSON.parse(fs.readFileSync(u, 'utf8')) : null; };
