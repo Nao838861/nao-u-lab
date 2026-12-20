@@ -364,7 +364,7 @@ function rankingRows(players, valueOf, unit) {
     const self = name === S.last.name;
     return `<li${self ? ' class="rank-self"' : ''}>
       <span class="rank-place${value > 0 && rank === 1 ? ' first' : ''}">${value > 0 ? `${rank}位` : '―'}</span>
-      <span class="rank-player">${esc(name)}${self ? '<small>自分</small>' : ''}</span>
+      <span class="rank-player"><span title="${esc(name)}">${esc(name)}</span>${self ? '<small>自分</small>' : ''}</span>
       ${value > 0 ? `<strong class="rank-value">${value.toLocaleString('ja-JP')} ${unit}</strong>` : '<span class="rank-value pending">まだ</span>'}
     </li>`;
   }).join('');
@@ -378,16 +378,15 @@ function openRanking() {
   const showLearned = players.some(([, p]) => learned(p) > 0);
   const card = (heading, description, rows, headingHtml = heading) => `<section class="rank-card"><div class="rank-card-head"><div>
     <h3>${headingHtml}</h3><p class="legend">${description}</p>
-    </div></div><ol class="rank-list" aria-label="${heading}">${rows}</ol></section>`;
+    </div></div>${rows ? `<ol class="rank-list" aria-label="${heading}">${rows}</ol>` :
+      `<div class="rank-goal"><canvas width="224" height="160" aria-hidden="true"></canvas>
+        <b>最初の1語にチャレンジ！</b>同じ単語を3回続けてミスなく打とう</div>`}</section>`;
   $('#ranking').innerHTML = `<div class="full panel">
     <div class="rank-head"><div><h2 tabindex="-1">みんなのランキング</h2><p class="legend">このブラウザーに残っている記録</p></div>
-    <div class="row">
-    ${players.length ? `<button class="btn small" id="rankTitlesJump" aria-controls="rankTitles">${TITLE_LABEL} ↓</button>` : ''}
-    ${showLearned ? '<button class="btn small" id="rankLearnedJump" aria-controls="rankLearned">覚えた単語 ↓</button>' : ''}
-    <button class="btn small" id="rankBack">もどる <span class="kbd">Esc</span></button></div></div>
-    ${players.length ? `<div class="rank-scroll"><div class="rank-grid">
+    <button class="btn small" id="rankBack">もどる <span class="kbd">Esc</span></button></div>
+    ${players.length ? `<div class="rank-grid">
       <section class="rank-card score">
-        <div class="rank-card-head"><div><h3>ベストスコア</h3><p class="legend">1回で集めたシマエナガ</p></div>
+        <div class="rank-card-head"><div><h3>ベストスコア</h3><p class="legend">1回で集めた数</p></div>
           <div class="rank-filters">
             <label>ステージ<select id="rankStage">${STAGES.map(st => `<option value="${st.id}"${st.id === S.last.stage ? ' selected' : ''}>${st.name}</option>`).join('')}</select></label>
             <label>モード<select id="rankMode">${MODES.map(m => `<option value="${m.id}"${m.id === S.last.mode ? ' selected' : ''}>${m.name}</option>`).join('')}</select></label>
@@ -398,20 +397,13 @@ function openRanking() {
       ${card('ミスなし連続', 'ミスせず続けて打てた最高の数', rankingRows(players, p => p.streakMax, '打'))}
       ${card('上手な単語', '単語帳で「上手」の単語（全ステージ）', rankingRows(players, p => bookWordsByStatus(p.words || {}, ALL_WORDS, 'good').length, '語'))}
       ${card('シマエナガの合計', '今まで集めたシマエナガ', rankingRows(players, p => p.enaga, '羽'))}
-    </div>
-    <div class="rank-extras">
-      <div id="rankTitles" tabindex="-1">${card('称号', '今までに取った数', rankingRows(players, p => Object.keys(p.titles || {}).length, 'こ'), TITLE_LABEL)}</div>
-      ${showLearned ? `<div id="rankLearned" tabindex="-1">
-        ${card('覚えた単語', '「日本語だけ」で最近3回ミスなし', rankingRows(players, learned, '語'))}
-      </div>` : ''}
-    </div></div>` : '<p class="rank-empty">名前を入れて遊ぶと、ここに記録が出るよ。</p>'}
+      ${card('称号', '今までに取った数', rankingRows(players, p => Object.keys(p.titles || {}).length, 'こ'), TITLE_LABEL)}
+      ${card('覚えた単語', '「日本語だけ」で最近3回ミスなし', showLearned && rankingRows(players, learned, '語'))}
+    </div>` : '<p class="rank-empty">名前を入れて遊ぶと、ここに記録が出るよ。</p>'}
   </div>`;
   $('#rankBack').onclick = closeRanking;
-  document.querySelectorAll('#ranking button[aria-controls]').forEach(button => button.onclick = () => {
-    const target = document.getElementById(button.getAttribute('aria-controls'));
-    target.scrollIntoView({block: 'end', inline: 'nearest'});
-    target.focus({preventScroll: true});
-  });
+  const bird = $('#ranking .rank-goal canvas');
+  if (bird) drawEnaga(bird.getContext('2d'), 112, 80, 57, {mood: 'happy', label: 'A'});
   $('#ranking h2').focus();
   if (players.length) {
     const stage = $('#rankStage'), mode = $('#rankMode'), scores = $('#rankScores');

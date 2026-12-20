@@ -221,20 +221,27 @@ await nameToggle.click();
 await page.locator('#names').getByRole('button', {name: 'テスト', exact: true}).click();
 await page.click('#goRanking');
 const lists = page.locator('#ranking .rank-grid .rank-list');
-ok(await lists.count() === 4 && await lists.evaluateAll(els => els.every(e => e.children.length === 5 && e.scrollHeight <= e.clientHeight)), '5人ぶんの 4つの ランキングが 1画面に おさまる');
-const leaders = await lists.evaluateAll(els => els.slice(1).map(e => e.querySelector('.rank-player').textContent));
+const fitsGrid = () => page.locator('.rank-grid').evaluate(grid => {
+  const cards = [...grid.children];
+  const rect = grid.getBoundingClientRect();
+  return cards.length === 6 && new Set(cards.map(c => c.offsetLeft)).size === 3 &&
+    new Set(cards.map(c => c.offsetTop)).size === 2 && rect.bottom <= innerHeight && rect.right <= innerWidth &&
+    [grid, ...cards, ...grid.querySelectorAll('.rank-list')].every(e => e.scrollHeight <= e.clientHeight && e.scrollWidth <= e.clientWidth) &&
+    [...grid.querySelectorAll('.rank-list')].every(e => e.children.length === 5);
+});
+ok(await lists.count() === 5 && await fitsGrid(), '5人分の記録と最初の1語の説明が3列×2段に収まる');
+const leaders = await lists.evaluateAll(els => els.slice(1, 4).map(e => e.querySelector('.rank-player').textContent));
 ok(leaders.join('/') === 'あき/はる/ふゆ', 'れんぞく・じょうずな 単語・羽の ごうけいを それぞれの 順位で 見られる');
 const goodRank = page.getByRole('list', {name: '上手な単語', exact: true});
 ok((await goodRank.getByRole('listitem').filter({hasText: 'ふゆ'}).locator('.rank-value').textContent()) === '1 語' &&
-  await page.locator('#rankLearned').count() === 0, '上手は単語帳と同じ数で、覚えた人がいないときは覚えた単語を表示しない');
+  await page.locator('.rank-goal').isVisible() && await page.getByRole('list', {name: '覚えた単語'}).count() === 0,
+  '上手は単語帳と同じ数で、覚えた人がいないときは最初の1語の説明が出る');
 const places = page.locator('#rankScores .rank-place');
 ok((await places.allTextContents()).slice(0, 3).join('/') === '1位/1位/3位' && await page.locator('#rankScores .rank-self').count() === 1, '同点は 同じ順位で じぶんの 行も 分かる');
 await shot('08_ranking');
 const titleRank = page.getByRole('list', {name: '称号', exact: true});
 ok((await titleRank.locator('.rank-place').allTextContents()).slice(0, 2).join('/') === '1位/1位' &&
   (await titleRank.locator('.rank-value').allTextContents()).slice(0, 2).join('/') === '7 こ/7 こ', '称号を取った数で順位がつく');
-await page.click('#rankTitlesJump');
-ok(await page.locator('.rank-scroll').evaluate(e => e.scrollTop > 0), '称号ランキングへ移動できる');
 await page.selectOption('#rankStage', 'jh1');
 await page.selectOption('#rankMode', 'jp');
 ok((await page.locator('#rankScores li').first().textContent()).includes('700') &&
@@ -250,11 +257,9 @@ await page.evaluate(() => {
 await page.reload();
 await page.click('#goRanking');
 const learnedRank = page.getByRole('list', {name: '覚えた単語', exact: true});
-ok(await page.locator('.rank-grid .rank-list').count() === 4 &&
+ok(await lists.count() === 6 && await fitsGrid() &&
   (await learnedRank.getByRole('listitem').first().textContent()).includes('あき') &&
-  (await learnedRank.locator('.rank-value').first().textContent()) === '1 語', '1人でも覚えたら下にランキングが出る');
-await page.click('#rankLearnedJump');
-ok(await page.locator('.rank-scroll').evaluate(e => e.scrollTop > 0), 'おぼえた 単語へ 移動できる');
+  (await learnedRank.locator('.rank-value').first().textContent()) === '1 語', '1人でも覚えたら6項目すべての5人分の順位が1画面に収まる');
 await shot('08_ranking_learned');
 await page.keyboard.press('Escape');
 await page.keyboard.press('Space');
