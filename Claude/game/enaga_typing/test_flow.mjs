@@ -26,6 +26,9 @@ const scene = () => page.evaluate(() => window.__typing.scene);
 // なまえなしでは 始まらない
 await page.keyboard.press('Space'); await page.waitForTimeout(200);
 ok(await scene() === 'title', 'なまえが ないと 始まらない');
+await page.click('#goRanking');
+ok(await scene() === 'ranking' && await page.locator('.rank-empty').isVisible(), '記録が なくても ランキングを 見られる');
+await page.keyboard.press('Escape');
 await page.fill('#nameIn', 'テスト'); await page.press('#nameIn', 'Enter'); await page.waitForTimeout(200);
 await page.click('[data-mode="see"]');
 await shot('01_title');
@@ -71,6 +74,10 @@ ok(saved.best['elem/see'].score === sc, 'ベストを 保存');
 ok(saved.enaga === sc, 'シマエナガの 累計に 加える');
 ok(Object.keys(saved.titles).length > 0, `しょうごうを とる（${Object.keys(saved.titles).join(',')}）`);
 ok(res.includes('あたらしい しょうごう'), '結果に あたらしい しょうごう');
+await page.click('#rRanking');
+ok(await scene() === 'ranking' && (await page.locator('#rankScores .rank-value').textContent()).includes(String(sc)), '結果から 今の スコアを ランキングで 見られる');
+await page.click('#rankBack');
+ok(await scene() === 'result' && (await page.locator('.rscore').textContent()).includes(String(sc)), 'ランキングから 結果に もどれる');
 // すぐの スペースは 無視、少し まって スペースで もう一回
 await page.click('#rAgain'); await page.waitForTimeout(300);
 ok(await scene() === 'play', '結果の「もう一回」ボタン（マウス）');
@@ -154,6 +161,34 @@ ok(!(await otherPlayer.isVisible()), 'Esc で 一覧が 閉じる');
 await nameToggle.click();
 await page.locator('#names').getByRole('button', {name: 'テスト', exact: true}).click();
 ok((await page.locator('#title .count b').textContent()) === originalCount, '元の なまえの 記録に 戻れる');
+
+// 5人で 4つの 記録を 比べる。同じ点は 同じ順位、未プレイは 順位なし。
+await page.evaluate(() => {
+  const key = 'enaga_typing_v1', data = JSON.parse(localStorage.getItem(key)), sample = data.players['しん'];
+  const known = {m: {jp: [1, 1, 1]}};
+  data.players['あき'] = {...sample, best: {'elem/see': {score: 500}}, words: {apple: known}, streakMax: 90, enaga: 1000};
+  data.players['はる'] = {...sample, best: {'elem/see': {score: 500}, 'jh1/jp': {score: 700}}, words: {apple: known, book: known}, streakMax: 35, enaga: 800};
+  data.players['ふゆ'] = {...sample, best: {'elem/see': {score: 450}, 'weak/jp': {score: 9999}}, words: {}, streakMax: 55, enaga: 3000};
+  data.players['ゲスト'] = {...sample, best: {}, words: {}, plays: 0, streakMax: 0, enaga: 0};
+  localStorage.setItem(key, JSON.stringify(data));
+});
+await page.reload();
+await page.click('[data-mode="see"]');
+await page.click('#goRanking');
+const lists = page.locator('#ranking .rank-list');
+ok(await lists.count() === 4 && await lists.evaluateAll(els => els.every(e => e.children.length === 5 && e.scrollHeight <= e.clientHeight)), '5人ぶんの 4つの ランキングが 1画面に おさまる');
+const leaders = await lists.evaluateAll(els => els.slice(1).map(e => e.querySelector('.rank-player').textContent));
+ok(leaders.join('/') === 'あき/はる/ふゆ', 'れんぞく・おぼえた 単語・羽の ごうけいを それぞれの 順位で 見られる');
+const places = page.locator('#rankScores .rank-place');
+ok((await places.allTextContents()).slice(0, 3).join('/') === '1位/1位/3位' && await page.locator('#rankScores .rank-self').count() === 1, '同点は 同じ順位で じぶんの 行も 分かる');
+await shot('08_ranking');
+await page.selectOption('#rankStage', 'jh1');
+await page.selectOption('#rankMode', 'jp');
+ok((await page.locator('#rankScores li').first().textContent()).includes('700') &&
+  (await places.allTextContents()).join('/') === '1位/―/―/―/―' && await page.locator('#rankScores .pending').count() === 4,
+  '同じ ステージ・モードの ベストだけを 比べ、にがて れんしゅうを 混ぜない');
+await page.keyboard.press('Escape');
+ok(await scene() === 'title' && await page.locator('[data-stage="elem"].sel').isVisible() && await page.locator('[data-mode="see"].sel').isVisible(), 'ランキングで 選んだ 条件は タイトルの 設定を かえない');
 
 // 中学の ステージ：その ステージの 単語が 出る、たんご帳の テーマも かわる、記録は ステージごと
 for (const [st, label] of [['jh1', '中1'], ['jh2', '中2'], ['jh3', '中3']]) {
