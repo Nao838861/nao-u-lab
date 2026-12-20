@@ -31,27 +31,43 @@ export const sfx = {
   ime() { tone(600, .1, 'sine', .1); tone(600, .1, 'sine', .1, .15); },
 };
 
-// 単語の発音。ファイルが なければ ブラウザの読み上げ（女性の en-US を さがす）で代わりに
+// 単語の発音は 同梱した音声だけを使う。片方が読めなければ、もう一方の速さを変える。
 const cache = new Map();
 let current = null;
-export function say(word, slow = false) {
+function clip(word, slow) {
+  const src = `audio/${slow ? 'slow' : 'normal'}/${encodeURIComponent(word.toLowerCase())}.mp3?v=heart`;
+  if (!cache.has(src)) {
+    const audio = new Audio(src);
+    audio.preload = 'auto';
+    cache.set(src, audio);
+  }
+  return cache.get(src);
+}
+function play(request, audio, rate = 1) {
+  request.audio = audio;
+  if (audio.error) audio.load();
+  audio.currentTime = 0;
+  audio.playbackRate = rate;
+  audio.volume = snd.voiceVol;
+  return audio.play();
+}
+const SLOW_RATE = .72;
+export async function say(word, slow = false) {
   if (!snd.voiceOn || snd.muted) return;
   (window.__said ||= []).push(word);   // テスト用：鳴らした 単語の 記録
-  const key = word.toLowerCase(), src = `audio/${slow ? 'slow' : 'normal'}/${encodeURIComponent(key)}.mp3`;
-  try { if (current) { current.pause(); current.currentTime = 0; } } catch (e) {}
-  let a = cache.get(src);
-  if (!a) { a = new Audio(src); a.preload = 'auto'; cache.set(src, a); a.addEventListener('error', () => { a.failed = true; }); }
-  if (a.failed) return fallback(word, slow);
-  a.volume = snd.voiceVol; current = a;
-  const p = a.play(); if (p && p.catch) p.catch(() => fallback(word, slow));
+  const previous = current;
+  const request = {audio: null};
+  current = request;
+  previous?.audio?.pause();
+  try {
+    await play(request, clip(word, slow));
+  } catch (error) {
+    if (current !== request || error.name === 'AbortError' || error.name === 'NotAllowedError' || !snd.voiceOn || snd.muted) return;
+    try {
+      await play(request, clip(word, !slow), slow ? SLOW_RATE : 1 / SLOW_RATE);
+    } catch (retryError) {
+      if (current === request && retryError.name !== 'AbortError') console.warn('英語の音声を再生できませんでした', word, retryError);
+    }
+  }
 }
-export function preload(word) {
-  const src = `audio/normal/${encodeURIComponent(word.toLowerCase())}.mp3`;
-  if (!cache.has(src)) { const a = new Audio(src); a.preload = 'auto'; a.addEventListener('error', () => { a.failed = true; }); cache.set(src, a); }
-}
-function fallback(word, slow) {
-  const S = window.speechSynthesis; if (!S) return;
-  const u = new SpeechSynthesisUtterance(word); u.lang = 'en-US'; u.rate = slow ? .7 : .95; u.volume = snd.voiceVol;
-  const v = S.getVoices().filter(v => v.lang === 'en-US'); u.voice = v.find(v => /female|aria|jenny|samantha|zira/i.test(v.name)) || v[0] || null;
-  S.cancel(); S.speak(u);
-}
+export function preload(word) { clip(word, false); }

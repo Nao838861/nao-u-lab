@@ -12,8 +12,8 @@
   "ok": true
  },
  "fish": {
-  "heard": "vision",
-  "ok": false
+  "heard": "fish",
+  "ok": true
  },
  "rabbit": {
   "heard": "rabbit",
@@ -144,8 +144,8 @@
   "ok": true
  },
  "grape": {
-  "heard": "great",
-  "ok": false
+  "heard": "grape",
+  "ok": true
  },
  "lemon": {
   "heard": "lemon",
@@ -376,7 +376,7 @@
   "ok": true
  },
  "six": {
-  "heard": "six",
+  "heard": "6",
   "ok": true
  },
  "seven": {
@@ -616,8 +616,8 @@
   "ok": true
  },
  "mouth": {
-  "heard": "mouse",
-  "ok": false
+  "heard": "mouth",
+  "ok": true
  },
  "hand": {
   "heard": "hand",
@@ -644,8 +644,8 @@
   "ok": true
  },
  "knee": {
-  "heard": "nee",
-  "ok": false
+  "heard": "knee",
+  "ok": true
  },
  "mother": {
   "heard": "mother",
@@ -1052,8 +1052,8 @@
   "ok": true
  },
  "key": {
-  "heard": "i see",
-  "ok": false
+  "heard": "key",
+  "ok": true
  },
  "money": {
   "heard": "money",
@@ -1181,8 +1181,7 @@
  },
  "jump": {
   "heard": "jump",
-  "ok": true,
-  "by": "pick_audio"
+  "ok": true
  },
  "fly": {
   "heard": "fly",
@@ -1753,8 +1752,8 @@
   "ok": true
  },
  "gym": {
-  "heard": "jim",
-  "ok": false
+  "heard": "gym",
+  "ok": true
  },
  "blackboard": {
   "heard": "blackboard",
@@ -1849,8 +1848,8 @@
   "ok": true
  },
  "chess": {
-  "heard": "jess",
-  "ok": false
+  "heard": "chess",
+  "ok": true
  },
  "puzzle": {
   "heard": "puzzle",
@@ -1929,8 +1928,8 @@
   "ok": true
  },
  "wall": {
-  "heard": "while",
-  "ok": false
+  "heard": "wall",
+  "ok": true
  },
  "roof": {
   "heard": "roof",
@@ -2734,8 +2733,7 @@
  },
  "first": {
   "heard": "first",
-  "ok": true,
-  "by": "pick_audio"
+  "ok": true
  },
  "third": {
   "heard": "third",
@@ -2926,16 +2924,16 @@
   "ok": true
  },
  "bought": {
-  "heard": "but",
-  "ok": false
+  "heard": "bot",
+  "ok": true
  },
  "brought": {
   "heard": "brought",
   "ok": true
  },
  "taught": {
-  "heard": "tot",
-  "ok": false
+  "heard": "taught",
+  "ok": true
  },
  "caught": {
   "heard": "caught",
@@ -3706,8 +3704,8 @@
   "ok": true
  },
  "than": {
-  "heard": "then",
-  "ok": false
+  "heard": "than",
+  "ok": true
  },
  "better": {
   "heard": "better",
@@ -4758,8 +4756,8 @@
   "ok": true
  },
  "strange": {
-  "heard": "strain",
-  "ok": false
+  "heard": "strange",
+  "ok": true
  },
  "amazing": {
   "heard": "amazing",

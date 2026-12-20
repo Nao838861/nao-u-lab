@@ -45,10 +45,10 @@
 | `js/sound.js` | 効果音と 発音の 再生 |
 | `data/words_elem.json` | 小学校 400語（つづり・意味・テーマ・同音語・読みの 指定） |
 | `data/words_jh1.json` 〜 `jh3` | 中1〜中3 約300語ずつ（中2は 過去形、中3は 過去分詞と 社会・環境の語を 含む）。つづりは 全ステージで 重ならない |
-| `audio/normal`, `audio/slow` | 発音 mp3（Kokoro `af_heart`、アメリカ英語・女性の声。聞き取りが 合わない語だけ 別の 女性の声） |
+| `audio/normal`, `audio/slow` | 発音 mp3（全語が Kokoro `af_heart`、アメリカ英語・女性の声）。読み込みに失敗したら、もう一方の音声の速度を変えて再生する |
 | `tools/make_audio.py` | 発音を 作る（Kokoro。読み方が2つある語は `say` で 指定） |
 | `tools/check_audio.py` | 発音を Whisper で 聞き取り、同じ単語に 聞こえるか 確かめる（`--model medium.en --tag medium` で 大きい モデルでも） |
-| `tools/pick_audio.py` | 聞き取りが 合わない語を、声と 書き方の 候補から 2つの モデルが 聞き取れるものに 選び直す。どれも だめな語は `audio_pick.json` に 残り、人の 耳で 確かめる |
+| `tools/pick_audio.py` | `af_heart` のまま読み方の候補を試し、ふつう・ゆっくりをそれぞれ2つのモデルで確認する。採用した読み方は `audio_pick.json` に保存し、音声を作り直すときにも使う |
 | `test_logic.mjs` | 得点の表・単語データ・たんご帳・出題・しょうごう |
 | `test_flow.mjs` | Chrome + Playwright で 打鍵・モード・IME・結果・保存・称号 |
 

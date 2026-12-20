@@ -23,6 +23,36 @@ const shot = n => page.screenshot({path: path.join(shots, n + '.png')});
 const word = async () => { await page.waitForFunction(() => !window.__typing.G?.hold); return page.$eval('#word', e => e.dataset.w); };
 const scene = () => page.evaluate(() => window.__typing.scene);
 
+// 音声の 読み込み失敗や、次の単語への 切り替えで 端末の声に 変わらない。
+const voices = await page.evaluate(async () => {
+  const {say} = await import('./js/sound.js?v=heart');
+  const realPlay = HTMLMediaElement.prototype.play;
+  const realSpeak = speechSynthesis.speak;
+  const played = [];
+  let abortCat, deviceVoices = 0;
+  speechSynthesis.speak = () => { deviceVoices++; };
+  HTMLMediaElement.prototype.play = function () {
+    const src = new URL(this.src).pathname;
+    if (src.endsWith('/normal/fish.mp3') || src.endsWith('/slow/dog.mp3')) return Promise.reject(new DOMException('test', 'NotSupportedError'));
+    if (src.endsWith('/normal/cat.mp3')) return new Promise((_, reject) => { abortCat = () => reject(new DOMException('test', 'AbortError')); });
+    return realPlay.call(this).then(() => played.push({src, rate: this.playbackRate}));
+  };
+  try {
+    await say('fish');
+    await say('dog', true);
+    const cat = say('cat'), hello = say('hello');
+    abortCat();
+    await Promise.all([cat, hello]);
+    return {played, deviceVoices};
+  } finally {
+    HTMLMediaElement.prototype.play = realPlay;
+    speechSynthesis.speak = realSpeak;
+  }
+});
+ok(voices.played.length === 3 && voices.played[0].src.endsWith('/slow/fish.mp3') && voices.played[0].rate > 1 &&
+  voices.played[1].src.endsWith('/normal/dog.mp3') && voices.played[1].rate < 1 &&
+  voices.played[2].src.endsWith('/normal/hello.mp3') && voices.deviceVoices === 0, '音声が 読めないときは 同じ声の MP3、切り替えで 中断された音声は 再生しない');
+
 // なまえなしでは 始まらない
 await page.keyboard.press('Space'); await page.waitForTimeout(200);
 ok(await scene() === 'title', 'なまえが ないと 始まらない');

@@ -1,7 +1,7 @@
 {
  "fish": {
-  "voice": "af_nicole",
-  "text": "fish",
+  "voice": "af_heart",
+  "text": "Ready. fish.",
   "tried": [
    [
     "af_heart",
@@ -82,8 +82,21 @@
      "fish",
      "fish"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. fish.",
+    [
+     "fish",
+     "fish"
+    ],
+    [
+     "fish",
+     "fish"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "pig": {
   "voice": "af_heart",
@@ -100,8 +113,8 @@
   ]
  },
  "fox": {
-  "voice": "af_nicole",
-  "text": "fox",
+  "voice": "af_heart",
+  "text": "Ready. fox.",
   "tried": [
    [
     "af_heart",
@@ -182,11 +195,24 @@
      "fox",
      "fox"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. fox.",
+    [
+     "fox",
+     "fox"
+    ],
+    [
+     "fox",
+     "fox"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "koala": {
-  "voice": "af_bella",
+  "voice": "af_heart",
   "text": "Koala.",
   "tried": [
    [
@@ -228,6 +254,18 @@
      "koala",
      "koala"
     ]
+   ],
+   [
+    "af_heart",
+    "Koala.",
+    [
+     "koala",
+     "koala"
+    ],
+    [
+     "a koala",
+     "a koala"
+    ]
    ]
   ]
  },
@@ -246,8 +284,8 @@
   ]
  },
  "grape": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "Ready. [grape](/ɡɹˈAp/).",
   "tried": [
    [
     "af_heart",
@@ -280,8 +318,21 @@
      "grape",
      "grapes"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. [grape](/ɡɹˈAp/).",
+    [
+     "grape",
+     "grape"
+    ],
+    [
+     "grape",
+     "grape"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "peach": {
   "voice": "af_heart",
@@ -328,8 +379,8 @@
   ]
  },
  "juice": {
-  "voice": "af_sarah",
-  "text": "juice",
+  "voice": "af_heart",
+  "text": "Ready. juice.",
   "tried": [
    [
     "af_heart",
@@ -386,11 +437,25 @@
      "juice",
      "juice"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. juice.",
+    [
+     "juice",
+     "juice"
+    ],
+    [
+     "juice",
+     "juice"
+    ]
    ]
-  ]
+  ],
+  "isolate": true,
+  "slow_from_normal": true
  },
  "cheese": {
-  "voice": "af_bella",
+  "voice": "af_heart",
   "text": "cheese",
   "tried": [
    [
@@ -424,12 +489,25 @@
      "cheese",
      "cheese"
     ]
+   ],
+   [
+    "af_heart",
+    "cheese",
+    [
+     "cheese",
+     "cheese"
+    ],
+    [
+     "cheese",
+     "cheese"
+    ]
    ]
-  ]
+  ],
+  "slow_from_normal": true
  },
  "six": {
-  "voice": "af_bella",
-  "text": "six",
+  "voice": "af_heart",
+  "text": "Ready. six.",
   "tried": [
    [
     "af_heart",
@@ -462,8 +540,21 @@
      "6",
      "6"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. six.",
+    [
+     "six",
+     "6"
+    ],
+    [
+     "six",
+     "six"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "march": {
   "voice": "af_heart",
@@ -570,8 +661,8 @@
   ]
  },
  "mouth": {
-  "voice": "af_sarah",
-  "text": "Mouth.",
+  "voice": "af_heart",
+  "text": "Listen. mouth!",
   "tried": [
    [
     "af_heart",
@@ -636,12 +727,25 @@
      "mouth",
      "mouth"
     ]
+   ],
+   [
+    "af_heart",
+    "Listen. mouth!",
+    [
+     "mouth",
+     "mouth"
+    ],
+    [
+     "mouth",
+     "mouth"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "knee": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "Listen. [knee](/nˈi/)!",
   "tried": [
    [
     "af_heart",
@@ -674,8 +778,22 @@
      "nay",
      "ne"
     ]
+   ],
+   [
+    "af_heart",
+    "Listen. [knee](/nˈi/)!",
+    [
+     "knee",
+     "knee"
+    ],
+    [
+     "knee",
+     "knee"
+    ]
    ]
-  ]
+  ],
+  "isolate": true,
+  "slow_from_normal": true
  },
  "book": {
   "voice": "af_heart",
@@ -736,8 +854,8 @@
   ]
  },
  "cup": {
-  "voice": "af_bella",
-  "text": "cup",
+  "voice": "af_heart",
+  "text": "Ready. cup.",
   "tried": [
    [
     "af_heart",
@@ -770,12 +888,25 @@
      "cup",
      "cup"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. cup.",
+    [
+     "cup",
+     "cup"
+    ],
+    [
+     "cup",
+     "cup"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "dish": {
-  "voice": "af_sarah",
-  "text": "dish",
+  "voice": "af_heart",
+  "text": "Ready. dish.",
   "tried": [
    [
     "af_heart",
@@ -832,8 +963,21 @@
      "dish",
      "dish"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. dish.",
+    [
+     "dish",
+     "dish"
+    ],
+    [
+     "dish",
+     "dish"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "piano": {
   "voice": "af_heart",
@@ -858,8 +1002,8 @@
   ]
  },
  "key": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "Ready. [key](/kˈi/).",
   "tried": [
    [
     "af_heart",
@@ -892,12 +1036,26 @@
      "see ya",
      "jihyun"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. [key](/kˈi/).",
+    [
+     "key",
+     "key"
+    ],
+    [
+     "key",
+     "key"
+    ]
    ]
-  ]
+  ],
+  "isolate": true,
+  "slow_from_normal": true
  },
  "socks": {
-  "voice": "af_sarah",
-  "text": "socks!",
+  "voice": "af_heart",
+  "text": "Ready. socks.",
   "tried": [
    [
     "af_heart",
@@ -970,12 +1128,25 @@
      "socks",
      "socks"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. socks.",
+    [
+     "socks",
+     "socks"
+    ],
+    [
+     "socks",
+     "socks"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "jump": {
-  "voice": "af_bella",
-  "text": "Jump.",
+  "voice": "af_heart",
+  "text": "Ready. jump.",
   "tried": [
    [
     "af_heart",
@@ -1016,12 +1187,25 @@
      "jump",
      "jump"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. jump.",
+    [
+     "jump",
+     "jump"
+    ],
+    [
+     "jump",
+     "jump"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "have": {
-  "voice": "af_bella",
-  "text": "have",
+  "voice": "af_heart",
+  "text": "Ready. have.",
   "tried": [
    [
     "af_heart",
@@ -1054,12 +1238,25 @@
      "have",
      "have"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. have.",
+    [
+     "have",
+     "have"
+    ],
+    [
+     "have",
+     "have"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "cook": {
-  "voice": "af_bella",
-  "text": "cook",
+  "voice": "af_heart",
+  "text": "Ready. cook.",
   "tried": [
    [
     "af_heart",
@@ -1092,8 +1289,21 @@
      "cook",
      "cook"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. cook.",
+    [
+     "cook",
+     "cook"
+    ],
+    [
+     "cook",
+     "cook"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "help": {
   "voice": "af_heart",
@@ -1176,8 +1386,8 @@
   ]
  },
  "fast": {
-  "voice": "af_nicole",
-  "text": "fast",
+  "voice": "af_heart",
+  "text": "Ready. fast.",
   "tried": [
    [
     "af_heart",
@@ -1258,8 +1468,21 @@
      "fast",
      "fast"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. fast.",
+    [
+     "fast",
+     "fast"
+    ],
+    [
+     "fast",
+     "fast"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "favorite": {
   "voice": "af_heart",
@@ -1276,8 +1499,8 @@
   ]
  },
  "ago": {
-  "voice": "af_sarah",
-  "text": "ago!",
+  "voice": "af_heart",
+  "text": "Ready. ago.",
   "tried": [
    [
     "af_heart",
@@ -1350,8 +1573,21 @@
      "ago",
      "ago"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. ago.",
+    [
+     "a go",
+     "a go"
+    ],
+    [
+     "a go",
+     "a go"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "among": {
   "voice": "af_heart",
@@ -1508,8 +1744,8 @@
   ]
  },
  "bought": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "Ready. [bought](/bˈɔːt/).",
   "tried": [
    [
     "af_heart",
@@ -1606,8 +1842,21 @@
      "but",
      "but"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. [bought](/bˈɔːt/).",
+    [
+     "but",
+     "bot"
+    ],
+    [
+     "but",
+     "bought"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "cabbage": {
   "voice": "af_heart",
@@ -1624,8 +1873,8 @@
   ]
  },
  "cake": {
-  "voice": "af_nicole",
-  "text": "cake",
+  "voice": "af_heart",
+  "text": "Ready. cake.",
   "tried": [
    [
     "af_heart",
@@ -1706,12 +1955,25 @@
      "cake",
      "cake"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. cake.",
+    [
+     "cake",
+     "cake"
+    ],
+    [
+     "cake",
+     "cake"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "came": {
-  "voice": "af_bella",
-  "text": "came",
+  "voice": "af_heart",
+  "text": "came.",
   "tried": [
    [
     "af_heart",
@@ -1744,8 +2006,21 @@
      "came",
      "came"
     ]
+   ],
+   [
+    "af_heart",
+    "came.",
+    [
+     "came",
+     "came"
+    ],
+    [
+     "came",
+     "came"
+    ]
    ]
-  ]
+  ],
+  "slow_from_normal": true
  },
  "camp": {
   "voice": "af_heart",
@@ -1770,8 +2045,8 @@
   ]
  },
  "caught": {
-  "voice": "af_bella",
-  "text": "caught",
+  "voice": "af_heart",
+  "text": "Ready. caught.",
   "tried": [
    [
     "af_heart",
@@ -1804,12 +2079,25 @@
      "caught",
      "caught"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. caught.",
+    [
+     "caught",
+     "caught"
+    ],
+    [
+     "caught",
+     "caught"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "challenge": {
-  "voice": "af_sarah",
-  "text": "challenge",
+  "voice": "af_heart",
+  "text": "challenge.",
   "tried": [
    [
     "af_heart",
@@ -1866,12 +2154,24 @@
      "challenge",
      "challenge"
     ]
+   ],
+   [
+    "af_heart",
+    "challenge.",
+    [
+     "challenge",
+     "challenge"
+    ],
+    [
+     "a challenge",
+     "a challenge"
+    ]
    ]
   ]
  },
  "change": {
-  "voice": "af_sarah",
-  "text": "Change.",
+  "voice": "af_heart",
+  "text": "Next: change.",
   "tried": [
    [
     "af_heart",
@@ -1936,8 +2236,21 @@
      "change",
      "change"
     ]
+   ],
+   [
+    "af_heart",
+    "Next: change.",
+    [
+     "change",
+     "change"
+    ],
+    [
+     "change",
+     "change"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "cheap": {
   "voice": "af_heart",
@@ -1954,8 +2267,8 @@
   ]
  },
  "chess": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "Ready. chess.",
   "tried": [
    [
     "af_heart",
@@ -2052,8 +2365,21 @@
      "jess",
      "jess"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. chess.",
+    [
+     "chess",
+     "chess"
+    ],
+    [
+     "chess",
+     "chess"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "choice": {
   "voice": "af_heart",
@@ -2182,8 +2508,8 @@
   ]
  },
  "date": {
-  "voice": "af_bella",
-  "text": "date",
+  "voice": "af_heart",
+  "text": "Ready. date.",
   "tried": [
    [
     "af_heart",
@@ -2216,8 +2542,21 @@
      "date",
      "date"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. date.",
+    [
+     "date",
+     "date"
+    ],
+    [
+     "date",
+     "date"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "did": {
   "voice": "af_heart",
@@ -2242,8 +2581,8 @@
   ]
  },
  "doll": {
-  "voice": "af_bella",
-  "text": "doll",
+  "voice": "af_heart",
+  "text": "Ready. doll.",
   "tried": [
    [
     "af_heart",
@@ -2276,8 +2615,21 @@
      "doll",
      "doll"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. doll.",
+    [
+     "doll",
+     "doll"
+    ],
+    [
+     "doll",
+     "doll"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "each": {
   "voice": "af_heart",
@@ -2302,8 +2654,8 @@
   ]
  },
  "eaten": {
-  "voice": "af_nicole",
-  "text": "eaten",
+  "voice": "af_heart",
+  "text": "For example. eaten.",
   "tried": [
    [
     "af_heart",
@@ -2384,8 +2736,21 @@
      "eaten",
      "eaten"
     ]
+   ],
+   [
+    "af_heart",
+    "For example. eaten.",
+    [
+     "eaten",
+     "eaten"
+    ],
+    [
+     "eaten",
+     "eaten"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "effect": {
   "voice": "af_heart",
@@ -2424,8 +2789,8 @@
   ]
  },
  "face": {
-  "voice": "af_nicole",
-  "text": "face",
+  "voice": "af_heart",
+  "text": "Ready. face.",
   "tried": [
    [
     "af_heart",
@@ -2506,12 +2871,25 @@
      "face",
      "face"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. face.",
+    [
+     "face",
+     "face"
+    ],
+    [
+     "face",
+     "face"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "fact": {
-  "voice": "af_nicole",
-  "text": "fact",
+  "voice": "af_heart",
+  "text": "Ready. fact.",
   "tried": [
    [
     "af_heart",
@@ -2592,8 +2970,21 @@
      "fact",
      "fact"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. fact.",
+    [
+     "fact",
+     "fact"
+    ],
+    [
+     "fact",
+     "fact"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "felt": {
   "voice": "af_heart",
@@ -2712,8 +3103,8 @@
   ]
  },
  "first": {
-  "voice": "af_nicole",
-  "text": "first",
+  "voice": "af_heart",
+  "text": "Ready. first.",
   "tried": [
    [
     "af_heart",
@@ -2794,12 +3185,25 @@
      "first",
      "first"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. first.",
+    [
+     "first",
+     "first"
+    ],
+    [
+     "first",
+     "first"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "fix": {
-  "voice": "af_nicole",
-  "text": "fix",
+  "voice": "af_heart",
+  "text": "Ready. fix.",
   "tried": [
    [
     "af_heart",
@@ -2880,8 +3284,21 @@
      "fix",
      "fix"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. fix.",
+    [
+     "fix",
+     "fix"
+    ],
+    [
+     "fix",
+     "fix"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "follow": {
   "voice": "af_heart",
@@ -3116,8 +3533,8 @@
   ]
  },
  "gym": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "gym.",
   "tried": [
    [
     "af_heart",
@@ -3214,12 +3631,25 @@
      "jim",
      "jim"
     ]
+   ],
+   [
+    "af_heart",
+    "gym.",
+    [
+     "gym",
+     "gym"
+    ],
+    [
+     "gym",
+     "gym"
+    ]
    ]
-  ]
+  ],
+  "slow_from_normal": true
  },
  "hero": {
-  "voice": "af_bella",
-  "text": "Hero.",
+  "voice": "af_heart",
+  "text": "hero.",
   "tried": [
    [
     "af_heart",
@@ -3259,6 +3689,18 @@
     [
      "hero",
      "hero"
+    ]
+   ],
+   [
+    "af_heart",
+    "hero.",
+    [
+     "hero",
+     "hero"
+    ],
+    [
+     "a hero",
+     "a hero"
     ]
    ]
   ]
@@ -3360,8 +3802,8 @@
   ]
  },
  "knowledge": {
-  "voice": "af_bella",
-  "text": "knowledge!",
+  "voice": "af_heart",
+  "text": "knowledge.",
   "tried": [
    [
     "af_heart",
@@ -3409,6 +3851,18 @@
     [
      "knowledge",
      "knowledge"
+    ]
+   ],
+   [
+    "af_heart",
+    "knowledge.",
+    [
+     "knowledge",
+     "knowledge"
+    ],
+    [
+     "a knowledge",
+     "a knowledge"
     ]
    ]
   ]
@@ -3618,8 +4072,8 @@
   ]
  },
  "mean": {
-  "voice": "af_bella",
-  "text": "mean",
+  "voice": "af_heart",
+  "text": "Ready. mean.",
   "tried": [
    [
     "af_heart",
@@ -3652,8 +4106,21 @@
      "mean",
      "mean"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. mean.",
+    [
+     "mean",
+     "mean"
+    ],
+    [
+     "mean",
+     "mean"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "medal": {
   "voice": null,
@@ -3838,8 +4305,8 @@
   ]
  },
  "page": {
-  "voice": "af_sarah",
-  "text": "Page.",
+  "voice": "af_heart",
+  "text": "Ready. page.",
   "tried": [
    [
     "af_heart",
@@ -3904,8 +4371,21 @@
      "page",
      "page"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. page.",
+    [
+     "page",
+     "page"
+    ],
+    [
+     "page",
+     "page"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "pepper": {
   "voice": "af_heart",
@@ -3982,7 +4462,7 @@
   ]
  },
  "poor": {
-  "voice": "af_bella",
+  "voice": "af_heart",
   "text": "poor",
   "tried": [
    [
@@ -4015,6 +4495,18 @@
     [
      "poor",
      "poor"
+    ]
+   ],
+   [
+    "af_heart",
+    "poor",
+    [
+     "poor",
+     "poor"
+    ],
+    [
+     "a pore",
+     "a poor"
     ]
    ]
   ]
@@ -4122,8 +4614,8 @@
   ]
  },
  "predict": {
-  "voice": "af_bella",
-  "text": "predict",
+  "voice": "af_heart",
+  "text": "Ready. predict.",
   "tried": [
    [
     "af_heart",
@@ -4156,8 +4648,21 @@
      "predict",
      "predict"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. predict.",
+    [
+     "predict",
+     "predict"
+    ],
+    [
+     "predict",
+     "predict"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "pull": {
   "voice": "af_heart",
@@ -4182,8 +4687,8 @@
   ]
  },
  "push": {
-  "voice": "af_bella",
-  "text": "push",
+  "voice": "af_heart",
+  "text": "push.",
   "tried": [
    [
     "af_heart",
@@ -4212,6 +4717,18 @@
    [
     "af_bella",
     "push",
+    [
+     "push",
+     "push"
+    ]
+   ],
+   [
+    "af_heart",
+    "push.",
+    [
+     "push",
+     "push"
+    ],
     [
      "push",
      "push"
@@ -4292,8 +4809,8 @@
   ]
  },
  "sat": {
-  "voice": "af_bella",
-  "text": "sat",
+  "voice": "af_heart",
+  "text": "Ready. sat.",
   "tried": [
    [
     "af_heart",
@@ -4326,12 +4843,25 @@
      "sat",
      "sat"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. sat.",
+    [
+     "sat",
+     "sat"
+    ],
+    [
+     "sat",
+     "sat"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "sauce": {
-  "voice": "af_nicole",
-  "text": "sauce",
+  "voice": "af_heart",
+  "text": "Ready. sauce.",
   "tried": [
    [
     "af_heart",
@@ -4412,12 +4942,25 @@
      "sauce",
      "sauce"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. sauce.",
+    [
+     "sauce",
+     "sauce"
+    ],
+    [
+     "sauce",
+     "sauce"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "seat": {
-  "voice": "af_bella",
-  "text": "seat",
+  "voice": "af_heart",
+  "text": "Ready. seat.",
   "tried": [
    [
     "af_heart",
@@ -4450,12 +4993,25 @@
      "seat",
      "seat"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. seat.",
+    [
+     "seat",
+     "seat"
+    ],
+    [
+     "seat",
+     "seat"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "send": {
-  "voice": "af_sarah",
-  "text": "send",
+  "voice": "af_heart",
+  "text": "[send](/sɛnd/)",
   "tried": [
    [
     "af_heart",
@@ -4512,12 +5068,25 @@
      "send",
      "send"
     ]
+   ],
+   [
+    "af_heart",
+    "[send](/sɛnd/)",
+    [
+     "send",
+     "send"
+    ],
+    [
+     "send",
+     "send"
+    ]
    ]
-  ]
+  ],
+  "slow_from_normal": true
  },
  "sick": {
-  "voice": "af_bella",
-  "text": "sick",
+  "voice": "af_heart",
+  "text": "Ready. sick.",
   "tried": [
    [
     "af_heart",
@@ -4550,12 +5119,25 @@
      "sick",
      "sick"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. sick.",
+    [
+     "sick",
+     "sick"
+    ],
+    [
+     "sick",
+     "sick"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "sit": {
-  "voice": "af_bella",
-  "text": "sit!",
+  "voice": "af_heart",
+  "text": "For example. sit.",
   "tried": [
    [
     "af_heart",
@@ -4604,8 +5186,22 @@
      "sit",
      "sit"
     ]
+   ],
+   [
+    "af_heart",
+    "For example. sit.",
+    [
+     "sit",
+     "sit"
+    ],
+    [
+     "sit",
+     "sit"
+    ]
    ]
-  ]
+  ],
+  "isolate": true,
+  "slow_from_normal": true
  },
  "solve": {
   "voice": "af_heart",
@@ -4696,8 +5292,8 @@
   ]
  },
  "strange": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "Ready. strange.",
   "tried": [
    [
     "af_heart",
@@ -4794,8 +5390,21 @@
      "strain",
      "strain"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. strange.",
+    [
+     "strange",
+     "strange"
+    ],
+    [
+     "strange",
+     "strange"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "swan": {
   "voice": "af_heart",
@@ -4812,8 +5421,8 @@
   ]
  },
  "taught": {
-  "voice": "af_bella",
-  "text": "Taught.",
+  "voice": "af_heart",
+  "text": "Listen. taught!",
   "tried": [
    [
     "af_heart",
@@ -4854,12 +5463,25 @@
      "taught",
      "taught"
     ]
+   ],
+   [
+    "af_heart",
+    "Listen. taught!",
+    [
+     "taught",
+     "taught"
+    ],
+    [
+     "taught",
+     "taught"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "teach": {
-  "voice": "af_bella",
-  "text": "Teach.",
+  "voice": "af_heart",
+  "text": "Ready. teach.",
   "tried": [
    [
     "af_heart",
@@ -4900,12 +5522,25 @@
      "teach",
      "teach"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. teach.",
+    [
+     "teach",
+     "teach"
+    ],
+    [
+     "teach",
+     "teach"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "than": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "[than](/ðˈæn/)",
   "tried": [
    [
     "af_heart",
@@ -5001,6 +5636,18 @@
     [
      "then",
      "then"
+    ]
+   ],
+   [
+    "af_heart",
+    "[than](/ðˈæn/)",
+    [
+     "than",
+     "than"
+    ],
+    [
+     "than",
+     "than"
     ]
    ]
   ]
@@ -5028,8 +5675,8 @@
   ]
  },
  "took": {
-  "voice": "af_bella",
-  "text": "Took.",
+  "voice": "af_heart",
+  "text": "For example. took.",
   "tried": [
    [
     "af_heart",
@@ -5070,8 +5717,21 @@
      "took",
      "took"
     ]
+   ],
+   [
+    "af_heart",
+    "For example. took.",
+    [
+     "tuck",
+     "took"
+    ],
+    [
+     "took",
+     "took"
+    ]
    ]
-  ]
+  ],
+  "isolate": true
  },
  "toward": {
   "voice": "af_heart",
@@ -5146,8 +5806,8 @@
   ]
  },
  "wall": {
-  "voice": null,
-  "text": null,
+  "voice": "af_heart",
+  "text": "Ready. wall.",
   "tried": [
    [
     "af_heart",
@@ -5244,8 +5904,22 @@
      "wild",
      "wild"
     ]
+   ],
+   [
+    "af_heart",
+    "Ready. wall.",
+    [
+     "while",
+     "wall"
+    ],
+    [
+     "wall",
+     "wall"
+    ]
    ]
-  ]
+  ],
+  "isolate": true,
+  "slow_from_normal": true
  },
  "win": {
   "voice": "af_heart",
