@@ -4,16 +4,17 @@ import {snd, sfx, say, preload, ac} from './sound.js?v=heart';
 import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf, rankIdx, nextRank} from './score.mjs';
 import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
 import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
-import {buildTitles, GROUPS, nearest} from './titles.mjs';
+import {buildTitles, GROUPS, nearest} from './titles.mjs?v=rank-titles';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const TITLE_LABEL = '<ruby>称号<rt>しょうごう</rt></ruby>';
 const Q = new URLSearchParams(location.search);
 const PLAY_SEC = +Q.get('t') || DURATION;   // テスト用：?t=5 で 5秒
 const STAGES = [{id: 'elem', name: '小学校'}, {id: 'jh1', name: '中1'}, {id: 'jh2', name: '中2'}, {id: 'jh3', name: '中3'}];
 
 // ---------- データ ----------
-const DATA = Object.fromEntries(await Promise.all(STAGES.map(async st => [st.id, await (await fetch(`data/words_${st.id}.json`)).json()])));
+const DATA = Object.fromEntries(await Promise.all(STAGES.map(async st => [st.id, await (await fetch(`data/words_${st.id}.json?v=rank-titles`)).json()])));
 const THEMES = DATA.elem.themes;   // テーマの しょうごうは 小学校の テーマで
 const ALL_WORDS = STAGES.flatMap(st => DATA[st.id].words);
 const TITLES = buildTitles(THEMES, STAGES.map(st => [st.id, st.name]));
@@ -70,12 +71,12 @@ function renderTitle() {
   const mode = modeById(S.last.mode);
   $('#title').innerHTML = `
   <div class="left">
-    <h1 class="logo">シマエナガの えいご タイピング<small>打つたびに シマエナガが やってくる。60びょうで 何羽 あつまるかな？</small></h1>
+    <h1 class="logo">シマエナガの英語タイピング<small>打つたびにシマエナガがやってくる。60秒で何羽集まるかな？</small></h1>
     <div class="panel box who row" id="who">
-      <label class="lab" for="nameIn">なまえ</label>
+      <label class="lab" for="nameIn">名前</label>
       <div class="name-field">
-        <input id="nameIn" maxlength="12" value="${esc(S.last.name)}" placeholder="なまえを いれてね" autocomplete="off">
-        <details id="namePicker"><summary aria-label="ほぞんした なまえ">▼</summary><div id="names"></div></details>
+        <input id="nameIn" maxlength="12" value="${esc(S.last.name)}" placeholder="名前を入れてね" autocomplete="off">
+        <details id="namePicker"><summary aria-label="記録がある名前">▼</summary><div id="names"></div></details>
       </div>
       <span class="equip"></span>
     </div>
@@ -83,17 +84,17 @@ function renderTitle() {
       <div class="row"><span class="lab">ステージ</span>${STAGES.map(st => `<button class="chip ${S.last.stage === st.id ? 'sel' : ''}" data-stage="${st.id}">${st.name}</button>`).join('')}<span class="legend" id="stageProgress"></span></div>
     </div>
     <div class="panel box">
-      <div class="row" style="margin-bottom:8px"><span class="lab">モード</span><span class="legend">ベストは モードごとに べつ</span></div>
+      <div class="row" style="margin-bottom:8px"><span class="lab">モード</span><span class="legend">ベスト記録はモード別</span></div>
       <div class="modes">${MODES.map(m => `<button class="mode ${m.id === mode.id ? 'sel' : ''}" data-mode="${m.id}"><b>${m.name}</b><small>${m.desc}</small><i></i></button>`).join('')}</div>
     </div>
     <div class="panel box row vol">
-      <label><input type="checkbox" id="vOn" ${snd.voiceOn ? 'checked' : ''}> えいごの 声</label>
+      <label><input type="checkbox" id="vOn" ${snd.voiceOn ? 'checked' : ''}> 英語の声</label>
       <input type="range" id="vVol" min="0" max="1" step=".1" value="${snd.voiceVol}">
-      <span style="margin-left:12px">こうかおん</span><input type="range" id="sVol" min="0" max="1" step=".1" value="${snd.sfxVol}">
+      <span style="margin-left:12px">ゲームの音</span><input type="range" id="sVol" min="0" max="1" step=".1" value="${snd.sfxVol}">
     </div>
     <div class="startrow"><button class="btn primary startbtn" id="startBtn">スタート　<span class="kbd">Space</span></button></div>
     <div class="menu2">
-      <button class="btn" id="goBook">たんご帳 <small></small></button>
+      <button class="btn" id="goBook">単語帳 <small></small></button>
       <button class="btn" id="goTitles"></button>
       <button class="btn" id="goRanking">ランキング</button>
     </div>
@@ -114,7 +115,7 @@ function renderTitle() {
     if (picker.open) return;
     choices.innerHTML = Object.keys(S.players).map(n =>
       `<button type="button" data-name="${esc(n)}"${n === S.last.name ? ' aria-current="true"' : ''}>${esc(n)}</button>`
-    ).join('') || '<span class="lab">まだ なまえが ないよ</span>';
+    ).join('') || '<span class="lab">まだ名前がないよ</span>';
   };
   choices.onclick = e => {
     const button = e.target.closest('button');
@@ -144,20 +145,20 @@ function refreshTitlePlayer() {
   const p = S.last.name ? P() : S.players['ゲスト'] || blankPlayer();
   const newT = TITLES.filter(t => p.titles[t.id] && !p.tSeen[t.id]).length;
   const progress = progressText(p, words());
-  $('#who .equip').innerHTML = p.equip ? ttlHTML(titleById(p.equip)) : '<span class="lab">しょうごうを とったら つけられるよ</span>';
+  $('#who .equip').innerHTML = p.equip ? ttlHTML(titleById(p.equip)) : `<span class="lab">${TITLE_LABEL}を取ったらつけられるよ</span>`;
   $('#stageProgress').textContent = `${words().length}語 ・ ${progress}`;
   document.querySelectorAll('#title [data-mode]').forEach(b => {
     const score = p.best[recKey(S.last.stage, b.dataset.mode)]?.score;
     b.querySelector('i').textContent = score == null ? 'まだ' : `ベスト ${score}羽 ${rankOf(score) || ''}`;
   });
   $('#goBook small').textContent = progress;
-  $('#goTitles').innerHTML = `しょうごう <small>${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</small>`;
+  $('#goTitles').innerHTML = `${TITLE_LABEL} <small>${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</small>`;
   $('#title .count').innerHTML = `${esc(S.last.name || 'ゲスト')} の シマエナガ <b>${p.enaga.toLocaleString()}</b> 羽`;
   forestCounts = digits(p.enaga);
 }
 function progressText(p, W) {
   const seen = W.filter(w => p.words[w.w.toLowerCase()]).length, lr = learnedCount(p.words, W);
-  return seen ? `打った ${seen}語${lr ? ` ・ おぼえた ${lr}語` : ''}` : 'まだ 0語';
+  return seen ? `打った ${seen}語${lr ? ` ・ 覚えた ${lr}語` : ''}` : 'まだ 0語';
 }
 function needName() {
   if (S.last.name) return false;
@@ -174,12 +175,12 @@ function startGame(onlyWeak = false) {
     pick: makePicker(words(), {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now(), clean: true, wordsDone: 0, todayHit: false};
   branches = []; front = newBranch(); flying = []; sparks = []; pops = [];
   go('play');
-  $('#pMode').textContent = `${STAGES.find(s => s.id === S.last.stage).name} ・ ${mode.name}${onlyWeak ? ' ・ にがて れんしゅう' : ''}`;
+  $('#pMode').textContent = `${STAGES.find(s => s.id === S.last.stage).name} ・ ${mode.name}${onlyWeak ? ' ・ 苦手練習' : ''}`;
   $('#pWho').innerHTML = `${p.equip ? ttlHTML(titleById(p.equip), 'font-size:13px') + ' ' : ''}${esc(S.last.name)}`;
   $('#pReplay').style.visibility = mode.voice ? 'visible' : 'hidden';
   $('#ime').classList.remove('on');
   nextWord(); updHud();
-  $('#pWait').textContent = '打ちはじめると 60びょう スタート';
+  $('#pWait').textContent = '打ち始めると60秒スタート';
 }
 const CLEAR_MS = 260;
 const OVER_IDLE_MS = 12000;
@@ -189,7 +190,7 @@ function nextWord() {
   G.lastKey = performance.now();
   preload(w.w);
   if (G.mode.voice) say(w.w);
-  const p = P(); $('#pWeak').textContent = statusOf(p.words[w.w.toLowerCase()], G.mode.id) === 'weak' ? '● にがての 単語' : '';
+  const p = P(); $('#pWeak').textContent = statusOf(p.words[w.w.toLowerCase()], G.mode.id) === 'weak' ? '● 苦手な単語' : '';
   renderWord();
   frontPrepare(w);
 }
@@ -212,7 +213,7 @@ function updHud() {
   $('#pXp i').style.width = (100 * r.xp / xpNeed(r.L)) + '%';
   $('#pXp').classList.toggle('bonus', inBonus(r)); $('#pBonus').classList.toggle('on', inBonus(r));
   const left = G.started ? Math.max(0, PLAY_SEC - (performance.now() - G.t0) / 1000) : PLAY_SEC;
-  $('#tBar').style.width = (100 * left / PLAY_SEC) + '%'; $('#tTxt').textContent = G.over ? 'じかん ぎれ・さいごの 1語' : `のこり ${Math.ceil(left)} びょう`;
+  $('#tBar').style.width = (100 * left / PLAY_SEC) + '%'; $('#tTxt').textContent = G.over ? '時間切れ・最後の1語' : `残り ${Math.ceil(left)}秒`;
 }
 function playKey(e) {
   if (e.key === 'Escape') { G = null; go('title'); renderTitle(); return; }
@@ -282,7 +283,7 @@ function tick() {
       // 打ちかけの 単語は 最後まで 打たせる。打ちはじめる前なら そのまま おわり
       if (G.hold || c.pos === 0) return finish();
       G.over = true; sfx.timeup();
-      $('#pWait').textContent = 'じかん ぎれ！ さいごの 単語を 打ちきろう';
+      $('#pWait').textContent = '時間切れ！ 最後の単語を打ち切ろう';
     }
     // 打ちきりの 途中で 手が 止まったら おわり
     if (G.over && !G.hold && now - G.lastKey > OVER_IDLE_MS) finish();
@@ -329,20 +330,20 @@ function renderResult() {
     <div class="rhead">
       <div class="rscore">${r.score.toLocaleString()}<small> 羽</small></div>
       <div class="rrank">${rank || '-'}</div>
-      <div><div class="rnew">${isNew ? (prev == null ? 'はじめての きろく！' : 'じぶんの ベスト こうしん！') : `ベスト ${prev.toLocaleString()}羽`}</div>
-        <div class="sub">${nr ? `つぎの ${nr.rank} まで あと ${nr.need}羽` : 'さいこうランク！'}・${g.mode.name}</div></div>
+      <div><div class="rnew">${isNew ? (prev == null ? '初めての記録！' : '新しいベスト記録！') : `ベスト ${prev.toLocaleString()}羽`}</div>
+        <div class="sub">${nr ? `次の ${nr.rank} まであと ${nr.need}羽` : '最高ランク！'}・${g.mode.name}</div></div>
       <div style="flex:1"></div>
       <div class="rbtns"><button class="btn primary" id="rAgain">もう一回 <span class="kbd">Space</span></button><button class="btn" id="rRanking">ランキング</button><button class="btn" id="rTitle">タイトルへ <span class="kbd">Esc</span></button></div>
     </div>
     <div class="stats">
-      <div>正かくさ<b>${entry.acc}%</b></div><div>1びょうに<b>${entry.kps}打</b></div><div>さいこう れんぞく<b>${r.maxStreak}</b></div>
-      <div>ミス<b>${r.miss}</b>${wk.length ? `<i>にがて ${wk.map(x => esc(x.k)).join(' ')}</i>` : ''}</div>
+      <div><ruby>正確<rt>せいかく</rt></ruby>さ<b>${entry.acc}%</b></div><div>1秒に<b>${entry.kps}打</b></div><div>最高連続<b>${r.maxStreak}</b></div>
+      <div>ミス<b>${r.miss}</b>${wk.length ? `<i>苦手 ${wk.map(x => esc(x.k)).join(' ')}</i>` : ''}</div>
     </div>
     <div class="cols">
-      <div class="col good"><h3>じょうずに 打てた ${good.length}語</h3>${good.map(wl).join('') || '<div class="legend">ミスなしで 打てた 単語が ここに ならぶよ</div>'}</div>
-      <div class="col bad"><h3>ミスした ${bad.length}語</h3>${bad.map(wl).join('') || '<div class="legend">ミスした 単語は ないよ！</div>'}</div>
+      <div class="col good"><h3>上手に打てた ${good.length}語</h3>${good.map(wl).join('') || '<div class="legend">ミスなしで打てた単語がここに出るよ</div>'}</div>
+      <div class="col bad"><h3>ミスした ${bad.length}語</h3>${bad.map(wl).join('') || '<div class="legend">ミスした単語はないよ！</div>'}</div>
     </div>
-    ${got.length ? `<div class="newT"><b>あたらしい しょうごう！</b>${got.slice(0, 3).map((t, i) => `<div class="tcard new" style="animation-delay:${1.2 + i * .15}s">${ttlHTML(t)}</div>`).join('')}${got.length > 3 ? `<span class="legend">ほか ${got.length - 3}こ</span>` : ''}</div>`
+    ${got.length ? `<div class="newT"><b>新しい${TITLE_LABEL}！</b>${got.slice(0, 3).map((t, i) => `<div class="tcard new" style="animation-delay:${1.2 + i * .15}s">${ttlHTML(t)}</div>`).join('')}${got.length > 3 ? `<span class="legend">ほか ${got.length - 3}こ</span>` : ''}</div>`
       : near.length ? near.map(n => `<div class="next">${ttlHTML(n.t, 'font-size:14px')} まで あと <b>${n.left.toLocaleString()}</b>${n.unit}<div class="bar"><i style="width:${Math.round(n.ratio * 100)}%"></i></div></div>`).join('') : ''}
   </div>`;
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
@@ -363,7 +364,7 @@ function rankingRows(players, valueOf, unit) {
     const self = name === S.last.name;
     return `<li${self ? ' class="rank-self"' : ''}>
       <span class="rank-place${value > 0 && rank === 1 ? ' first' : ''}">${value > 0 ? `${rank}位` : '―'}</span>
-      <span class="rank-player">${esc(name)}${self ? '<small>じぶん</small>' : ''}</span>
+      <span class="rank-player">${esc(name)}${self ? '<small>自分</small>' : ''}</span>
       ${value > 0 ? `<strong class="rank-value">${value.toLocaleString('ja-JP')} ${unit}</strong>` : '<span class="rank-value pending">まだ</span>'}
     </li>`;
   }).join('');
@@ -375,38 +376,42 @@ function openRanking() {
   const players = Object.entries(S.players).filter(([name, p]) => name !== 'ゲスト' || p.plays > 0 || S.last.name === name);
   const learned = p => learnedCount(p.words || {}, ALL_WORDS);
   const showLearned = players.some(([, p]) => learned(p) > 0);
-  const card = (heading, description, rows) => `<section class="rank-card"><div class="rank-card-head"><div>
-    <h3>${heading}</h3><p class="legend">${description}</p>
+  const card = (heading, description, rows, headingHtml = heading) => `<section class="rank-card"><div class="rank-card-head"><div>
+    <h3>${headingHtml}</h3><p class="legend">${description}</p>
     </div></div><ol class="rank-list" aria-label="${heading}">${rows}</ol></section>`;
   $('#ranking').innerHTML = `<div class="full panel">
-    <div class="rank-head"><div><h2 tabindex="-1">みんなの ランキング</h2><p class="legend">この ブラウザーに ほぞんされた きろく</p></div>
-    <div class="row">${showLearned ? '<button class="btn small" id="rankLearnedJump">おぼえた 単語 ↓</button>' : ''}
+    <div class="rank-head"><div><h2 tabindex="-1">みんなのランキング</h2><p class="legend">このブラウザーに残っている記録</p></div>
+    <div class="row">
+    ${players.length ? `<button class="btn small" id="rankTitlesJump" aria-controls="rankTitles">${TITLE_LABEL} ↓</button>` : ''}
+    ${showLearned ? '<button class="btn small" id="rankLearnedJump" aria-controls="rankLearned">覚えた単語 ↓</button>' : ''}
     <button class="btn small" id="rankBack">もどる <span class="kbd">Esc</span></button></div></div>
     ${players.length ? `<div class="rank-scroll"><div class="rank-grid">
       <section class="rank-card score">
-        <div class="rank-card-head"><div><h3>ベスト スコア</h3><p class="legend">1回で あつめた シマエナガ</p></div>
+        <div class="rank-card-head"><div><h3>ベストスコア</h3><p class="legend">1回で集めたシマエナガ</p></div>
           <div class="rank-filters">
             <label>ステージ<select id="rankStage">${STAGES.map(st => `<option value="${st.id}"${st.id === S.last.stage ? ' selected' : ''}>${st.name}</option>`).join('')}</select></label>
             <label>モード<select id="rankMode">${MODES.map(m => `<option value="${m.id}"${m.id === S.last.mode ? ' selected' : ''}>${m.name}</option>`).join('')}</select></label>
           </div>
         </div>
-        <ol class="rank-list" id="rankScores" aria-label="ベスト スコア" aria-live="polite"></ol>
+        <ol class="rank-list" id="rankScores" aria-label="ベストスコア" aria-live="polite"></ol>
       </section>
-      ${card('ミスなし れんぞく', 'ミスせず つづけて 打てた さいこうの 数', rankingRows(players, p => p.streakMax, '打'))}
-      ${card('じょうずな 単語', 'たんご帳で「じょうず」の 単語（ぜんステージ）', rankingRows(players, p => bookWordsByStatus(p.words || {}, ALL_WORDS, 'good').length, '語'))}
-      ${card('シマエナガの ごうけい', 'いままで あつめた シマエナガ', rankingRows(players, p => p.enaga, '羽'))}
+      ${card('ミスなし連続', 'ミスせず続けて打てた最高の数', rankingRows(players, p => p.streakMax, '打'))}
+      ${card('上手な単語', '単語帳で「上手」の単語（全ステージ）', rankingRows(players, p => bookWordsByStatus(p.words || {}, ALL_WORDS, 'good').length, '語'))}
+      ${card('シマエナガの合計', '今まで集めたシマエナガ', rankingRows(players, p => p.enaga, '羽'))}
     </div>
-    ${showLearned ? `<div class="rank-extra" id="rankLearned" tabindex="-1">
-      ${card('おぼえた 単語', '「日本語だけ」で さいきん 3回 ミスなし', rankingRows(players, learned, '語'))}
-    </div>` : ''}
-    </div>` : '<p class="rank-empty">なまえを 入れて あそぶと、ここに きろくが ならぶよ。</p>'}
+    <div class="rank-extras">
+      <div id="rankTitles" tabindex="-1">${card('称号', '今までに取った数', rankingRows(players, p => Object.keys(p.titles || {}).length, 'こ'), TITLE_LABEL)}</div>
+      ${showLearned ? `<div id="rankLearned" tabindex="-1">
+        ${card('覚えた単語', '「日本語だけ」で最近3回ミスなし', rankingRows(players, learned, '語'))}
+      </div>` : ''}
+    </div></div>` : '<p class="rank-empty">名前を入れて遊ぶと、ここに記録が出るよ。</p>'}
   </div>`;
   $('#rankBack').onclick = closeRanking;
-  if (showLearned) $('#rankLearnedJump').onclick = () => {
-    const scroll = $('#ranking .rank-scroll');
-    scroll.scrollTop = scroll.scrollHeight;
-    $('#rankLearned').focus({preventScroll: true});
-  };
+  document.querySelectorAll('#ranking button[aria-controls]').forEach(button => button.onclick = () => {
+    const target = document.getElementById(button.getAttribute('aria-controls'));
+    target.scrollIntoView({block: 'end', inline: 'nearest'});
+    target.focus({preventScroll: true});
+  });
   $('#ranking h2').focus();
   if (players.length) {
     const stage = $('#rankStage'), mode = $('#rankMode'), scores = $('#rankScores');
@@ -436,16 +441,16 @@ function renderBook() {
   const item = w => `<div class="wl"><span class="w">${esc(w.w)}</span><span class="j">${esc(w.ja)}</span>${marks(w)}<button data-say="${esc(w.w)}">▶</button></div>`;
   const mode = modeById(S.last.mode), weakN = weakWords(p.words, words(), mode.id).length;
   $('#book').innerHTML = `<div class="full panel">
-    <div class="row"><h2>${esc(S.last.name)} の たんご帳 <small>${STAGES.find(s => s.id === S.last.stage).name}</small></h2><span class="legend">打った <b>${seen.length}</b> / ${W.length}語 ・ じょうず <b>${by('good').length}</b>語${learnedCount(p.words, W) ? ` ・ おぼえた（日本語だけで じょうず） <b>${learnedCount(p.words, W)}</b>語` : ''}</span>
+    <div class="row"><h2>${esc(S.last.name)} の単語帳 <small>${STAGES.find(s => s.id === S.last.stage).name}</small></h2><span class="legend">打った <b>${seen.length}</b> / ${W.length}語 ・ 上手 <b>${by('good').length}</b>語${learnedCount(p.words, W) ? ` ・ 覚えた（日本語だけで上手） <b>${learnedCount(p.words, W)}</b>語` : ''}</span>
       <div style="flex:1"></div>
-      <button class="btn small primary" id="weakGo" ${weakN ? '' : 'disabled'}>にがて れんしゅう（${mode.name}・${weakN}語）</button>
+      <button class="btn small primary" id="weakGo" ${weakN ? '' : 'disabled'}>苦手な単語の練習（${mode.name}・${weakN}語）</button>
       <button class="btn small" id="bBack">もどる <span class="kbd">Esc</span></button></div>
-    <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">ぜんぶ</button>${Object.entries(themes).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}</button>`).join('')}</div>
-    <div class="legend">しるし：<span class="marks"><i data-status="good">見</i></span> じょうず　<span class="marks"><i data-status="practice">見</i></span> れんしゅう中　<span class="marks"><i data-status="weak">見</i></span> にがて　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）</div>
+    <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">全部</button>${Object.entries(themes).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}</button>`).join('')}</div>
+    <div class="legend">印：<span class="marks"><i data-status="good">見</i></span> 上手　<span class="marks"><i data-status="practice">見</i></span> 練習中　<span class="marks"><i data-status="weak">見</i></span> 苦手　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）</div>
     <div class="bookcols">
-      <div class="col good"><h3>じょうず ${by('good').length}語</h3><div class="list">${by('good').map(item).join('')}</div></div>
-      <div class="col mid"><h3>れんしゅう中 ${by('practice').length}語</h3><div class="list">${by('practice').map(item).join('')}</div></div>
-      <div class="col bad"><h3>にがて ${by('weak').length}語</h3><div class="list">${by('weak').map(item).join('')}</div></div>
+      <div class="col good"><h3>上手 ${by('good').length}語</h3><div class="list">${by('good').map(item).join('')}</div></div>
+      <div class="col mid"><h3>練習中 ${by('practice').length}語</h3><div class="list">${by('practice').map(item).join('')}</div></div>
+      <div class="col bad"><h3>苦手 ${by('weak').length}語</h3><div class="list">${by('weak').map(item).join('')}</div></div>
     </div></div>`;
   document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { bookTheme = b.dataset.th; renderBook(); });
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
@@ -465,14 +470,14 @@ function renderTitles() {
   const p = P(), fresh = new Set(TITLES.filter(t => p.titles[t.id] && !p.tSeen[t.id]).map(t => t.id));
   const card = t => {
     const has = !!p.titles[t.id];
-    if (t.secret && !has) return `<div class="tcard lock"><span class="ttl"><span class="en">？？？</span><span class="ja">ひみつの しょうごう</span></span><small>ヒント：${esc(t.hint)}</small></div>`;
+    if (t.secret && !has) return `<div class="tcard lock"><span class="ttl"><span class="en">？？？</span><span class="ja">ひみつの${TITLE_LABEL}</span></span><small>ヒント：${esc(t.hint)}</small></div>`;
     return `<div class="tcard ${has ? '' : 'lock'} ${p.equip === t.id ? 'eq' : ''}" ${has ? `data-eq="${t.id}" style="cursor:pointer"` : ''}>${fresh.has(t.id) ? '<em class="newbadge" style="position:absolute;right:6px;top:-8px">NEW</em>' : ''}${ttlHTML(t)}<small>${esc(t.cond)}</small></div>`;
   };
   $('#titles').innerHTML = `<div class="full panel">
-    <div class="row"><h2>${esc(S.last.name)} の しょうごう ${Object.keys(p.titles).length} / ${TITLES.length}</h2><span class="legend">とった しょうごうを おすと「つける」。なまえの まえに 出るよ</span>
+    <div class="row"><h2>${esc(S.last.name)} の${TITLE_LABEL} ${Object.keys(p.titles).length} / ${TITLES.length}</h2><span class="legend">取った${TITLE_LABEL}を選ぶと、名前の前につけられるよ</span>
       <div style="flex:1"></div><button class="btn small" id="tBack">もどる <span class="kbd">Esc</span></button></div>
     <div class="tscroll">${GROUPS.map(g => { const L = TITLES.filter(t => t.grp === g), V = visibleTitles(L, p), hid = L.length - V.length;
-      return `<h3>${g} <small class="legend">${L.filter(t => p.titles[t.id]).length} / ${L.length}</small></h3><div class="tgrid">${V.map(card).join('')}${hid ? `<div class="tcard lock"><span class="ttl"><span class="ja">ほか ${hid}こ</span></span><small>まえの しょうごうを とると 見えるよ</small></div>` : ''}</div>`; }).join('')}</div></div>`;
+      return `<h3>${g} <small class="legend">${L.filter(t => p.titles[t.id]).length} / ${L.length}</small></h3><div class="tgrid">${V.map(card).join('')}${hid ? `<div class="tcard lock"><span class="ttl"><span class="ja">ほか ${hid}こ</span></span><small>前の${TITLE_LABEL}を取ると見えるよ</small></div>` : ''}</div>`; }).join('')}</div></div>`;
   document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { p.equip = p.equip === b.dataset.eq ? null : b.dataset.eq; save(); renderTitles(); });
   $('#tBack').onclick = () => { go('title'); renderTitle(); };
   for (const id of fresh) p.tSeen[id] = true; save();
@@ -599,7 +604,7 @@ function drawForest(now) {
     drawEnaga(cx, x + r, 600 - r * 1.12 - 4, r, {acc: accs[Math.min(pl, 6)] || null, blink: blinkNow(now, x / 97), t: now});
     x += r * 1.75;
   }
-  if (!list.length) { cx.font = '20px "BIZ UDPGothic",sans-serif'; cx.fillStyle = '#4e6a92'; cx.textAlign = 'center'; cx.fillText('あそぶと この 枝に シマエナガが あつまるよ', 985, 520); }
+  if (!list.length) { cx.font = '20px "BIZ UDPGothic",sans-serif'; cx.fillStyle = '#4e6a92'; cx.textAlign = 'center'; cx.fillText('遊ぶとこの枝にシマエナガが集まるよ', 985, 520); }
 }
 let lastT = performance.now();
 function frame(now) {

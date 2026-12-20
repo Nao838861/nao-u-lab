@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>シマエナガの えいご タイピング</title>
+<title>シマエナガの英語タイピング</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='34' rx='26' ry='24' fill='%23fff' stroke='%234b505e' stroke-width='3'/%3E%3Ccircle cx='23' cy='31' r='3.5' fill='%23171717'/%3E%3Ccircle cx='41' cy='31' r='3.5' fill='%23171717'/%3E%3Cpath d='M29 35h6l-3 4z' fill='%23262626'/%3E%3Ctext x='32' y='54' font-size='14' text-anchor='middle' font-family='sans-serif' font-weight='bold' fill='%234a90d9'%3Ea%3C/text%3E%3C/svg%3E">
 <style>
 :root{--ink:#2b3a4a;--blue:#3d7fd1;--pink:#f07a96;--soft:#6c7f95;--green:#3f9a6b;--gold:#c0761a;--line:#cfe0f2;--red:#e0455c;--mono:"Consolas","BIZ UDGothic","Menlo",monospace;}
@@ -180,8 +180,9 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .rank-head p,.rank-card p{margin:4px 0 0;}
 .rank-scroll{flex:1;min-height:0;overflow:auto;}
 .rank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;height:100%;}
-.rank-extra{margin-top:12px;}
-.rank-extra .rank-list{max-height:196px;}
+.rank-extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;}
+.rank-extras > :only-child{grid-column:1/-1;}
+.rank-extras .rank-list{max-height:196px;}
 .rank-card{display:flex;flex-direction:column;gap:8px;min-height:0;padding:12px 14px;border:2px solid #dbe7f4;border-radius:18px;background:#f7fafd;}
 .rank-card.score{border-color:#f3c4d1;background:#fff6f8;}
 .rank-card h3{margin:0;font-size:21px;color:#33507a;}
@@ -216,12 +217,12 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
       </div>
       <div class="wordpanel panel">
         <div class="modeTag" id="pMode"></div>
-        <div class="replay"><span id="pReplay"><span class="kbd">Enter</span> もう一度 きく　</span><button class="btn small" id="pQuit" tabindex="-1">やめる <span class="kbd">Esc</span></button></div>
+        <div class="replay"><span id="pReplay"><span class="kbd">Enter</span> もう一度聞く　</span><button class="btn small" id="pQuit" tabindex="-1">やめる <span class="kbd">Esc</span></button></div>
         <div id="word"></div>
         <div id="ja"></div>
         <div class="wait" id="pWait"></div>
         <div class="weakTag" id="pWeak"></div>
-        <div id="ime">えいすう に してね<small>キーボードの「半角/全角」キーを おしてね</small></div>
+        <div id="ime">英数字にしてね<small>キーボードの「半角/全角」キーで切りかえてね</small></div>
       </div>
     </div>
     <div class="scr" id="result"></div>
@@ -230,6 +231,6 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
     <div class="scr" id="ranking"></div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=rank-return"></script>
+<script type="module" src="js/main.js?v=rank-titles"></script>
 </body>
 </html>
