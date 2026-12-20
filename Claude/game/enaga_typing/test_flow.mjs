@@ -104,6 +104,17 @@ ok(saved.best['elem/see'].score === sc, 'ベストを 保存');
 ok(saved.enaga === sc, 'シマエナガの 累計に 加える');
 ok(Object.keys(saved.titles).length > 0, `しょうごうを とる（${Object.keys(saved.titles).join(',')}）`);
 ok(res.includes('新しい称号'), '結果に 新しい称号');
+ok(!Object.keys(saved.titles).some(id => /^(r_|th_)/.test(id)), 'スコアランクやテーマの旧称号は増えない');
+const reward = page.locator('#newTitles .reward-detail');
+const firstTitle = await reward.textContent();
+if (Object.keys(saved.titles).length > 1) {
+  await page.click('#rewardNext');
+  ok(await reward.textContent() !== firstTitle, '同時に取った称号を切り替えて条件を確認できる');
+}
+await page.click('#rewardEquip');
+ok(await page.evaluate(() => JSON.parse(localStorage.enaga_typing_v1).players['テスト'].equip) &&
+  await page.getAttribute('#rewardEquip','aria-pressed') === 'true', '結果画面で称号をつけて保存できる');
+await page.click('#rewardEquip');
 await page.click('#rRanking');
 ok(await scene() === 'ranking' && (await page.locator('#rankScores .rank-value').textContent()).includes(String(sc)), '結果から 今の スコアを ランキングで 見られる');
 await page.click('#rankBack');
@@ -164,6 +175,8 @@ ok((await bookHeadings.allTextContents()).map(t => t.split(' ')[0]).join('/') ==
 await shot('06_book');
 await page.keyboard.press('Escape'); await page.click('#goTitles'); await page.waitForTimeout(300);
 await shot('07_titles');
+ok(await page.locator('#titles .newbadge').count() === Object.keys(saved.titles).length &&
+  (await page.locator('.tscroll h3').first().textContent()).includes('新しく取った'), '新しい称号が一覧の先頭に出る');
 const tcard = await page.$('[data-eq]'); await tcard.click(); await page.waitForTimeout(150);
 const eq = await page.evaluate(() => window.__typing.S.players['テスト'].equip);
 ok(!!eq, 'しょうごうを つける');
@@ -204,7 +217,7 @@ await page.evaluate(() => {
   const key = 'enaga_typing_v1', data = JSON.parse(localStorage.getItem(key)), sample = data.players['しん'];
   const known = {m: {see: [1, 1, 1]}}, weak = {m: {see: [0, 0]}};
   const earned = Object.fromEntries(window.__typing.TITLES.slice(0, 7).map(t => [t.id, 1]));
-  data.players['あき'] = {...sample, best: {'elem/see': {score: 500}}, words: {apple: known}, titles: earned, streakMax: 90, enaga: 1000};
+  data.players['あき'] = {...sample, best: {'elem/see': {score: 500}}, words: {apple: known}, titles: {...earned, r_see_S: Date.now(), th_animal_see: Date.now(), st_jh1_half: Date.now()}, equip: 'r_see_S', tSeen: {}, streakMax: 90, enaga: 1000};
   data.players['はる'] = {...sample, best: {'elem/see': {score: 500}, 'jh1/jp': {score: 700}}, words: {apple: known, book: known}, titles: earned, streakMax: 35, enaga: 800};
   const words = {mouse: known, cat: {m: {see: [1]}}, elephant: weak, pineapple: weak, orange: {m: {see: [1, 1, 1], jp: [0, 0]}}};
   data.players['ふゆ'] = {...sample, best: {'elem/see': {score: 450}, 'weak/jp': {score: 9999}}, words, streakMax: 55, enaga: 3000};
@@ -213,6 +226,21 @@ await page.evaluate(() => {
 });
 await page.reload();
 await page.click('[data-mode="see"]');
+await nameToggle.click();
+await page.locator('#names').getByRole('button', {name: 'あき', exact: true}).click();
+ok((await page.locator('#goTitles').textContent()).includes('7 / 50') &&
+  (await page.locator('.equip .en').textContent()).includes('Eagle'), '前の称号は装着を保ち、今の50個には数えない');
+await page.click('#goTitles');
+ok(await page.locator('#titles .newbadge').count() === 7, '前の称号はNEWに含めない');
+await page.click('#tLegacy');
+ok(await page.locator('#titles [data-eq]').count() === 3, 'ランク・テーマ・学年の半分で取った旧称号を保持');
+await page.click('[data-eq="st_jh1_half"]');
+await page.keyboard.press('Escape');
+await page.reload();
+ok((await page.locator('.equip .en').textContent()).includes('Junior One Star'), '前の称号をつけ直して保存できる');
+await page.click('#goBook');
+ok(await page.locator('[data-th="animal"] .theme-star.see').count() === 1, '以前のテーマ達成も単語帳に残る');
+await page.keyboard.press('Escape');
 await nameToggle.click();
 await page.locator('#names').getByRole('button', {name: 'ふゆ', exact: true}).click();
 await page.click('#goBook');
@@ -289,7 +317,7 @@ await page.click('#goBook'); await page.waitForTimeout(300);
 ok(await page.$eval('#book', e => e.textContent.includes('中3') && e.textContent.includes('過去分詞')), 'たんご帳：中3の テーマで 絞りこめる');
 await shot('10_book_jh3');
 await page.keyboard.press('Escape'); await page.click('#goTitles'); await page.waitForTimeout(300);
-ok(await page.$eval('#titles', e => e.textContent.includes('Junior One Star') && e.textContent.includes('中1の星')), '称号：ステージの称号が見える');
+ok(await page.$eval('#titles', e => e.textContent.includes('Junior One Master') && !e.textContent.includes('Junior One Star')), '称号：各ステージの全単語を覚える目標だけが見える');
 await page.keyboard.press('Escape'); await page.click('[data-stage="elem"]'); await page.waitForTimeout(100);
 
 // 時間切れ：打ちかけの 単語は 最後まで 打てる（スコアは ふえない）

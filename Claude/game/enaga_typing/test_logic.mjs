@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import {simulate, newRun, hit, miss, xpNeed, rankOf, nextRank, inBonus} from './js/score.mjs';
 import {record, statusOf, learnedCount, makePicker, weakWords} from './js/wordbook.mjs';
-import {buildTitles, nearest} from './js/titles.mjs';
+import {buildTitles, buildLegacyTitles, nearest} from './js/titles.mjs';
 import {MODES, showJa, modeById} from './js/modes.mjs';
 
 let fails = 0;
@@ -96,25 +96,27 @@ ok(!modeById('jp').voice && modeById('jp').ja && !modeById('jp').en, '日本語�
 
 // ---- しょうごう ----
 {
-  const T = buildTitles(D.themes, STAGES.map(st => [st, DS[st].label]));
+  const stages = STAGES.map(st => [st, DS[st].label]);
+  const T = buildTitles(stages), legacy = buildLegacyTitles(D.themes, stages);
+  ok(T.length === 50 && legacy.length === 82 && new Set([...T,...legacy].map(t => t.id)).size === 132, '今の50個と前の82個は重ならない');
+  ok(legacy.every(t => !t.test && /^(r_|th_|st_.*_half$)/.test(t.id)), '前の称号は新しく取れない');
   ok(T.every(t => t.en && t.kana && t.ja && t.cond), `全 ${T.length}こに 英語名・読み・日本語名・条件`);
   ok(new Set(T.map(t => t.id)).size === T.length, 'しょうごうの id が かさならない');
   ok(T.filter(t => t.secret).every(t => t.hint), 'ひみつの しょうごうには ヒント');
   const secretShare = T.filter(t => t.secret).length / T.length; ok(secretShare <= .1, `ひみつは 1わり いか（${(secretShare * 100).toFixed(0)}%）`);
-  const base = {rank: {see: -1, listen: -1, voice: -1, jp: -1}, theme: {}, themeProg: {animal: {see: {good: 30, total: 33}, jp: {good: 1, total: 33}}},
+  const base = {
     learned: 8, listenGood: 0, voiceGood: 0, comeback: 0, streakMax: 25, perfect: 0, enaga: 900, days: 2, dayStreak: 2, plays: 3, secret: {}};
   const gotNow = Object.fromEntries(T.filter(t => t.test(base)).map(t => [t.id, 1]));
   ok(gotNow.lr1 && !gotNow.lr10 && gotNow.sk10 && !gotNow.sk30, 'おぼえた・れんぞくの 境界');
-  const c2 = {...base, rank: {...base.rank, see: 4}}; const g2 = T.filter(t => t.test(c2)).map(t => t.id);
-  ok(g2.includes('r_see_A') && !g2.includes('r_see_AA') && !g2.includes('r_listen_E'), 'ランク称号は モードごと');
+  ok(!T.some(t => t.id.startsWith('r_') || t.id.startsWith('th_')), 'ランクとテーマの称号をまとめて配らない');
   const nr = nearest(T, base, gotNow);
   ok(nr.length === 2 && nr[0].ratio >= nr[1].ratio, `つぎは〜まで：近い 2つ（${nr.map(n => `${n.t.en} あと${n.left}${n.unit}`).join('、')}）`);
-  ok(nr.some(n => n.t.id === 'e1000' && n.left === 100) || nr.some(n => n.t.id === 'th_animal_see' && n.left === 3), 'つぎは〜までの 数が あう');
-  const cs = {...base, stage: {jh1: {learned: 158, total: 317}}};
-  const gs = T.filter(t => t.test(cs)).map(t => t.id);
-  ok(!gs.includes('st_jh1_half') && T.find(t => t.id === 'st_jh1_half').test({...cs, stage: {jh1: {learned: 159, total: 317}}}) && !gs.includes('st_elem_half'), 'ステージの しょうごう：半分の 境界、ステージごと');
-  const ns = nearest(T, {...cs, enaga: 0, streakMax: 0, learned: 0, themeProg: {}}, {}, 9);
-  ok(ns.some(n => n.t.id === 'st_jh1_half' && n.left === 1), 'つぎは〜まで に ステージの しょうごうも 出る');
+  ok(nr.some(n => n.t.id === 'e1000' && n.left === 100), '次の称号までの数があう');
+  const cs = {...base, stage: {jh1: {learned: 316, total: 317}}};
+  const master = T.find(t => t.id === 'st_jh1_all');
+  ok(!master.test(cs) && master.test({...cs, stage: {jh1: {learned: 317, total: 317}}}), '学年の全単語を覚えたときだけ取れる');
+  const ns = nearest(T, cs, gotNow, 9);
+  ok(ns.some(n => n.t === master && n.left === 1), '学年の全単語まであと1語');
 }
 
 console.log(fails ? `\n${fails}件 失敗` : '\nぜんぶ ok');

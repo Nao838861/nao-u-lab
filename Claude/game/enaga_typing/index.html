@@ -147,13 +147,26 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .next{font-size:15px;}
 .next .bar{height:10px;border-radius:5px;background:#e4ecf6;overflow:hidden;margin-top:2px;}
 .next .bar i{display:block;height:100%;background:#b79be0;}
-.newT{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
-.newT > b{color:#5a3c8c;}
-.tcard{border:3px solid #d9cdee;background:#fbf8ff;border-radius:14px;padding:6px 10px;min-width:150px;font-size:16px;position:relative;}
-.tcard.new{animation:popin .4s ease-out both;border-color:#b79be0;}
-.tcard small{display:block;font-size:12px;color:var(--soft);margin-top:3px;}
-.tcard.lock{opacity:.5;filter:grayscale(.8);}
-.tcard.eq{border-color:var(--pink);box-shadow:0 0 0 3px #ffd5df;}
+.newT{display:flex;gap:12px;align-items:center;background:linear-gradient(110deg,#fff6d9,#fff9ee 22%,#f6f1ff);border:2px solid #e7c788;border-radius:18px;padding:8px 14px;color:#644382;}
+.newT canvas{width:98px;height:90px;}
+.reward-main{flex:1;min-width:0;}
+.reward-main b{font-size:15px;color:#965707;}
+.reward-detail{font-size:14px;color:var(--ink);}
+.reward-detail .ttl{font-size:22px;flex-direction:row;gap:10px;align-items:baseline;flex-wrap:wrap;margin:3px 0 5px;}
+.reward-actions{display:grid;gap:8px;}
+.reward-actions [aria-pressed=true]{border-color:#66b48d;background:#f1fff3;}
+@media(prefers-reduced-motion:no-preference){
+  .newT{animation:popin .32s ease-out;}
+  .newT canvas{animation:hop .6s ease-in-out 2;}
+}
+.tcard{border:2px solid #d9cdee;background:#fbf8ff;border-radius:14px;padding:10px 12px;min-width:0;font-size:16px;position:relative;text-align:left;}
+.tcard small{display:block;font-size:13px;color:#50647e;margin-top:5px;}
+.tcard.lock{background:#f4f7fb;border-color:#e2e9f3;}
+.tcard.lock .ttl :is(.en,.ja){color:#627389;}
+.tcard[aria-pressed=true]{border-color:var(--pink);background:#fff2f6;}
+.tcard[aria-pressed=true] .tdate:after{content:"✓ 名前につけているよ";float:right;color:#a82d51;font-weight:bold;font-size:12px;}
+.tcard .newbadge{position:absolute;right:4px;top:-8px;font-size:11px;animation:none;}
+.tcard:hover:not(.lock){border-color:#af85dd;}
 
 /* たんご帳・しょうごう */
 .full{position:absolute;left:18px;right:18px;top:16px;bottom:16px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;}
@@ -169,9 +182,13 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .marks [data-status="good"]{background:#3f9a6b;color:#fff;}
 .marks [data-status="weak"]{background:#f3b1bd;color:#fff;}
 .marks [data-status="practice"]{background:#ffe09a;color:#8a5a00;}
-.tgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
-.tscroll{overflow:auto;flex:1;}
-.tscroll h3{margin:10px 0 6px;font-size:18px;color:#5a3c8c;}
+.theme-star{margin-left:3px;color:#238456;}
+.theme-star.jp{color:#b8750b;}
+.tgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+.tscroll{overflow:auto;flex:1;padding:0 8px 10px 0;}
+.tscroll h3{margin:14px 0 9px;font-size:17px;color:#5a3c8c;}
+.tscroll h3 small{color:var(--soft);}
+.tscroll h3.upcoming{margin-top:18px;border-top:2px solid #e4ecf6;padding-top:14px;font-size:20px;color:#33507a;}
 .legend{font-size:14px;color:var(--soft);}
 
 /* ランキング */
@@ -233,6 +250,6 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
     <div class="scr" id="awards"></div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=awards"></script>
+<script type="module" src="js/main.js?v=titles50"></script>
 </body>
 </html>

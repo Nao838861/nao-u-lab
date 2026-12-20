@@ -1,10 +1,10 @@
 // シマエナガの えいご タイピング：画面・入力・記録・描画
 import {drawEnaga, snowyBranch, blinkNow, LINE, rr} from './enaga.js';
 import {snd, sfx, say, preload, ac} from './sound.js?v=heart';
-import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf, rankIdx, nextRank} from './score.mjs';
+import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf, nextRank} from './score.mjs';
 import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
 import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
-import {buildTitles, GROUPS, nearest} from './titles.mjs?v=rank-titles';
+import {buildTitles, buildLegacyTitles, GROUPS, nearest, seriesOf} from './titles.mjs?v=titles50';
 import {EXAMS, avatar, earned, levelName, progress, rememberProgress, available, unlockAt, certify, guestBird, bonusQuestion, examInfo, passes, examRule} from './grades.mjs';
 import {birdHTML, certLabel, paintBirds, showAlbum, showCertificate, showBonus} from './album.js';
 import {drawBadgeBird} from './badges.js';
@@ -18,9 +18,12 @@ const STAGES = [{id: 'elem', name: '小学校'}, {id: 'jh1', name: '中1'}, {id:
 
 // ---------- データ ----------
 const DATA = Object.fromEntries(await Promise.all(STAGES.map(async st => [st.id, await (await fetch(`data/words_${st.id}.json?v=rank-titles`)).json()])));
-const THEMES = DATA.elem.themes;   // テーマの しょうごうは 小学校の テーマで
+const THEME_WORDS = Object.fromEntries(Object.keys(DATA.elem.themes).map(k => [k, DATA.elem.words.filter(w => w.t === k)]));
 const ALL_WORDS = STAGES.flatMap(st => DATA[st.id].words);
-const TITLES = buildTitles(THEMES, STAGES.map(st => [st.id, st.name]));
+const stageNames = STAGES.map(st => [st.id, st.name]);
+const TITLES = buildTitles(stageNames);
+const LEGACY = buildLegacyTitles(DATA.elem.themes, stageNames);
+const titleCount = p => TITLES.filter(t => p.titles?.[t.id]).length;
 
 // ---------- 記録 ----------
 const KEY = 'enaga_typing_v1';
@@ -37,30 +40,23 @@ const words = () => DATA[S.last.stage]?.words || DATA.elem.words;
 const recKey = (stage, mode, weak) => `${weak ? 'weak' : stage}/${mode}`;
 
 function titleCtx(p) {
-  const rank = {};
-  for (const m of MODES) {
-    let best = -1;
-    for (const st of STAGES) { const b = p.best[recKey(st.id, m.id)]; if (b) best = Math.max(best, rankIdx(rankOf(b.score))); }
-    rank[m.id] = best;
-  }
-  const W = DATA.elem.words, theme = {}, themeProg = {};
-  for (const th of Object.keys(THEMES)) {
-    const tw = W.filter(w => w.t === th);
-    const g = m => goodIn(p.words, tw, m).length;
-    themeProg[th] = {see: {good: g('see'), total: tw.length}, jp: {good: g('jp'), total: tw.length}};
-    theme[th] = {see: g('see') === tw.length, jp: g('jp') === tw.length};
-  }
   const stage = Object.fromEntries(STAGES.map(st => [st.id, {learned: learnedCount(p.words, DATA[st.id].words), total: DATA[st.id].words.length}]));
   const A = ALL_WORDS;
-  return {rank, theme, themeProg, stage, learned: learnedCount(p.words, A), listenGood: goodIn(p.words, A, 'listen').length, voiceGood: goodIn(p.words, A, 'voice').length,
+  return {stage, learned: learnedCount(p.words, A), listenGood: goodIn(p.words, A, 'listen').length, voiceGood: goodIn(p.words, A, 'voice').length,
     comeback: p.comeback, streakMax: p.streakMax, perfect: p.perfect, enaga: p.enaga, days: Object.keys(p.days).length, dayStreak: p.dayStreak, plays: p.plays, secret: p.secret};
 }
 function checkTitles(p) {
   const c = titleCtx(p), got = [];
   for (const t of TITLES) if (!p.titles[t.id] && t.test(c)) { p.titles[t.id] = Date.now(); got.push(t); }
-  return got;
+  // 同時に取ったときは、同じ系列でより上の称号を先に見せる。
+  return got.reverse();
 }
-const titleById = id => TITLES.find(t => t.id === id);
+const titleById = id => TITLES.find(t => t.id === id) || LEGACY.find(t => t.id === id);
+function equipTitle(id) {
+  const p = P();
+  p.equip = p.equip === id ? null : id;
+  save();
+}
 const ttlHTML = (t, size = '') => t ? `<span class="ttl" style="${size}"><span class="en"><ruby>${esc(t.en)}<rt>${esc(t.kana)}</rt></ruby></span><span class="ja">${esc(t.ja)}</span></span>` : '';
 
 // ---------- 画面 ----------
@@ -160,7 +156,7 @@ function refreshTitlePlayer() {
   });
   learningPanel(p);
   $('#goBook small').textContent = progress;
-  $('#goTitles').innerHTML = `${TITLE_LABEL} <small>${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</small>`;
+  $('#goTitles').innerHTML = `${TITLE_LABEL} <small>${titleCount(p)} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</small>`;
   $('#title .count').innerHTML = `${esc(S.last.name || 'ゲスト')} の シマエナガ <b>${p.enaga.toLocaleString()}</b> 羽`;
   forestCounts = digits(p.enaga);
 }
@@ -341,6 +337,10 @@ function wordDone() {
   const history = p.words[c.w.w.toLowerCase()];
   history.lastPlay = p.plays+1;
   if (r.comeback) { p.comeback++; (history.recovered ||= {})[G.mode.id] = true; }
+  if (G.stage === 'elem' && r.after === 'good' && r.before !== 'good' && ['see','jp'].includes(G.mode.id)) {
+    const theme = c.w.t, mode = G.mode.id;
+    if (themeComplete(p, theme, mode)) (p.themeMarks ||= {})[`${theme}_${mode}`] = true;
+  }
   if (G.stage === 'elem' && r.after === 'good' && r.before !== 'good' && p.firstGood === undefined) {
     // 旧版で既に上手な語があるときは、最初の1語を推測しない。
     const known = DATA.elem.words.some(w => w.w !== c.w.w &&
@@ -412,7 +412,7 @@ function finish() {
   resultAt = performance.now();
   go('result'); renderResult();
   if (g.exam) afterExam(g, g.passed);
-  else if (got.length) setTimeout(() => sfx.fanfare(), 1300);
+  else if (got.length) setTimeout(() => { if (scene === 'result' && R.g === g) sfx.fanfare(); }, 750);
 }
 function again() {
   const {g} = R;
@@ -432,6 +432,24 @@ function gradeResult(g) {
     'すべての試験に合格したよ！';
   return `<div class="r-grade ${g.exam && !g.passed ? 'retry' : ''}"><b>${heading}</b>${reason}
     ${g.passed ? '<button class="btn small" id="reviewCert">認定証を見る</button>' : ''}</div>`;
+}
+function showNewTitles(got) {
+  const box = $('#newTitles');
+  const bird = box.querySelector('canvas');
+  drawEnaga(bird.getContext('2d'), 82, 98, 61, {mood:'happy', acc:'crown', flap:1});
+  const detail = box.querySelector('.reward-detail'), equip = $('#rewardEquip');
+  let index = 0;
+  function show() {
+    const t = got[index];
+    detail.innerHTML = `${ttlHTML(t)}<div>${esc(t.cond)}</div>`;
+    const on = P().equip === t.id;
+    equip.setAttribute('aria-pressed', on);
+    equip.textContent = on ? '✓ つけたよ' : '名前につける';
+    if (got.length > 1) $('#rewardNext').textContent = `次を見る　${index + 1} / ${got.length} ›`;
+  }
+  equip.onclick = () => { equipTitle(got[index].id); show(); };
+  if (got.length > 1) $('#rewardNext').onclick = () => { index = (index + 1) % got.length; show(); };
+  show();
 }
 function renderResult() {
   const {g, r, entry, isNew, prev, got, rank} = R, p = P();
@@ -457,12 +475,19 @@ function renderResult() {
       <div class="col good"><h3>上手に打てた ${good.length}語</h3>${good.map(wl).join('') || '<div class="legend">ミスなしで打てた単語がここに出るよ</div>'}</div>
       <div class="col bad"><h3>ミスした ${bad.length}語</h3>${bad.map(wl).join('') || '<div class="legend">ミスした単語はないよ！</div>'}</div>
     </div>
-    ${got.length ? `<div class="newT"><b>新しい${TITLE_LABEL}！</b>${got.slice(0, 3).map((t, i) => `<div class="tcard new" style="animation-delay:${1.2 + i * .15}s">${ttlHTML(t)}</div>`).join('')}${got.length > 3 ? `<span class="legend">ほか ${got.length - 3}こ</span>` : ''}</div>`
+    ${got.length ? `<div class="newT" id="newTitles">
+        <canvas width="196" height="180" aria-hidden="true"></canvas>
+        <div class="reward-main"><b>新しい${TITLE_LABEL}を${got.length}こゲット！</b>
+        <div class="reward-detail" aria-live="polite"></div></div>
+        <div class="reward-actions"><button class="btn small primary" id="rewardEquip"></button>
+          ${got.length > 1 ? '<button class="btn small" id="rewardNext"></button>' : ''}</div>
+      </div>`
       : near.length ? near.map(n => `<div class="next">${ttlHTML(n.t, 'font-size:14px')} まで あと <b>${n.left.toLocaleString()}</b>${n.unit}<div class="bar"><i style="width:${Math.round(n.ratio * 100)}%"></i></div></div>`).join('') : ''}
   </div>`;
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
   document.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => say(b.dataset.slow, true));
   $('#rAgain').onclick = again;
+  if (got.length) showNewTitles(got);
   if (g.passed) $('#reviewCert').onclick = () => certificate(g.exam,true);
   $('#rRanking').onclick = openRanking;
   $('#rTitle').onclick = () => { go('title'); renderTitle(); };
@@ -512,7 +537,7 @@ function openRanking() {
       ${card('ミスなし連続', 'ミスせず続けて打てた最高の数', rankingRows(players, p => p.streakMax, '打'))}
       ${card('上手な単語', '単語帳で「上手」の単語（全ステージ）', rankingRows(players, p => bookWordsByStatus(p.words || {}, ALL_WORDS, 'good').length, '語'))}
       ${card('シマエナガの合計', '今まで集めたシマエナガ', rankingRows(players, p => p.enaga, '羽'))}
-      ${card('称号', '今までに取った数', rankingRows(players, p => Object.keys(p.titles || {}).length, 'こ'), TITLE_LABEL)}
+      ${card('称号', `今の${TITLES.length}このうち、取った数`, rankingRows(players, titleCount, 'こ'), TITLE_LABEL)}
       ${card('覚えた単語', '「日本語だけ」で最近3回ミスなし', showLearned && rankingRows(players, learned, '語'))}
     </div>` : '<p class="rank-empty">名前を入れて遊ぶと、ここに記録が出るよ。</p>'}
   </div>`;
@@ -541,6 +566,19 @@ function closeRanking() {
 let bookTheme = 'all';
 const bookWordsByStatus = (rec, words, status) => words.filter(w => overall(rec[w.w.toLowerCase()]) === status);
 function openBook() { if (needName()) return; go('book'); renderBook(); }
+function themeComplete(p, theme, mode) {
+  const list = THEME_WORDS[theme];
+  return list?.length && list.every(w => statusOf(p.words[w.w.toLowerCase()], mode) === 'good');
+}
+function themeMark(p, theme) {
+  if (S.last.stage !== 'elem') return '';
+  return ['see','jp'].map(mode => {
+    const key = `${theme}_${mode}`;
+    if (!p.titles[`th_${key}`] && !p.themeMarks?.[key] && !themeComplete(p,theme,mode)) return '';
+    const label = modeById(mode).name + 'で全部上手！';
+    return `<span class="theme-star ${mode}" title="${label}" aria-label="${label}">★</span>`;
+  }).join('');
+}
 function renderBook() {
   const themes = DATA[S.last.stage].themes; if (!themes[bookTheme]) bookTheme = 'all';
   const p = P(), W = words().filter(w => bookTheme === 'all' || w.t === bookTheme);
@@ -554,8 +592,8 @@ function renderBook() {
       <div style="flex:1"></div>
       <button class="btn small primary" id="weakGo" ${weakN ? '' : 'disabled'}>苦手な単語の練習（${mode.name}・${weakN}語）</button>
       <button class="btn small" id="bBack">もどる <span class="kbd">Esc</span></button></div>
-    <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">全部</button>${Object.entries(themes).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}</button>`).join('')}</div>
-    <div class="legend">印：<span class="marks"><i data-status="good">見</i></span> 上手　<span class="marks"><i data-status="practice">見</i></span> 練習中　<span class="marks"><i data-status="weak">見</i></span> 苦手　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）</div>
+    <div class="row"><button class="chip small ${bookTheme === 'all' ? 'sel' : ''}" data-th="all">全部</button>${Object.entries(themes).map(([k, v]) => `<button class="chip ${bookTheme === k ? 'sel' : ''}" data-th="${k}" style="font-size:14px;padding:3px 10px">${v}${themeMark(p,k)}</button>`).join('')}</div>
+    <div class="legend">印：<span class="marks"><i data-status="good">見</i></span> 上手　<span class="marks"><i data-status="practice">見</i></span> 練習中　<span class="marks"><i data-status="weak">見</i></span> 苦手　（見＝見て打つ　聞＝聞いて打つ　声＝声だけ　日＝日本語だけ）${S.last.stage === 'elem' ? '　全部上手にしたテーマ　<span class="theme-star see">★</span>見　<span class="theme-star jp">★</span>日' : ''}</div>
     <div class="bookcols">
       <div class="col good"><h3>上手 ${by('good').length}語</h3><div class="list">${by('good').map(item).join('')}</div></div>
       <div class="col mid"><h3>練習中 ${by('practice').length}語</h3><div class="list">${by('practice').map(item).join('')}</div></div>
@@ -568,28 +606,64 @@ function renderBook() {
 }
 
 // ---------- しょうごう ----------
-// 同じ系列（ランクの モードごと・数で すすむ もの）は、取ったものと つぎの 2つだけ 見せる
-const seriesOf = t => t.id.startsWith('r_') ? t.id.split('_').slice(0, 2).join('_') : /^[a-z]+\d+$/.test(t.id) ? t.id.replace(/\d+$/, '') : t.id;
+// 同じ系列の称号は、取ったものと次の2つを表示する。
 function visibleTitles(L, p) {
   const left = {};
   return L.filter(t => { if (p.titles[t.id] || t.secret) return true; const k = seriesOf(t); left[k] = (left[k] || 0) + 1; return left[k] <= 2; });
 }
-function openTitles() { if (needName()) return; go('titles'); renderTitles(); }
-function renderTitles() {
-  const p = P(), fresh = new Set(TITLES.filter(t => p.titles[t.id] && !p.tSeen[t.id]).map(t => t.id));
+function openTitles() {
+  if (needName()) return;
+  go('titles');
+  const p = P(), saved = p.titles;
+  const recent = (a, b) => saved[b.id] - saved[a.id];
+  const taken = TITLES.filter(t => saved[t.id]).sort(recent);
+  const legacy = LEGACY.filter(t => saved[t.id]).sort(recent);
+  const fresh = new Set(taken.filter(t => !p.tSeen[t.id]).map(t => t.id));
   const card = t => {
-    const has = !!p.titles[t.id];
-    if (t.secret && !has) return `<div class="tcard lock"><span class="ttl"><span class="en">？？？</span><span class="ja">ひみつの${TITLE_LABEL}</span></span><small>ヒント：${esc(t.hint)}</small></div>`;
-    return `<div class="tcard ${has ? '' : 'lock'} ${p.equip === t.id ? 'eq' : ''}" ${has ? `data-eq="${t.id}" style="cursor:pointer"` : ''}>${fresh.has(t.id) ? '<em class="newbadge" style="position:absolute;right:6px;top:-8px">NEW</em>' : ''}${ttlHTML(t)}<small>${esc(t.cond)}</small></div>`;
+    if (!saved[t.id] && t.secret) return `<div class="tcard lock"><span class="ttl"><span class="en">？？？</span><span class="ja">ひみつの${TITLE_LABEL}</span></span><small>ヒント　${esc(t.hint)}</small></div>`;
+    const body = `${ttlHTML(t)}<small>${esc(t.cond)}</small>`;
+    if (!saved[t.id]) return `<div class="tcard lock">${body}</div>`;
+    const date = new Date(saved[t.id]).toLocaleDateString('ja-JP');
+    return `<button class="tcard" data-eq="${t.id}" aria-pressed="${p.equip === t.id}">
+      ${fresh.has(t.id) ? '<em class="newbadge">NEW</em>' : ''}${body}
+      <small class="tdate">${date}</small></button>`;
   };
+  const grid = (heading, items) => items.length ? `<h3>${heading} <small>${items.length}こ</small></h3><div class="tgrid">${items.map(card).join('')}</div>` : '';
   $('#titles').innerHTML = `<div class="full panel">
-    <div class="row"><h2>${esc(S.last.name)} の${TITLE_LABEL} ${Object.keys(p.titles).length} / ${TITLES.length}</h2><span class="legend">取った${TITLE_LABEL}を選ぶと、名前の前につけられるよ</span>
-      <div style="flex:1"></div><button class="btn small" id="tBack">もどる <span class="kbd">Esc</span></button></div>
-    <div class="tscroll">${GROUPS.map(g => { const L = TITLES.filter(t => t.grp === g), V = visibleTitles(L, p), hid = L.length - V.length;
-      return `<h3>${g} <small class="legend">${L.filter(t => p.titles[t.id]).length} / ${L.length}</small></h3><div class="tgrid">${V.map(card).join('')}${hid ? `<div class="tcard lock"><span class="ttl"><span class="ja">ほか ${hid}こ</span></span><small>前の${TITLE_LABEL}を取ると見えるよ</small></div>` : ''}</div>`; }).join('')}</div></div>`;
-  document.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { p.equip = p.equip === b.dataset.eq ? null : b.dataset.eq; save(); renderTitles(); });
+    <div class="row"><h2>${esc(S.last.name)} の${TITLE_LABEL}　${taken.length} / ${TITLES.length}</h2>
+      <span class="legend">選ぶと名前の前につくよ。もう一度選ぶと外せるよ</span>
+      <div style="flex:1"></div>
+      ${legacy.length ? '<button class="btn small" id="tLegacy"></button>' : ''}
+      <button class="btn small" id="tBack">もどる <span class="kbd">Esc</span></button></div>
+    <div class="tscroll"></div></div>`;
+  const list = $('#titles .tscroll'), toggle = $('#tLegacy');
+  function display(old) {
+    if (toggle) toggle.textContent = old ? '今の称号を見る' : `前の称号（${legacy.length}こ）`;
+    if (old) {
+      list.innerHTML = `<p class="legend">前に取った称号も名前につけられるよ。ランキングの数には入りません。</p>${grid('前の称号', legacy)}`;
+    } else {
+      list.innerHTML = grid('新しく取った称号', taken.filter(t => fresh.has(t.id))) +
+        grid('今までに取った称号', taken.filter(t => !fresh.has(t.id))) +
+        (taken.length < TITLES.length ? '<h3 class="upcoming">次にねらえる称号</h3>' : '') +
+        GROUPS.map(g => {
+          const group = TITLES.filter(t => t.grp === g);
+          const next = visibleTitles(group, p).filter(t => !saved[t.id]);
+          return grid(g, next);
+        }).join('');
+    }
+    list.scrollTop = 0;
+    if (toggle) toggle.onclick = () => display(!old);
+  }
+  display(false);
+  list.onclick = e => {
+    const target = e.target.closest('[data-eq]');
+    if (!target) return;
+    equipTitle(target.dataset.eq);
+    list.querySelectorAll('[data-eq]').forEach(el => el.setAttribute('aria-pressed', el.dataset.eq === p.equip));
+  };
   $('#tBack').onclick = () => { go('title'); renderTitle(); };
-  for (const id of fresh) p.tSeen[id] = true; save();
+  for (const id of fresh) p.tSeen[id] = true;
+  save();
 }
 
 // ---------- キー ----------

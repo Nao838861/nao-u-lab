@@ -1,8 +1,4 @@
-// しょうごう。どれも 英語名（en）・読み（kana）・日本語名（ja）を持ち、いつも 2つを 並べて出す。
-// test(c) の c は main.js の titleCtx() が作る集計：
-//   rank { see/listen/voice/jp: ランク番号 0〜8, なしは -1 }, theme { テーマ: { see: bool, jp: bool } },
-//   stage { elem/jh1/jh2/jh3: { learned, total } }, learned（日本語だけで じょうず、全ステージ）, listenGood, voiceGood, comeback, streakMax（1回の プレイ）, perfect, enaga, days, dayStreak, plays,
-//   secret { wed, lucky, allModes, today, abc }
+// 現行の称号だけに獲得条件を持たせる。以前の称号は保存済みのIDから名前を引くために残す。
 import {RANKS} from './score.mjs';
 
 const T = (grp, id, en, kana, ja, cond, test, extra = {}) => ({grp, id, en, kana, ja, cond, test, ...extra});
@@ -37,22 +33,28 @@ const STAGE_EN = {
   jh3: [['Junior Three Star', 'ジュニア スリー スター', '中3の星'], ['English Graduate', 'イングリッシュ グラデュエイト', '英語の卒業生']],
 };
 
-export function buildTitles(themeLabels, stages = []) {
+export function buildLegacyTitles(themeLabels, stages) {
   const L = [];
-  for (const [mode, [mname, names]] of Object.entries(RANK_SERIES))
+  for (const [mode, [name, names]] of Object.entries(RANK_SERIES))
     names.forEach(([en, kana, ja], i) => L.push(T(G_RANK, `r_${mode}_${RANKS[i][0]}`, en, kana, ja,
-      `${mname}で ${RANKS[i][0]}ランク（${RANKS[i][1]}羽）`, c => (c.rank[mode] ?? -1) >= i, {sub: mname})));
-  for (const [st, name] of stages) {
-    const [half, all] = STAGE_EN[st] || [[name, name, name], [name, name, name]];
-    L.push(T(G_STAGE, `st_${st}_half`, ...half, `${name}の単語の半分を「日本語だけ」で上手に`, c => !!c.stage?.[st] && c.stage[st].learned * 2 >= c.stage[st].total, {sub: name}));
-    L.push(T(G_STAGE, `st_${st}_all`, ...all, `${name}の単語を全部「日本語だけ」で上手に`, c => !!c.stage?.[st] && c.stage[st].learned >= c.stage[st].total, {sub: name}));
-  }
-  for (const th of Object.keys(themeLabels)) {
-    const [en, kana, ja] = THEME_EN[th] || [th, th, themeLabels[th]];
+      `${name}で ${RANKS[i][0]}ランク（${RANKS[i][1]}羽）`)));
+  for (const [st, name] of stages)
+    L.push(T(G_STAGE, `st_${st}_half`, ...STAGE_EN[st][0], `${name}の単語の半分を「日本語だけ」で上手に`));
+  for (const [th, label] of Object.entries(themeLabels)) {
+    const [en, kana, ja] = THEME_EN[th] || [th, th, label];
     L.push(T(G_THEME, `th_${th}_see`, `${en} Typer`, `${kana} タイパー`, `${ja} タイパー`,
-      `「${themeLabels[th]}」の単語を全部「見て打つ」で上手に`, c => !!c.theme[th]?.see));
+      `「${label}」の単語を全部「見て打つ」で上手に`));
     L.push(T(G_THEME, `th_${th}_jp`, `${en} Master`, `${kana} マスター`, `${ja} マスター`,
-      `「${themeLabels[th]}」の単語を全部「日本語だけ」で上手に`, c => !!c.theme[th]?.jp));
+      `「${label}」の単語を全部「日本語だけ」で上手に`));
+  }
+  return L;
+}
+
+export function buildTitles(stages) {
+  const L = [];
+  for (const [st, name] of stages) {
+    L.push(T(G_STAGE, `st_${st}_all`, ...STAGE_EN[st][1], `${name}の単語を全部「日本語だけ」で上手に`,
+      c => !!c.stage?.[st] && c.stage[st].learned >= c.stage[st].total));
   }
   [[1, 'First Word', 'ファースト ワード', 'はじめての ことば'], [10, 'Word Hunter', 'ワード ハンター', 'ことば ハンター'],
     [30, 'Word Collector', 'ワード コレクター', 'ことば あつめの 名人'], [50, 'Word Hero', 'ワード ヒーロー', 'ことばの ヒーロー'],
@@ -89,7 +91,8 @@ export function buildTitles(themeLabels, stages = []) {
     .forEach(([k, en, kana, ja, cond, hint]) => L.push(T(G_SECRET, `s_${k}`, en, kana, ja, cond, c => !!c.secret[k], {secret: true, hint})));
   return L;
 }
-export const GROUPS = [G_RANK, G_STAGE, G_THEME, G_LEARN, G_EAR, G_BACK, G_STREAK, G_ENAGA, G_DAY, G_SECRET];
+export const GROUPS = [G_STREAK, G_BACK, G_ENAGA, G_DAY, G_EAR, G_LEARN, G_STAGE, G_SECRET];
+export const seriesOf = t => t.id.replace(/\d+$/, '');
 
 // 結果画面の「つぎは〜まで あと」：いちばん近い 2つ（数で 進むもの）
 export function nearest(titles, c, got, n = 2) {
@@ -101,12 +104,15 @@ export function nearest(titles, c, got, n = 2) {
       const need = +m[2], cur = {lr: c.learned, ls: c.listenGood, vo: c.voiceGood, cb: c.comeback, sk: c.streakMax, e: c.enaga, d: c.days, ds: c.dayStreak}[m[1]];
       add(t, cur, need, {lr: '語', ls: '語', vo: '語', cb: '語', sk: '打', e: '羽', d: '日', ds: '日'}[m[1]]);
     }
-    const th = t.id.match(/^th_(\w+)_(see|jp)$/);
-    if (th && c.themeProg?.[th[1]]) { const p = c.themeProg[th[1]][th[2]]; add(t, p.good, p.total, '語'); }
-    const st = t.id.match(/^st_(\w+)_(half|all)$/);
-    if (st && c.stage?.[st[1]]) { const g = c.stage[st[1]]; add(t, g.learned, st[2] === 'half' ? Math.ceil(g.total / 2) : g.total, '語'); }
+    const st = t.id.match(/^st_(\w+)_all$/);
+    if (st && c.stage?.[st[1]]) { const g = c.stage[st[1]]; add(t, g.learned, g.total, '語'); }
   }
-  // 「つぎの1つ」だけを グループごとに 残し、近い順に
+  // 同じ系列からは一番近いものだけを残す。
   const seen = new Set();
-  return prog.sort((a, b) => b.ratio - a.ratio).filter(p => { const k = p.t.grp + (p.t.id.match(/^th_\w+_(see|jp)/)?.[1] || p.t.id.match(/^st_\w+?_/)?.[0] || p.t.id.replace(/\d+$/, '')); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, n);
+  return prog.sort((a, b) => b.ratio - a.ratio).filter(p => {
+    const k = seriesOf(p.t);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, n);
 }
