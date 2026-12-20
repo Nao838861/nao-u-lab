@@ -420,7 +420,7 @@ function openRanking() {
 }
 function closeRanking() {
   go(rankingFrom);
-  $(rankingFrom === 'result' ? '#rRanking' : '#goRanking').focus();
+  $(rankingFrom === 'result' ? '#rAgain' : '#startBtn').focus();
 }
 
 // ---------- たんご帳 ----------
