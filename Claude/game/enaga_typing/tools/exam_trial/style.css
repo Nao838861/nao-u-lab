@@ -1,0 +1,57 @@
+.sheet{position:absolute;inset:36px 70px;border-radius:30px;padding:30px 42px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 14px 44px #26446833;background:#fcfdff;color:#334f74;}
+.sheet header,.sheet footer,.clock,.trial-modes button,.choices,.choices button,.custom,.custom label,.live,.judge,.attempt,.sheet footer label{display:flex;align-items:center;}
+.sheet header,.sheet footer{justify-content:space-between;}
+.sheet header small{color:#597594;font-weight:bold;letter-spacing:.04em;font-size:17px;}
+.sheet h1{font-size:44px;margin:5px 0 0;letter-spacing:.035em;line-height:1.1;}
+.sheet h2{font-size:21px;margin:0;line-height:1.2;}
+.sheet h2 small{font-size:14px;font-weight:normal;margin-left:10px;color:#607590;}
+.clock{color:#3465a1;gap:16px;font-weight:bold;font-size:34px;}
+.clock span{color:#527194;font-size:16px;font-weight:normal;}
+.trial-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.trial-modes button,.choices button{color:#354e6d;background:white;border:2px solid #d3e1f0;border-radius:18px;transition:background .15s;}
+.trial-modes button:hover,.choices button:hover{background:#f1f7ff;}
+.trial-modes button{flex-wrap:wrap;text-align:left;padding:10px 8px 18px;justify-content:center;}
+.trial-modes canvas{width:86px;height:86px;}
+.trial-modes button span{display:grid;gap:6px;flex:1;}
+.trial-modes small{font-size:15px;color:#687c92;}
+.trial-modes b{font-size:22px;}
+.trial-modes em{flex-basis:100%;text-align:center;font-size:14px;font-style:normal;letter-spacing:-.03em;color:#526682;}
+.sheet [aria-pressed=true],.sheet [aria-pressed=true]:hover{background:#fff3f6;border-color:#ef7794;box-shadow:0 0 0 1px #ef7794;}
+.trial-row{display:grid;grid-template-columns:1fr 340px;align-items:center;gap:32px;}
+.choices{gap:8px;margin:14px 0;}
+.choices button,.judge{gap:8px;font-size:17px;font-weight:bold;}
+.choices button{flex:1;justify-content:center;padding:11px 6px;border-radius:12px;}
+.choices i,.judge i{font-size:14px;font-weight:bold;font-style:normal;border-radius:50%;background:#e3effc;color:#315882;display:grid;place-items:center;width:25px;height:25px;}
+.choices [aria-pressed=true] i,.chosen i{color:white;background:#df6484;}
+.custom{background:#eff5fb;gap:22px;padding:10px 16px;font-size:16px;border-radius:13px;}
+.custom label{gap:6px;white-space:nowrap;}
+.custom input{background:white;border-radius:8px;padding:4px 3px 4px 8px;width:77px;font-size:19px;color:#27496b;font-weight:bold;border:2px solid #c3d8ef;}
+.sheet p,.sheet footer,.sheet footer label{color:#5b728e;font-size:15px;}
+.sheet p{margin:12px 0 0;}
+.sheet footer{border-top:1px solid #dbe6f3;padding-top:18px;justify-content:flex-start;gap:20px;}
+.sheet footer label{gap:8px;}
+.sheet footer>span{margin-left:auto;}
+.launch{background:#ecf4fc;padding:18px;border-radius:18px;}
+#goal{display:grid;text-align:center;gap:10px;font-size:19px;margin:0 0 16px;}
+#goal b{font-size:24px;color:#274b77;}
+#begin{width:100%;font-size:21px;padding:12px;}
+.live{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);white-space:nowrap;gap:32px;color:#365374;font-size:18px;padding:12px 26px;background:#ffffffed;border-radius:18px;border:2px solid #d3e1f0;}
+.live b{font-size:24px;}
+.live.ok{background:#ebfff5;border-color:#66bf9b;color:#20744e;}
+#friend{width:120px;height:110px;margin:-14px 6px -14px auto;}
+.figures{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center;}
+.figures span{padding:12px;background:#ecf4fc;border-radius:14px;font-size:16px;}
+.figures b{font-size:34px;display:block;margin-top:4px;}
+.result-row{display:grid;grid-template-columns:1.5fr 1fr;gap:38px;}
+.result-row h2{margin-bottom:12px;}
+.judge,.attempt{padding:9px 12px;border-bottom:1px solid #dbe7f5;min-height:44px;}
+.judge b,.custom strong{margin-left:auto;font-size:16px;}
+.judge.chosen{background:#fff0f4;border-radius:10px;}
+.yes{color:#218158;}
+.no{color:#975715;}
+.attempt{display:grid;grid-template-columns:58px auto 72px 78px;gap:4px;}
+.attempt b{text-align:right;}
+.attempt small{color:#587291;}
+.result-row .custom{margin-top:10px;gap:12px;}
+#result .sheet footer{justify-content:center;}
+#result .sheet footer .btn{min-width:285px;padding:12px;}
