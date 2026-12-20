@@ -108,9 +108,8 @@ await page.click('#rRanking');
 ok(await scene() === 'ranking' && (await page.locator('#rankScores .rank-value').textContent()).includes(String(sc)), '結果から 今の スコアを ランキングで 見られる');
 await page.click('#rankBack');
 ok(await scene() === 'result' && (await page.locator('.rscore').textContent()).includes(String(sc)), 'ランキングから 結果に もどれる');
-// すぐの スペースは 無視、少し まって スペースで もう一回
-await page.click('#rAgain'); await page.waitForTimeout(300);
-ok(await scene() === 'play', '結果の「もう一回」ボタン（マウス）');
+await page.keyboard.press('Space');
+ok(await scene() === 'play', 'ランキングから 結果に もどったあとも Space で もう一回');
 await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 ok(await scene() === 'title', 'Esc で タイトル');
 
@@ -251,6 +250,9 @@ ok(await page.locator('.rank-grid .rank-list').count() === 4 &&
 await page.click('#rankLearnedJump');
 ok(await page.locator('.rank-scroll').evaluate(e => e.scrollTop > 0), 'おぼえた 単語へ 移動できる');
 await shot('08_ranking_learned');
+await page.keyboard.press('Escape');
+await page.keyboard.press('Space');
+ok(await scene() === 'play', 'ランキングから タイトルに もどったあとも Space で スタート');
 await page.keyboard.press('Escape');
 
 // 中学の ステージ：その ステージの 単語が 出る、たんご帳の テーマも かわる、記録は ステージごと
