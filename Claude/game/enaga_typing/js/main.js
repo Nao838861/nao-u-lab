@@ -67,24 +67,24 @@ addEventListener('resize', fit); fit();
 
 // ---------- タイトル ----------
 function renderTitle() {
-  const p = P(), nm = S.last.name, mode = modeById(S.last.mode);
-  const newT = TITLES.filter(t => p.titles[t.id] && !p.tSeen[t.id]).length;
-  const names = Object.keys(S.players);
-  const bestOf = m => p.best[recKey(S.last.stage, m)]?.score;
+  const mode = modeById(S.last.mode);
   $('#title').innerHTML = `
   <div class="left">
     <h1 class="logo">シマエナガの えいご タイピング<small>打つたびに シマエナガが やってくる。60びょうで 何羽 あつまるかな？</small></h1>
     <div class="panel box who row" id="who">
-      <span class="lab">なまえ</span><input id="nameIn" list="names" maxlength="12" value="${esc(nm)}" placeholder="なまえを いれてね" autocomplete="off">
-      <datalist id="names">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-      <span class="equip">${p.equip ? ttlHTML(titleById(p.equip)) : '<span class="lab">しょうごうを とったら つけられるよ</span>'}</span>
+      <label class="lab" for="nameIn">なまえ</label>
+      <div class="name-field">
+        <input id="nameIn" maxlength="12" value="${esc(S.last.name)}" placeholder="なまえを いれてね" autocomplete="off">
+        <details id="namePicker"><summary aria-label="ほぞんした なまえ">▼</summary><div id="names"></div></details>
+      </div>
+      <span class="equip"></span>
     </div>
     <div class="panel box">
-      <div class="row"><span class="lab">ステージ</span>${STAGES.map(st => `<button class="chip ${S.last.stage === st.id ? 'sel' : ''}" data-stage="${st.id}">${st.name}</button>`).join('')}<span class="legend">${words().length}語 ・ ${progressText(p, words())}</span></div>
+      <div class="row"><span class="lab">ステージ</span>${STAGES.map(st => `<button class="chip ${S.last.stage === st.id ? 'sel' : ''}" data-stage="${st.id}">${st.name}</button>`).join('')}<span class="legend" id="stageProgress"></span></div>
     </div>
     <div class="panel box">
       <div class="row" style="margin-bottom:8px"><span class="lab">モード</span><span class="legend">ベストは モードごとに べつ</span></div>
-      <div class="modes">${MODES.map(m => `<button class="mode ${m.id === mode.id ? 'sel' : ''}" data-mode="${m.id}"><b>${m.name}</b><small>${m.desc}</small><i>${bestOf(m.id) != null ? `ベスト ${bestOf(m.id)}羽 ${rankOf(bestOf(m.id)) || ''}` : 'まだ'}</i></button>`).join('')}</div>
+      <div class="modes">${MODES.map(m => `<button class="mode ${m.id === mode.id ? 'sel' : ''}" data-mode="${m.id}"><b>${m.name}</b><small>${m.desc}</small><i></i></button>`).join('')}</div>
     </div>
     <div class="panel box row vol">
       <label><input type="checkbox" id="vOn" ${snd.voiceOn ? 'checked' : ''}> えいごの 声</label>
@@ -93,15 +93,40 @@ function renderTitle() {
     </div>
     <div class="startrow"><button class="btn primary startbtn" id="startBtn">スタート　<span class="kbd">Space</span></button></div>
     <div class="menu2">
-      <button class="btn" id="goBook">たんご帳 <small>${progressText(p, words())}</small></button>
-      <button class="btn" id="goTitles">しょうごう ${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</button>
+      <button class="btn" id="goBook">たんご帳 <small></small></button>
+      <button class="btn" id="goTitles"></button>
     </div>
   </div>
-  <div class="tright"><div class="count">${esc(nm || 'ゲスト')} の シマエナガ <b>${p.enaga.toLocaleString()}</b> 羽</div></div>`;
+  <div class="tright"><div class="count"></div></div>`;
   const ni = $('#nameIn');
-  ni.addEventListener('change', () => { S.last.name = ni.value.trim(); save(); renderTitle(); });
-  ni.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') ni.blur(); });
-  ni.addEventListener('blur', () => { if (ni.value.trim() !== S.last.name) { S.last.name = ni.value.trim(); save(); renderTitle(); } });
+  const picker = $('#namePicker'), toggle = picker.querySelector('summary'), choices = $('#names');
+  function setName(name) {
+    ni.value = name;
+    if (name === S.last.name) return;
+    S.last.name = name;
+    save();
+    refreshTitlePlayer();
+  }
+  ni.onchange = () => setName(ni.value.trim());
+  ni.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) ni.blur(); };
+  toggle.onclick = () => {
+    if (picker.open) return;
+    choices.innerHTML = Object.keys(S.players).map(n =>
+      `<button type="button" data-name="${esc(n)}"${n === S.last.name ? ' aria-current="true"' : ''}>${esc(n)}</button>`
+    ).join('') || '<span class="lab">まだ なまえが ないよ</span>';
+  };
+  choices.onclick = e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    setName(button.dataset.name);
+    toggle.focus();
+    picker.open = false;
+  };
+  picker.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === 'Escape' && picker.open) { toggle.focus(); picker.open = false; }
+  };
+  picker.onfocusout = e => { if (e.relatedTarget && !picker.contains(e.relatedTarget)) picker.open = false; };
   document.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => { S.last.stage = b.dataset.stage; save(); renderTitle(); });
   document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.last.mode = b.dataset.mode; save(); renderTitle(); });
   $('#vOn').onchange = e => { snd.voiceOn = e.target.checked; S.opt.voiceOn = snd.voiceOn; save(); };
@@ -111,6 +136,21 @@ function renderTitle() {
   $('#startBtn').onclick = () => startGame();
   $('#goBook').onclick = () => openBook();
   $('#goTitles').onclick = () => openTitles();
+  refreshTitlePlayer();
+}
+function refreshTitlePlayer() {
+  const p = S.last.name ? P() : S.players['ゲスト'] || blankPlayer();
+  const newT = TITLES.filter(t => p.titles[t.id] && !p.tSeen[t.id]).length;
+  const progress = progressText(p, words());
+  $('#who .equip').innerHTML = p.equip ? ttlHTML(titleById(p.equip)) : '<span class="lab">しょうごうを とったら つけられるよ</span>';
+  $('#stageProgress').textContent = `${words().length}語 ・ ${progress}`;
+  document.querySelectorAll('#title [data-mode]').forEach(b => {
+    const score = p.best[recKey(S.last.stage, b.dataset.mode)]?.score;
+    b.querySelector('i').textContent = score == null ? 'まだ' : `ベスト ${score}羽 ${rankOf(score) || ''}`;
+  });
+  $('#goBook small').textContent = progress;
+  $('#goTitles').innerHTML = `しょうごう ${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}`;
+  $('#title .count').innerHTML = `${esc(S.last.name || 'ゲスト')} の シマエナガ <b>${p.enaga.toLocaleString()}</b> 羽`;
   forestCounts = digits(p.enaga);
 }
 function progressText(p, W) {
@@ -364,6 +404,10 @@ function renderTitles() {
 }
 
 // ---------- キー ----------
+addEventListener('pointerdown', e => {
+  const picker = $('#namePicker[open]');
+  if (picker && !picker.contains(e.target)) picker.open = false;
+});
 addEventListener('keydown', e => {
   if (scene === 'play' && G) return playKey(e);
   if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
