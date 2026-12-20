@@ -5,6 +5,9 @@ import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf
 import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
 import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
 import {buildTitles, GROUPS, nearest} from './titles.mjs?v=rank-titles';
+import {EXAMS, avatar, earned, levelName, progress, rememberProgress, available, unlockAt, certify, guestBird, bonusQuestion, examInfo, passes, examRule} from './grades.mjs';
+import {birdHTML, certLabel, paintBirds, showAlbum, showCertificate, showBonus} from './album.js';
+import {drawBadgeBird} from './badges.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -99,7 +102,7 @@ function renderTitle() {
       <button class="btn" id="goRanking">ランキング</button>
     </div>
   </div>
-  <div class="tright"><div class="count"></div></div>`;
+  <div class="tright"><div class="count"></div><div id="learning" class="panel"></div></div>`;
   const ni = $('#nameIn');
   const picker = $('#namePicker'), toggle = picker.querySelector('summary'), choices = $('#names');
   function setName(name) {
@@ -147,10 +150,15 @@ function refreshTitlePlayer() {
   const progress = progressText(p, words());
   $('#who .equip').innerHTML = p.equip ? ttlHTML(titleById(p.equip)) : `<span class="lab">${TITLE_LABEL}を取ったらつけられるよ</span>`;
   $('#stageProgress').textContent = `${words().length}語 ・ ${progress}`;
+  if (!available(p, S.last.mode)) S.last.mode = 'see';
   document.querySelectorAll('#title [data-mode]').forEach(b => {
     const score = p.best[recKey(S.last.stage, b.dataset.mode)]?.score;
-    b.querySelector('i').textContent = score == null ? 'まだ' : `ベスト ${score}羽 ${rankOf(score) || ''}`;
+    b.disabled = !available(p, b.dataset.mode);
+    b.classList.toggle('sel', S.last.mode === b.dataset.mode);
+    b.querySelector('i').textContent = b.disabled ? levelName(unlockAt(b.dataset.mode).level) + 'から遊べるよ' :
+      score == null ? 'まだ' : `ベスト ${score}羽 ${rankOf(score) || ''}`;
   });
+  learningPanel(p);
   $('#goBook small').textContent = progress;
   $('#goTitles').innerHTML = `${TITLE_LABEL} <small>${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</small>`;
   $('#title .count').innerHTML = `${esc(S.last.name || 'ゲスト')} の シマエナガ <b>${p.enaga.toLocaleString()}</b> 羽`;
@@ -165,22 +173,96 @@ function needName() {
   const w = $('#who'); w.classList.remove('need'); void w.offsetWidth; w.classList.add('need'); $('#nameIn').focus(); return true;
 }
 
+// ---------- 級と認定証 ----------
+let closeAward, bonusKey;
+const goalName = s => s.kind === 'seen' ? '打った単語' : `「${modeById(s.kind).name}」で上手`;
+function learningPanel(p) {
+  const panel = $('#learning');
+  const {level, exam, step, ready} = progress(p, DATA.elem.words);
+  const icon = avatar(p) || exam || EXAMS.at(-1);
+  const start = exam && (EXAMS[EXAMS.indexOf(exam)-1]?.level ?? 50);
+  const track = exam ? Array.from({length:start-exam.level+1},(_,i) => {
+    const n = start-i;
+    return `<span class="${n===level ? 'now' : n>level ? 'reached' : n===exam.level ? 'last' : ''}">${levelName(n)}${n===exam.level?' 試験':''}</span>`;
+  }).join('<i></i>') : '';
+  panel.innerHTML = `<div class="grade-top">${birdHTML(icon)}
+    <div><h2>${levelName(level)}</h2><strong>${exam ? '次は ' + levelName(exam.level) + '「' + exam.name + '」' : '全17回の試験に合格！'}</strong>
+    <p class="legend">${exam ? '小学校 ・ ' + modeById(exam.mode).name : '「日本語だけ」で力をためそう'}</p></div></div>
+    ${exam ? `<div class="track">${track}</div>
+      <div class="progress-line"><span>${ready ? '受験の目標を達成！' : goalName(step)}</span>
+        <span>${ready ? levelName(exam.level)+'の試験' : step.value+' / '+step.goal+'語'}</span></div>
+      <progress value="${ready ? step.goal : step.value}" max="${step.goal}"></progress>
+      <div class="smallnote">${ready ? examInfo() : 'あと ' + (step.goal-step.value) + '語で ' + levelName(level-1) +
+        (level-1 === exam.level ? 'の試験にチャレンジ！' : '！') +
+        (step.kind === 'seen' ? '' : '　上手 ＝ 最近3回、ヒントもミスもなし')}</div>` : ''}
+    <div class="grade-controls"><button class="btn" id="goAlbum">${certLabel}　${earned(p).length} / 17</button>
+    ${exam ? `<button class="btn primary" id="goExam">${ready ? levelName(exam.level)+'の試験を受ける' : '目標の練習をする'}</button>` : ''}</div>`;
+  paintBirds(panel);
+  $('#goAlbum').onclick = () => { if (!needName()) album(); };
+  if (exam) $('#goExam').onclick = () => {
+    if (needName()) return;
+    if (ready) startGame(false,exam);
+    else {
+      S.last.stage = 'elem';
+      S.last.mode = exam.mode;
+      save();
+      startGame(false,null,step);
+    }
+  };
+  if (ready && !examRule) $('#goExam').disabled = true;
+}
+function album() {
+  go('awards');
+  bonusKey = null;
+  closeAward = () => { go('title'); renderTitle(); $('#startBtn').focus(); };
+  showAlbum($('#awards'),P(),progress(P(),DATA.elem.words).exam, e => certificate(e,false), closeAward);
+}
+function certificate(exam, fresh) {
+  go('awards');
+  bonusKey = null;
+  closeAward = fresh ? () => { go('result'); $('#rAgain').focus(); } : album;
+  showCertificate($('#awards'),S.last.name,P(),exam,save,closeAward,fresh);
+}
+function afterExam(g, passed) {
+  const q = bonusQuestion(g.exam,P(),DATA.elem.words);
+  const done = () => {
+    bonusKey = null;
+    if (passed) { sfx.fanfare(); certificate(g.exam,true); }
+    else { go('result'); $('#rAgain').focus(); }
+  };
+  if (!q || (g.exam.unlock && !passed)) return done();
+  go('awards');
+  closeAward = done;
+  bonusKey = showBonus($('#awards'),g.exam,q,say,done);
+}
+
 // ---------- プレイ ----------
 let G = null;
-function startGame(onlyWeak = false) {
+function startGame(onlyWeak = false, exam = null, practice = null) {
   if (needName()) return;
+  const p = P(), before = rememberProgress(p,DATA.elem.words);
+  if (exam && (!before.ready || before.exam !== exam)) return;
+  const mode = modeById(exam?.mode || S.last.mode);
+  if (!available(p,mode.id)) return;
+  const stage = exam ? 'elem' : S.last.stage;
+  let pool = DATA[stage].words;
+  if (practice) {
+    const todo = pool.filter(w => practice.kind === 'seen' ? !p.words[w.w.toLowerCase()] :
+      statusOf(p.words[w.w.toLowerCase()],mode.id) !== 'good');
+    if (todo.length) pool = todo;
+  }
   ac(); try { document.activeElement?.blur(); } catch (e) {}
-  const mode = modeById(S.last.mode), p = P();
-  G = {mode, onlyWeak, run: newRun(), started: false, t0: 0, left: PLAY_SEC, over: false, words: [], cur: null,
-    pick: makePicker(words(), {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now(), clean: true, wordsDone: 0, todayHit: false};
+  G = {mode, stage, exam, practice, before, birds:earned(p), onlyWeak, run: newRun(), started: false, t0: 0, over: false, words: [], cur: null,
+    duration: exam ? DURATION : PLAY_SEC,
+    pick: makePicker(pool, {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now()};
   branches = []; front = newBranch(); flying = []; sparks = []; pops = [];
   go('play');
-  $('#pMode').textContent = `${STAGES.find(s => s.id === S.last.stage).name} ・ ${mode.name}${onlyWeak ? ' ・ 苦手練習' : ''}`;
+  $('#pMode').textContent = `${exam ? levelName(exam.level)+'の試験' : STAGES.find(s => s.id === stage).name} ・ ${mode.name}${onlyWeak ? ' ・ 苦手練習' : practice ? ' ・ 目標の練習' : ''}`;
   $('#pWho').innerHTML = `${p.equip ? ttlHTML(titleById(p.equip), 'font-size:13px') + ' ' : ''}${esc(S.last.name)}`;
   $('#pReplay').style.visibility = mode.voice ? 'visible' : 'hidden';
   $('#ime').classList.remove('on');
   nextWord(); updHud();
-  $('#pWait').textContent = '打ち始めると60秒スタート';
+  $('#pWait').textContent = exam ? examInfo() : '打ち始めると60秒スタート';
 }
 const CLEAR_MS = 260;
 const OVER_IDLE_MS = 12000;
@@ -212,8 +294,8 @@ function updHud() {
   $('#pScore').textContent = r.score.toLocaleString(); $('#pLv').textContent = r.L; $('#pPer').textContent = G.over ? '' : `1打で ${r.L}羽`;
   $('#pXp i').style.width = (100 * r.xp / xpNeed(r.L)) + '%';
   $('#pXp').classList.toggle('bonus', inBonus(r)); $('#pBonus').classList.toggle('on', inBonus(r));
-  const left = G.started ? Math.max(0, PLAY_SEC - (performance.now() - G.t0) / 1000) : PLAY_SEC;
-  $('#tBar').style.width = (100 * left / PLAY_SEC) + '%'; $('#tTxt').textContent = G.over ? '時間切れ・最後の1語' : `残り ${Math.ceil(left)}秒`;
+  const left = G.started ? Math.max(0, G.duration - (performance.now() - G.t0) / 1000) : G.duration;
+  $('#tBar').style.width = (100 * left / G.duration) + '%'; $('#tTxt').textContent = G.over ? '時間切れ・最後の1語' : `残り ${Math.ceil(left)}秒`;
 }
 function playKey(e) {
   if (e.key === 'Escape') { G = null; go('title'); renderTitle(); return; }
@@ -256,7 +338,15 @@ function wordDone() {
   sfx.word(G.run.streak);
   if (!G.mode.voice) say(c.w.w);   // 日本語だけ：答え合わせで 声を出す
   const r = record(p.words, c.w.w, G.mode.id, c.clean);
-  if (r.comeback) p.comeback++;
+  const history = p.words[c.w.w.toLowerCase()];
+  history.lastPlay = p.plays+1;
+  if (r.comeback) { p.comeback++; (history.recovered ||= {})[G.mode.id] = true; }
+  if (G.stage === 'elem' && r.after === 'good' && r.before !== 'good' && p.firstGood === undefined) {
+    // 旧版で既に上手な語があるときは、最初の1語を推測しない。
+    const known = DATA.elem.words.some(w => w.w !== c.w.w &&
+      MODES.some(m => statusOf(p.words[w.w.toLowerCase()],m.id) === 'good'));
+    p.firstGood = known ? null : c.w.w;
+  }
   G.words.push({w: c.w, clean: c.clean, missAt: [...c.missAt], told: [...c.told]});
   if (c.clean && c.w.w === 'Wednesday') p.secret.wed = true;
   if (c.w.w === ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]) p.secret.today = true;
@@ -279,7 +369,7 @@ function tick() {
   if (!G.hold && !G.mode.en && c.hint < 0 && !c.told.has(c.pos) && now - G.lastKey > (c.pos ? HINT_MS : HINT_FIRST_MS)) { c.hint = c.pos; renderWord(); }
   if (G.started) {
     updHud();
-    if (!G.over && (now - G.t0) / 1000 >= PLAY_SEC) {
+    if (!G.over && (now - G.t0) / 1000 >= G.duration) {
       // 打ちかけの 単語は 最後まで 打たせる。打ちはじめる前なら そのまま おわり
       if (G.hold || c.pos === 0) return finish();
       G.over = true; sfx.timeup();
@@ -294,13 +384,14 @@ setInterval(tick, 100);
 // ---------- 結果 ----------
 let R = null, resultAt = 0;
 function finish() {
-  const g = G, r = g.run, p = P(), key = recKey(S.last.stage, g.mode.id, g.onlyWeak), d = today();
+  const g = G, r = g.run, p = P(), key = recKey(g.stage, g.mode.id, g.onlyWeak), d = today();
   G = null; sfx.end();
   const prev = p.best[key]?.score ?? null;
   const b = p.best[key] ||= {score: 0, top: []};
-  const entry = {score: r.score, acc: Math.round(accuracy(r) * 1000) / 10, kps: Math.round(r.correct / PLAY_SEC * 10) / 10, date: d};
+  const entry = {score: r.score, acc: Math.round(accuracy(r) * 1000) / 10, kps: Math.round(r.correct / g.duration * 10) / 10, date: d};
   const isNew = prev == null || r.score > prev;
   if (r.score > b.score) b.score = r.score;
+  b.top ||= [];
   b.top.push(entry); b.top.sort((a, b2) => b2.score - a.score); b.top = b.top.slice(0, 5);
   p.enaga += r.score; p.plays++;
   if (r.maxStreak > p.streakMax) p.streakMax = r.maxStreak;
@@ -314,11 +405,33 @@ function finish() {
   const dm = p.dayModes[d] ||= []; if (!dm.includes(g.mode.id)) dm.push(g.mode.id); if (dm.length >= 4) p.secret.allModes = true;
   for (const k of Object.keys(p.dayModes)) if (k !== d) delete p.dayModes[k];
   const got = checkTitles(p);
+  g.passed = g.exam && passes(r) && certify(p, DATA.elem.words, g.exam, {date:d, correct:r.correct, acc:entry.acc});
+  g.after = rememberProgress(p,DATA.elem.words);
   save();
   R = {g, r, entry, isNew, prev, got, rank: rankOf(r.score)};
   resultAt = performance.now();
   go('result'); renderResult();
-  if (got.length) setTimeout(() => sfx.fanfare(), 1300);
+  if (g.exam) afterExam(g, g.passed);
+  else if (got.length) setTimeout(() => sfx.fanfare(), 1300);
+}
+function again() {
+  const {g} = R;
+  if (g.exam && g.passed) {
+    S.last.stage = g.stage;
+    S.last.mode = g.exam.unlock || g.mode.id;
+  }
+  startGame(g.onlyWeak,g.passed ? null : g.exam,g.practice && !g.after.ready ? g.after.step : null);
+}
+function gradeResult(g) {
+  const {level,step,ready,exam} = g.after;
+  const heading = g.exam ? levelName(g.exam.level) + (g.passed ? ' 合格！' : ' もう少し！') :
+    (g.before.level > level ? levelName(g.before.level) + ' → ' : '') + levelName(level);
+  const reason = g.exam && !g.passed ? `正しく${g.run.correct}打　目標　${examInfo()}` :
+    ready ? `${levelName(exam.level)}の試験が受けられるよ！` :
+    step ? `${goalName(step)} ${step.value}語　あと${step.goal-step.value}語で${levelName(level-1)}${level-1===exam.level ? 'の試験' : ''}` :
+    'すべての試験に合格したよ！';
+  return `<div class="r-grade ${g.exam && !g.passed ? 'retry' : ''}"><b>${heading}</b>${reason}
+    ${g.passed ? '<button class="btn small" id="reviewCert">認定証を見る</button>' : ''}</div>`;
 }
 function renderResult() {
   const {g, r, entry, isNew, prev, got, rank} = R, p = P();
@@ -333,8 +446,9 @@ function renderResult() {
       <div><div class="rnew">${isNew ? (prev == null ? '初めての記録！' : '新しいベスト記録！') : `ベスト ${prev.toLocaleString()}羽`}</div>
         <div class="sub">${nr ? `次の ${nr.rank} まであと ${nr.need}羽` : '最高ランク！'}・${g.mode.name}</div></div>
       <div style="flex:1"></div>
-      <div class="rbtns"><button class="btn primary" id="rAgain">もう一回 <span class="kbd">Space</span></button><button class="btn" id="rRanking">ランキング</button><button class="btn" id="rTitle">タイトルへ <span class="kbd">Esc</span></button></div>
+      <div class="rbtns"><button class="btn primary" id="rAgain">${g.passed ? '練習する' : 'もう一回'} <span class="kbd">Space</span></button><button class="btn" id="rRanking">ランキング</button><button class="btn" id="rTitle">タイトルへ <span class="kbd">Esc</span></button></div>
     </div>
+    ${gradeResult(g)}
     <div class="stats">
       <div><ruby>正確<rt>せいかく</rt></ruby>さ<b>${entry.acc}%</b></div><div>1秒に<b>${entry.kps}打</b></div><div>最高連続<b>${r.maxStreak}</b></div>
       <div>ミス<b>${r.miss}</b>${wk.length ? `<i>苦手 ${wk.map(x => esc(x.k)).join(' ')}</i>` : ''}</div>
@@ -348,7 +462,8 @@ function renderResult() {
   </div>`;
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
   document.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => say(b.dataset.slow, true));
-  $('#rAgain').onclick = () => startGame(R.g.onlyWeak);
+  $('#rAgain').onclick = again;
+  if (g.passed) $('#reviewCert').onclick = () => certificate(g.exam,true);
   $('#rRanking').onclick = openRanking;
   $('#rTitle').onclick = () => { go('title'); renderTitle(); };
 }
@@ -356,15 +471,15 @@ function renderResult() {
 // ---------- ランキング ----------
 let rankingFrom = 'title';
 function rankingRows(players, valueOf, unit) {
-  const rows = players.map(([name, player]) => ({name, value: valueOf(player) || 0}));
+  const rows = players.map(([name, player]) => ({name, value: valueOf(player) || 0, icon:avatar(player)}));
   rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'ja'));
   let rank = 0;
-  return rows.map(({name, value}, index) => {
+  return rows.map(({name, value, icon}, index) => {
     if (value !== rows[index - 1]?.value) rank = index + 1;
     const self = name === S.last.name;
     return `<li${self ? ' class="rank-self"' : ''}>
       <span class="rank-place${value > 0 && rank === 1 ? ' first' : ''}">${value > 0 ? `${rank}位` : '―'}</span>
-      <span class="rank-player"><span title="${esc(name)}">${esc(name)}</span>${self ? '<small>自分</small>' : ''}</span>
+      <span class="rank-player">${icon ? birdHTML(icon) : ''}<span title="${esc(name)}">${esc(name)}</span>${self ? '<small>自分</small>' : ''}</span>
       ${value > 0 ? `<strong class="rank-value">${value.toLocaleString('ja-JP')} ${unit}</strong>` : '<span class="rank-value pending">まだ</span>'}
     </li>`;
   }).join('');
@@ -402,6 +517,7 @@ function openRanking() {
     </div>` : '<p class="rank-empty">名前を入れて遊ぶと、ここに記録が出るよ。</p>'}
   </div>`;
   $('#rankBack').onclick = closeRanking;
+  paintBirds($('#ranking'));
   const bird = $('#ranking .rank-goal canvas');
   if (bird) drawEnaga(bird.getContext('2d'), 112, 80, 57, {mood: 'happy', label: 'A'});
   $('#ranking h2').focus();
@@ -410,6 +526,7 @@ function openRanking() {
     const updateScores = () => {
       const key = recKey(stage.value, mode.value);
       scores.innerHTML = rankingRows(players, p => p.best?.[key]?.score, '羽');
+      paintBirds(scores);
     };
     stage.onchange = mode.onchange = updateScores;
     updateScores();
@@ -481,13 +598,18 @@ addEventListener('pointerdown', e => {
   if (picker && !picker.contains(e.target)) picker.open = false;
 });
 addEventListener('keydown', e => {
+  if (scene === 'awards') {
+    if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) closeAward(); }
+    else bonusKey?.(e);
+    return;
+  }
   if (scene === 'play' && G) return playKey(e);
-  if (e.key === ' ' && (e.target.id === 'goRanking' || e.target.id === 'rRanking')) return;
+  if (e.key === ' ' && ['goRanking','rRanking','goAlbum','goExam','reviewCert'].includes(e.target.id)) return;
   if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
   if (scene === 'title') { if (e.key === ' ') { e.preventDefault(); startGame(); } }
   else if (scene === 'result') {
     if (performance.now() - resultAt < 900) return;   // 打ちつづけて すぐ 再スタートしないように
-    if (e.key === ' ') { e.preventDefault(); startGame(R.g.onlyWeak); }
+    if (e.key === ' ') { e.preventDefault(); again(); }
     else if (e.key === 'Escape') { go('title'); renderTitle(); }
   } else if (scene === 'book' || scene === 'titles') { if (e.key === 'Escape') { go('title'); renderTitle(); } }
   else if (scene === 'ranking' && e.key === 'Escape') closeRanking();
@@ -514,6 +636,7 @@ function spawnBird(ch, i, got) {
   const tx = g.x0 + i * LOOSE + R0, ty = BR_Y - R0 * 1.12;
   const b = {ch, x: tx, y: ty, sx: tx + (Math.random() - .5) * 120, sy: 730, t0: performance.now(), chicks: Math.min(got - 1, 4), extra: got - 1, acc, ph: Math.random(), mood: 'normal'};
   g.birds.push(b);
+  if (i === 0) b.outfit = G.exam?.outfit || guestBird(G.birds, G.words.length);
   // 1打で 何羽 来たかを 鳥の 上に 出す（レベルの数 ＝ 1打の 羽数）
   if (got > 0) pops.push({x: tx, y: ty - R0 * 1.5, t: performance.now() + 220, n: got});
   for (let k = 0; k < 6; k++) sparks.push({x: b.sx, y: 705, vx: (Math.random() - .5) * 160, vy: -Math.random() * 220, t: performance.now(), col: '#ffffff'});
@@ -543,7 +666,11 @@ function drawGroup(g, now, isCur) {
     const wob = g.packed && now >= g.packAt ? Math.sin((now - (g.packAt || 0)) / 70) * Math.max(0, 1 - (now - (g.packAt || 0)) / 600) * .12 : 0;
     const mood = b.mood === 'oops' && now - b.oopsAt > 500 ? 'normal' : b.mood;
     if (t < 1) { cx.globalAlpha = .4 + .6 * t; drawEnaga(cx, x, y, R0 * (.5 + .5 * t), {mood: 'normal', flap: Math.sin(now / 40), label: t > .6 ? b.ch : ''}); cx.globalAlpha = 1; }
-    else drawEnaga(cx, x, y, R0, {mood, label: b.ch, acc: b.acc, squash: 1 + wob, blink: blinkNow(now, b.ph), t: now, labelColor: '#2a5ea8'});
+    else {
+      const opts = {mood, label:b.ch, acc:b.acc, squash:1+wob, blink:blinkNow(now,b.ph), t:now, labelColor:'#2a5ea8'};
+      if (b.outfit) drawBadgeBird(cx, x, y, R0, b.outfit, opts);
+      else drawEnaga(cx, x, y, R0, opts);
+    }
   }
   if (g.packed) {
     // 意味の 札

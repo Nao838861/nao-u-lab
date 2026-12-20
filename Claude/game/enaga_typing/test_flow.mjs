@@ -114,6 +114,14 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 ok(await scene() === 'title', 'Esc で タイトル');
 
 // 日本語だけ：英字を かくす、ミスで 正しい文字が 出る、2秒で ヒント
+ok(await page.locator('[data-mode="jp"]').isDisabled(), '初めて遊ぶ人の日本語だけは未解放');
+await page.evaluate(() => {
+  const key = 'enaga_typing_v1', data = JSON.parse(localStorage.getItem(key));
+  for (const mode of ['voice','jp']) data.players['テスト'].best['elem/' + mode] = {score:10,top:[]};
+  localStorage.setItem(key, JSON.stringify(data));
+});
+await page.reload();
+ok(await page.locator('[data-mode="jp"]').isEnabled(), '旧版ですでに遊んだモードを引き継ぐ');
 await page.click('[data-mode="jp"]'); await page.keyboard.press('Space'); await page.waitForTimeout(300);
 w = await word();
 const html0 = await page.$eval('#word', e => e.textContent);

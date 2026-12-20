@@ -1,0 +1,108 @@
+// 合格条件を変更しても、本番の記録を一切読み書きしないブラウザーで確認する。
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {EXAMS} from './js/grades.mjs';
+import {chromium} from '../../node_modules/playwright/index.mjs';
+const here=fileURLToPath(new URL('.',import.meta.url));
+fs.mkdirSync(here+'.shots',{recursive:true});
+const server=spawn('python',['serve.py','8769'],{cwd:here,stdio:'ignore'});
+const browser=await chromium.launch({channel:'chrome'});
+try {
+  const page=await browser.newPage({viewport:{width:1280,height:720}});
+  page.setDefaultTimeout(5000);
+  const errs=[];
+  page.on('pageerror',e=>errs.push(e.message));
+  // 合否境界と認定証をテストするための仮の条件。
+  await page.route('**/grades.mjs',async route=>{
+    const res=await route.fetch();
+    await route.fulfill({response:res,body:(await res.text()).replace('export const examRule = null;', 'export const examRule = {correct:30,percent:90};')});
+  });
+  await page.goto('http://127.0.0.1:8769/index.html');
+  await page.waitForSelector('#goAlbum');
+  const shot=async name=>{await page.waitForTimeout(420);await page.screenshot({path:here+'.shots/'+name+'.png'});};
+  const click=s=>page.click(s);
+  const esc=()=>page.keyboard.press('Escape');
+  const user=()=>page.evaluate(()=>window.__typing.S.players['ゆき']);
+  const seed=async n=>{
+    await page.evaluate(({n,levels})=>{
+      const words=Object.fromEntries(window.__typing.words().slice(0,n?400:245).map(w=>[w.w.toLowerCase(),{n:3,m:{see:[1,1,1]},wasWeak:{}}]));
+      const certificates=Object.fromEntries(levels.slice(0,n).map(l=>[l,{correct:77,acc:98.7,date:'2026-12-20'}]));
+      const p={words,certificates,plays:1,enaga:1800,best:{'elem/see':{score:350}},streakMax:36,titles:{},tSeen:{},days:{},dayModes:{},secret:{}};
+      const data={players:{'ゆき':p},last:{name:'ゆき',stage:'elem',mode:'see'}};
+      localStorage.setItem('enaga_typing_v1',JSON.stringify(data));
+    },{n,levels:EXAMS.map(e=>e.level)});
+    await page.reload();
+    await page.waitForSelector('#goAlbum');
+  };
+  const attempt=async enough=>{
+    await click('#goExam');
+    await page.waitForSelector('#play');
+    assert.equal(await page.evaluate(()=>window.__typing.G.duration),60);
+    do {
+      await page.waitForFunction(()=>!window.__typing.G.hold);
+      const word=await page.locator('#word').getAttribute('data-w');
+      await page.keyboard.type(word.toLowerCase());
+    } while(enough && await page.evaluate(()=>window.__typing.G.run.correct<36));
+    await page.evaluate(()=>{window.__typing.G.t0-=61000;});
+    await page.waitForFunction(()=>window.__typing.scene!=='play');
+  };
+  await seed(0);await shot('award_title');
+  await attempt(false);
+  assert.equal(Object.keys((await user()).certificates).length,0);
+  await page.waitForTimeout(950);await esc();
+  await attempt(true);
+  await page.waitForSelector('.paper');
+  assert((await user()).certificates[47]);
+  await shot('award_first');
+  await click('#setAvatar');await esc();
+  await click('#rRanking');
+  assert.equal(await page.locator('#rankScores [data-outfit=ribbon]').count(),1);
+  await esc();await click('#rTitle');await page.reload();await page.waitForSelector('#goAlbum');
+  assert.equal((await user()).avatar,'ribbon');
+  await click('#startBtn');
+  await page.keyboard.type((await page.locator('#word').getAttribute('data-w')).toLowerCase());
+  await page.waitForFunction(()=>!window.__typing.G.hold);
+  await page.keyboard.type((await page.locator('#word').getAttribute('data-w')).toLowerCase());
+  await shot('award_guest');
+  await esc();
+  await seed(4);
+  await attempt(true);
+  await page.waitForSelector('#bonusWord');
+  const original=await user();
+  assert(original.certificates[35]);
+  await shot('award_bonus');
+  await click('#bonusHint');
+  const w=await page.locator('#bonusWord').textContent();
+  await page.keyboard.type('z'+w.toLowerCase());
+  await click('#bonusEnd');
+  assert.deepEqual(await user(),original);
+  await shot('award_silver');
+  await esc();await click('#rTitle');
+  assert(await page.locator('[data-mode=listen]').isEnabled());
+  assert(await page.locator('[data-mode=voice]').isDisabled());
+  await seed(17);
+  await click('#goAlbum');
+  assert.equal(await page.locator('.stamp.won').count(),17);
+  await shot('award_album');
+  await click('[data-cert="0"]');await click('#setAvatar');await shot('award_dan');
+  await esc();await esc();
+  assert.equal((await user()).avatar,'royal');
+  await page.evaluate(levels=>{
+    const key='enaga_typing_v1',d=JSON.parse(localStorage.getItem(key));
+    d.players['ゆき'].words.apple.m.jp=[1,1,1];
+    for(const [i,name] of ['あき','はる','なつ','ふゆ'].entries()){
+      d.players[name]={...d.players['ゆき'],avatar:levels[i],enaga:500*(i+1),streakMax:10+i,best:{'elem/see':{score:100*i+70}}};
+    }
+    localStorage.setItem(key,JSON.stringify(d));
+  },EXAMS.slice(0,4).map(e=>e.outfit));
+  await page.reload();await click('#goRanking');
+  assert.equal(await page.locator('#ranking .portrait').count(),30);
+  assert(await page.locator('.rank-list').evaluateAll(els=>els.every(e=>e.scrollHeight<=e.clientHeight)));
+  await shot('award_ranking');
+  await page.selectOption('#rankMode','listen');
+  assert.equal(await page.locator('#rankScores .portrait').count(),5);
+  assert.deepEqual(errs,[]);
+  console.log('初試験、不合格、再挑戦、試験後の体験、解放、認定証17種、保存、ランキング OK');
+} finally { await browser.close(); server.kill(); }
