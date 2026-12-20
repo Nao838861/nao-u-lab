@@ -17,7 +17,7 @@ button{font-family:inherit;color:var(--ink);cursor:pointer;}
 #cv{position:absolute;left:0;top:0;width:1280px;height:720px;}
 #ui{position:absolute;inset:0;z-index:1;}
 .scr{position:absolute;inset:0;display:none;}
-body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,body.s-titles #titles{display:block;}
+body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,body.s-titles #titles,body.s-ranking #ranking{display:block;}
 
 .btn{font-size:20px;padding:8px 20px;border-radius:16px;border:3px solid var(--line);background:#f7fbff;box-shadow:0 3px 0 rgba(61,127,209,.2);}
 .btn:active{transform:translateY(2px);box-shadow:none;}
@@ -69,7 +69,9 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .startbtn{flex:1;font-size:26px;padding:12px;}
 .kbd{display:inline-block;border:2px solid #b7c6da;border-bottom-width:4px;border-radius:8px;padding:0 8px;font-family:var(--mono);font-size:.85em;background:#fff;}
 .menu2{display:flex;gap:10px;}
-.menu2 .btn{flex:1;position:relative;}
+.menu2 .btn{flex:1;position:relative;padding:8px 10px;}
+.menu2 small{display:block;margin-top:3px;color:var(--soft);font-size:13px;}
+.menu2 .newbadge{font-size:12px;}
 .equip{font-size:20px;}
 .tright{position:absolute;right:26px;top:22px;width:560px;text-align:center;}
 .tright .count{font-size:22px;color:#33507a;background:rgba(255,255,255,.85);border-radius:16px;padding:6px 16px;display:inline-block;}
@@ -167,6 +169,30 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .tscroll{overflow:auto;flex:1;}
 .tscroll h3{margin:10px 0 6px;font-size:18px;color:#5a3c8c;}
 .legend{font-size:14px;color:var(--soft);}
+
+/* ランキング */
+#ranking .full{padding:18px 22px;gap:14px;}
+.rank-head{display:flex;align-items:center;justify-content:space-between;gap:16px;}
+.rank-head p,.rank-card p{margin:4px 0 0;}
+.rank-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;flex:1;min-height:0;}
+.rank-card{display:flex;flex-direction:column;gap:8px;min-height:0;padding:12px 14px;border:2px solid #dbe7f4;border-radius:18px;background:#f7fafd;}
+.rank-card.score{border-color:#f3c4d1;background:#fff6f8;}
+.rank-card h3{margin:0;font-size:21px;color:#33507a;}
+.rank-card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.rank-filters{display:flex;gap:8px;}
+.rank-filters label{display:grid;gap:3px;font-size:12px;color:var(--soft);}
+.rank-filters select{font:inherit;font-size:16px;color:var(--ink);background:#fff;padding:4px 8px;border:2px solid var(--line);border-radius:9px;cursor:pointer;}
+.rank-list{list-style:none;margin:0;padding:0;overflow:auto;min-height:0;}
+.rank-list li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:36px;margin:0 0 4px;padding:4px 10px;border-radius:9px;background:#fff;}
+.rank-list li:last-child{margin-bottom:0;}
+.rank-list .rank-self{background:#e5effc;}
+.rank-place{font-size:15px;font-weight:bold;color:#536c89;white-space:nowrap;}
+.rank-place.first{color:#97580d;}
+.rank-player{font-size:18px;overflow-wrap:anywhere;}
+.rank-player small{margin-left:8px;color:#3d618b;font-size:12px;white-space:nowrap;}
+.rank-value{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.rank-value.pending{color:var(--soft);font-size:14px;font-weight:normal;}
+.rank-empty{margin:0;padding:20px;border-radius:14px;background:#f7fafd;}
 </style>
 </head>
 <body class="s-title">
@@ -194,6 +220,7 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
     <div class="scr" id="result"></div>
     <div class="scr" id="book"></div>
     <div class="scr" id="titles"></div>
+    <div class="scr" id="ranking"></div>
   </div>
 </div>
 <script type="module" src="js/main.js"></script>

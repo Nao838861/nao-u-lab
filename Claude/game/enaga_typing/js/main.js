@@ -95,6 +95,7 @@ function renderTitle() {
     <div class="menu2">
       <button class="btn" id="goBook">たんご帳 <small></small></button>
       <button class="btn" id="goTitles"></button>
+      <button class="btn" id="goRanking">ランキング</button>
     </div>
   </div>
   <div class="tright"><div class="count"></div></div>`;
@@ -136,6 +137,7 @@ function renderTitle() {
   $('#startBtn').onclick = () => startGame();
   $('#goBook').onclick = () => openBook();
   $('#goTitles').onclick = () => openTitles();
+  $('#goRanking').onclick = openRanking;
   refreshTitlePlayer();
 }
 function refreshTitlePlayer() {
@@ -149,7 +151,7 @@ function refreshTitlePlayer() {
     b.querySelector('i').textContent = score == null ? 'まだ' : `ベスト ${score}羽 ${rankOf(score) || ''}`;
   });
   $('#goBook small').textContent = progress;
-  $('#goTitles').innerHTML = `しょうごう ${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}`;
+  $('#goTitles').innerHTML = `しょうごう <small>${Object.keys(p.titles).length} / ${TITLES.length} ${newT ? `<em class="newbadge">NEW ${newT}</em>` : ''}</small>`;
   $('#title .count').innerHTML = `${esc(S.last.name || 'ゲスト')} の シマエナガ <b>${p.enaga.toLocaleString()}</b> 羽`;
   forestCounts = digits(p.enaga);
 }
@@ -330,7 +332,7 @@ function renderResult() {
       <div><div class="rnew">${isNew ? (prev == null ? 'はじめての きろく！' : 'じぶんの ベスト こうしん！') : `ベスト ${prev.toLocaleString()}羽`}</div>
         <div class="sub">${nr ? `つぎの ${nr.rank} まで あと ${nr.need}羽` : 'さいこうランク！'}・${g.mode.name}</div></div>
       <div style="flex:1"></div>
-      <div class="rbtns"><button class="btn primary" id="rAgain">もう一回 <span class="kbd">Space</span></button><button class="btn" id="rTitle">タイトルへ <span class="kbd">Esc</span></button></div>
+      <div class="rbtns"><button class="btn primary" id="rAgain">もう一回 <span class="kbd">Space</span></button><button class="btn" id="rRanking">ランキング</button><button class="btn" id="rTitle">タイトルへ <span class="kbd">Esc</span></button></div>
     </div>
     <div class="stats">
       <div>正かくさ<b>${entry.acc}%</b></div><div>1びょうに<b>${entry.kps}打</b></div><div>さいこう れんぞく<b>${r.maxStreak}</b></div>
@@ -346,7 +348,67 @@ function renderResult() {
   document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
   document.querySelectorAll('[data-slow]').forEach(b => b.onclick = () => say(b.dataset.slow, true));
   $('#rAgain').onclick = () => startGame(R.g.onlyWeak);
+  $('#rRanking').onclick = openRanking;
   $('#rTitle').onclick = () => { go('title'); renderTitle(); };
+}
+
+// ---------- ランキング ----------
+let rankingFrom = 'title';
+function rankingRows(players, valueOf, unit) {
+  const rows = players.map(([name, player]) => ({name, value: valueOf(player) || 0}));
+  rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'ja'));
+  let rank = 0;
+  return rows.map(({name, value}, index) => {
+    if (value !== rows[index - 1]?.value) rank = index + 1;
+    const self = name === S.last.name;
+    return `<li${self ? ' class="rank-self"' : ''}>
+      <span class="rank-place${value > 0 && rank === 1 ? ' first' : ''}">${value > 0 ? `${rank}位` : '―'}</span>
+      <span class="rank-player">${esc(name)}${self ? '<small>じぶん</small>' : ''}</span>
+      ${value > 0 ? `<strong class="rank-value">${value.toLocaleString('ja-JP')} ${unit}</strong>` : '<span class="rank-value pending">まだ</span>'}
+    </li>`;
+  }).join('');
+}
+function openRanking() {
+  rankingFrom = scene;
+  go('ranking');
+  // 旧版が作った、誰も遊んでいないゲストの記録は表示しない。
+  const players = Object.entries(S.players).filter(([name, p]) => name !== 'ゲスト' || p.plays > 0 || S.last.name === name);
+  const card = (heading, description, rows) => `<section class="rank-card"><div class="rank-card-head"><div>
+    <h3>${heading}</h3><p class="legend">${description}</p>
+    </div></div><ol class="rank-list" aria-label="${heading}">${rows}</ol></section>`;
+  $('#ranking').innerHTML = `<div class="full panel">
+    <div class="rank-head"><div><h2 tabindex="-1">みんなの ランキング</h2><p class="legend">この ブラウザーに ほぞんされた きろく</p></div>
+    <button class="btn small" id="rankBack">もどる <span class="kbd">Esc</span></button></div>
+    ${players.length ? `<div class="rank-grid">
+      <section class="rank-card score">
+        <div class="rank-card-head"><div><h3>ベスト スコア</h3><p class="legend">1回で あつめた シマエナガ</p></div>
+          <div class="rank-filters">
+            <label>ステージ<select id="rankStage">${STAGES.map(st => `<option value="${st.id}"${st.id === S.last.stage ? ' selected' : ''}>${st.name}</option>`).join('')}</select></label>
+            <label>モード<select id="rankMode">${MODES.map(m => `<option value="${m.id}"${m.id === S.last.mode ? ' selected' : ''}>${m.name}</option>`).join('')}</select></label>
+          </div>
+        </div>
+        <ol class="rank-list" id="rankScores" aria-label="ベスト スコア" aria-live="polite"></ol>
+      </section>
+      ${card('ミスなし れんぞく', 'ミスせず つづけて 打てた さいこうの 数', rankingRows(players, p => p.streakMax, '打'))}
+      ${card('おぼえた 単語', '「日本語だけ」で さいきん 3回 ミスなし', rankingRows(players, p => learnedCount(p.words || {}, ALL_WORDS), '語'))}
+      ${card('シマエナガの ごうけい', 'いままで あつめた シマエナガ', rankingRows(players, p => p.enaga, '羽'))}
+    </div>` : '<p class="rank-empty">なまえを 入れて あそぶと、ここに きろくが ならぶよ。</p>'}
+  </div>`;
+  $('#rankBack').onclick = closeRanking;
+  $('#ranking h2').focus();
+  if (players.length) {
+    const stage = $('#rankStage'), mode = $('#rankMode'), scores = $('#rankScores');
+    const updateScores = () => {
+      const key = recKey(stage.value, mode.value);
+      scores.innerHTML = rankingRows(players, p => p.best?.[key]?.score, '羽');
+    };
+    stage.onchange = mode.onchange = updateScores;
+    updateScores();
+  }
+}
+function closeRanking() {
+  go(rankingFrom);
+  $(rankingFrom === 'result' ? '#rRanking' : '#goRanking').focus();
 }
 
 // ---------- たんご帳 ----------
@@ -410,6 +472,7 @@ addEventListener('pointerdown', e => {
 });
 addEventListener('keydown', e => {
   if (scene === 'play' && G) return playKey(e);
+  if (e.key === ' ' && (e.target.id === 'goRanking' || e.target.id === 'rRanking')) return;
   if (e.target && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'range') return;
   if (scene === 'title') { if (e.key === ' ') { e.preventDefault(); startGame(); } }
   else if (scene === 'result') {
@@ -417,6 +480,7 @@ addEventListener('keydown', e => {
     if (e.key === ' ') { e.preventDefault(); startGame(R.g.onlyWeak); }
     else if (e.key === 'Escape') { go('title'); renderTitle(); }
   } else if (scene === 'book' || scene === 'titles') { if (e.key === 'Escape') { go('title'); renderTitle(); } }
+  else if (scene === 'ranking' && e.key === 'Escape') closeRanking();
 });
 addEventListener('compositionstart', () => { if (scene === 'play') $('#ime').classList.add('on'); });
 
