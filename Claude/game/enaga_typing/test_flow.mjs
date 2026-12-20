@@ -97,13 +97,13 @@ ok(await scene() === 'result', '時間が きれると 結果');
 await page.waitForTimeout(1400);
 await shot('03_result');
 const res = await page.$eval('#result', e => e.textContent);
-ok(res.includes('じょうずに 打てた') && res.includes('ミスした 1語'), '結果に じょうず／ミスの 2列');
-ok(res.includes('正かくさ') && res.includes('にがて'), '結果に 正かくさ・にがてな キー');
+ok(res.includes('上手に打てた') && res.includes('ミスした 1語'), '結果に 上手／ミスの 2列');
+ok(res.includes('正確') && res.includes('苦手'), '結果に 正確さ・苦手なキー');
 const saved = await page.evaluate(() => window.__typing.S.players['テスト']);
 ok(saved.best['elem/see'].score === sc, 'ベストを 保存');
 ok(saved.enaga === sc, 'シマエナガの 累計に 加える');
 ok(Object.keys(saved.titles).length > 0, `しょうごうを とる（${Object.keys(saved.titles).join(',')}）`);
-ok(res.includes('あたらしい しょうごう'), '結果に あたらしい しょうごう');
+ok(res.includes('新しい称号'), '結果に 新しい称号');
 await page.click('#rRanking');
 ok(await scene() === 'ranking' && (await page.locator('#rankScores .rank-value').textContent()).includes(String(sc)), '結果から 今の スコアを ランキングで 見られる');
 await page.click('#rankBack');
@@ -152,7 +152,7 @@ await page.keyboard.press('Escape'); await page.waitForTimeout(200);
 // たんご帳・しょうごう
 await page.click('#goBook'); await page.waitForTimeout(300);
 const bookHeadings = page.locator('.bookcols h3');
-ok((await bookHeadings.allTextContents()).map(t => t.split(' ')[0]).join('/') === 'じょうず/れんしゅう中/にがて', 'たんご帳：じょうずが いちばん左に ならぶ');
+ok((await bookHeadings.allTextContents()).map(t => t.split(' ')[0]).join('/') === '上手/練習中/苦手', '単語帳：上手がいちばん左に並ぶ');
 await shot('06_book');
 await page.keyboard.press('Escape'); await page.click('#goTitles'); await page.waitForTimeout(300);
 await shot('07_titles');
@@ -191,12 +191,13 @@ await nameToggle.click();
 await page.locator('#names').getByRole('button', {name: 'テスト', exact: true}).click();
 ok((await page.locator('#title .count b').textContent()) === originalCount, '元の なまえの 記録に 戻れる');
 
-// 5人で 4つの 記録を 比べる。同じ点は 同じ順位、未プレイは 順位なし。
+// 5人で記録を比べる。同じ点は同じ順位、未プレイは順位なし。
 await page.evaluate(() => {
   const key = 'enaga_typing_v1', data = JSON.parse(localStorage.getItem(key)), sample = data.players['しん'];
   const known = {m: {see: [1, 1, 1]}}, weak = {m: {see: [0, 0]}};
-  data.players['あき'] = {...sample, best: {'elem/see': {score: 500}}, words: {apple: known}, streakMax: 90, enaga: 1000};
-  data.players['はる'] = {...sample, best: {'elem/see': {score: 500}, 'jh1/jp': {score: 700}}, words: {apple: known, book: known}, streakMax: 35, enaga: 800};
+  const earned = Object.fromEntries(window.__typing.TITLES.slice(0, 7).map(t => [t.id, 1]));
+  data.players['あき'] = {...sample, best: {'elem/see': {score: 500}}, words: {apple: known}, titles: earned, streakMax: 90, enaga: 1000};
+  data.players['はる'] = {...sample, best: {'elem/see': {score: 500}, 'jh1/jp': {score: 700}}, words: {apple: known, book: known}, titles: earned, streakMax: 35, enaga: 800};
   const words = {mouse: known, cat: {m: {see: [1]}}, elephant: weak, pineapple: weak, orange: {m: {see: [1, 1, 1], jp: [0, 0]}}};
   data.players['ふゆ'] = {...sample, best: {'elem/see': {score: 450}, 'weak/jp': {score: 9999}}, words, streakMax: 55, enaga: 3000};
   data.players['ゲスト'] = {...sample, best: {}, words: {}, plays: 0, streakMax: 0, enaga: 0};
@@ -207,7 +208,7 @@ await page.click('[data-mode="see"]');
 await nameToggle.click();
 await page.locator('#names').getByRole('button', {name: 'ふゆ', exact: true}).click();
 await page.click('#goBook');
-ok((await bookHeadings.allTextContents()).join('/') === 'じょうず 1語/れんしゅう中 1語/にがて 3語', 'たんご帳と ランキングで 使う「じょうず」の 数');
+ok((await bookHeadings.allTextContents()).join('/') === '上手 1語/練習中 1語/苦手 3語' && await page.locator('[data-th="animal"]').textContent() === '動物', '単語帳の分類と読みやすいテーマ名');
 const weakList = page.locator('.bookcols .bad .list');
 ok(await weakList.evaluate(list => list.scrollWidth <= list.clientWidth && Array.from(list.children).every(row => {
   const word = row.querySelector('.w'), meaning = row.querySelector('.j'), marks = row.querySelectorAll('.marks i');
@@ -219,16 +220,21 @@ await page.keyboard.press('Escape');
 await nameToggle.click();
 await page.locator('#names').getByRole('button', {name: 'テスト', exact: true}).click();
 await page.click('#goRanking');
-const lists = page.locator('#ranking .rank-list');
+const lists = page.locator('#ranking .rank-grid .rank-list');
 ok(await lists.count() === 4 && await lists.evaluateAll(els => els.every(e => e.children.length === 5 && e.scrollHeight <= e.clientHeight)), '5人ぶんの 4つの ランキングが 1画面に おさまる');
 const leaders = await lists.evaluateAll(els => els.slice(1).map(e => e.querySelector('.rank-player').textContent));
 ok(leaders.join('/') === 'あき/はる/ふゆ', 'れんぞく・じょうずな 単語・羽の ごうけいを それぞれの 順位で 見られる');
-const goodRank = page.getByRole('list', {name: 'じょうずな 単語', exact: true});
+const goodRank = page.getByRole('list', {name: '上手な単語', exact: true});
 ok((await goodRank.getByRole('listitem').filter({hasText: 'ふゆ'}).locator('.rank-value').textContent()) === '1 語' &&
-  await page.locator('#rankLearned').count() === 0, 'じょうずは たんご帳と 同じ数で、おぼえた人が いないときは 4つだけ');
+  await page.locator('#rankLearned').count() === 0, '上手は単語帳と同じ数で、覚えた人がいないときは覚えた単語を表示しない');
 const places = page.locator('#rankScores .rank-place');
 ok((await places.allTextContents()).slice(0, 3).join('/') === '1位/1位/3位' && await page.locator('#rankScores .rank-self').count() === 1, '同点は 同じ順位で じぶんの 行も 分かる');
 await shot('08_ranking');
+const titleRank = page.getByRole('list', {name: '称号', exact: true});
+ok((await titleRank.locator('.rank-place').allTextContents()).slice(0, 2).join('/') === '1位/1位' &&
+  (await titleRank.locator('.rank-value').allTextContents()).slice(0, 2).join('/') === '7 こ/7 こ', '称号を取った数で順位がつく');
+await page.click('#rankTitlesJump');
+ok(await page.locator('.rank-scroll').evaluate(e => e.scrollTop > 0), '称号ランキングへ移動できる');
 await page.selectOption('#rankStage', 'jh1');
 await page.selectOption('#rankMode', 'jp');
 ok((await page.locator('#rankScores li').first().textContent()).includes('700') &&
@@ -243,10 +249,10 @@ await page.evaluate(() => {
 });
 await page.reload();
 await page.click('#goRanking');
-const learnedRank = page.getByRole('list', {name: 'おぼえた 単語', exact: true});
+const learnedRank = page.getByRole('list', {name: '覚えた単語', exact: true});
 ok(await page.locator('.rank-grid .rank-list').count() === 4 &&
   (await learnedRank.getByRole('listitem').first().textContent()).includes('あき') &&
-  (await learnedRank.locator('.rank-value').first().textContent()) === '1 語', '1人でも おぼえたら 5つめの ランキングが 下に 出る');
+  (await learnedRank.locator('.rank-value').first().textContent()) === '1 語', '1人でも覚えたら下にランキングが出る');
 await page.click('#rankLearnedJump');
 ok(await page.locator('.rank-scroll').evaluate(e => e.scrollTop > 0), 'おぼえた 単語へ 移動できる');
 await shot('08_ranking_learned');
@@ -270,7 +276,7 @@ await page.click('#goBook'); await page.waitForTimeout(300);
 ok(await page.$eval('#book', e => e.textContent.includes('中3') && e.textContent.includes('過去分詞')), 'たんご帳：中3の テーマで 絞りこめる');
 await shot('10_book_jh3');
 await page.keyboard.press('Escape'); await page.click('#goTitles'); await page.waitForTimeout(300);
-ok(await page.$eval('#titles', e => e.textContent.includes('Junior One Star') && e.textContent.includes('中1の ほし')), 'しょうごう：ステージの しょうごうが 見える');
+ok(await page.$eval('#titles', e => e.textContent.includes('Junior One Star') && e.textContent.includes('中1の星')), '称号：ステージの称号が見える');
 await page.keyboard.press('Escape'); await page.click('[data-stage="elem"]'); await page.waitForTimeout(100);
 
 // 時間切れ：打ちかけの 単語は 最後まで 打てる（スコアは ふえない）
@@ -281,7 +287,7 @@ await page.keyboard.press('Escape'); await page.click('[data-stage="elem"]'); aw
   await page.keyboard.type(x[0].toLowerCase());
   await page.waitForFunction(() => window.__typing.G?.over, null, {timeout: 9000});
   const sc0 = await page.evaluate(() => window.__typing.G.run.score);
-  ok(await scene() === 'play' && (await page.$eval('#pWait', e => e.textContent)).includes('さいご'), '時間切れ：打ちかけの 単語は つづけられる');
+  ok(await scene() === 'play' && (await page.$eval('#pWait', e => e.textContent)).includes('最後'), '時間切れ：打ちかけの 単語は つづけられる');
   await page.keyboard.type(x.slice(1).toLowerCase(), {delay: 20});
   await page.waitForFunction(() => window.__typing.scene === 'result', null, {timeout: 3000});
   ok(await page.$eval('#result', (e, x) => e.textContent.toLowerCase().includes(x.toLowerCase()), x), `時間切れ：打ちきった 単語（${x}）が 結果に 出る`);

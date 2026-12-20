@@ -2,10 +2,10 @@
   "stage": "elem",
   "label": "小学校",
   "themes": {
-    "animal": "どうぶつ", "food": "たべもの", "color": "いろ", "number": "かず", "day": "ようび", "month": "月",
-    "season": "きせつ・てんき", "nature": "しぜん", "body": "からだ", "people": "ひと", "school": "がっこう",
-    "sport": "スポーツ", "job": "しごと", "place": "まち", "thing": "もの", "ride": "のりもの", "clothes": "ふく",
-    "verb": "うごき", "adj": "ようす", "time": "とき", "greet": "あいさつ"
+    "animal": "動物", "food": "食べ物", "color": "色", "number": "数", "day": "曜日", "month": "月",
+    "season": "季節・天気", "nature": "自然", "body": "体", "people": "人", "school": "学校",
+    "sport": "スポーツ", "job": "仕事", "place": "町", "thing": "物", "ride": "乗り物", "clothes": "服",
+    "verb": "動き", "adj": "様子", "time": "時間", "greet": "あいさつ"
   },
   "words": [
     {"w": "dog", "ja": "いぬ", "t": "animal"},

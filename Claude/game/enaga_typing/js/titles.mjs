@@ -6,8 +6,8 @@
 import {RANKS} from './score.mjs';
 
 const T = (grp, id, en, kana, ja, cond, test, extra = {}) => ({grp, id, en, kana, ja, cond, test, ...extra});
-const G_RANK = 'ランク', G_STAGE = 'ステージ', G_THEME = 'テーマ', G_LEARN = 'おぼえた', G_EAR = 'みみ', G_BACK = 'ふっかつ', G_STREAK = 'れんぞく',
-  G_ENAGA = 'シマエナガ', G_DAY = 'まいにち', G_SECRET = 'ひみつ';
+const G_RANK = 'ランク', G_STAGE = 'ステージ', G_THEME = 'テーマ', G_LEARN = '覚えた', G_EAR = '聞き取り', G_BACK = '苦手から上手へ', G_STREAK = '連続',
+  G_ENAGA = 'シマエナガ', G_DAY = '毎日', G_SECRET = 'ひみつ';
 
 // モードごとに 別の生き物の列（E〜SSS）
 const RANK_SERIES = {
@@ -31,10 +31,10 @@ const THEME_EN = {
 
 // ステージ：日本語だけで 半分 じょうず → ぜんぶ じょうず
 const STAGE_EN = {
-  elem: [['Elementary Star', 'エレメンタリー スター', '小学校の ほし'], ['Elementary Master', 'エレメンタリー マスター', '小学校 マスター']],
-  jh1: [['Junior One Star', 'ジュニア ワン スター', '中1の ほし'], ['Junior One Master', 'ジュニア ワン マスター', '中1 マスター']],
-  jh2: [['Junior Two Star', 'ジュニア ツー スター', '中2の ほし'], ['Junior Two Master', 'ジュニア ツー マスター', '中2 マスター']],
-  jh3: [['Junior Three Star', 'ジュニア スリー スター', '中3の ほし'], ['English Graduate', 'イングリッシュ グラデュエイト', 'えいごの そつぎょうせい']],
+  elem: [['Elementary Star', 'エレメンタリー スター', '小学校の星'], ['Elementary Master', 'エレメンタリー マスター', '小学校 マスター']],
+  jh1: [['Junior One Star', 'ジュニア ワン スター', '中1の星'], ['Junior One Master', 'ジュニア ワン マスター', '中1 マスター']],
+  jh2: [['Junior Two Star', 'ジュニア ツー スター', '中2の星'], ['Junior Two Master', 'ジュニア ツー マスター', '中2 マスター']],
+  jh3: [['Junior Three Star', 'ジュニア スリー スター', '中3の星'], ['English Graduate', 'イングリッシュ グラデュエイト', '英語の卒業生']],
 };
 
 export function buildTitles(themeLabels, stages = []) {
@@ -44,15 +44,15 @@ export function buildTitles(themeLabels, stages = []) {
       `${mname}で ${RANKS[i][0]}ランク（${RANKS[i][1]}羽）`, c => (c.rank[mode] ?? -1) >= i, {sub: mname})));
   for (const [st, name] of stages) {
     const [half, all] = STAGE_EN[st] || [[name, name, name], [name, name, name]];
-    L.push(T(G_STAGE, `st_${st}_half`, ...half, `${name}の 単語の 半分を 日本語だけで じょうずに`, c => !!c.stage?.[st] && c.stage[st].learned * 2 >= c.stage[st].total, {sub: name}));
-    L.push(T(G_STAGE, `st_${st}_all`, ...all, `${name}の 単語を ぜんぶ 日本語だけで じょうずに`, c => !!c.stage?.[st] && c.stage[st].learned >= c.stage[st].total, {sub: name}));
+    L.push(T(G_STAGE, `st_${st}_half`, ...half, `${name}の単語の半分を「日本語だけ」で上手に`, c => !!c.stage?.[st] && c.stage[st].learned * 2 >= c.stage[st].total, {sub: name}));
+    L.push(T(G_STAGE, `st_${st}_all`, ...all, `${name}の単語を全部「日本語だけ」で上手に`, c => !!c.stage?.[st] && c.stage[st].learned >= c.stage[st].total, {sub: name}));
   }
   for (const th of Object.keys(themeLabels)) {
     const [en, kana, ja] = THEME_EN[th] || [th, th, themeLabels[th]];
     L.push(T(G_THEME, `th_${th}_see`, `${en} Typer`, `${kana} タイパー`, `${ja} タイパー`,
-      `「${themeLabels[th]}」の 単語を ぜんぶ 見て打つで じょうずに`, c => !!c.theme[th]?.see));
+      `「${themeLabels[th]}」の単語を全部「見て打つ」で上手に`, c => !!c.theme[th]?.see));
     L.push(T(G_THEME, `th_${th}_jp`, `${en} Master`, `${kana} マスター`, `${ja} マスター`,
-      `「${themeLabels[th]}」の 単語を ぜんぶ 日本語だけで じょうずに`, c => !!c.theme[th]?.jp));
+      `「${themeLabels[th]}」の単語を全部「日本語だけ」で上手に`, c => !!c.theme[th]?.jp));
   }
   [[1, 'First Word', 'ファースト ワード', 'はじめての ことば'], [10, 'Word Hunter', 'ワード ハンター', 'ことば ハンター'],
     [30, 'Word Collector', 'ワード コレクター', 'ことば あつめの 名人'], [50, 'Word Hero', 'ワード ヒーロー', 'ことばの ヒーロー'],
@@ -60,17 +60,17 @@ export function buildTitles(themeLabels, stages = []) {
     [300, 'Dictionary King', 'ディクショナリー キング', 'じしょの 王さま'], [400, 'Word Legend', 'ワード レジェンド', 'ことばの でんせつ'],
     [600, 'Word Sage', 'ワード セージ', 'ことばの けんじゃ'], [800, 'Word Emperor', 'ワード エンペラー', 'ことばの こうてい'],
     [1000, 'Living Dictionary', 'リビング ディクショナリー', 'あるく じしょ'], [1300, 'Word Universe', 'ワード ユニバース', 'ことばの うちゅう']]
-    .forEach(([n, en, kana, ja]) => L.push(T(G_LEARN, `lr${n}`, en, kana, ja, `日本語だけで ${n}語 じょうずに（＝おぼえた）`, c => c.learned >= n)));
+    .forEach(([n, en, kana, ja]) => L.push(T(G_LEARN, `lr${n}`, en, kana, ja, `「日本語だけ」で ${n}語を覚える`, c => c.learned >= n)));
   [[10, 'Good Listener', 'グッド リスナー', 'よく 聞く 子'], [50, 'Sound Catcher', 'サウンド キャッチャー', 'おとの キャッチャー'], [100, 'Listen Master', 'リッスン マスター', 'ききとり マスター']]
-    .forEach(([n, en, kana, ja]) => L.push(T(G_EAR, `ls${n}`, en, kana, ja, `聞いて打つで ${n}語 じょうずに`, c => c.listenGood >= n)));
+    .forEach(([n, en, kana, ja]) => L.push(T(G_EAR, `ls${n}`, en, kana, ja, `「聞いて打つ」で ${n}語を上手に`, c => c.listenGood >= n)));
   [[10, 'Good Ears', 'グッド イヤーズ', 'じごくみみ'], [50, 'Sharp Ears', 'シャープ イヤーズ', 'するどい みみ'], [100, 'Super Ears', 'スーパー イヤーズ', 'ちょうおんぱ みみ']]
-    .forEach(([n, en, kana, ja]) => L.push(T(G_EAR, `vo${n}`, en, kana, ja, `声だけで ${n}語 じょうずに`, c => c.voiceGood >= n)));
+    .forEach(([n, en, kana, ja]) => L.push(T(G_EAR, `vo${n}`, en, kana, ja, `「声だけ」で ${n}語を上手に`, c => c.voiceGood >= n)));
   [[1, 'Comeback Kid', 'カムバック キッド', 'まけない 子'], [10, 'Comeback Hero', 'カムバック ヒーロー', 'ふっかつの ゆうしゃ'], [50, 'Never Give Up', 'ネバー ギブ アップ', 'あきらめない 王さま']]
-    .forEach(([n, en, kana, ja]) => L.push(T(G_BACK, `cb${n}`, en, kana, ja, `「にがて」の 単語を ${n}語 「じょうず」に`, c => c.comeback >= n)));
+    .forEach(([n, en, kana, ja]) => L.push(T(G_BACK, `cb${n}`, en, kana, ja, `「苦手」の単語を ${n}語「上手」に`, c => c.comeback >= n)));
   [[10, 'No Miss 10', 'ノーミス テン', 'ミスなし 10'], [30, 'No Miss 30', 'ノーミス サーティ', 'ミスなし 30'], [50, 'Steady Hands', 'ステディ ハンズ', 'ぶれない 手'],
     [100, 'Iron Fingers', 'アイアン フィンガーズ', 'てつの ゆび'], [150, 'Perfect Machine', 'パーフェクト マシーン', 'かんぺき マシーン']]
-    .forEach(([n, en, kana, ja]) => L.push(T(G_STREAK, `sk${n}`, en, kana, ja, `1回で ミスなしで ${n}打 つづける`, c => c.streakMax >= n)));
-  L.push(T(G_STREAK, 'pf1', 'Perfect Run', 'パーフェクト ラン', 'かんぺきな 60びょう', '60秒 ミスなし（30打 いじょう）', c => c.perfect >= 1));
+    .forEach(([n, en, kana, ja]) => L.push(T(G_STREAK, `sk${n}`, en, kana, ja, `ミスなしで ${n}打続ける`, c => c.streakMax >= n)));
+  L.push(T(G_STREAK, 'pf1', 'Perfect Run', 'パーフェクト ラン', 'かんぺきな60秒', '60秒ミスなし（30打以上）', c => c.perfect >= 1));
   L.push(T(G_STREAK, 'pf10', 'Perfect Star', 'パーフェクト スター', 'かんぺきの 星', '60秒 ミスなしを 10回', c => c.perfect >= 10));
   [[1000, 'Enaga Village', 'エナガ ビレッジ', 'エナガの むら'], [5000, 'Enaga Town', 'エナガ タウン', 'エナガの まち'], [10000, 'Enaga City', 'エナガ シティ', 'エナガの とかい'],
     [30000, 'Enaga Kingdom', 'エナガ キングダム', 'エナガ おうこく'], [100000, 'Enaga Planet', 'エナガ プラネット', 'エナガ わくせい'],
