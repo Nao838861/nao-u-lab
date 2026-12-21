@@ -37,7 +37,7 @@ for (const f of ['enaga.js','score.mjs','sound.js','modes.mjs','wordbook.mjs','g
 }
 const html = read('index.html')
   .replace('<title>シマエナガの英語タイピング</title>','<title>シマエナガの英語タイピング ｜ おためし試験</title>')
-  .replace('<link rel="stylesheet" href="grades.css">',()=>'<style>'+read('tools/exam_trial/style.css')+'</style>')
+  .replace(/<link rel="stylesheet" href="grades\.css[^"]*">/,()=>'<style>'+read('tools/exam_trial/style.css')+'</style>')
   .replace(/<script type="module" src="js\/main.js.*?<\/script>/,()=>
     `<script type="application/json" id="vocabulary">${JSON.stringify(words)}</script>
 <script type="application/json" id="clips">${JSON.stringify(audio)}</script>

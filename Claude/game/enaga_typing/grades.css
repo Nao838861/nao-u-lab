@@ -21,7 +21,7 @@ body.s-awards #awards {display:grid;place-items:center;background:#24447040;}
 .stamp.history:hover{border-color:var(--blue);}
 .exam-history{overflow:auto;flex:1;padding:0 20px;color:#33507a;}
 .exam-history h3{margin:16px 0 6px;}
-.exam-history .attempt{display:grid;grid-template-columns:repeat(5,1fr);padding:12px 20px;border-bottom:2px solid white;background:#edf5fd;border-radius:10px;}
+.exam-history .attempt{display:grid;align-items:center;font-size:17px;grid-template-columns:1fr 1fr 3fr 1fr 1fr;padding:12px 20px;border-bottom:2px solid white;background:#edf5fd;border-radius:10px;}
 .paper header{font-size:17px;letter-spacing:.09em;}
 .paper h2{margin:18px 0 8px;font-size:44px;letter-spacing:.16em;}
 .paper rt{font-size:14px;}
@@ -73,7 +73,7 @@ body.s-awards #awards {display:grid;place-items:center;background:#24447040;}
 #learning progress::-webkit-progress-value{background:linear-gradient(90deg,#5fb79c,#79c7a1);border-radius:8px;}
 .grade-controls{margin-top:14px;}
 .grade-controls .btn{font-size:17px;flex:1;padding:8px 6px;}
-#learning .smallnote{color:#506c8b;font-size:14px;margin:8px 0;}
+#learning .smallnote{color:#506c8b;font-size:14px;margin:8px 0;line-height:1.4;}
 .mode:disabled{background:#eff3f8;border-color:#dce4ee;color:#6a7a8d;cursor:default;}
 .mode:disabled i{color:#586c88;}
 .r-grade{background:#e7f5ef;border-radius:12px;color:#236848;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:15px;}
@@ -81,22 +81,29 @@ body.s-awards #awards {display:grid;place-items:center;background:#24447040;}
 .r-grade .btn{margin-left:auto;}
 .r-grade.retry{background:#fff3dd;color:#955614;}
 
-/* 試験では上下の同じ長さのバーを、右から左へ減らす。 */
-.exam-time,.exam-count,#examSteps,.exam .hud{display:none;}
-.exam .wordpanel{top:60px;height:292px;}
-.exam .modeTag{top:30px;font-size:18px;font-weight:bold;color:#486587;}
-.exam .replay{top:27px;}
-.exam-time,.exam #examSteps{position:absolute;left:2%;right:2%;height:14px;border-radius:10px;overflow:hidden;}
-.exam .exam-time{display:block;top:4px;background:#dce7f4;}
-#examTime{display:block;height:100%;border-radius:10px;background:#4286df;transition:width .1s linear;}
-#examTime[data-state=soon]{background:#e7ad28;}
-#examTime[data-state=low]{background:#ed526b;}
-.exam #examSteps{display:flex;gap:5px;bottom:4px;}
-#examSteps i{flex:1;background:#42a986;border-radius:6px;}
-#examSteps .empty{background:#dce7f4;}
-.exam .exam-count{display:flex;flex-direction:column;align-items:center;position:absolute;left:15px;width:150px;top:102px;color:#23795c;font-size:27px;gap:9px;font-variant-numeric:tabular-nums;}
-#examLeft.last{color:#b7620d;}
-#examSeconds{color:#34547f;font-size:22px;font-weight:bold;}
-.exam #word{font-size:76px;}
-.exam .weakTag{bottom:28px;}
-.exam .wait{position:absolute;bottom:30px;}
+/* 試験は時間だけをゲージにし、残りの問題数は単語の上に固定する。 */
+.r-grade{line-height:1.35;}
+.r-grade .cheer{margin-left:auto;background:#fff;color:#a94568;border-radius:12px;padding:7px 14px;text-align:center;}
+.exam .hud{display:none;}
+.exam .wordpanel{top:32px;left:70px;right:70px;height:426px;padding-top:85px;gap:12px;}
+.exam .modeTag{top:25px;left:30px;font-size:21px;font-weight:bold;color:#395476;}
+.exam .replay{top:20px;right:30px;}
+.exam .exam-time,.exam #examMeta{position:absolute;display:flex;align-items:center;gap:20px;font-variant-numeric:tabular-nums;}
+.exam #examMeta{top:26px;font-weight:bold;font-size:19px;color:#395476;}
+#examSupport{color:#b03f69;}
+#examSupport:empty{display:none;}
+.exam .exam-time{top:68px;left:30px;right:30px;}
+.exam-time>div{background:#dce7f4;flex:1;border-radius:20px;height:26px;}
+#examTime{display:block;height:100%;border-radius:20px;background:#3986d6;transition:width .1s linear;}
+#examTime[data-state=low]{background:#ef882c;}
+#examSeconds{font-size:32px;color:#34547f;min-width:90px;text-align:right;}
+.exam .exam-count{display:block;width:100%;text-align:center;color:#366899;font-size:36px;line-height:1.1;}
+#examLeft.last{color:#be3e63;}
+#examNumber{font-size:58px;font-variant-numeric:tabular-nums;}
+#examLoss{position:absolute;left:66%;opacity:0;color:var(--red);font-size:32px;}
+.exam #word{font-size:100px;}
+.exam #word .rest{color:#334b65;}
+.exam #word .done{color:#21916e;}
+.exam #word .bad{color:var(--red);}
+.exam .weakTag{bottom:20px;left:30px;}
+.exam .wait{position:absolute;top:610px;font-size:23px;color:#34547f;font-weight:bold;}

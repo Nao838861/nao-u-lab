@@ -219,7 +219,7 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
 .rank-value.pending{color:var(--soft);font-size:14px;font-weight:normal;}
 .rank-empty{margin:0;padding:20px;border-radius:14px;background:#f7fafd;}
 </style>
-<link rel="stylesheet" href="grades.css">
+<link rel="stylesheet" href="grades.css?v=cheer1">
 </head>
 <body class="s-title">
 <div id="frame">
@@ -234,9 +234,12 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
         <div class="hb lv">Lv <b id="pLv">1</b><span class="per" id="pPer"></span><div class="xp" id="pXp"><i></i></div><span class="bonusTag" id="pBonus">BONUS</span></div>
       </div>
       <div class="wordpanel panel">
-        <div class="exam-time"><i id="examTime"></i></div>
-        <div class="exam-count"><b id="examLeft"></b><span id="examSeconds"></span></div>
-        <div id="examSteps"></div>
+        <div class="exam-time" hidden><div><i id="examTime"></i></div><b id="examSeconds"></b></div>
+        <div class="exam-count" hidden>
+          <b id="examLeft"><span id="examPrefix"></span> <span id="examNumber"></span> 問</b>
+          <b id="examLoss">−1秒</b>
+        </div>
+        <div id="examMeta" hidden><span id="examMiss"></span><b id="examSupport"></b></div>
         <div class="modeTag" id="pMode"></div>
         <div class="replay"><span id="pReplay"><span class="kbd">Enter</span> もう一度聞く　</span><button class="btn small" id="pQuit" tabindex="-1">やめる <span class="kbd">Esc</span></button></div>
         <div id="word"></div>
@@ -253,6 +256,6 @@ body.s-title #title,body.s-play #play,body.s-result #result,body.s-book #book,bo
     <div class="scr" id="awards"></div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=exam-b1"></script>
+<script type="module" src="js/main.js?v=cheer1"></script>
 </body>
 </html>

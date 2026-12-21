@@ -37,7 +37,7 @@ for (const f of fs.readdirSync(path('js')).filter(name=>name.endsWith('js'))) {
   imports[f]='data:text/javascript;base64,'+Buffer.from(source).toString('base64');
 }
 const html=read('index.html').replace('<title>','<title>見本・')
-  .replace('<link rel="stylesheet" href="grades.css">',()=>'<style>'+read('grades.css')+'</style>')
+  .replace(/<link rel="stylesheet" href="grades\.css[^"]*">/,()=>'<style>'+read('grades.css')+'</style>')
   .replace(/<script type="module" src="js\/main.js.*?<\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">import "main.js";</script>');
 fs.mkdirSync(path('.shots'),{recursive:true});
 fs.writeFileSync(path(titlesDemo ? '.shots/titles.html' : '.shots/awards.html'),html);
