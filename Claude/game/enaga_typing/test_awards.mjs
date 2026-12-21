@@ -20,14 +20,14 @@ try {
   const click=s=>page.click(s);
   const esc=()=>page.keyboard.press('Escape');
   const user=()=>page.evaluate(()=>window.__typing.S.players['ゆき']);
-  const seed=async n=>{
-    await page.evaluate(({n,levels})=>{
-      const words=Object.fromEntries(window.__typing.words().slice(0,n?400:245).map(w=>[w.w.toLowerCase(),{n:3,m:{see:[1,1,1]},wasWeak:{}}]));
+  const seed=async (n,seen=n?400:245)=>{
+    await page.evaluate(({n,levels,seen})=>{
+      const words=Object.fromEntries(window.__typing.words().slice(0,seen).map(w=>[w.w.toLowerCase(),{n:3,m:{see:[1,1,1]},wasWeak:{}}]));
       const certificates=Object.fromEntries(levels.slice(0,n).map(l=>[l,{correct:77,acc:98.7,date:'2026-12-20'}]));
       const p={words,certificates,plays:1,enaga:1800,best:{'elem/see':{score:350}},streakMax:36,titles:{},tSeen:{},days:{},dayModes:{},secret:{}};
       const data={players:{'ゆき':p},last:{name:'ゆき',stage:'elem',mode:'see'}};
       localStorage.setItem('enaga_typing_v1',JSON.stringify(data));
-    },{n,levels:EXAMS.map(e=>e.level)});
+    },{n,seen,levels:EXAMS.map(e=>e.level)});
     await page.reload();
     await page.waitForSelector('#goAlbum');
   };
@@ -54,6 +54,24 @@ try {
     }
     await page.waitForFunction(()=>window.__typing.scene!=='play');
   };
+  await seed(0,239);
+  assert.equal(await page.locator('#goExam').count(),0);
+  assert.match(await page.innerText('#learning'),/239 \/ 240語/);
+  await shot('before_qualification');
+  // 通常スタートで未経験の1語を打ち、タイトルに戻ると試験が現れる。
+  await page.evaluate(()=>{
+    const original=Math.random;
+    try { Math.random=()=>0; document.querySelector('#startBtn').click(); }
+    finally { Math.random=original; }
+  });
+  const unseen=(await page.getAttribute('#word','data-w')).toLowerCase();
+  assert(!(await user()).words[unseen]);
+  await page.keyboard.type(unseen);
+  await page.evaluate(()=>{window.__typing.G.t0-=61000;});
+  await page.waitForSelector('#rTitle');
+  assert.equal((await user()).readyFor,47);
+  await click('#rTitle');
+  assert.match(await page.innerText('#goExam'),/47級の試験を受ける/);
   await seed(0);await shot('award_title');
   await page.evaluate(()=>{
     const p=window.__typing.S.players['ゆき'];

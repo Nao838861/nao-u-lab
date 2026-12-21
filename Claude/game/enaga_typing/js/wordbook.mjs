@@ -37,23 +37,38 @@ export const goodIn = (rec, words, modeId) => words.filter(w => statusOf(rec[w.w
 export const learnedCount = (rec, words) => goodIn(rec, words, 'jp').length;
 export const weakWords = (rec, words, modeId) => words.filter(w => statusOf(rec[w.w.toLowerCase()], modeId) === 'weak');
 
-// 出題を選ぶ。直近 recent 語は出さない。にがての単語は 出題の2割まで まぜる
-export function makePicker(words, {rec = {}, modeId = 'see', recent = 10, weakShare = .2, onlyWeak = false, rand = Math.random} = {}) {
+// モードごとに、まだ打っていない語・練習中・苦手・上手の順に4:3:2:1。
+// 語数に左右されないように、候補がある分類を先に抽選してから単語を選ぶ。
+const weights = {new:4, practice:3, weak:2, good:1};
+function practicePool(words, rec, modeId, rand) {
+  const groups = {new:[], practice:[], weak:[], good:[]};
+  for (const w of words) groups[statusOf(rec[w.w.toLowerCase()],modeId)].push(w);
+  const tickets = [];
+  for (const [status, weight] of Object.entries(weights)) {
+    const group = groups[status];
+    if (group.length) for (let i=0; i<weight; i++) tickets.push(group);
+  }
+  return tickets[Math.floor(rand()*tickets.length)];
+}
+
+export function makePicker(words, {rec = {}, modeId = 'see', recent = 10, onlyWeak = false, rand = Math.random} = {}) {
   const hist = [];
   return function next() {
-    const weakAll = weakWords(rec, words, modeId);
-    // にがて れんしゅうでは、にがての 語数より 多くは さけない（少ない時も にがての 単語だけを 回す）
-    const span = onlyWeak && weakAll.length ? weakAll.length - 1 : words.length - 1;
-    const n = Math.min(recent, Math.max(0, span));
-    const avoid = new Set(n ? hist.slice(Math.max(0, hist.length - n)) : []);
-    const weak = weakAll.filter(w => !avoid.has(w.w));
+    const weak = onlyWeak ? weakWords(rec, words, modeId) : [];
+    const candidates = weak.length ? weak : words;
+    const n = Math.min(recent, Math.max(0, candidates.length-1));
+    const avoid = new Set(n ? hist.slice(-n) : []);
+    const available = candidates.filter(w => !avoid.has(w.w));
     let pool;
-    if (onlyWeak) pool = weak.length ? weak : words.filter(w => !avoid.has(w.w) && statusOf(rec[w.w.toLowerCase()], modeId) !== 'good');
-    else pool = weak.length && rand() < weakShare ? weak : words.filter(w => !avoid.has(w.w));
-    if (!pool.length) pool = words.filter(w => !avoid.has(w.w));
-    if (!pool.length) pool = words;
+    if (onlyWeak) {
+      // 苦手を全部克服した後は上手な語以外から続ける。
+      pool = weak.length ? available : available.filter(w => statusOf(rec[w.w.toLowerCase()], modeId) !== 'good');
+      if (!pool.length) pool = available;
+    } else {
+      pool = practicePool(available,rec,modeId,rand);
+    }
     const w = pool[Math.floor(rand() * pool.length)];
-    hist.push(w.w); if (hist.length > 50) hist.shift();
+    hist.push(w.w); if (hist.length > recent) hist.shift();
     return w;
   };
 }
