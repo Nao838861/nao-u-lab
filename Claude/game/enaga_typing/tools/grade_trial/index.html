@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>シマエナガの英語タイピング ｜ 47級〜35級 おためし試験</title>
+<style>
+* {box-sizing:border-box}
+[hidden]{display:none!important}
+body {margin:0;overflow:hidden;background:#b7d8f1;color:#26466a;font:500 21px/1.45 "Yu Gothic UI","Meiryo",sans-serif;font-variant-numeric:tabular-nums}
+main {width:1280px;height:720px;position:absolute;top:50%;left:50%;background:linear-gradient(#98c2e6,#dceffa 62%,#ffede4);overflow:hidden}
+#snow,section {position:absolute;inset:0}
+section {padding:38px 64px;display:flex;flex-direction:column;justify-content:space-between}
+h1,h2,p {margin:0}
+h1 {font-size:43px;letter-spacing:1px}
+h2 {font-size:32px}
+header,footer,.row {display:flex;align-items:center;justify-content:space-between;gap:15px}
+header>div>p {font-weight:700;letter-spacing:2px;color:#35597a}
+button,select {font:inherit;cursor:pointer;font-weight:700;color:inherit;background:#fff;border:2px solid #bbd4eb;border-radius:18px;padding:10px 24px;box-shadow:0 4px #adc8e47a}
+select {max-width:265px}
+button:hover {border-color:#628fbe;transform:translateY(-2px)}
+button:active {transform:translateY(2px);box-shadow:none}
+button:focus-visible {outline:4px solid #335ca9;outline-offset:3px}
+.primary {border-color:#e75074;background:#db426b;color:white;box-shadow:0 5px #ae3859;font-size:26px;padding:13px 42px}
+kbd {font:600 16px monospace;border:1px solid;border-radius:7px;padding:2px 7px;vertical-align:middle;opacity:.86}
+#options {display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.choice {padding:4px 0 15px;display:grid;justify-items:center;background:#f9fcff;border-radius:26px;border:4px solid #ffffff;box-shadow:0 7px 16px #355f8a24}
+.choice canvas {width:131px;height:116px}
+.choice[aria-pressed=true] {background:#fff5f7;border-color:#f26185;box-shadow:0 6px #f4bfce}
+.choice strong {font-size:36px}
+.choice[aria-pressed=true] strong {color:#bc3159}
+.choice small {font-size:17px;color:#537393;margin:1px 0 9px}
+.choice em {font-size:16px;font-style:normal;border-radius:15px;background:#e6effa;padding:4px 12px;max-width:192px}
+.panel {background:#ffffffee;border-radius:28px;box-shadow:0 9px 23px #4a66971c}
+#rules {padding:15px 30px}
+#rules p {font-size:19px;margin-top:7px}
+#rules strong {color:#bf395d}
+#save,#source {font-size:17px;color:#516988}
+#source {margin-top:6px}
+.medals {display:flex;gap:12px;font-size:17px;font-weight:bold}
+.medals span,.stamp {border-radius:15px;padding:5px 13px}
+.bronze {background:#f9e1ce;color:#8c481e}
+.silver {background:#e0e9f4;color:#435d80}
+.gold {background:#ffe49b;color:#795000}
+.rainbow {background:linear-gradient(105deg,#ffcbdd,#ffebac,#b8f5eb,#dbccff);color:#533677}
+#play {padding:32px 70px 38px}
+#play header button {font-size:17px;padding:7px 16px}
+#play header {font-weight:bold;font-size:24px}
+#seconds {font-size:36px;min-width:100px;text-align:right}
+.track {background:#f3f9ff;border-radius:40px;padding:5px;flex:1;box-shadow:inset 0 1px 3px #5275a744}
+#time {height:26px;border-radius:36px;background:linear-gradient(90deg,#2697cc,#3986e3)}
+#time.low {background:#ef882c}
+#card {text-align:center;position:relative;padding:18px 0 26px}
+#left {font-size:39px;font-weight:800;color:#366899}
+#left b {font-size:60px}
+#left.last {color:#bf395d}
+#loss {position:absolute;left:65%;top:42px;font-size:34px;color:#d03150;font-weight:bold;opacity:0}
+#word {font:700 108px/1.23 Consolas,monospace;color:#233d5d;letter-spacing:4px}
+#word .done {color:#21916e}
+#word .current {border-bottom:7px solid #4284e2}
+#word .wrong {color:#d92d53;border-color:currentColor}
+#ja {font-size:31px;margin-top:18px}
+#tip {font-size:23px;height:36px;text-align:center;font-weight:bold}
+#perch {align-self:center}
+#results {padding:48px 95px}
+#summary {text-align:center;padding:28px 40px}
+#summaryTop {display:flex;justify-content:center;align-items:center;gap:36px}
+#headline {font-size:48px}
+.stamp {font-size:26px;display:inline-block;min-width:200px;margin-top:6px;font-weight:bold}
+#stats {display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}
+#stats div {padding:13px 6px;background:#edf4fc;border-radius:18px}
+#stats b {display:block;font-size:35px}
+#detail {font-size:23px;font-weight:bold}
+#previous {text-align:center;font-size:19px}
+#results footer {justify-content:center;gap:26px}
+</style>
+<main>
+<canvas id="snow" width="1280" height="720"></canvas>
+<section id="home">
+  <header>
+    <div><p>シマエナガの英語タイピング　／　見て打つ</p><h1>おためし試験</h1></div>
+    <div class="row"><select id="player" aria-label="使う単語帳" hidden></select><button id="sound"></button></div>
+  </header>
+  <div id="options" role="group" aria-label="試したい級"></div>
+  <div id="rules" class="panel">
+    <div class="row"><h2>時間内に全問クリアで合格！</h2><div class="medals">
+      <span class="bronze">銅　合格</span><span class="silver">銀　90%以上</span><span class="gold">金　95%以上</span><span class="rainbow">にじ色　100%</span>
+    </div></div>
+    <p><strong>ミス1回で −1秒</strong>　正確に打つほど、もらえる認定証の色が変わるよ。</p>
+    <div id="source"></div>
+  </div>
+  <footer><div><b>← → で級を選べるよ</b><div id="save"></div></div>
+  <button id="start" class="primary"></button></footer>
+</section>
+<section id="play" hidden>
+  <header><div id="level"></div><span id="miss">ミス 0回</span><button id="quit">級を選ぶ <kbd>Esc</kbd></button></header>
+  <div class="row"><div class="track"><div id="time"></div></div><b id="seconds"></b></div>
+  <div class="panel" id="card"><div id="left"></div><div id="loss">−1秒</div><div id="word"></div><div id="ja"></div></div>
+  <canvas id="perch" width="1140" height="94"></canvas>
+  <div id="tip"></div>
+</section>
+<section id="results" hidden>
+  <header><h2 id="resultLevel"></h2><b>おためし試験　／　見て打つ</b></header>
+  <div class="panel" id="summary">
+    <div id="summaryTop"><canvas width="198" height="176" id="bird"></canvas><div><h1 id="headline"></h1><div class="stamp" id="stamp"></div></div></div>
+    <div id="stats"></div><p id="detail"></p>
+  </div>
+  <div id="previous"></div>
+  <footer>
+    <button id="back">級を選ぶ <kbd>Esc</kbd></button>
+    <button id="fresh">別の問題</button>
+    <button id="again" class="primary">同じ問題でもう一回 <kbd>Space</kbd></button>
+  </footer>
+</section>
+</main>
+<!-- TRIAL -->
+</html>
