@@ -5,8 +5,8 @@ import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf
 import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
 import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
 import {buildTitles, buildLegacyTitles, GROUPS, nearest, seriesOf} from './titles.mjs?v=titles50';
-import {EXAMS, avatar, earned, levelName, progress, rememberProgress, available, unlockAt, recordExam, guestBird, bonusQuestion, examInfo, examWords, medal, medalNames} from './grades.mjs';
-import {birdHTML, certLabel, paintBirds, showAlbum, showCertificate, showBonus} from './album.js';
+import {EXAMS, avatar, earned, levelName, progress, rememberProgress, available, unlockAt, recordExam, guestBird, bonusQuestion, examInfo, supportSeconds, examWords, medal, medalNames} from './grades.mjs?v=cheer1';
+import {birdHTML, certLabel, paintBirds, showAlbum, showCertificate, showBonus} from './album.js?v=cheer1';
 import {drawBadgeBird} from './badges.js';
 
 const $ = s => document.querySelector(s);
@@ -188,7 +188,7 @@ function learningPanel(p) {
       <div class="progress-line"><span>${ready ? '受験の目標を達成！' : goalName(step)}</span>
         <span>${ready ? levelName(exam.level)+'の試験' : step.value+' / '+step.goal+'語'}</span></div>
       <progress value="${ready ? step.goal : step.value}" max="${step.goal}"></progress>
-      <div class="smallnote">${ready ? examInfo(exam) : 'あと ' + (step.goal-step.value) + '語で ' + levelName(level-1) +
+      <div class="smallnote">${ready ? examInfo(exam,p) : 'あと ' + (step.goal-step.value) + '語で ' + levelName(level-1) +
         (level-1 === exam.level ? 'の試験にチャレンジ！' : '！') +
         (step.kind === 'seen' ? '' : '　上手 ＝ 最近3回、ヒントもミスもなし')}</div>` : ''}
     <div class="grade-controls"><button class="btn" id="goAlbum">${certLabel}　${earned(p).length} / 17</button>
@@ -253,20 +253,24 @@ function startGame(onlyWeak = false, exam = null, practice = null) {
   const questions = exam && examWords(exam,p,pool);
   if (exam && questions.length !== exam.questions) return;
   ac(); try { document.activeElement?.blur(); } catch (e) {}
+  const support = exam ? supportSeconds(p,exam) : 0;
   G = {mode, stage, exam, retake, practice, before, birds:earned(p), onlyWeak, run: newRun(), started: false, t0: 0, over: false, words: [], cur: null,
-    duration: exam ? DURATION : PLAY_SEC,
+    duration: exam ? exam.seconds + support : PLAY_SEC,
     pick: exam ? () => questions.shift() : makePicker(pool, {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now()};
   branches = []; front = newBranch(); flying = []; sparks = []; pops = [];
   go('play');
   $('#play').classList.toggle('exam',!!exam);
   $('#word').classList.remove('clear');
-  if (exam) $('#examSteps').innerHTML = '<i></i>'.repeat(exam.questions);
+  if (exam) {
+    $('#examSupport').textContent = support ? `シマエナガの応援 ＋${support}秒` : '';
+    $('#examLoss').getAnimations().forEach(a=>a.cancel());
+  }
   $('#pMode').textContent = `${exam ? levelName(exam.level)+'の試験' : STAGES.find(s => s.id === stage).name} ・ ${mode.name}${onlyWeak ? ' ・ 苦手練習' : practice ? ' ・ 目標の練習' : ''}`;
   $('#pWho').innerHTML = `${p.equip ? ttlHTML(titleById(p.equip), 'font-size:13px') + ' ' : ''}${esc(S.last.name)}`;
   $('#pReplay').style.visibility = mode.voice ? 'visible' : 'hidden';
   $('#ime').classList.remove('on');
   nextWord(); updHud();
-  $('#pWait').textContent = exam ? `打ち始めてから60秒で全${exam.questions}問クリアしよう！` : '打ち始めると60秒スタート';
+  $('#pWait').textContent = exam ? `最初の1打でスタート！　${G.duration}秒で全${exam.questions}問　ミス1回で−1秒` : '打ち始めると60秒スタート';
 }
 const CLEAR_MS = 260;
 const OVER_IDLE_MS = 12000;
@@ -293,20 +297,26 @@ function renderWord(badPos = -1) {
   }).join('');
   const ja = $('#ja'); ja.textContent = c.w.ja; ja.classList.toggle('hidden', !showJa(G.mode, c.w));
 }
+// 普通のプレイではミスを時間から引かない。
+function timeLeft(g, now) {
+  return (g.duration - (g.exam ? g.run.miss : 0))*1000 - (g.started ? now-g.t0 : 0);
+}
 function updHud() {
   const r = G.run;
   $('#pScore').textContent = r.score.toLocaleString(); $('#pLv').textContent = r.L; $('#pPer').textContent = G.over ? '' : `1打で ${r.L}羽`;
   $('#pXp i').style.width = (100 * r.xp / xpNeed(r.L)) + '%';
   $('#pXp').classList.toggle('bonus', inBonus(r)); $('#pBonus').classList.toggle('on', inBonus(r));
-  const left = G.started ? Math.max(0, G.duration - (performance.now() - G.t0) / 1000) : G.duration;
+  const left = Math.max(0, timeLeft(G,performance.now())/1000);
   if (G.exam) {
     const remaining = G.exam.questions - G.words.length;
     $('#examTime').style.width = (100 * left / G.duration) + '%';
     $('#examTime').dataset.state = left <= 10 ? 'low' : left <= 20 ? 'soon' : '';
     $('#examSeconds').textContent = Math.ceil(left) + '秒';
-    $('#examLeft').textContent = remaining === 1 ? 'ラスト！' : `あと ${remaining}問`;
+    $('#examNumber').textContent = remaining;
+    $('#examPrefix').textContent = remaining===1 ? 'ラスト' : 'あと';
     $('#examLeft').classList.toggle('last',remaining <= 3);
-    Array.from($('#examSteps').children).forEach((el,i) => el.classList.toggle('empty', i >= remaining));
+    $('#examMiss').textContent = `ミス ${r.miss}回` + (r.miss ? `　−${r.miss}秒` : '');
+    if (G.started) $('#pWait').textContent = `${G.words.length} / ${G.exam.questions} 問クリア`;
   }
   $('#tBar').style.width = (100 * left / G.duration) + '%'; $('#tTxt').textContent = G.over ? '時間切れ・最後の1語' : `残り ${Math.ceil(left)}秒`;
 }
@@ -327,7 +337,7 @@ function playKey(e) {
 function typeKey(k) {
   const c = G.cur, want = c.chars[c.pos].toLowerCase();
   G.lastKey = performance.now();
-  if (G.exam && G.started && G.lastKey - G.t0 >= G.duration * 1000) return finish();
+  if (G.exam && timeLeft(G,G.lastKey)<=0) return finish();
   if (!G.started && (k.toLowerCase() === want || G.exam)) {
     G.started = true; G.t0 = G.lastKey; $('#pWait').textContent = ''; sfx.start();
   }
@@ -346,6 +356,10 @@ function typeKey(k) {
     sfx.miss(); c.clean = false; c.missAt.add(c.pos);
     if (!G.mode.en) c.told.add(c.pos);
     renderWord(c.pos); bumpOops();
+    if (G.exam) {
+      $('#examLoss').animate([{opacity:1,transform:'translateY(10px)'},{opacity:0,transform:'translateY(-24px)'}],{duration:640});
+      if (timeLeft(G,G.lastKey)<=0) return finish();
+    }
   }
   if (G) updHud();
 }
@@ -390,7 +404,7 @@ function tick() {
   if (!G.hold && !G.mode.en && c.hint < 0 && !c.told.has(c.pos) && now - G.lastKey > (c.pos ? HINT_MS : HINT_FIRST_MS)) { c.hint = c.pos; renderWord(); }
   if (G.started) {
     updHud();
-    if (!G.over && (now - G.t0) / 1000 >= G.duration) {
+    if (!G.over && timeLeft(G,now)<=0) {
       if (G.exam) return finish();
       // 打ちかけの 単語は 最後まで 打たせる。打ちはじめる前なら そのまま おわり
       if (G.hold || c.pos === 0) return finish();
@@ -409,7 +423,8 @@ function finish() {
   const g = G, r = g.run, p = P(), key = recKey(g.stage, g.mode.id, g.onlyWeak), d = today();
   G = null; sfx.end();
   const prev = p.best[key]?.score ?? null;
-  const ms = g.exam && g.words.length === g.exam.questions ? Math.ceil(g.lastKey - g.t0) : g.duration * 1000;
+  const ms = !g.exam ? g.duration*1000 : g.words.length === g.exam.questions ?
+    Math.ceil(g.lastKey-g.t0) : Math.min(Math.ceil(performance.now()-g.t0), (g.duration-r.miss)*1000);
   const entry = {score:r.score, acc:g.exam ? Math.floor(1000*r.correct/Math.max(1,r.correct+r.miss))/10 : Math.round(accuracy(r)*1000)/10,
     kps:Math.round(r.correct*10000/Math.max(1,ms))/10, date:d};
   const isNew = !g.exam && (prev == null || r.score > prev);
@@ -457,9 +472,12 @@ function gradeResult(g) {
   if (g.exam) {
     const {done, ms, acc} = g.result, total = g.exam.questions;
     const heading = levelName(g.exam.level) + (g.passed ? ' 合格！' : ' もう少し！');
-    const reason = g.passed ? `全${total}問　${(ms/1000).toFixed(1)}秒　今回の色　${medalNames[medal(acc)]}` :
+    const next = supportSeconds(P(),g.exam);
+    const time = `打った時間 ${(ms/1000).toFixed(1)}秒 ＋ ミス ${g.result.miss}秒 ／ ${g.duration}秒`;
+    const reason = g.passed ? `全${total}問　${medalNames[medal(acc)]}の認定証` :
       `${done} / ${total}問　あと${total-done}問で合格！`;
-    return `<div class="r-grade ${g.passed ? '' : 'retry'}"><b>${heading}</b>${reason}
+    const cheer = next ? `<strong class="cheer">シマエナガの応援！<br>次は ＋${next}秒（全${g.exam.seconds+next}秒）</strong>` : '';
+    return `<div class="r-grade ${g.passed ? '' : 'retry'}"><b>${heading}</b><div>${reason}<br>${time}</div>${cheer}
       ${g.passed ? '<button class="btn small" id="reviewCert">認定証を見る</button>' : ''}</div>`;
   }
   const heading = (g.before.level > level ? levelName(g.before.level) + ' → ' : '') + levelName(level);
@@ -492,6 +510,10 @@ function renderResult() {
   const nr = nextRank(r.score), near = nearest(TITLES, titleCtx(p), p.titles, 1);
   const good = g.words.filter(x => x.clean), bad = g.words.filter(x => !x.clean).sort((a, b) => (b.missAt.length + b.told.length) - (a.missAt.length + a.told.length));
   const wl = x => `<div class="wl"><button class="wsay" data-say="${esc(x.w.w)}" title="おすと 発音"><span class="w">${[...x.w.w].map((ch, i) => x.missAt.includes(i) || x.told.includes(i) ? `<span class="x">${esc(ch)}</span>` : esc(ch)).join('')}</span><span class="j">${esc(x.w.ja)}</span></button><button class="slow" data-slow="${esc(x.w.w)}" title="ゆっくり">ゆっくり</button></div>`;
+  // 時間切れの単語もミスを見直せるようにする。クリア数には含めない。
+  if (g.exam && !g.passed && !g.hold && g.cur.missAt.size) {
+    bad.push({w:g.cur.w, missAt:[...g.cur.missAt], told:[...g.cur.told]});
+  }
   const wk = weakKeys(r, 2);
   $('#result').innerHTML = `<div class="rp panel">
     <div class="rhead">
@@ -749,8 +771,8 @@ function spawnBird(ch, i, got) {
   g.birds.push(b);
   if (i === 0) b.outfit = G.exam?.outfit || guestBird(G.birds, G.words.length);
   // 1打で 何羽 来たかを 鳥の 上に 出す（レベルの数 ＝ 1打の 羽数）
-  if (got > 0) pops.push({x: tx, y: ty - R0 * 1.5, t: performance.now() + 220, n: got});
-  for (let k = 0; k < 6; k++) sparks.push({x: b.sx, y: 705, vx: (Math.random() - .5) * 160, vy: -Math.random() * 220, t: performance.now(), col: '#ffffff'});
+  if (!G.exam && got > 0) pops.push({x: tx, y: ty - R0 * 1.5, t: performance.now() + 220, n: got});
+  if (!G.exam) for (let k = 0; k < 6; k++) sparks.push({x: b.sx, y: 705, vx: (Math.random() - .5) * 160, vy: -Math.random() * 220, t: performance.now(), col: '#ffffff'});
 }
 function frontPack(w) {
   const g = front.cur; if (!g) return;
@@ -803,6 +825,20 @@ function drawBranch(b, now, depth, slideX = 0) {
   if (b.cur) drawGroup(b.cur, now, true);
   cx.restore();
 }
+// 試験では、打ち終わった単語ごとに枝に1羽ずつ並べる。
+function drawExamBranch(g) {
+  const count = g.exam.questions, step = 1100/count, r = Math.min(35,step*.38);
+  snowyBranch(cx,70,1210,565,12);
+  for (let i=0; i<count; i++) {
+    const x = 90+step*(i+.5), y = 560-r*1.12+4*Math.sin(i*Math.PI/count);
+    if (i<g.words.length) drawBadgeBird(cx,x,y,r,g.exam.outfit,{mood:'happy'});
+    else {
+      cx.beginPath(); cx.arc(x,y,r*.64,0,Math.PI*2);
+      cx.fillStyle='#ffffffcf'; cx.fill();
+      cx.lineWidth=2.5; cx.strokeStyle='#93acce'; cx.stroke();
+    }
+  }
+}
 function drawSky(now) {
   const g = cx.createLinearGradient(0, 0, 0, 720);
   g.addColorStop(0, '#7f97c9'); g.addColorStop(.5, '#c7cfe8'); g.addColorStop(.78, '#f6d9c8'); g.addColorStop(1, '#ffffff');
@@ -841,7 +877,8 @@ function frame(now) {
   lastT = now;
   drawSky(now);
   if (scene === 'play' || scene === 'result') {
-    if (scene === 'play') {
+    if (scene === 'play' && G.exam) drawExamBranch(G);
+    else if (scene === 'play') {
       const back = branches.slice(-3);
       back.forEach((b, i) => drawBranch(b, now, back.length - i));
       const sl = front.slideAt ? (1 - ease((now - front.slideAt) / 450)) * 1300 : 0;
@@ -865,7 +902,7 @@ function frame(now) {
       cx.lineWidth = 5; cx.strokeStyle = '#fff'; cx.fillStyle = p.n > 1 ? '#e0577a' : '#4e6a92';
       const y = p.y - ease(a) * 34, t = `+${p.n}`; cx.strokeText(t, p.x + sl, y); cx.fillText(t, p.x + sl, y); cx.restore(); return true;
     });
-    if (scene === 'play' && now - levelFlash < 900) {
+    if (scene === 'play' && !G.exam && now - levelFlash < 900) {
       const a = 1 - (now - levelFlash) / 900; cx.save(); cx.globalAlpha = a; cx.font = 'bold 46px "BIZ UDPGothic",sans-serif'; cx.textAlign = 'center';
       cx.fillStyle = '#f07a96'; cx.strokeStyle = '#fff'; cx.lineWidth = 8; const y = 420 - (1 - a) * 30;
       const t = G ? `LEVEL UP!  1打で ${G.run.L}羽` : 'LEVEL UP!'; cx.strokeText(t, 640, y); cx.fillText(t, 640, y); cx.restore();

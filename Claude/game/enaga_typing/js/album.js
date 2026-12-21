@@ -1,4 +1,4 @@
-import {EXAMS, earned, levelName, avatar, medal, medalNames} from './grades.mjs';
+import {EXAMS, earned, levelName, avatar, medal, medalNames} from './grades.mjs?v=cheer1';
 import {portrait} from './badges.js';
 import {modeById} from './modes.mjs';
 
@@ -36,9 +36,13 @@ function showHistory(root,p,back) {
     const attempts = p.examHistory?.[e.level];
     if (!attempts?.length) return '';
     return `<h3>${levelName(e.level)}　${modeById(e.mode).name}</h3>
-      ${attempts.map(a => `<div class="attempt"><span></span><b>${a.done} / ${e.questions}問</b>
-        <span>${(a.ms/1000).toFixed(1)}秒</span><span>正確さ ${a.acc}%</span>
-        <strong>${a.passed ? '合格　'+medalNames[medal(a.acc)] : 'あと'+(e.questions-a.done)+'問'}</strong></div>`).join('')}`;
+      ${attempts.map(a => {
+        const total = a.total ?? e.legacyQuestions;
+        const time = a.seconds ? `${(a.ms/1000).toFixed(1)}秒 ＋ ミス${a.miss}秒 ／ ${a.seconds}秒` : `${(a.ms/1000).toFixed(1)}秒`;
+        return `<div class="attempt"><span></span><b>${a.done} / ${total}問</b>
+          <span>${time}${a.support ? '（応援＋'+a.support+'秒）' : ''}</span><span>正確さ ${a.acc}%</span>
+          <strong>${a.passed ? '合格　'+medalNames[medal(a.acc)] : 'あと'+(total-a.done)+'問'}</strong></div>`;
+      }).join('')}`;
   }).join('');
   root.innerHTML = `<div class="panel full album"><div class="rank-head"><h2>試験の記録</h2>
     <span>各級の最近5回を新しい順に表示</span><button class="btn small" id="logBack">もどる <span class="kbd">Esc</span></button></div>

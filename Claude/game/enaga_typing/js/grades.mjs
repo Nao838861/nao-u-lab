@@ -1,7 +1,15 @@
 import {goodIn, statusOf} from './wordbook.mjs';
 import {DURATION} from './score.mjs';
 
-// 級、モード、受験に必要な語数、試験問題数、苦手優先の割合、衣装、おまけの1問。
+// 見て打つ試験は問題数と合計文字数を固定する。旧版の問題数は履歴の表示に使う。
+const visualTests = {
+  47:{seconds:45, questions:18, letters:83},
+  44:{seconds:45, questions:18, letters:85},
+  41:{seconds:45, questions:19, letters:87},
+  38:{seconds:45, questions:19, letters:89},
+  35:{seconds:60, questions:26, letters:121}
+};
+// 級、モード、受験に必要な語数、旧問題数、苦手優先の割合、衣装、おまけの1問。
 export const EXAMS = [
   [47, 'see',    240,  6,  0, 'ribbon',   '赤いリボン'],
   [44, 'see',     40, 10, 10, 'cap',      '青いぼうし', 'good'],
@@ -21,7 +29,8 @@ export const EXAMS = [
   [ 2, 'voice',  340, 18, 60, 'rainbow',  'にじ色の羽', 'first'],
   [ 0, 'voice',  360, 20, 70, 'royal',    '金の王かんとマント', 'jp'],
 ].map(([level, mode, count, questions, weakPercent, outfit, name, extra]) => ({
-  level, mode, count, questions, weakPercent, outfit, name, extra, unlock: ['listen','voice','jp'].includes(extra) ? extra : null
+  level, mode, count, legacyQuestions:questions, questions, seconds:DURATION, ...visualTests[level],
+  weakPercent, outfit, name, extra, unlock: ['listen','voice','jp'].includes(extra) ? extra : null
 }));
 
 export const levelName = level => level === 0 ? '初段' : level + '級';
@@ -110,7 +119,17 @@ export function certify(p, words, exam, result) {
 }
 
 
-export const examInfo = exam => `60秒で全${exam.questions}問クリア！　正確さ95%以上で金、100%でにじ色`;
+// 旧版のプレイヤーには、保存されている範囲（直近5回）の不合格を引き継ぐ。
+function failures(p, level) {
+  return p.examFailures?.[level] ?? p.examHistory?.[level]?.filter(a => a.passed === false).length ?? 0;
+}
+export function supportSeconds(p, exam) {
+  return p.certificates?.[exam.level] ? 0 : Math.max(0, failures(p, exam.level)-4);
+}
+export function examInfo(exam,p) {
+  const extra = supportSeconds(p,exam);
+  return `${exam.seconds+extra}秒${extra ? '（応援 ＋'+extra+'秒）' : ''}で全${exam.questions}問！　ミス1回で−1秒<br>正確さ90%で銀、95%で金、100%でにじ色`;
+}
 export const medal = acc => acc === 100 ? 'rainbow' : acc >= 95 ? 'gold' : acc >= 90 ? 'silver' : 'bronze';
 export const medalNames = {rainbow:'にじ色', gold:'金', silver:'銀', bronze:'銅'};
 
@@ -119,12 +138,41 @@ export function recordExam(p, words, exam, result) {
   const attempts = (log[exam.level] ||= []);
   // 再挑戦では級や受験資格を変えず、より正確に打てたときだけ証書を更新する。
   const previous = p.certificates?.[exam.level];
-  const passed = result.done === exam.questions && result.ms <= DURATION * 1000 &&
+  const failed = failures(p,exam.level);
+  const support = supportSeconds(p,exam);
+  const seconds = exam.seconds + support;
+  result = {...result, total:exam.questions, seconds, support};
+  const passed = result.done === exam.questions && result.ms + result.miss*1000 <= seconds*1000 &&
     (!!previous || certify(p, words, exam, result));
   if (passed && previous && result.acc > previous.acc) p.certificates[exam.level] = result;
+  if (!previous) {
+    const counts = p.examFailures ||= {};
+    if (passed) delete counts[exam.level];
+    else counts[exam.level] = failed+1;
+  }
   attempts.unshift({...result, passed});
   attempts.length = Math.min(5, attempts.length);
   return passed;
+}
+
+// 優先順で選び、残りの語数と文字数をちょうど作れないときだけ別の語にする。
+function exact(pool, count, total) {
+  const longest = Math.max(...pool.map(w=>w.w.length));
+  const impossible = new Set();
+  const chosen = [];
+  function take(i, n, left) {
+    if (!n) return !left;
+    if (pool.length-i < n || left < n || left > n*longest) return false;
+    const key = (i*(count+1)+n)*(total+1)+left;
+    if (impossible.has(key)) return false;
+    chosen.push(pool[i]);
+    if (take(i+1, n-1, left-pool[i].w.length)) return true;
+    chosen.pop();
+    if (take(i+1, n, left)) return true;
+    impossible.add(key);
+    return false;
+  }
+  return take(0,count,total) ? chosen : null;
 }
 
 // 普段打ったことのある語を使い、苦手優先枠を後半に置く。
@@ -144,24 +192,30 @@ export function examWords(exam, p, words, random = Math.random) {
   };
   const candidates = pool.map(w => ({w, weight:priority(w)}));
   const slots = Math.round(questions * weakPercent / 100);
-  // 同じ級では合計の文字数も近くなるよう、複数の候補から選ぶ。
+  function shuffle(items) {
+    for (let i=items.length-1; i>0; i--) {
+      const j = Math.floor(random()*(i+1));
+      [items[i],items[j]] = [items[j],items[i]];
+    }
+    return items;
+  }
+  // 毎回同じ短い語で帳尻を合わせないよう、まず目標の文字数に近い組を選ぶ。
+  const target = exam.letters ?? questions*5.25;
   let best, distance = Infinity;
   for (let trial = 0; trial < 12; trial++) {
-    const shuffled = candidates.slice();
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i+1));
-      [shuffled[i],shuffled[j]] = [shuffled[j],shuffled[i]];
-    }
+    const shuffled = shuffle(candidates.slice());
     const review = shuffled.filter(c => c.weight).sort((a,b) => b.weight-a.weight).slice(0,slots);
     const rest = shuffled.filter(c => !review.includes(c));
     if (exam.level === 47) rest.sort((a,b) => a.weight-b.weight);
-    const normal = rest.slice(0,questions-review.length).map(c => c.w);
-    // まず短い単語でリズムをつかみ、最後に復習する。
-    const first = normal.reduce((a,b) => a.w.length <= b.w.length ? a : b);
-    const set = [first, ...normal.filter(w => w !== first), ...review.reverse().map(c => c.w)];
-    const diff = Math.abs(set.reduce((sum,w) => sum+w.w.length,0) - questions*(exam.level === 47 ? 4.5 : 5.25));
-    if (diff < distance) { best = set; distance = diff; }
+    const order = [...review,...rest].map(c=>c.w);
+    const diff = Math.abs(order.slice(0,questions).reduce((sum,w) => sum+w.w.length,0) - target);
+    if (diff < distance) { best = {order, review:review.map(c=>c.w)}; distance = diff; }
     if (diff <= 1) break;
   }
-  return best;
+  const {order,review} = best;
+  // 特殊な既習語の組で文字数をそろえられない場合も、未経験の語は混ぜない。
+  const set = (exam.letters && exact(order,questions,target)) || order.slice(0,questions);
+  const normal = shuffle(set.filter(w => !review.includes(w)));
+  const first = normal.reduce((a,b) => a.w.length <= b.w.length ? a : b);
+  return [first, ...normal.filter(w => w !== first), ...review.reverse().filter(w=>set.includes(w))];
 }

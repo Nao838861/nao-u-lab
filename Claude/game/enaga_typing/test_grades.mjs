@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {EXAMS, available, progress, recordExam, examWords, medal, rememberProgress, certify, guestBird, earned, avatar, bonusQuestion} from './js/grades.mjs';
+import {EXAMS, supportSeconds, examInfo, available, progress, recordExam, examWords, medal, rememberProgress, certify, guestBird, earned, avatar, bonusQuestion} from './js/grades.mjs';
 const W = JSON.parse(fs.readFileSync(new URL('./data/words_elem.json',import.meta.url))).words;
 const player = (seen=0, ok=0) => ({words:Object.fromEntries(W.slice(0,seen).map((w,i) =>
   [w.w.toLowerCase(),{m:{see:i<ok?[1,1,1]:[1]}}]))});
@@ -60,9 +60,12 @@ for (const e of EXAMS) {
   assert(set.every(w => data.words[w.w.toLowerCase()]));
   if (weak) assert(set.slice(-weak).every(w => data.words[w.w.toLowerCase()].m[e.mode][0] === 0));
 }
-const trial = player(240), first = EXAMS[0], pass = {...result, done:6, ms:60000};
-assert(!recordExam(trial,W,first,{...pass,done:5}));
-assert(!recordExam(trial,W,first,{...pass,ms:60001}));
+assert.deepEqual(EXAMS.slice(0,5).map(e=>[e.level,e.seconds,e.questions,e.letters]),
+  [[47,45,18,83],[44,45,18,85],[41,45,19,87],[38,45,19,89],[35,60,26,121]]);
+const trial = player(240), first = EXAMS[0], pass = {...result,correct:83,done:18,miss:0,ms:45000};
+assert(!recordExam(trial,W,first,{...pass,done:17}));
+assert(!recordExam(trial,W,first,{...pass,ms:45001}));
+assert(!recordExam(trial,W,first,{...pass,miss:1,ms:44001}));
 assert(!trial.certificates);
 for(const acc of [80,90,95,100,85]) {
   assert(recordExam(trial,W,first,{...pass,acc}));
@@ -71,4 +74,26 @@ for(const acc of [80,90,95,100,85]) {
 assert.equal(trial.examHistory[47].length,5);
 assert.equal(trial.examHistory[47][0].acc,85);
 assert.equal(trial.level,47);
+const learner = player(240);
+learner.examHistory = {47:Array.from({length:4},()=>({passed:false,done:4,ms:60000}))};
+for (let n=4;n<50;n++) {
+  assert.equal(supportSeconds(learner,first),n-4);
+  assert(!recordExam(learner,W,first,{...pass,done:16}));
+}
+assert.equal(supportSeconds(learner,first),46);
+assert(examInfo(first,learner).includes('91秒'));
+assert.equal(supportSeconds(player(240),first),0);
+assert.equal(supportSeconds(learner,EXAMS[1]),0);
+assert(recordExam(learner,W,first,{...pass,ms:90000,miss:1,acc:98.8}));
+assert.equal(learner.certificates[47].support,46);
+assert.equal(learner.examHistory[47][0].total,18);
+assert.equal(learner.examHistory[47][0].seconds,91);
+assert.equal(supportSeconds(learner,first),0);
+assert.equal(learner.examFailures[47],undefined);
+for(let i=0;i<7;i++) assert(!recordExam(learner,W,first,{...pass,ms:45001}));
+assert.equal(supportSeconds(learner,first),0);
+assert.equal(learner.certificates[47].acc,98.8);
+assert.equal(learner.examFailures[47],undefined);
+assert(recordExam(learner,W,first,pass));
+assert.equal(learner.certificates[47].acc,100);
 console.log('17試験の順序、条件の境界、モード、証書、特別問題、鳥の選択 OK');
