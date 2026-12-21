@@ -3,7 +3,7 @@ import {drawEnaga, snowyBranch, blinkNow, LINE, rr} from './enaga.js';
 import {snd, sfx, say, preload, ac} from './sound.js?v=heart';
 import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf, nextRank} from './score.mjs';
 import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
-import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
+import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs?v=progress1';
 import {buildTitles, buildLegacyTitles, GROUPS, nearest, seriesOf} from './titles.mjs?v=titles50';
 import {EXAMS, avatar, earned, levelName, progress, rememberProgress, available, unlockAt, recordExam, guestBird, bonusQuestion, examInfo, supportSeconds, examWords, medal, medalNames} from './grades.mjs?v=cheer1';
 import {birdHTML, certLabel, paintBirds, showAlbum, showCertificate, showBonus} from './album.js?v=cheer1';
@@ -192,19 +192,10 @@ function learningPanel(p) {
         (level-1 === exam.level ? 'の試験にチャレンジ！' : '！') +
         (step.kind === 'seen' ? '' : '　上手 ＝ 最近3回、ヒントもミスもなし')}</div>` : ''}
     <div class="grade-controls"><button class="btn" id="goAlbum">${certLabel}　${earned(p).length} / 17</button>
-    ${exam ? `<button class="btn primary" id="goExam">${ready ? levelName(exam.level)+'の試験を受ける' : '目標の練習をする'}</button>` : ''}</div>`;
+    ${ready ? `<button class="btn primary" id="goExam">${levelName(exam.level)}の試験を受ける</button>` : ''}</div>`;
   paintBirds(panel);
   $('#goAlbum').onclick = () => { if (!needName()) album(); };
-  if (exam) $('#goExam').onclick = () => {
-    if (needName()) return;
-    if (ready) startGame(false,exam);
-    else {
-      S.last.stage = 'elem';
-      S.last.mode = exam.mode;
-      save();
-      startGame(false,null,step);
-    }
-  };
+  if (ready) $('#goExam').onclick = () => startGame(false,exam);
 }
 function album() {
   go('awards');
@@ -236,7 +227,7 @@ function afterExam(g) {
 
 // ---------- プレイ ----------
 let G = null;
-function startGame(onlyWeak = false, exam = null, practice = null) {
+function startGame(onlyWeak = false, exam = null) {
   if (needName()) return;
   const p = P(), before = rememberProgress(p,DATA.elem.words);
   const retake = !!(exam && p.certificates?.[exam.level]);
@@ -244,17 +235,12 @@ function startGame(onlyWeak = false, exam = null, practice = null) {
   const mode = modeById(exam?.mode || S.last.mode);
   if (!available(p,mode.id)) return;
   const stage = exam ? 'elem' : S.last.stage;
-  let pool = DATA[stage].words;
-  if (practice) {
-    const todo = pool.filter(w => practice.kind === 'seen' ? !p.words[w.w.toLowerCase()] :
-      statusOf(p.words[w.w.toLowerCase()],mode.id) !== 'good');
-    if (todo.length) pool = todo;
-  }
+  const pool = DATA[stage].words;
   const questions = exam && examWords(exam,p,pool);
   if (exam && questions.length !== exam.questions) return;
   ac(); try { document.activeElement?.blur(); } catch (e) {}
   const support = exam ? supportSeconds(p,exam) : 0;
-  G = {mode, stage, exam, retake, practice, before, birds:earned(p), onlyWeak, run: newRun(), started: false, t0: 0, over: false, words: [], cur: null,
+  G = {mode, stage, exam, retake, before, birds:earned(p), onlyWeak, run: newRun(), started: false, t0: 0, over: false, words: [], cur: null,
     duration: exam ? exam.seconds + support : PLAY_SEC,
     pick: exam ? () => questions.shift() : makePicker(pool, {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now()};
   branches = []; front = newBranch(); flying = []; sparks = []; pops = [];
@@ -265,7 +251,7 @@ function startGame(onlyWeak = false, exam = null, practice = null) {
     $('#examSupport').textContent = support ? `シマエナガの応援 ＋${support}秒` : '';
     $('#examLoss').getAnimations().forEach(a=>a.cancel());
   }
-  $('#pMode').textContent = `${exam ? levelName(exam.level)+'の試験' : STAGES.find(s => s.id === stage).name} ・ ${mode.name}${onlyWeak ? ' ・ 苦手練習' : practice ? ' ・ 目標の練習' : ''}`;
+  $('#pMode').textContent = `${exam ? levelName(exam.level)+'の試験' : STAGES.find(s => s.id === stage).name} ・ ${mode.name}${onlyWeak ? ' ・ 苦手練習' : ''}`;
   $('#pWho').innerHTML = `${p.equip ? ttlHTML(titleById(p.equip), 'font-size:13px') + ' ' : ''}${esc(S.last.name)}`;
   $('#pReplay').style.visibility = mode.voice ? 'visible' : 'hidden';
   $('#ime').classList.remove('on');
@@ -465,7 +451,7 @@ function again() {
     S.last.stage = g.stage;
     S.last.mode = g.exam.unlock || g.mode.id;
   }
-  startGame(g.onlyWeak,g.passed ? null : g.exam,g.practice && !g.after.ready ? g.after.step : null);
+  startGame(g.onlyWeak,g.passed ? null : g.exam);
 }
 function gradeResult(g) {
   const {level,step,ready,exam} = g.after;

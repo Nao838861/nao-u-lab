@@ -82,14 +82,25 @@ ok(!modeById('jp').voice && modeById('jp').ja && !modeById('jp').en, '日本語�
   ok(learnedCount(rec, [{w: 'dog'}, {w: 'apple'}]) === 1, '日本語だけで じょうず＝おぼえた');
   for (let i = 0; i < 8; i++) record(rec, 'cat', 'see', i % 2);
   ok(rec.cat.m.see.length === 5, '直近 5回だけ のこす');
-  // 出題：直近10語を くりかえさない、にがては 2割まで
-  const words = W.slice(0, 60), rec2 = {};
-  for (const w of words.slice(0, 5)) { record(rec2, w.w, 'see', 0); record(rec2, w.w, 'see', 0); }
-  const pick = makePicker(words, {rec: rec2, modeId: 'see'}); const seq = Array.from({length: 2000}, () => pick().w);
-  let rep = 0; seq.forEach((w, i) => { if (seq.slice(Math.max(0, i - 10), i).includes(w)) { if (!rep) console.log('  くりかえし', i, w, seq.slice(Math.max(0, i - 10), i + 1).join(' ')); rep++; } });
-  ok(rep === 0, '直近 10語は くりかえさない');
-  const weakShare = seq.filter(w => words.slice(0, 5).some(x => x.w === w)).length / seq.length;
-  ok(weakShare > .12 && weakShare < .3, `にがての 単語は 少し 多めに（${(weakShare * 100).toFixed(0)}%）`);
+  // 分類ごとの語数に偏りがあっても、抽選は4:3:2:1。乱数の境界を等間隔で調べる。
+  const words = W.slice(0,60), rec2 = {};
+  for (const w of words.slice(0,5)) { record(rec2,w.w,'see',0); record(rec2,w.w,'see',0); }
+  for (const w of words.slice(5,13)) record(rec2,w.w,'see',1);
+  for (const w of words.slice(13,15)) for (let i=0;i<3;i++) record(rec2,w.w,'see',1);
+  const category = w => statusOf(rec2[w.w.toLowerCase()],'see');
+  const sample = (vocab,n) => Array.from({length:n},(_,i) =>
+    category(makePicker(vocab,{rec:rec2, rand:()=>(i+.5)/n})()));
+  ok(sample(words,10).join() === 'new,new,new,new,practice,practice,practice,weak,weak,good', '通常出題は未経験40%、練習中30%、苦手20%、上手10%');
+  ok(sample(words.slice(0,15),6).join() === 'practice,practice,practice,weak,weak,good', '全語を経験したら残る3分類に比例配分');
+  ok(sample(words.slice(13,15),2).every(s=>s==='good'), '全部上手でも復習できる');
+  const pick = makePicker(words,{rec:rec2,rand:()=>0});
+  const seq = Array.from({length:100},()=>pick().w);
+  ok(seq.every((w,i)=>!seq.slice(Math.max(0,i-10),i).includes(w)), '直近10語はくりかえさない');
+  const two = [words[13],words[15]];
+  const dynamic = makePicker(two,{rec:rec2,recent:0,rand:()=>0});
+  ok(dynamic()===two[1] && makePicker(two,{rec:rec2,modeId:'listen',rand:()=>0})()===two[0], '未経験はモードごとに判定');
+  for (let i=0;i<3;i++) record(rec2,two[1].w,'see',1);
+  ok(dynamic()===two[0], '同じプレイ中に上手になった単語も分類し直す');
   const wp = makePicker(words, {rec: rec2, modeId: 'see', onlyWeak: true}); const s2 = Array.from({length: 50}, () => wp().w);
   ok(s2.every(w => words.slice(0, 5).some(x => x.w === w)), 'にがて れんしゅうは にがての 単語だけ');
 }
