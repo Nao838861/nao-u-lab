@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {EXAMS, available, progress, passes, rememberProgress, certify, guestBird, earned, avatar, bonusQuestion} from './js/grades.mjs';
+import {EXAMS, available, progress, recordExam, examWords, medal, rememberProgress, certify, guestBird, earned, avatar, bonusQuestion} from './js/grades.mjs';
 const W = JSON.parse(fs.readFileSync(new URL('./data/words_elem.json',import.meta.url))).words;
 const player = (seen=0, ok=0) => ({words:Object.fromEntries(W.slice(0,seen).map((w,i) =>
   [w.w.toLowerCase(),{m:{see:i<ok?[1,1,1]:[1]}}]))});
@@ -48,8 +48,27 @@ assert.equal(bonusQuestion(EXAMS.at(-2),old,W).word,W[2]);
 assert.equal(bonusQuestion(EXAMS[2],old,W).kind,'gold');
 Object.values(old.words)[0].recovered={see:true};
 assert.equal(bonusQuestion(EXAMS[2],old,W).word,W[0]);
-const rule={correct:30,percent:90};
-assert(passes({correct:36,miss:4},rule));
-assert(!passes({correct:35,miss:4},rule));
-assert(!passes({correct:29,miss:0},rule));
+assert.deepEqual([100,99.9,95,94.9,90,89.9,0].map(medal),['rainbow','gold','gold','silver','silver','bronze','bronze']);
+for (const e of EXAMS) {
+  const data = player(e.level === 47 ? 240 : 400);
+  for (const w of Object.values(data.words)) w.m[e.mode] = [1,1,1];
+  const weak = Math.round(e.questions * e.weakPercent / 100);
+  for (const w of Object.values(data.words).slice(0, weak)) w.m[e.mode] = [0,0];
+  const set = examWords(e,data,W);
+  assert.equal(set.length,e.questions);
+  assert.equal(new Set(set).size,e.questions);
+  assert(set.every(w => data.words[w.w.toLowerCase()]));
+  if (weak) assert(set.slice(-weak).every(w => data.words[w.w.toLowerCase()].m[e.mode][0] === 0));
+}
+const trial = player(240), first = EXAMS[0], pass = {...result, done:6, ms:60000};
+assert(!recordExam(trial,W,first,{...pass,done:5}));
+assert(!recordExam(trial,W,first,{...pass,ms:60001}));
+assert(!trial.certificates);
+for(const acc of [80,90,95,100,85]) {
+  assert(recordExam(trial,W,first,{...pass,acc}));
+  assert.equal(trial.certificates[47].acc,acc===85?100:acc);
+}
+assert.equal(trial.examHistory[47].length,5);
+assert.equal(trial.examHistory[47][0].acc,85);
+assert.equal(trial.level,47);
 console.log('17試験の順序、条件の境界、モード、証書、特別問題、鳥の選択 OK');

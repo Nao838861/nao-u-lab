@@ -1,4 +1,4 @@
-// 合格条件を変更しても、本番の記録を一切読み書きしないブラウザーで確認する。
+// 公開版と同じ合格条件を、独立したブラウザーで確認する。
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -14,11 +14,6 @@ try {
   page.setDefaultTimeout(5000);
   const errs=[];
   page.on('pageerror',e=>errs.push(e.message));
-  // 合否境界と認定証をテストするための仮の条件。
-  await page.route('**/grades.mjs',async route=>{
-    const res=await route.fetch();
-    await route.fulfill({response:res,body:(await res.text()).replace('export const examRule = null;', 'export const examRule = {correct:30,percent:90};')});
-  });
   await page.goto('http://127.0.0.1:8769/index.html');
   await page.waitForSelector('#goAlbum');
   const shot=async name=>{await page.waitForTimeout(420);await page.screenshot({path:here+'.shots/'+name+'.png'});};
@@ -36,31 +31,54 @@ try {
     await page.reload();
     await page.waitForSelector('#goAlbum');
   };
-  const attempt=async enough=>{
-    await click('#goExam');
+  const attempt=async (enough, start='#goExam', misses=0)=>{
+    await click(start);
     await page.waitForSelector('#play');
     assert.equal(await page.evaluate(()=>window.__typing.G.duration),60);
-    do {
+    const count=await page.evaluate(()=>window.__typing.G.exam.questions);
+    assert.equal(await page.locator('#examSteps i').count(),count);
+    for(let i=0;i<count;i++){
       await page.waitForFunction(()=>!window.__typing.G.hold);
-      const word=await page.locator('#word').getAttribute('data-w');
-      await page.keyboard.type(word.toLowerCase());
-    } while(enough && await page.evaluate(()=>window.__typing.G.run.correct<36));
-    await page.evaluate(()=>{window.__typing.G.t0-=61000;});
+      const word=(await page.locator('#word').getAttribute('data-w')).toLowerCase();
+      if(i===0 && misses) await page.keyboard.type((word[0]==='q'?'x':'q').repeat(misses));
+      if(i===1 && count===6) await shot('exam_play');
+      if(i===count-1) assert.equal(await page.locator('#examLeft').textContent(),'ラスト！');
+      if(!enough && i===count-1){
+        await page.keyboard.type(word.slice(0,-1));
+        await page.evaluate(last=>{
+          window.__typing.G.t0-=61000;
+          window.dispatchEvent(new KeyboardEvent('keydown',{key:last}));
+        },word.at(-1));
+      } else await page.keyboard.type(word);
+    }
     await page.waitForFunction(()=>window.__typing.scene!=='play');
   };
   await seed(0);await shot('award_title');
   await attempt(false);
   assert.equal(Object.keys((await user()).certificates).length,0);
+  assert.equal((await user()).examHistory[47][0].done,5);
+  assert((await page.locator('.r-grade').textContent()).includes('あと1問'));
   await page.waitForTimeout(950);await esc();
   await attempt(true);
   await page.waitForSelector('.paper');
-  assert((await user()).certificates[47]);
+  assert.equal((await user()).certificates[47].acc,100);
+  assert(await page.locator('.paper.rainbow').isVisible());
+  assert.equal((await user()).best['elem/see'].score,350);
   await shot('award_first');
   await click('#setAvatar');await esc();
   await click('#rRanking');
   assert.equal(await page.locator('#rankScores [data-outfit=ribbon]').count(),1);
   await esc();await click('#rTitle');await page.reload();await page.waitForSelector('#goAlbum');
   assert.equal((await user()).avatar,'ribbon');
+  await click('#goAlbum');await click('#examLog');
+  assert.equal(await page.locator('.attempt').count(),2);
+  await shot('exam_history');await esc();
+  await click('[data-cert="47"]');
+  await attempt(true,'#retryExam',8);
+  assert(await page.locator('.paper.rainbow').isVisible());
+  assert.equal((await user()).certificates[47].acc,100);
+  assert((await user()).examHistory[47][0].acc<90);
+  await esc();await click('#rTitle');
   await click('#startBtn');
   await page.keyboard.type((await page.locator('#word').getAttribute('data-w')).toLowerCase());
   await page.waitForFunction(()=>!window.__typing.G.hold);

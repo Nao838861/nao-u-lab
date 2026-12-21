@@ -4,7 +4,8 @@ import {snd,sfx,say,preload,ac} from 'sound.js';
 import {DURATION,newRun,hit,miss,inBonus,xpNeed} from 'score.mjs';
 import {MODES,showJa,HINT_MS,HINT_FIRST_MS} from 'modes.mjs';
 import {makePicker,statusOf} from 'wordbook.mjs';
-import {guestBird,passes} from 'grades.mjs';
+import {guestBird} from 'grades.mjs';
+const passes = (run,rule) => run.correct >= rule.correct && run.correct * 100 >= (run.correct + run.miss) * rule.percent;
 
 const $=sel=>document.querySelector(sel);
 const words=JSON.parse($('#vocabulary').textContent);

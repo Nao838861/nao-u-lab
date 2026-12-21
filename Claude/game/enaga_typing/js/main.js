@@ -5,7 +5,7 @@ import {DURATION, newRun, hit, miss, inBonus, xpNeed, accuracy, weakKeys, rankOf
 import {MODES, modeById, showJa, HINT_MS, HINT_FIRST_MS} from './modes.mjs';
 import {record, statusOf, overall, goodIn, learnedCount, weakWords, makePicker} from './wordbook.mjs';
 import {buildTitles, buildLegacyTitles, GROUPS, nearest, seriesOf} from './titles.mjs?v=titles50';
-import {EXAMS, avatar, earned, levelName, progress, rememberProgress, available, unlockAt, certify, guestBird, bonusQuestion, examInfo, passes, examRule} from './grades.mjs';
+import {EXAMS, avatar, earned, levelName, progress, rememberProgress, available, unlockAt, recordExam, guestBird, bonusQuestion, examInfo, examWords, medal, medalNames} from './grades.mjs';
 import {birdHTML, certLabel, paintBirds, showAlbum, showCertificate, showBonus} from './album.js';
 import {drawBadgeBird} from './badges.js';
 
@@ -188,7 +188,7 @@ function learningPanel(p) {
       <div class="progress-line"><span>${ready ? '受験の目標を達成！' : goalName(step)}</span>
         <span>${ready ? levelName(exam.level)+'の試験' : step.value+' / '+step.goal+'語'}</span></div>
       <progress value="${ready ? step.goal : step.value}" max="${step.goal}"></progress>
-      <div class="smallnote">${ready ? examInfo() : 'あと ' + (step.goal-step.value) + '語で ' + levelName(level-1) +
+      <div class="smallnote">${ready ? examInfo(exam) : 'あと ' + (step.goal-step.value) + '語で ' + levelName(level-1) +
         (level-1 === exam.level ? 'の試験にチャレンジ！' : '！') +
         (step.kind === 'seen' ? '' : '　上手 ＝ 最近3回、ヒントもミスもなし')}</div>` : ''}
     <div class="grade-controls"><button class="btn" id="goAlbum">${certLabel}　${earned(p).length} / 17</button>
@@ -205,28 +205,30 @@ function learningPanel(p) {
       startGame(false,null,step);
     }
   };
-  if (ready && !examRule) $('#goExam').disabled = true;
 }
 function album() {
   go('awards');
   bonusKey = null;
-  closeAward = () => { go('title'); renderTitle(); $('#startBtn').focus(); };
+  closeAward = () => {
+    if ($('#logBack')) { $('#logBack').click(); return; }
+    go('title'); renderTitle(); $('#startBtn').focus();
+  };
   showAlbum($('#awards'),P(),progress(P(),DATA.elem.words).exam, e => certificate(e,false), closeAward);
 }
 function certificate(exam, fresh) {
   go('awards');
   bonusKey = null;
   closeAward = fresh ? () => { go('result'); $('#rAgain').focus(); } : album;
-  showCertificate($('#awards'),S.last.name,P(),exam,save,closeAward,fresh);
+  showCertificate($('#awards'),S.last.name,P(),exam,save,closeAward,fresh, () => startGame(false,exam));
 }
-function afterExam(g, passed) {
-  const q = bonusQuestion(g.exam,P(),DATA.elem.words);
+function afterExam(g) {
+  if (!g.passed) return;
+  const q = !g.retake && bonusQuestion(g.exam,P(),DATA.elem.words);
   const done = () => {
     bonusKey = null;
-    if (passed) { sfx.fanfare(); certificate(g.exam,true); }
-    else { go('result'); $('#rAgain').focus(); }
+    sfx.fanfare(); certificate(g.exam,true);
   };
-  if (!q || (g.exam.unlock && !passed)) return done();
+  if (!q) return done();
   go('awards');
   closeAward = done;
   bonusKey = showBonus($('#awards'),g.exam,q,say,done);
@@ -237,7 +239,8 @@ let G = null;
 function startGame(onlyWeak = false, exam = null, practice = null) {
   if (needName()) return;
   const p = P(), before = rememberProgress(p,DATA.elem.words);
-  if (exam && (!before.ready || before.exam !== exam)) return;
+  const retake = !!(exam && p.certificates?.[exam.level]);
+  if (exam && !retake && (!before.ready || before.exam !== exam)) return;
   const mode = modeById(exam?.mode || S.last.mode);
   if (!available(p,mode.id)) return;
   const stage = exam ? 'elem' : S.last.stage;
@@ -247,18 +250,23 @@ function startGame(onlyWeak = false, exam = null, practice = null) {
       statusOf(p.words[w.w.toLowerCase()],mode.id) !== 'good');
     if (todo.length) pool = todo;
   }
+  const questions = exam && examWords(exam,p,pool);
+  if (exam && questions.length !== exam.questions) return;
   ac(); try { document.activeElement?.blur(); } catch (e) {}
-  G = {mode, stage, exam, practice, before, birds:earned(p), onlyWeak, run: newRun(), started: false, t0: 0, over: false, words: [], cur: null,
+  G = {mode, stage, exam, retake, practice, before, birds:earned(p), onlyWeak, run: newRun(), started: false, t0: 0, over: false, words: [], cur: null,
     duration: exam ? DURATION : PLAY_SEC,
-    pick: makePicker(pool, {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now()};
+    pick: exam ? () => questions.shift() : makePicker(pool, {rec: p.words, modeId: mode.id, onlyWeak}), lastKey: performance.now()};
   branches = []; front = newBranch(); flying = []; sparks = []; pops = [];
   go('play');
+  $('#play').classList.toggle('exam',!!exam);
+  $('#word').classList.remove('clear');
+  if (exam) $('#examSteps').innerHTML = '<i></i>'.repeat(exam.questions);
   $('#pMode').textContent = `${exam ? levelName(exam.level)+'の試験' : STAGES.find(s => s.id === stage).name} ・ ${mode.name}${onlyWeak ? ' ・ 苦手練習' : practice ? ' ・ 目標の練習' : ''}`;
   $('#pWho').innerHTML = `${p.equip ? ttlHTML(titleById(p.equip), 'font-size:13px') + ' ' : ''}${esc(S.last.name)}`;
   $('#pReplay').style.visibility = mode.voice ? 'visible' : 'hidden';
   $('#ime').classList.remove('on');
   nextWord(); updHud();
-  $('#pWait').textContent = exam ? examInfo() : '打ち始めると60秒スタート';
+  $('#pWait').textContent = exam ? `打ち始めてから60秒で全${exam.questions}問クリアしよう！` : '打ち始めると60秒スタート';
 }
 const CLEAR_MS = 260;
 const OVER_IDLE_MS = 12000;
@@ -291,6 +299,15 @@ function updHud() {
   $('#pXp i').style.width = (100 * r.xp / xpNeed(r.L)) + '%';
   $('#pXp').classList.toggle('bonus', inBonus(r)); $('#pBonus').classList.toggle('on', inBonus(r));
   const left = G.started ? Math.max(0, G.duration - (performance.now() - G.t0) / 1000) : G.duration;
+  if (G.exam) {
+    const remaining = G.exam.questions - G.words.length;
+    $('#examTime').style.width = (100 * left / G.duration) + '%';
+    $('#examTime').dataset.state = left <= 10 ? 'low' : left <= 20 ? 'soon' : '';
+    $('#examSeconds').textContent = Math.ceil(left) + '秒';
+    $('#examLeft').textContent = remaining === 1 ? 'ラスト！' : `あと ${remaining}問`;
+    $('#examLeft').classList.toggle('last',remaining <= 3);
+    Array.from($('#examSteps').children).forEach((el,i) => el.classList.toggle('empty', i >= remaining));
+  }
   $('#tBar').style.width = (100 * left / G.duration) + '%'; $('#tTxt').textContent = G.over ? '時間切れ・最後の1語' : `残り ${Math.ceil(left)}秒`;
 }
 function playKey(e) {
@@ -310,8 +327,11 @@ function playKey(e) {
 function typeKey(k) {
   const c = G.cur, want = c.chars[c.pos].toLowerCase();
   G.lastKey = performance.now();
+  if (G.exam && G.started && G.lastKey - G.t0 >= G.duration * 1000) return finish();
+  if (!G.started && (k.toLowerCase() === want || G.exam)) {
+    G.started = true; G.t0 = G.lastKey; $('#pWait').textContent = ''; sfx.start();
+  }
   if (k.toLowerCase() === want) {
-    if (!G.started) { G.started = true; G.t0 = performance.now(); $('#pWait').textContent = ''; sfx.start(); }
     // 時間切れの あとは 最後の 単語を 打ちきるだけ（スコアには 足さない）
     const {got, up} = G.over ? {got: 1, up: false} : hit(G.run, want);
     if (c.hint === c.pos) { c.told.add(c.pos); c.clean = false; }
@@ -327,7 +347,7 @@ function typeKey(k) {
     if (!G.mode.en) c.told.add(c.pos);
     renderWord(c.pos); bumpOops();
   }
-  updHud();
+  if (G) updHud();
 }
 function wordDone() {
   const c = G.cur, p = P();
@@ -351,6 +371,7 @@ function wordDone() {
   if (c.clean && c.w.w === 'Wednesday') p.secret.wed = true;
   if (c.w.w === ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]) p.secret.today = true;
   frontPack(c.w);
+  if (G.exam && G.words.length === G.exam.questions) return finish();
   if (G.over) { renderWord(); $('#word').classList.add('clear'); G.hold = true; const g = G; setTimeout(() => { if (G === g) finish(); }, CLEAR_MS + 200); return; }
   // 最後の1文字まで 打った単語を 少しだけ 見せてから 次へ。その間の キーは ためておき、次の単語に そのまま 打つ
   renderWord(); $('#word').classList.add('clear');
@@ -360,7 +381,7 @@ function wordDone() {
     if (G !== g) return;
     g.hold = false; $('#word').classList.remove('clear');
     nextWord();
-    for (const k of g.queue.splice(0)) { if (G !== g || g.hold) { if (G === g) g.queue.push(k); continue; } typeKey(k); updHud(); }
+    for (const k of g.queue.splice(0)) { if (G !== g || g.hold) { if (G === g) g.queue.push(k); continue; } typeKey(k); }
   }, CLEAR_MS);
 }
 function tick() {
@@ -370,6 +391,7 @@ function tick() {
   if (G.started) {
     updHud();
     if (!G.over && (now - G.t0) / 1000 >= G.duration) {
+      if (G.exam) return finish();
       // 打ちかけの 単語は 最後まで 打たせる。打ちはじめる前なら そのまま おわり
       if (G.hold || c.pos === 0) return finish();
       G.over = true; sfx.timeup();
@@ -387,15 +409,20 @@ function finish() {
   const g = G, r = g.run, p = P(), key = recKey(g.stage, g.mode.id, g.onlyWeak), d = today();
   G = null; sfx.end();
   const prev = p.best[key]?.score ?? null;
-  const b = p.best[key] ||= {score: 0, top: []};
-  const entry = {score: r.score, acc: Math.round(accuracy(r) * 1000) / 10, kps: Math.round(r.correct / g.duration * 10) / 10, date: d};
-  const isNew = prev == null || r.score > prev;
-  if (r.score > b.score) b.score = r.score;
-  b.top ||= [];
-  b.top.push(entry); b.top.sort((a, b2) => b2.score - a.score); b.top = b.top.slice(0, 5);
+  const ms = g.exam && g.words.length === g.exam.questions ? Math.ceil(g.lastKey - g.t0) : g.duration * 1000;
+  const entry = {score:r.score, acc:g.exam ? Math.floor(1000*r.correct/Math.max(1,r.correct+r.miss))/10 : Math.round(accuracy(r)*1000)/10,
+    kps:Math.round(r.correct*10000/Math.max(1,ms))/10, date:d};
+  const isNew = !g.exam && (prev == null || r.score > prev);
+  // 早く終わる試験は、60秒の自己ベストやノーミス完走の回数と分ける。
+  if (!g.exam) {
+    const b = p.best[key] ||= {score:0, top:[]};
+    if (r.score > b.score) b.score = r.score;
+    b.top ||= [];
+    b.top.push(entry); b.top.sort((a,b2) => b2.score-a.score); b.top = b.top.slice(0,5);
+    if (r.miss === 0 && r.correct >= 30) p.perfect++;
+  }
   p.enaga += r.score; p.plays++;
   if (r.maxStreak > p.streakMax) p.streakMax = r.maxStreak;
-  if (r.miss === 0 && r.correct >= 30) p.perfect++;
   if (r.score === 777) p.secret.lucky = true;
   if (Object.keys(r.typedKeys).filter(k => /^[a-z]$/.test(k)).length >= 26) p.secret.abc = true;
   if (!p.days[d]) {
@@ -405,13 +432,16 @@ function finish() {
   const dm = p.dayModes[d] ||= []; if (!dm.includes(g.mode.id)) dm.push(g.mode.id); if (dm.length >= 4) p.secret.allModes = true;
   for (const k of Object.keys(p.dayModes)) if (k !== d) delete p.dayModes[k];
   const got = checkTitles(p);
-  g.passed = g.exam && passes(r) && certify(p, DATA.elem.words, g.exam, {date:d, correct:r.correct, acc:entry.acc});
+  if (g.exam) {
+    g.result = {date:d, correct:r.correct, miss:r.miss, acc:entry.acc, done:g.words.length, ms};
+    g.passed = recordExam(p,DATA.elem.words,g.exam,g.result);
+  }
   g.after = rememberProgress(p,DATA.elem.words);
   save();
   R = {g, r, entry, isNew, prev, got, rank: rankOf(r.score)};
   resultAt = performance.now();
   go('result'); renderResult();
-  if (g.exam) afterExam(g, g.passed);
+  if (g.exam) afterExam(g);
   else if (got.length) setTimeout(() => { if (scene === 'result' && R.g === g) sfx.fanfare(); }, 750);
 }
 function again() {
@@ -424,14 +454,20 @@ function again() {
 }
 function gradeResult(g) {
   const {level,step,ready,exam} = g.after;
-  const heading = g.exam ? levelName(g.exam.level) + (g.passed ? ' 合格！' : ' もう少し！') :
-    (g.before.level > level ? levelName(g.before.level) + ' → ' : '') + levelName(level);
-  const reason = g.exam && !g.passed ? `正しく${g.run.correct}打　目標　${examInfo()}` :
+  if (g.exam) {
+    const {done, ms, acc} = g.result, total = g.exam.questions;
+    const heading = levelName(g.exam.level) + (g.passed ? ' 合格！' : ' もう少し！');
+    const reason = g.passed ? `全${total}問　${(ms/1000).toFixed(1)}秒　今回の色　${medalNames[medal(acc)]}` :
+      `${done} / ${total}問　あと${total-done}問で合格！`;
+    return `<div class="r-grade ${g.passed ? '' : 'retry'}"><b>${heading}</b>${reason}
+      ${g.passed ? '<button class="btn small" id="reviewCert">認定証を見る</button>' : ''}</div>`;
+  }
+  const heading = (g.before.level > level ? levelName(g.before.level) + ' → ' : '') + levelName(level);
+  const reason =
     ready ? `${levelName(exam.level)}の試験が受けられるよ！` :
     step ? `${goalName(step)} ${step.value}語　あと${step.goal-step.value}語で${levelName(level-1)}${level-1===exam.level ? 'の試験' : ''}` :
     'すべての試験に合格したよ！';
-  return `<div class="r-grade ${g.exam && !g.passed ? 'retry' : ''}"><b>${heading}</b>${reason}
-    ${g.passed ? '<button class="btn small" id="reviewCert">認定証を見る</button>' : ''}</div>`;
+  return `<div class="r-grade"><b>${heading}</b>${reason}</div>`;
 }
 function showNewTitles(got) {
   const box = $('#newTitles');
@@ -460,9 +496,10 @@ function renderResult() {
   $('#result').innerHTML = `<div class="rp panel">
     <div class="rhead">
       <div class="rscore">${r.score.toLocaleString()}<small> 羽</small></div>
-      <div class="rrank">${rank || '-'}</div>
+      ${g.exam ? `<div><div class="rnew">${levelName(g.exam.level)}の試験</div>
+        <div class="sub">${g.mode.name} ・ 正しく${r.correct}打</div></div>` : `<div class="rrank">${rank || '-'}</div>
       <div><div class="rnew">${isNew ? (prev == null ? '初めての記録！' : '新しいベスト記録！') : `ベスト ${prev.toLocaleString()}羽`}</div>
-        <div class="sub">${nr ? `次の ${nr.rank} まであと ${nr.need}羽` : '最高ランク！'}・${g.mode.name}</div></div>
+        <div class="sub">${nr ? `次の ${nr.rank} まであと ${nr.need}羽` : '最高ランク！'}・${g.mode.name}</div></div>`}
       <div style="flex:1"></div>
       <div class="rbtns"><button class="btn primary" id="rAgain">${g.passed ? '練習する' : 'もう一回'} <span class="kbd">Space</span></button><button class="btn" id="rRanking">ランキング</button><button class="btn" id="rTitle">タイトルへ <span class="kbd">Esc</span></button></div>
     </div>

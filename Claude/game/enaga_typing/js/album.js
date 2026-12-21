@@ -1,4 +1,4 @@
-import {EXAMS, earned, levelName, avatar} from './grades.mjs';
+import {EXAMS, earned, levelName, avatar, medal, medalNames} from './grades.mjs';
 import {portrait} from './badges.js';
 import {modeById} from './modes.mjs';
 
@@ -16,26 +16,47 @@ export function showAlbum(root, p, next, open, close) {
       <button class="btn small" id="albumBack">もどる <span class="kbd">Esc</span></button></div>
     <div class="collection">${EXAMS.map(e => {
       const has = p.certificates?.[e.level], current = e === next;
-      return `<button class="stamp ${has ? 'won' : current ? 'soon' : ''}" data-cert="${e.level}" ${has ? '' : 'disabled'}>
+      return `<button class="stamp ${has ? 'won '+medal(has.acc) : current ? 'soon' : ''}" data-cert="${e.level}" ${has ? '' : 'disabled'}>
         <b>${levelName(e.level)}</b>
         ${has || current ? birdHTML(e) : '<span class="unknown">？</span>'}
-        <small>${has ? e.name : current ? '次の試験' : modeById(e.mode).name}</small>
+        <small>${has ? medalNames[medal(has.acc)]+' ・ '+e.name : current ? '次の試験' : modeById(e.mode).name}</small>
         ${avatar(p) === e ? '<em>使用中</em>' : ''}
       </button>`;
-    }).join('')}</div>
+    }).join('')}<button class="stamp history" id="examLog">試験の記録<small>各級の最近5回</small></button></div>
   </div>`;
   paintBirds(root);
   root.querySelectorAll('[data-cert]').forEach(b => b.onclick = () => open(EXAMS.find(e => e.level === +b.dataset.cert)));
   root.querySelector('#albumBack').onclick = close;
+  root.querySelector('#examLog').onclick = () => showHistory(root,p,() => showAlbum(root,p,next,open,close));
   root.querySelector('#albumBack').focus();
 }
 
-export function showCertificate(root, playerName, p, exam, save, close, fresh) {
+function showHistory(root,p,back) {
+  const sections = EXAMS.slice().reverse().map(e => {
+    const attempts = p.examHistory?.[e.level];
+    if (!attempts?.length) return '';
+    return `<h3>${levelName(e.level)}　${modeById(e.mode).name}</h3>
+      ${attempts.map(a => `<div class="attempt"><span></span><b>${a.done} / ${e.questions}問</b>
+        <span>${(a.ms/1000).toFixed(1)}秒</span><span>正確さ ${a.acc}%</span>
+        <strong>${a.passed ? '合格　'+medalNames[medal(a.acc)] : 'あと'+(e.questions-a.done)+'問'}</strong></div>`).join('')}`;
+  }).join('');
+  root.innerHTML = `<div class="panel full album"><div class="rank-head"><h2>試験の記録</h2>
+    <span>各級の最近5回を新しい順に表示</span><button class="btn small" id="logBack">もどる <span class="kbd">Esc</span></button></div>
+    <div class="exam-history">${sections || '最初の試験を受けると、ここに記録が出るよ。'}</div></div>`;
+  const attempts = EXAMS.slice().reverse().flatMap(e => p.examHistory?.[e.level] || []);
+  root.querySelectorAll('.attempt span:first-child').forEach((el,i) => el.textContent = attempts[i].date);
+  root.querySelector('#logBack').onclick = back;
+  root.querySelector('#logBack').focus();
+}
+
+export function showCertificate(root, playerName, p, exam, save, close, fresh, retry) {
   const info = p.certificates?.[exam.level];
   if (!info) return;
-  root.innerHTML = `<div class="paper ${exam.unlock ? 'special' : ''} ${exam.level === 0 ? 'dan' : ''}">
+  const color = medal(info.acc);
+  const latest = p.examHistory?.[exam.level]?.[0];
+  root.innerHTML = `<div class="paper ${color}">
     <header>✦　シマエナガの英語タイピング　✦</header>
-    <h2>${certLabel}</h2>
+    <h2>${medalNames[color]}の${certLabel}</h2>
     <div class="paper-body">
       <div class="medallion">${birdHTML(exam)}<b>${exam.name}</b></div>
       <div><div class="recipient"><strong></strong> さん</div>
@@ -44,8 +65,10 @@ export function showCertificate(root, playerName, p, exam, save, close, fresh) {
         <div class="date"></div>
       </div>
     </div>
-    <p>${exam.unlock ? '「' + modeById(exam.unlock).name + '」で遊べるようになったよ！' : '「' + exam.name + '」のシマエナガが、時々遊びに来るよ！'}</p>
+    <p>${fresh && latest && latest.acc < info.acc ? `今回は${medalNames[medal(latest.acc)]}（${latest.acc}%）。一番よい記録を残したよ！` :
+      exam.unlock ? '「' + modeById(exam.unlock).name + '」で遊べるようになったよ！' : '「' + exam.name + '」のシマエナガが、時々遊びに来るよ！'}</p>
     <div class="paper-actions"><button class="btn" id="setAvatar"></button>
+      <button class="btn" id="retryExam">もう一度受ける</button>
       <button class="btn primary" id="certBack">${fresh ? '結果を見る' : '一覧へ'} <span class="kbd">Esc</span></button>
     </div></div>`;
   paintBirds(root);
@@ -63,6 +86,7 @@ export function showCertificate(root, playerName, p, exam, save, close, fresh) {
     update();
   };
   update();
+  root.querySelector('#retryExam').onclick = retry;
   root.querySelector('#certBack').onclick = close;
   root.querySelector('#certBack').focus();
 }
