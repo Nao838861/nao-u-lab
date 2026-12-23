@@ -321,11 +321,11 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
           if(type!=4&&type!=7) bk=clamp((A2.x-floor(A2.x+.5))/.45,0.,1.)*.9; // 徒は、槍をどれだけ立てているか
           o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y); o1=vec4(2.+bk,nw||A1.w>1.5?A2.y:s1.y+clamp(A2.y-s1.y,-dt*2.,dt*2.),v,ph); o2=vec4(c2,t2,w2,floor(A2.x+.5)+.5+clamp(ln,-.45,.45)); return;
       }
-      if(aCohort<0.){ int k=int(-aCohort)-1; vec4 l=texelFetch(tLead,ivec2(k,0),0); f=l.xy+rotY(aSlot,l.z); yaw=l.z; ex=l.w; vis=l.w>.01?1.:0.; }
+      if(aCohort<0.){ int k=int(-aCohort)-1; vec4 l=texelFetch(tLead,ivec2(k,0),0); f=l.xy+rotY(aSlot,l.z); yaw=l.z; ex=l.w; vis=l.w>.01?1.:0.; if(type>=8&&shotSubject.z>1.92&&shotSubject.z<1.98&&length(f-shotSubject.xy)<5.){ vec2 bk=normalize(shotSubject.xy-uCam.xz); f=shotSubject.xy+bk*9.+vec2(bk.y,-bk.x)*4.6; } } // 寄りの間、馬印の太い竿は武将の斜め後ろへ
       else {
         int g=int(aCohort);
         unitPose(f,yaw,act); if(act<0.){ return; } ex=vExit; vec4 st=texelFetch(tFight,ivec2(g%64,g/64),0),D0=texelFetch(tDuel,ivec2((g%64)*2,g/64),0),D1=texelFetch(tDuel,ivec2((g%64)*2+1,g/64),0);
-        if(shotSubject.z>0.){ vec2 s=uCam.xz-shotSubject.xy,of=f-shotSubject.xy; float al=clamp(dot(of,s)/max(dot(s,s),.01),0.,1.); float rr=shotSubject.z+(type==4?1.5:.4)-.5*(1.-al); ex*=smoothstep(rr,rr+.25,length(of-al*s)); }
+        if(shotSubject.z>0.){ vec2 s=uCam.xz-shotSubject.xy,of=f-shotSubject.xy; float al=clamp(dot(of,s)/max(dot(s,s),.01),0.,1.); float rr=shotSubject.z+(type==4?1.5:type==6&&shotSubject.z>1.92?1.7:.4)-.5*(1.-al); ex*=smoothstep(rr,rr+.25,length(of-al*s)); }
         yaw+=a.z*(act<.05?1.:.3); bool inf=type==0||type==1||type==2||type==5; float P4=3.3+1.6*fract(seed*17.3),slot4=floor((now+seed*40.)/P4),t4=mod(now+seed*40.,P4)/P4*4.,hs=hash12(vec2(slot4,seed*971.));
         if(st.x>.3&&dot(D0.zw,D0.zw)>.2){
           vec2 M=D0.xy,dir=normalize(D0.zw),dc=D1.z<.5?dir:-dir,lat=vec2(dc.y,-dc.x);
