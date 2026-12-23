@@ -229,7 +229,11 @@ void main(){
   else if(kind==22||kind==23||kind==2) vc=mix(vc,vec3(.42,.40,.37),(type==7?GRY[vr]:smoothstep(.80,1.,h1)*.6)*(.5+.5*hash1(position.x*911.+position.y*377.)));
   #endif
   else if(kind==6) vc=c1.rgb*.92; else if(kind==7) vc=c2.rgb; else if(kind==1) vc*=mix(vec3(.62,.56,.52),vec3(1.05,1.,.95),h1); else if(kind==2){ if(h2<.45&&LOD>=0) vc=vec3(.482,.254,.125)*mix(vec3(.62,.56,.52),vec3(1.05,1.,.95),h1); } else if(kind==3&&a0.y<.5&&color.r<.1) vc*=mix(vec3(1),vec3(1.7,1.15,.75),h1)*(.7+.9*h2);
-  else if(kind==4&&color.r>.03){ float hc=hash1(seed*53.1); vc=hc>.90?vec3(.36,.33,.28):mix(vec3(.022,.014,.011),vec3(.125,.052,.022),smoothstep(.1,.8,hc)); vc*=mix(1.,.35,smoothstep(.55,.2,position.y)); if(hash1(seed*17.)>.7&&position.y<.34&&position.x>0.) vc=vec3(.42,.39,.34); }
+  else if(kind==4&&color.r>.03){ float hc=hash1(seed*53.1); vc=hc>.90?vec3(.36,.33,.28):mix(vec3(.022,.014,.011),vec3(.125,.052,.022),smoothstep(.1,.8,hc)); vc*=mix(1.,.35,smoothstep(.55,.2,position.y)); if(hash1(seed*17.)>.7&&position.y<.34&&position.x>0.) vc=vec3(.42,.39,.34);
+  #ifdef HERO
+  vc*=clamp(color.r/.1046,.3,1.2); if(a0.w>.105&&hash1(seed*23.)>.62) vc=mix(vc,vec3(.60,.56,.49),smoothstep(.030,.018,abs(position.x)+.006*sin(position.y*90.))*smoothstep(1.70,1.76,position.y)*smoothstep(0.,.45,normal.z)); // 額から鼻へ流れる白
+  #endif
+  }
   float ex=p1.y;
   #ifndef SHADOW
   ex*=smoothstep(.55,1.25,distance(uCam,W));
@@ -251,6 +255,7 @@ void main(){ if(vk.w<.999&&vk.w<=ign(gl_FragCoord.xy,uFrame)) discard; vec3 n=no
       c=mix(c,lac*sh,m); ro=mix(ro,.82,m); c*=1.+.5*smoothstep(.90,.99,y)*(1.-m); }
     else if(gl>.42){ ro=.10; }
     else if(gl>.225){ float g=texture(tGrain,vl.xy*17.+vl.z*9.).g,h=texture(tGrain,vl.xy*3.1+vm.x*5.).b; c*=(.90+.18*g)*(.90+.20*h); c=mix(c,c*vec3(.62,.52,.44),.45*smoothstep(.52,.75,texture(tGrain,vl.xz*2.3+vm.x*3.).b)*(lord?.3:1.)); ro=.50-.10*g; tr=.10; }
+    else if(gl<.125){ float g=texture(tGrain,vec2(vu.x*34.,vu.y*3.2)).g,h=texture(tGrain,vl.zy*2.1+vm.x*5.).b,q=texture(tGrain,vec2(vu.x*90.,vu.y*9.)).r,fd=1.-sat(fwidth(vu.x)*60.); c*=(1.+(.20*(g-.5)+.12*(q-.5))*fd)*(.86+.28*h); n=normalize(n+vec3(q-.5,g-.5,g-q)*.06*fd); ro=.46+.16*g; tr=.12; } // 毛並み
     else if(gl>.175){ float w=abs(fract(vu.x+.5*floor(vu.y))-.5)+abs(fract(vu.y)-.5); c=mix(c,c*vec3(.45,.22,.16),smoothstep(.36,.30,w)*smoothstep(.10,.16,w)); ro=.7; tr=.2; }
     else { float w=texture(tGrain,vl.xy*vec2(9.,14.)).g; c*=.80+.34*w; vec2 e=vu; if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))&&vl.z<0.){ vec2 t=(vec2(mod(vk.z,uCrestN.x),floor(vk.z/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; c=mix(c,vec3(.62,.57,.46),texture(tCrest,vec2(t.x,1.-t.y)).r); } ro=.86; tr=.25; }
   } else
@@ -271,7 +276,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
   const TU = { ...W.TU, ...SHARED, tInst: { value: null }, tClan: { value: null }, tP0: { value: null }, tP1: { value: null }, tQ0: { value: null }, tCrest: { value: crest }, uCrestN: { value: new THREE.Vector2(AT, rows) }, uFlag: { value: 1 }, uLeadAg: { value: new THREE.Vector4(-1, 0, 0, 0) }, tAgM: { value: null }, tAg: { value: null }, tGrid: { value: null }, uGrid: { value: new THREE.Vector4() }, uScale: { value: new Array(10).fill(1) }, tP2: { value: null }, tQ1: { value: null }, tQ2: { value: null }, tDuel: { value: null }, uAct: { value: 0 }, uActP: { value: 0 }, tClip: { value: tex(K.data, K.width, K.rows) }, uClip: { value: K.info.map((v) => new THREE.Vector4(...v)) }, uRest: { value: REST.map((v) => new THREE.Vector3(...v)) }, uPxW: { value: .001 }, tFight: { value: null }, tLead: { value: null } };
   const mats = [0, 1, 2, 3].map((LOD) => gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD }, side: THREE.DoubleSide, cut: '#define CUT\n' }));
   const LODS = [0, 1, 2, 3], GEO = TYPES.map((t) => LODS.map((l) => t === 'kiba' ? kiba(l) : t === 'taisho' ? kiba(l, true) : t === 'bushi' ? footman('yari', l, true) : footman(t, l, false)));
-  T.flag = TU.uFlag; T.tris = GEO.map((g) => g.map((x) => x.attributes.position.count / 3));
+  T.flag = TU.uFlag; T.tris = GEO.map((g) => g.map((x) => x.attributes.position.count / 3)); T.heroTris = () => HM.map((h) => h && h.m.geometry.index.count / 3);
   const meshes = []; GEO.forEach((ls, t) => ls.forEach((g, l) => { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); const m = new THREE.Mesh(q, mats[l]); m.frustumCulled = false; m.userData.shMax = 2; scene.add(m); meshes.push({ m, t, l, buf: {} }); }));
   // 寄り専用の段：近くにいる者だけを一人ずつ選んで差し替える
   const matH = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, HERO: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), HM = new Array(10).fill(null); T.hMax = 60; T.hero = true;
