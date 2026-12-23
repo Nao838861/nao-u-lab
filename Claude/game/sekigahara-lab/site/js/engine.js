@@ -18,7 +18,7 @@ export const U = {
   uShM: { value: [m4(), m4(), m4(), m4()] }, uShInfo: { value: [v4(), v4(), v4(), v4()] },
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uSh3: { value: null },
   uSky: { value: null }, uNoise: { value: null }, uTerr: { value: null }, uTerrInfo: { value: v4() }, uSmokeMap: { value: null },
-  uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uWet: { value: 0 },
+  uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uWet: { value: 0 },
   uFire: { value: Array.from({ length: 12 }, v4) }, uWind: { value: new THREE.Vector2(1, .3) },
 };
 
@@ -64,7 +64,7 @@ float shadowPCSS(vec3 p,vec3 n,vec3 L,float rnd,int taps){
   return lit/float(taps);
 }`;
 export const CLOUDGLSL = `
-uniform sampler3D uNoise; uniform vec4 uCloud; uniform vec2 uWind;
+uniform sampler3D uNoise; uniform vec4 uCloud,uPatch; uniform vec2 uWind;
 float cloudDens(vec3 p,bool fine){ // p: ワールド座標(m)
   vec3 q=p; q.xz+=uWind*uCloud.z*14.;
   float h=sat((p.y-1500.)/1300.), shape=smoothstep(0.,.18,h)*smoothstep(1.,.35,h);
@@ -73,11 +73,13 @@ float cloudDens(vec3 p,bool fine){ // p: ワールド座標(m)
   if(fine&&d>0.) d-=(1.-texture(uNoise,q/620.).b)*.10;
   return sat(d*3.4);
 }
-float cloudShadow(vec3 p,vec3 L){
+float cloudShadow0(vec3 p,vec3 L){
   if(uCloud.y<=0.) return 1.;
   vec3 q=p+L*((2050.-p.y)/max(L.y,.12));
   return mix(1.,exp(-cloudDens(q,false)*2.6),uCloud.y);
-}`;
+}
+// uPatch：雲の切れ間。(x, z, 半径, 強さ)。その中だけ日が当たり、外は雲の影に沈む
+float cloudShadow(vec3 p,vec3 L){ float s=cloudShadow0(p,L); if(uPatch.w>0.){ float k=smoothstep(1.35,.75,length(p.xz-uPatch.xy)/uPatch.z); s=mix(s,mix(s*.5,1.,k),uPatch.w); } return s; }`;
 
 // ───────────────── G バッファ用マテリアル ─────────────────
 export const GOUT = `
@@ -209,8 +211,10 @@ void main(){
   vec3 L=vec3(0); float T=1., t0=0.;
   // 霧と硝煙は地表の薄い層にあるので、見下ろすときは歩数の7割をその区間に充てる
   float low=clamp(100./max(-dir.y,.012),0.,tMax), ts=sky||tMax-low<tMax*.3?0.:tMax-low; int n1=ts>0.?int(float(STEPS)*.28):0;
+  // 見上げる視線は、足もとの土煙の層を抜けるまでを先に細かく刻む（粗いと空に網点が出る）
+  if(sky&&dir.y>0.){ ts=min(clamp(34./max(dir.y,.03),20.,700.),tMax*.2); n1=int(float(STEPS)*.34); }
   for(int i=0;i<STEPS;i++){
-    float f, t1; if(i<n1){ f=float(i+1)/float(n1); t1=ts*f; } else { f=float(i+1-n1)/float(STEPS-n1); t1=ts+(tMax-ts)*(n1>0?f:f*f*.93+f*.07); } float ds=t1-t0, t=t0+ds*rnd; t0=t1;
+    float f, t1; if(i<n1){ f=float(i+1)/float(n1); t1=ts*f; } else { f=float(i+1-n1)/float(STEPS-n1); t1=ts+(tMax-ts)*(n1>0&&!sky?f:f*f*.93+f*.07); } float ds=t1-t0, t=t0+ds*rnd; t0=t1;
     vec3 p=uCam+dir*t; vec2 uv=p.xz/uTerrInfo.xy+.5; vec2 muv=1.-abs(1.-mod(uv,2.)); vec2 th=textureLod(uTerr,muv,0.).rg;
     float hz=uFogP.x*exp(-max(p.y-60.,0.)/uFogP.w), mist=0., smo=0., dust=0.;
     if(uFogP.y>0.){ float y=p.y-th.g-4.; if(y<uFogP.z*4.){ vec3 q=p; q.xz+=uWind*uTime*2.2; float n=texture(uNoise,q*vec3(1.,2.6,1.)/760.).r*.7+texture(uNoise,q*vec3(1.,2.,1.)/170.+.4).g*.42;
@@ -220,7 +224,7 @@ void main(){
         float q2=exp(-k*k)*min(s.r,2.6); smo=q2*smoothstep(.74-min(q2*.16,.34),1.02-min(q2*.10,.2),n)*.034; }
       if(s.a>.002&&y<14.){ dust=s.a*exp(-y*y/22.)*.022*texture(uNoise,p/21.+vec3(uTime*.02,0,0)).g; } }
     float sg=hz+mist+smo+dust; if(sg<1e-7) continue;
-    float sh=shadow1(p)*cloudShadow(p,uSunDir);
+    float sh=shadow1(p)*cloudShadow0(p,uSunDir);
     vec3 col=(hz*vec3(.86,.93,1.)+mist*vec3(.97,.985,1.)+smo*vec3(.80,.79,.77)+dust*vec3(.78,.62,.42))/sg;
     float dense=sat((smo+mist)*40.); float beer=mix(1.,.62,dense);
     vec3 S=col*(uSunCol*sh*pm*3.3*beer+mix(hor*.9,amb,.55)*.82);
@@ -326,7 +330,7 @@ export class Engine {
   constructor(renderer, scene, camera) {
     this.r = renderer; this.scene = scene; this.camera = camera; this.Q = { ...PRESETS_Q.ultra };
     renderer.autoClear = true; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
-    U.uNoise.value = makeNoise(); this.fx = new THREE.Scene(); this.splat = new THREE.Scene();
+    U.uNoise.value = makeNoise(); this.fx = new THREE.Scene(); this.late = new THREE.Scene(); this.splat = new THREE.Scene();
     this.sky = rt(256, 192); this.sky.texture.wrapS = THREE.RepeatWrapping; U.uSky.value = this.sky.texture; this.skyKey = '';
     const T = (v = null) => ({ value: v });
     this.p = {
@@ -410,6 +414,7 @@ export class Engine {
     const h0 = b.hist[b.hi], h1 = b.hist[b.hi ^= 1]; let u = p.taa.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = b.hdr.texture; u.tHist.value = h0.texture; u.tG2.value = b.gb.texture[2]; u.uReset.value = this.fresh; u.uAlpha.value = still ? .045 : .085; p.taa.run(r, h1);
     let src = h1; if (Q.contact && this.blur !== false && dt > 0) { u = p.mb.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.tG2.value = b.gb.texture[2]; u.uK.value = Math.min(1.1, .0105 / Math.max(dt, .004)); p.mb.run(r, b.mb); src = b.mb; }
     if (Q.dof && this.dofK > .01) { u = p.dof.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.uFocus.value = this.focus; u.uAper.value = this.dofK; p.dof.run(r, b.dof); src = b.dof; }
+    if (this.late.children.some((o) => o.visible)) { this.depthU.value = b.gb.depthTexture; r.autoClear = false; r.setRenderTarget(src); r.render(this.late, cam); r.autoClear = true; } // ピントのぼけの後に重ねる物
     this.post(b, src, dt, null); this.fresh = 0; U.uPVP.value.copy(U.uVP.value); U.uPCam.value.copy(cam.position); cam.updateProjectionMatrix();
   }
   shade(b, cam) {

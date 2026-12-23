@@ -16,7 +16,7 @@ export const SECTIONS = [
     { d: 2.4, k: 'stage', set: 'clash', i: 0, key: 'clash' },
     { d: 2.4, k: 'cam', key: 'smoke', az: 1.9, over: [330, 88], end: [390, 108], fov: 23, rate: 24 },
     { d: 1.2, k: 'stage', set: 'clash', i: 1, key: 'kiba' },
-    { d: 1.2, k: 'stage', set: 'clash', i: 2, key: 'spear' },
+    { d: 3.6, k: 'stage', set: 'clash', i: 2, key: 'spear' },
     { d: 7.2, k: 'pull', key: 'pull', fov: 40, out: .3 },
   ] },
   { t: 12.05, glade: true, items: [
@@ -25,8 +25,8 @@ export const SECTIONS = [
   ] },
   { t: 12.14, glade: true, items: [ // 寝返りから西軍の総崩れまで、黒を挟まず一息に
     { d: 1.2, card: '寝返り。', key: 'betray', big: true, hit: 1 },
-    { d: 1.8, k: 'army', id: 'kobayakawa', key: 'down', from: [-190, -122, 60], to: [-120, -98, 41], look: [180, 10, 0], fov: 42, rate: 18 },
-    { d: 1.8, k: 'army', id: 'kobayakawa', key: 'down2', from: [320, 55, 8], to: [275, 45, 6], look: [0, 0, 12], fov: 27, rate: 14 },
+    { d: 2.1, k: 'stage', set: 'descent', i: 0, key: 'down' },
+    { d: 1.5, k: 'stage', set: 'descent', i: 1, key: 'down2' },
     { d: 2.4, k: 'lead', id: 'otani', key: 'otani', name: '大谷吉継', place: '西軍　山中村' },
     { d: 2.4, k: 'stage', set: 'rout', i: 0, key: 'rout' },
     { d: 1.2, k: 'stage', set: 'rout', i: 1, key: 'fell' },
@@ -39,7 +39,7 @@ export const SECTIONS = [
     { d: 1.8, k: 'cine', i: 100, key: 'nokiguchi', name: '島津勢', place: '西軍　退き口' },
     { d: 2.4, k: 'cine', i: 101, key: 'ii', name: '井伊直政', place: '東軍　追撃' },
     { d: 1.8, k: 'cine', i: 4, key: 'aim' },
-    { d: 3.0, k: 'cine', i: 6, key: 'shot' },
+    { d: 3.0, k: 'cine', i: 6, at: .7, key: 'shot' },
     { d: 4.8, k: 'cine', i: 7, key: 'fall', out: .6 },
   ] },
   { t: 16.93, home: true, items: [ // 冒頭と対。朝に十七万人の上へ出たカメラが、夕暮れには倒れた兵の上を越えて、誰もいない野へ降りてくる
@@ -50,6 +50,6 @@ export const SECTIONS = [
 ];
 { let T = 0; for (const s of SECTIONS) { s.T = T; for (const c of s.items) { c.T = T; c.s = s; T = Math.round((T + c.d) * 1000) / 1000; } } }
 export const ITEMS = SECTIONS.flatMap((s) => s.items), TOTAL = ITEMS.at(-1).T + ITEMS.at(-1).d, KEY = Object.fromEntries(ITEMS.filter((c) => c.key).map((c) => [c.key, c]));
-export const SHOT_AT = 2.5; // 捨て奸の一発が出るまでの秒（cine 6 の中）
+export const SHOT_AT = 1.8; // 捨て奸の一発が出るまでの秒（cine 6 の中）
 // 小早川が駆け下りる道筋 [x, z, 半径]
 export const GLADE = [[-2994, 1400, 330], [-3099, 1047, 330], [-3219, 558, 330], [-3300, 250, 300]];
