@@ -11,12 +11,21 @@ export function makeMuzzle({ eng, U, GLSL, heightAt, gunU }) {
     float n3(vec3 p){ return texture(uNoise,p).r; }
     // 熱の色：白 → 黄 → 橙 → 赤黒
     vec3 heat(float t){ return vec3(1.,.27,.035)*smoothstep(.02,.35,t)*t*15.+vec3(1.,.60,.18)*smoothstep(.45,.95,t)*15.+vec3(1.,.92,.78)*smoothstep(.95,1.4,t)*60.; }
+    // 煙の濃さ。x：筒先から前、y：左、z：上。筒先の細い噴流と、その先のかたまり、火皿から立つ別の煙。hf=0 は影の計算用の粗い版
+    float puff(vec3 p,float t,float hf){
+      float g=1.-exp(-t*3.6),fr=.45+3.7*(1.-exp(-t*4.2)),dr=t*(.10+.16*smoothstep(0.,2.5,p.x)); vec3 q=p-vec3(0.,-dr*1.5,dr*.8),a1=vec3(q.x-t*1.7,q.yz);
+      float n=n3(a1*vec3(.20,.26,.26)+vec3(.1,.3,.7+t*.03)),m=n3(a1*vec3(.50,.62,.62)+vec3(t*.06,.2,-t*.09)); vec2 bend=vec2(n-.5,m-.5);
+      float u=q.x/fr,R=.05+.17*g*smoothstep(0.,.5,u)+.62*g*exp(-pow((u-.66)/.30,2.)),e=1.-length(q.yz+bend*(.25+.9*u))/R; e=min(e,min(q.x*5.+.1,(1.02-u)*2.6));
+      vec3 f=p-vec3(-.80+.10*t,-.05-.30*t,.17+.62*(1.-exp(-t*2.4))+.10*t); float T2=t+.14,r2=.07+.42*(1.-exp(-T2*2.6)),e2=1.-length(f*vec3(1.,1.,.72)+vec3(bend,m-n)*.40)/r2; // 火皿の煙
+      float k=n3(vec3(a1.x,a1.yz)*1.15+vec3(-t*.12,.5,.1)),b=(n-.5)*1.7+(m-.5)*2.1+(k-.5)*1.5,k1=3.0*exp(-t*3.5)+.10,k2=3.0*exp(-T2*3.3)+.08;
+      float d1=e*1.25+b*1.05-.34-3.*max(0.,-e-.05),d2=e2*1.25+b*.95-.34-3.*max(0.,-e2-.05); if(hf>.5&&max(d1,d2)>-.2){ float h=n3(a1*2.7+vec3(.7,-t*.2,.3)),h2=n3(a1*6.1+vec3(t*.3,.1,.8)); h=(h-.5)*1.3+(h2-.5)*.6; d1+=h*(1.-.5*clamp(d1,0.,1.)); d2+=h*(1.-.5*clamp(d2,0.,1.)); }
+      return smoothstep(0.,.42,d1)*k1*smoothstep(.012,.09,t)+smoothstep(0.,.42,d2)*k2*smoothstep(-.02,.10,T2-.05); }
     void main(){
       vec4 w=uInvVP*vec4(q,.5,1.); vec3 rd=normalize(w.xyz/w.w-uCam); float t=max(0.,uTau),S=uMs;
       // 筒先を原点、x を弾の向きに取った座標（単位は身長1.65の兵の尺）
       vec3 a=uMa,b=normalize(cross(vec3(0,1,0),a)),c=cross(a,b),r0=(uCam-uMp)/S,ro=vec3(dot(r0,a),dot(r0,b),dot(r0,c)),d=vec3(dot(rd,a),dot(rd,b),dot(rd,c));
-      vec3 lo=vec3(-.7,-1.9,-1.5),hi=vec3(5.2,1.9,2.1),i0=(lo-ro)/d,i1=(hi-ro)/d,mn=min(i0,i1),mx=max(i0,i1); float s0=max(max(mn.x,mn.y),max(mn.z,0.)),s1=min(min(mx.x,mx.y),min(mx.z,viewZ()/max(.05,dot(rd,uFwd))/S)); if(s1<=s0||uTau<0.){ o=vec4(0.); return; }
-      const int N=72; float ds=(s1-s0)/float(N),jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); vec3 col=vec3(0.); float T=1.;
+      vec3 lo=vec3(-1.7,-2.4,-1.5),hi=vec3(5.4,1.9,2.6),i0=(lo-ro)/d,i1=(hi-ro)/d,mn=min(i0,i1),mx=max(i0,i1); float s0=max(max(mn.x,mn.y),max(mn.z,0.)),s1=min(min(mx.x,mx.y),min(mx.z,viewZ()/max(.05,dot(rd,uFwd))/S)); if(s1<=s0||uTau<0.){ o=vec4(0.); return; }
+      const int N=132; float ds=(s1-s0)/float(N),jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); vec3 col=vec3(0.); float T=1.;
       float len=3.1*(1.-exp(-t*15.)),cool=exp(-t*4.2),burst=exp(-t*17.),front=.35+3.3*(1.-exp(-t*4.5));
       vec3 sun=vec3(dot(uSunDir,a),dot(uSunDir,b),dot(uSunDir,c));
       for(int i=0;i<N;i++){ vec3 p=ro+d*(s0+(float(i)+jit)*ds); float x=p.x; vec3 adv=vec3(x-t*2.6,p.yz); float up=.10*t*max(0.,x);
@@ -26,22 +35,22 @@ export function makeMuzzle({ eng, U, GLSL, heightAt, gunU }) {
         // 筒先の縁から四方へ裂ける短い舌
         float an=atan(p.z,p.y),tong=pow(.5+.5*sin(an*5.+2.*n1+1.3),5.)*(.55+.45*sin(an*3.+.7)); float cr=length(p.yz),st=smoothstep(.13+cr*.10,0.,abs(x-.10-cr*.28+(n2-.5)*.2))*smoothstep((.25+1.05*tong)*(1.-exp(-t*40.)),0.,cr)*burst*1.6;
         float ht=max(max(0.,fl)*(.42+1.1*exp(-x*.9))*cool*1.35,st); ht+=burst*1.5*exp(-dot(p-vec3(.12,0,0),p-vec3(.12,0,0))*22.)*max(0.,1.+bill*1.7)*(.7+.7*tong);
-        // 煙：炎の外側から生まれ、転がりながら前へ膨らむ
-        float sc=(x-front*.52)/(.40+front*.55),sr=length(p.yz-vec2(0.,up*1.6))/(.16+.62*(1.-exp(-t*3.4))*(.35+.65*smoothstep(-.1,front*.8,x)));
-        float sm=smoothstep(0.,.55,1.-sqrt(sc*sc+sr*sr)+bill*1.15)*smoothstep(.015,.10,t)*smoothstep(-.12,.10,x), den=sm*(3.4+3.*n4)*(1.-.35*smoothstep(.5,1.4,t));
+        float jl=3.6*(1.-exp(-t*22.)),jr=.018+.020*max(x,0.); ht+=2.1*exp(-dot(p.yz-vec2(0.,up)+(vec2(n2,n4)-.5)*.05*max(x,0.),p.yz-vec2(0.,up)+(vec2(n2,n4)-.5)*.05*max(x,0.))/(jr*jr))*smoothstep(0.,.05,x)*smoothstep(jl,jl*.35,x+(n4-.5)*.8)*exp(-t*6.5); // 芯を走る細い火
+        // 煙
+        float den=puff(p,t,1.);
         // 衝撃で白く曇る輪
-        float R=.22+5.2*t,ring=exp(-pow((length(p.yz)-R)/.055,2.)-pow((x-.25-1.6*t)/.10,2.))*exp(-t*11.)*.9*smoothstep(0.,.02,t); den+=ring*2.;
+        float R=.22+5.2*t,ring=exp(-pow((length(p.yz)-R)/.055,2.)-pow((x-.25-1.6*t)/.10,2.))*exp(-t*11.)*.9*smoothstep(0.,.02,t); den+=ring*.8;
         if(den+ht<.002) continue;
-        float sh=sm>.01?exp(-1.7*smoothstep(0.,.6,1.-length(vec2((x+sun.x*.25-front*.52)/(.40+front*.55),length(p.yz+sun.yz*.25)/(.16+.62*(1.-exp(-t*3.4))))))+.2*bill):1.;
-        float q2=n3((adv+sun*.30)*vec3(.42,.55,.55)+vec3(t*.10,.2,-t*.13)),q1=n3((adv+sun*.45)*vec3(.16,.22,.22)+vec3(.1,.3,.7)); sh*=mix(.42,1.2,smoothstep(.16,-.14,(q2-n2)*1.1+(q1-n1)*1.3+(n4-.5)*.12)); float cre=mix(.45,1.,smoothstep(-.25,.35,bill)); // 起伏の影と、くぼみの暗がり
-        vec3 inner=vec3(1.,.33,.06)*15.*exp(-t*3.)*exp(-2.4*r-.55*abs(x-len*.30))*cre; vec3 li=(uSunCol*.085*sh+vec3(.9,1.02,1.2)*.40*cre)*vec3(.90,.86,.81)+inner; float al=1.-exp(-den*ds*2.2); col+=T*(li*al+heat(ht)*ds*3.2*smoothstep(0.,.05,ht)); T*=1.-al; if(T<.01) break; }
+        // 日の側へ短く刻んで、煙が自分に落とす影を求める
+        float od=0.; if(den>.01) for(int j=1;j<5;j++) od+=puff(p+sun*(.11*float(j)),t,0.)*.11; float sh=exp(-od*(3.8+9.*t))*.85+.15*exp(-od*.8),cre=mix(.40,1.,smoothstep(-.35,.45,bill))*mix(1.,.58,smoothstep(.1,.8,den/(3.*exp(-t*3.5)+.10))); float mu=dot(d,sun),ph=.72+1.1*pow(max(0.,.5+.5*mu),6.);
+        vec3 inner=vec3(1.,.33,.06)*15.*exp(-t*6.)*exp(-2.4*r-.55*abs(x-len*.30))*cre; vec3 li=(uSunCol*.34*sh*ph+vec3(.84,.98,1.18)*.50*cre)*vec3(.95,.94,.93)+inner; float al=1.-exp(-den*ds*2.2); col+=T*(li*al+heat(ht)*ds*3.2*smoothstep(0.,.05,ht)); T*=1.-al; if(T<.01) break; }
       o=vec4(col,1.-T); }`, over)); vol.frustumCulled = false; vol.renderOrder = 1;
   // 火の粉。燃え残りの火薬が筋を引いて飛び、空気に押されて失速し、落ちる
   const N = 340, quad = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1], P = [], K = []; let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < N; i++) { const k = [rnd(), rnd(), rnd(), rnd()]; for (let j = 0; j < 6; j++) { P.push(quad[j * 2], quad[j * 2 + 1], 0); K.push(...k); } }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sg.setAttribute('sk', new THREE.Float32BufferAttribute(K, 4));
   const sp = new THREE.Mesh(sg, mat(`in vec4 sk; out vec2 fu; out float fk,vZ,hot; uniform vec3 uMp,uMa; uniform float uTau,uMs; float h1(float n){return fract(sin(n)*43758.5453);}
-    vec3 at(float t){ float an=sk.x*6.2832,sp=mix(.05,.62,sk.y*sk.y),v=mix(5.,30.,sk.z*sk.z); vec3 b=normalize(cross(vec3(0,1,0),uMa)),c=cross(uMa,b),d=normalize(uMa+(b*cos(an)+c*sin(an))*sp); float k=2.2+3.*sk.w; return uMp+d*v*.55*(1.-exp(-k*t))/k*uMs+vec3(sin(t*9.+sk.x*40.)*.03,-1.5*t*t+.10*t*sin(sk.y*50.),cos(t*8.+sk.z*30.)*.03)*uMs; }
-    void main(){ fu=position.xy; float life=.22+1.1*sk.w*sk.w,t=uTau-sk.w*.02; fk=0.; vZ=0.; hot=0.; gl_Position=vec4(9.,9.,9.,1.); if(t<0.||t>life)return; vec4 c=viewMatrix*vec4(at(t),1.),d=viewMatrix*vec4(at(max(0.,t-.020)),1.); vZ=-c.z; vec2 e=c.xy-d.xy; float l=length(e); e=l>1e-4?e/l:vec2(1,0); float w=max(.0045*(.6+h1(sk.x*91.)),-c.z*.00055); c.xy=mix(d.xy-e*w,c.xy+e*w,position.x*.5+.5)+vec2(-e.y,e.x)*position.y*w; hot=1.-t/life; fk=pow(hot,1.3)*(.55+.45*sin(t*70.+sk.x*60.))*smoothstep(0.,.01,t); gl_Position=projectionMatrix*c; }`,
+    vec3 at(float t){ float an=sk.x*6.2832,sp=mix(.05,.62,sk.y*sk.y),v=mix(5.,30.,sk.z*sk.z); vec3 b=normalize(cross(vec3(0,1,0),uMa)),c=cross(uMa,b),d=normalize(uMa+(b*cos(an)+c*sin(an))*sp); float k=2.2+3.*sk.w; bool pn=fract(sk.y*37.3)<.12; if(pn){ d=normalize(vec3(0,1,0)*1.1-uMa*.15+(b*cos(an)*.9+uMa*sin(an)*.8)); v*=.62; } return uMp+(pn?(-uMa*.80+vec3(0,.17,0))*uMs:vec3(0))+d*v*.55*(1.-exp(-k*t))/k*uMs+vec3(sin(t*9.+sk.x*40.)*.03,-1.5*t*t+.10*t*sin(sk.y*50.),cos(t*8.+sk.z*30.)*.03)*uMs; }
+    void main(){ fu=position.xy; float life=.20+.85*sk.w*sk.w,t=uTau-sk.w*.02; fk=0.; vZ=0.; hot=0.; gl_Position=vec4(9.,9.,9.,1.); if(t<0.||t>life)return; vec4 c=viewMatrix*vec4(at(t),1.),d=viewMatrix*vec4(at(max(0.,t-mix(.016,.034,h1(sk.w*77.))*exp(-t*1.5))),1.); vZ=-c.z; vec2 e=c.xy-d.xy; float l=length(e); e=l>1e-4?e/l:vec2(1,0); float w=max(.0030*(.6+h1(sk.x*91.)),-c.z*.00050); c.xy=mix(d.xy-e*w,c.xy+e*w,position.x*.5+.5)+vec2(-e.y,e.x)*position.y*w; hot=1.-t/life; fk=pow(hot,1.3)*(.55+.45*sin(t*70.+sk.x*60.))*smoothstep(0.,.01,t); gl_Position=projectionMatrix*c; }`,
     `in vec2 fu; in float fk,vZ,hot; void main(){ if(viewZ()<vZ) discard; o=vec4(mix(vec3(34.,8.,1.2),vec3(80.,46.,18.),hot*hot)*fk*(1.-fu.y*fu.y)*(.35+.65*(fu.x*.5+.5)),1.); }`, { blending: THREE.AdditiveBlending })); sp.frustumCulled = false; sp.renderOrder = 2;
   // 火皿の口薬：機関部の脇で、上へ短く噴く
   const pan = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat(`out vec2 fu; out float vZ; uniform vec3 uMp,uMa; uniform float uMs; void main(){ fu=position.xy; vec3 r=normalize(cross(uMa,vec3(0,1,0))); vec4 c=viewMatrix*vec4(uMp+(-uMa*.80+r*.045+vec3(0,.17,0))*uMs,1.); vZ=-c.z; c.xy+=position.xy*.27*uMs; gl_Position=projectionMatrix*c; }`,

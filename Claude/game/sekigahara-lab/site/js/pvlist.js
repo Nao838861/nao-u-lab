@@ -11,7 +11,7 @@ export const SECTIONS = [
     { d: 2.4, k: 'lead', id: 'ishida', key: 'ishida', name: '石田三成', place: '西軍　笹尾山' },
     { d: 2.4, k: 'lead', id: 'ieyasu', key: 'ieyasu', name: '徳川家康', place: '東軍　桃配山', out: .2 },
   ] },
-  { t: 9.6, hot: true, bag: 2, warm: 130, who: /^(ukita|fukushima)/, items: [ // 開戦。激突・騎馬・槍の一突きは pvscene.js の舞台、空撮と斬り合いからの引きは実際の戦況
+  { t: 9.6, hot: true, at: [-2891, -157], bag: 2, warm: 130, who: /^(ukita|fukushima)/, items: [ // 開戦。激突・騎馬・槍の一突きは pvscene.js の舞台、空撮と斬り合いからの引きは実際の戦況
     { d: 1.2, card: '天下を分ける、一日。', key: 'card1' },
     { d: 2.4, k: 'stage', set: 'clash', i: 0, key: 'clash' },
     { d: 2.4, k: 'cam', key: 'smoke', az: 1.9, over: [330, 88], end: [390, 108], fov: 23, rate: 24 },
