@@ -50,9 +50,16 @@ export function pvStage(name, { T, SIM, camera, target, heightAt, sun }) {
       // 1：騎馬。初めて馬が出るので、全力で駆けさせる
       { len: 1.2, slow: .8, set() { K.slice(0, 26).forEach((a, i) => { const v = i === 0 ? 0 : (i % 6) * 2.3 + rnd(-.3, .3), u = 6 + Math.floor(i / 6) * 5.2 + (i % 6) * 1.7 + rnd(-1, 1); put(a, i === 0 ? 5 : u + 2, v, -1, 14.5); a.dash = a.ram = true; run(a, -1, rnd(14, 15), v); }); E1.slice(0, 70).forEach((a, i) => { const v = 17 + rnd(0, 22); put(a, rnd(-30, 50), v, -1, 7); run(a, -1, rnd(6.5, 8), v); }); },
         cam: (t, k) => { const u = U(K[0]); return { p: P(u - 6.4 - 1.2 * k, -6.6, 1.15), q: P(u + 1.4, 1.2, 2.5), fov: 38, dof: .5, shake: 4 }; } },
-      // 2：槍の一突き。突いてきた槍を払い落とし、踏み込んで胴を突き、押し込んで倒す。当たる瞬間だけ時間を延ばす
-      { len: 3.6, slow: (t) => t < 1.55 ? .92 - .50 * ease((t - 1.33) / .07) : .42 + .33 * ease((t - 1.55) / .22), set() { const e = E1.find((a) => a.type === 0), b = W1.find((a) => a.type === 0); melee(E1.filter((a) => a !== e), W1.filter((a) => a !== b), 34, 6.5, 46, 9); duel(e, b, .8, 0, 'd7', 0, -1, 1, .62); let n = 0; b.act = (q) => { if (n < 1 && q.ct > 2.56) { n = 1; for (let i = 0; i < 5; i++) puff(U(q) - 2.0 + rnd(-1.1, 1.1), rnd(-.7, .7), .34, 1.7); } }; },
-        cam: (t, k) => { const h = ease((t - 1.35) / 1.5); return { p: P(mix(.9, -.7, h), mix(-7.0, -6.6, ease(t / 1.5)), mix(1.75, 2.25, h)), q: P(mix(.3, -1.7, h), 0, mix(1.75, .95, h)), fov: 40, dof: .7, clear: 13, shake: t > 1.38 && t < 1.62 ? 7 : t > 2.42 && t < 2.62 ? 5 : 1 }; } },
+      // 2：槍の間。突いて倒す一組は乱戦の中の一つ。手前にも左右にも別の組を置き、倒れた者に寄る前に次へ移る
+      { len: 2.4, slow: 1, set() { const e = E1.find((a) => a.type === 0), b = W1.find((a) => a.type === 0), E = E1.filter((a) => a !== e), W = W1.filter((a) => a !== b); let n = 0;
+          duel(e, b, 1.2, 0, 'd7', 0, -1, 1, .82); b.act = (q) => { if (n < 1 && q.ct > 2.56) { n = 1; for (let i = 0; i < 5; i++) puff(U(q) - 2.0 + rnd(-1.1, 1.1), rnd(-.7, .7), .34, 1.7); } };
+          // [横, 奥, 型, 決まる秒, 勝つ側（1＝東）]
+          for (const [u, v, k, hit, da] of [[-5.6, -1.9, 'd8', 1.7, 1], [6.9, -.6, 'd8', .7, 1], [-4.6, 3.0, 'd3', .6, 1], [8.0, 3.6, 'd7', 1.6, -1], [-10.5, 2.2, 'd7', .3, 1], [13.6, 2.4, 'd6', .5, 1], [2.6, 4.6, 'd6', 1.5, 1], [-1.6, 7.2, 'd8', 2.0, -1], [6.2, 7.4, 'd7', .9, 1], [-7.6, 6.2, 'd6', 1.2, 1]]) { const p = E.shift(), q = W.shift(); if (p && q) duel(da > 0 ? p : q, da > 0 ? q : p, u, v, k, hit, -da, rnd(.95, 1.05)); }
+          // 奥を槍を構えて駆け抜ける新手
+          E.splice(0, 9).forEach((a, i) => { const v = 5.6 + (i % 3) * 1.6 + rnd(-.3, .3); put(a, 7 + i * 2.3 + rnd(-.8, .8), v, -1, 5); run(a, -1, rnd(4.6, 5.8), v); });
+          for (let i = 0; i < 9; i++) { const p = E.shift(), q = W.shift(), u = -15 + i * 3.9 + rnd(-1, 1); if (p && q) duel(i % 4 === 2 ? q : p, i % 4 === 2 ? p : q, u, rnd(4.6, 9.5), pick(['d7', 'd6', 'd3', 'd8']), rnd(-.4, 2.6), i % 4 === 2 ? 1 : -1); }
+          melee(E, W, 44, 10, 44, 16); },
+        cam: (t, k) => ({ p: P(mix(3.4, 1.6, k), mix(-11.6, -10.8, k), mix(3.0, 2.7, k)), q: P(mix(.6, -.5, k), 2, 1.7), fov: 38, dof: .3, clear: 14, shake: 2.5 }) },
     ];
   }
 
@@ -61,11 +68,11 @@ export function pvStage(name, { T, SIM, camera, target, heightAt, sun }) {
     const go = (a, sp, tm, v, ramp = 0) => { a.act = (q, dt) => { q.c += dt; if (q.c < tm) return; const [x, z] = X(U(q) - 30, v + .8 * sin(U(q) * .12 + v)); A.goto(q, x, z, ramp ? sp * (.22 + .78 * ease((q.c - tm) / ramp)) : sp, null); }; };
     return [
       // 0：槍を立てて待っていた隊列が、前の列から槍を伏せて駆け出す。動き出しは波になって坂の上へ伝わり、カメラは先頭と一緒に下る
-      { len: 2.1, slow: 1, set() { const W = 26; I.forEach((a, i) => { const row = Math.floor(i / W), v = -5 + (i % W) * 1.75 + rnd(-.3, .3), u = row * 1.95 + rnd(-.35, .35); put(a, u, v, -1); a.set = a.type === 6 ? 4 : 0; a.ph = rnd(0, 1); go(a, rnd(6.6, 7.8), .10 + row * .075 + .16 * (1 + sin(v * .33 + row * .9)) * rnd(.6, 1) + rnd(0, .30) * random(), v, rnd(.5, 1.3)); a.ut0 = rnd(.55, 2.6) + row * .06; const f0 = a.act; a.act = (q, dt) => { if (q.sv < .5 && hypot(q.vx, q.vz) < .5) q.ut = q.ut0; f0(q, dt); }; }); K.forEach((a, i) => { const v = 44 + (i % 8) * 2.6, u = Math.floor(i / 8) * 5 + rnd(-1, 1); put(a, u, v, -1); go(a, rnd(9, 11), .3 + rnd(0, .4), v); }); },
+      { len: 2.1, slow: 1, set() { const W = 26; I.forEach((a, i) => { const row = Math.floor(i / W), v = -5 + (i % W) * 1.75 + rnd(-.3, .3), u = row * 1.95 + rnd(-.35, .35); put(a, u, v, -1); a.set = a.type === 6 ? 4 : 0; a.ph = rnd(0, 1); const z = random(), early = z < .34 - row * .02, late = z > .74, tm = early ? 0 : late ? rnd(.95, 1.9) : rnd(.12, .95) + row * .03; /* もう駆けている者、続く者、出遅れる者を混ぜる。揃って走り出させない */ if (early) { put(a, u - rnd(0, 1.6), v, -1, rnd(1.6, 5.6)); a.set = a.type === 6 ? 4 : 0; a.up = 1; } else a.yaw += rnd(-.35, .35); go(a, rnd(5.6, 8.4), tm, v, early ? .01 : rnd(.35, 1.7)); a.ut0 = rnd(.55, 2.6) + row * .06; const f0 = a.act; a.act = (q, dt) => { if (q.c < .05 || (q.sv < .5 && hypot(q.vx, q.vz) < .5)) q.ut = q.ut0; f0(q, dt); }; }); K.forEach((a, i) => { const v = 44 + (i % 8) * 2.6, u = Math.floor(i / 8) * 5 + rnd(-1, 1); put(a, u, v, -1); go(a, rnd(9, 11), .3 + rnd(0, .4), v); }); },
         cam: (t, k) => { const x = -6.2 * max(0, t - .55) ** 1.25; return { p: P(-9.5 + x, -10.0, 4.3), q: P(3.0 + x * .92, 3.5, mix(1.9, 1.3, k)), fov: 40, dof: .3, clear: 16, shake: 1 + 1.5 * ease((t - .5) / .8) }; } },
-      // 1：坂いっぱいに広がった軍勢が、手前へ雪崩れ落ちてくる
-      { len: 1.5, slow: 1, set() { I.forEach((a, i) => { const u = rnd(-1, 1) * 46 + 34, v = rnd(-1, 1) * 40 + 14; put(a, u, v, -1, 7.4); a.set = a.type === 6 ? 4 : 0; a.up = random() < .5 ? 1 : random(); a.ut = rnd(0, 2.2); a.ur = rnd(.8, 1.5); go(a, rnd(6.8, 8.4), 0, v); }); K.forEach((a) => { const v = rnd(-24, 52); put(a, rnd(-26, 10), v, -1, 12); a.dash = a.ram = true; go(a, rnd(11, 13), 0, v); }); },
-        cam: (t, k) => ({ p: P(mix(-62, -70, k), mix(-34, -30, k), mix(15, 13, k)), q: P(mix(-6, -16, k), 12, 1), fov: 36, dof: 0, shake: 3 }) },
+      // 1：先頭の騎馬が、坂を加速しながら駆け下りてくる。徒の駆け出しから、次の騎馬の突入へつなぐ。カメラは前を下りながら追い抜かれる
+      { len: 1.5, slow: 1, set() { K.forEach((a, i) => { const j = i - 1, row = Math.floor(j / 9), v = i ? (j % 9 - 3) * 3.0 + rnd(-.7, .7) : 0, u = i ? 2.5 + abs(v) * .42 + row * 6.0 + rnd(-1.4, 1.4) : 0; if (i > 72) { a.ex = 0; return; } put(a, u, v, -1, 8.5 + rnd(-.6, .6)); a.dash = a.ram = true; go(a, i ? rnd(14.5, 16.5) : 16, 0, v); }); I.forEach((a) => { const u = 26 + rnd(0, 62), v = rnd(-16, 58); put(a, u, v, -1, 7.4); a.set = a.type === 6 ? 4 : 0; a.up = random() < .5 ? 1 : random(); a.ut = rnd(0, 2.2); a.ur = rnd(.8, 1.5); go(a, rnd(6.8, 8.4), 0, v); }); },
+        cam: (t, k) => { const x = -11.5 - 6.2 * t - .8 * t * t; return { p: P(x, mix(-8.0, -7.6, k), mix(3.6, 2.7, k)), q: P(x + 11, 3.0, mix(2.9, 2.8, k)), fov: 40, dof: .25, clear: 8, shake: 3 + 5 * k }; } },
     ];
   }
 

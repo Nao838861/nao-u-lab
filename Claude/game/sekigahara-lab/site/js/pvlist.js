@@ -16,7 +16,7 @@ export const SECTIONS = [
     { d: 2.4, k: 'stage', set: 'clash', i: 0, key: 'clash' },
     { d: 2.4, k: 'cam', key: 'smoke', az: 1.9, over: [330, 88], end: [390, 108], fov: 23, rate: 24 },
     { d: 1.2, k: 'stage', set: 'clash', i: 1, key: 'kiba' },
-    { d: 3.6, k: 'stage', set: 'clash', i: 2, key: 'spear' },
+    { d: 2.4, k: 'stage', set: 'clash', i: 2, key: 'spear' },
     { d: 7.2, k: 'pull', key: 'pull', fov: 40, out: .3 },
   ] },
   { t: 12.05, glade: true, items: [
