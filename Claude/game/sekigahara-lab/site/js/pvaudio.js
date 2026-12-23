@@ -1,5 +1,5 @@
 // 予告編の音。音声ファイルは使わず、波形をすべてここで計算する。
-import { ITEMS, TOTAL, SHOT_AT } from './pvlist.js';
+import { KEY, TOTAL, SHOT_AT } from './pvlist.js';
 export const SR = 48000;
 const { sin, cos, PI, exp, min, max, abs, floor, pow, tanh, sqrt } = Math, TAU = PI * 2;
 export function makeAudio() {
@@ -43,37 +43,31 @@ export function makeAudio() {
   const heart = (t, g) => { put(taiko, t, g, 0, .05, .62); put(taiko, t + .24, g * .7, 0, .05, .58); };
 
   // ── 構成表に沿って置く。D（ニ短調の陰音階：D Eb G A Bb）
-  const B = .6, at = (i) => ITEMS[i].T, cardI = ITEMS.map((c, i) => c.card !== undefined ? i : -1).filter((i) => i >= 0), hot = ITEMS.filter((c) => c.k === 'hot'), cine = ITEMS.filter((c) => c.k === 'cine'), lead = ITEMS.filter((c) => c.k === 'lead');
-  { // 一：霧
-    const h0 = hot[0].T; drone(0, h0 + .3, .30, [26, 38, 45], .55); put(boom, .25, .55, 0, .5); put(taiko, .25, .75, 0, .8, .85);
-    flute(at(1) + .3, [[0, 1.7, 74, -1.2], [1.65, .5, 75], [2.1, 2.3, 74, .8], [4.6, 1.3, 69, -1], [5.9, .55, 70], [6.4, 2.8, 67, -1]], .15, -.25);
-    put(taiko, at(2), .42, -.1, .8, .9); hooves(at(2) + .4, 3.6, .05, 3, () => 1);
-    for (const l of lead.slice(0, 2)) { put(taiko, l.T, .85, 0, .7); put(rim, l.T, .3, .3, .9); put(taiko, l.T + 1.8, .35, .1, .7, .95); braam(l.T, 38, 2.6, .20); }
-    put(boom, at(5), .5, 0, .5); for (let i = 0; i < 12; i++) put(mid, h0 - 1.8 + i * .15, .08 + .035 * i, (i % 2 ? .3 : -.3), .4); riser(h0 - 2.4, 2.4, .5); }
-  { // 二：激突
-    const t0 = hot[0].T, end = hot.at(-1).T + hot.at(-1).d, slow = hot.find((c) => c.slow), tS = slow.T, tE = tS + slow.d;
-    volley(t0, 16, .34, .55); put(boom, t0, .8, 0, .5); braam(t0, 38, 3, .42); roar(t0 + .1, tS - t0, .30); melee(t0 + 1.5, tS - t0 - 1.5, .42, 11); hooves(t0 + 2, tS - t0 - 2, .07, 5, () => 1); drone(t0, end - t0, .26, [26, 38], .1);
+  const B = .6, K = KEY, E = (c) => c.T + c.d;
+  { // 一：霧。一人の背中から、切らずに十七万人へ
+    const r = K.rise, h0 = K.guns.T; drone(0, h0 + .3, .30, [26, 38, 45], .55); put(boom, .4, .5, 0, .6); flute(r.T + .2, [[0, 1.9, 74, -1.2], [1.8, .6, 75], [2.35, 2.2, 74, .8]], .15, -.25);
+    for (let i = 0; i < 3; i++) heart(r.T + .5 + i * 1.05, .30); riser(r.T + 2.2, 5.2, .32); for (let i = 0, t = r.T + 3.0; t < r.T + 8.4; i++, t += B) put(taiko, t, .16 + .05 * i, i % 2 ? .25 : -.25, .8, .9); drone(r.T + 5, r.d - 4.4, .26, [38, 45, 50, 57], .3); put(boom, r.T + 7.4, .9, 0, .9); braam(r.T + 7.4, 38, 4, .30); roar(r.T + 5.5, r.d - 5.3, .10, 2.4, 1.4); hooves(r.T + 5, r.d - 5, .05, 5, (k) => k);
+    for (const l of [K.ishida, K.ieyasu]) { put(taiko, l.T, .85, 0, .7); put(rim, l.T, .3, .3, .9); put(taiko, l.T + 1.8, .35, .1, .7, .95); braam(l.T, 38, 2.6, .20); }
+    put(boom, K.card1.T, .5, 0, .5); for (let i = 0; i < 12; i++) put(mid, h0 - 1.8 + i * .15, .08 + .035 * i, (i % 2 ? .3 : -.3), .4); riser(h0 - 2.4, 2.4, .5); }
+  { // 二：一発が盆地じゅうの煙になり、一組の斬り合いから真上へ
+    const g = K.guns, s = K.smoke, m = K.melee, p = K.pull, tE = p.T + 2.2; volley(g.T, 16, .34, .55); put(boom, g.T, .8, 0, .5); braam(g.T, 38, 3, .42); roar(g.T + .1, p.T - g.T, .28); melee(m.T, p.T - m.T, .45, 12); hooves(s.T, p.T - s.T, .07, 5, () => 1); drone(g.T, E(p) - g.T, .26, [26, 38], .1);
+    for (let i = 0; i < 26; i++) gun(s.T + .1 + (i / 26) ** .8 * (s.d - .3), R(.10, .34), R(-.95, .95), 1.0); put(boom, s.T, .7, 0, .9, .8); braam(s.T, 41, 4, .30); // 遠くまで撃ち合いが広がる
     const riff = [50, 50, 57, 50, 51, 50, 57, 55, 50, 50, 58, 50, 57, 55, 51, 50]; let n = 0;
-    for (let t = t0; t < tS - .01; t += B / 4, n++) { const k = (t - t0) / (tS - t0), q = n % 16; if (n % 2 === 0) { str(t, riff[(n / 2) % 16] - 12, .16 + .12 * k, -.45); str(t, riff[(n / 2) % 16], .10 + .12 * k, .45); } if ([0, 6, 8, 11].includes(q)) put(taiko, t, q % 8 ? .62 : .9, 0, .3, q === 11 ? 1.12 : 1); if ([4, 12, 14, 15].includes(q) || (k > .5 && q % 2)) put(mid, t, .34 + .22 * k, q % 4 > 1 ? .35 : -.35, .25, R(.96, 1.04)); if (k > .3 && q % 4 === 2) put(rim, t, .3, .5, .4); }
-    const cut = hot.filter((c) => c.hit && c.T > t0 && c.T < tS); cut.forEach((c, i) => { put(boom, c.T, .38, 0, .3, 1.2); braam(c.T, [41, 38, 43, 45][i % 4], 1.6, .30); }); volley(hot.find((c, i) => i > 3 && c.f[0] === 'guns').T, 9, .25, .5);
-    // 音が遠のき、心音と刃だけになる
-    rev(tS, 1, .5); put(boom, tS, .9, 0, .9, .8); for (let i = 0; i < 3; i++) heart(tS + .3 + i * .95, .75); put(clang[2], tS + 1.35, .55, -.2, 1.6, .42); put(clang[5], tS + 2.1, .4, .3, 1.6, .38); roar(tS, slow.d, .05, .1, .3); riser(tE - 1.5, 1.5, .6);
-    const last = hot.at(-1); put(boom, tE, 1, 0, .6); put(taiko, tE, 1, 0, .6); braam(tE, 38, 4.2, .5); roar(tE, last.d, .42, .05, 1.2); melee(tE, last.d, .4, 12, (k) => 1 - k * .7); volley(tE + .1, 7, 1.6, .35); for (let i = 0; i < 7; i++) put(taiko, tE + i * B, .8 - i * .07, 0, .4); }
-  { // 三：小早川
-    const l = lead[2], c = at(cardI[2]), z = ITEMS.find((q) => q.big), u = ITEMS[ITEMS.indexOf(z) + 1], o = lead[3]; drone(c - .3, z.T - c + .4, .24, [38, 39], .5); put(taiko, c, .5, 0, 1, .8); flute(l.T + .2, [[0, 1.5, 75, 1], [1.45, 1.6, 74, -.6]], .14, .2); for (let i = 0; i < 4; i++) heart(l.T + i * .9, .3 + .1 * i); rev(z.T, 1.2, .6);
-    put(boom, z.T, 1, 0, .8); put(taiko, z.T, 1, 0, .8); braam(z.T, 39, 3.6, .55); const e = o.T; roar(z.T + .3, e - z.T - .1, .40, 1.0, .3); hooves(u.T, u.d, .12, 9, (k) => .5 + .5 * k); melee(u.T, u.d, .36, 10); volley(u.T + .2, 7, 2.4, .32); for (let t = u.T, n = 0; t < e - .01; t += B / 2, n++) { put(taiko, t, n % 4 ? .45 : .85, 0, .35); str(t, 51 - 12, .2, -.4); str(t + B / 4, 50 - 12, .18, .4); }
-    put(boom, o.T, .7, 0, .8); flute(o.T + .15, [[0, 2.4, 69, -1]], .16, -.2); drone(o.T - .5, 3.6, .26, [26, 38], .5); roar(o.T, 2.4, .06, .1, .8); }
-  { // 四：捨て奸
-    const [sit, far, ii, aim, hoof, shot, fall, vol, wave] = cine, c = ITEMS[ITEMS.indexOf(sit) - 1], tS = shot.T + SHOT_AT; drone(c.T, tS - c.T, .26, [26, 37, 38], .4); put(boom, c.T, .5, 0, .8); put(taiko, c.T, .7, 0, .8, .9);
-    flute(c.T + 1.2, [[0, 1.4, 74, -1], [1.35, .5, 75], [1.8, 2, 69, .6]], .11, -.3); hooves(sit.T, hoof.T - sit.T, .11, 14, (k) => .15 + .85 * k * k); hooves(hoof.T, hoof.d, .34, 8, () => 1); for (let i = 0; i < 13; i++) put(rim, sit.T + R(.7, 2.8), .10, R(-.7, .7), .5, R(.6, .9));
-    put(taiko, far.T, .7, 0, .5); put(taiko, ii.T, .95, 0, .5); braam(ii.T, 39, 3, .42); roar(far.T, hoof.T + hoof.d - far.T, .16, 2.5, .2);
-    for (let t = far.T, n = 0; t < hoof.T - .01; t += B / 2, n++) if (t < aim.T || t >= aim.T + 1.2) put(mid, t, .16 + .02 * n, n % 2 ? .3 : -.3, .3); riser(aim.T + .9, hoof.T + hoof.d - aim.T - .9, .75);
-    // 静寂 → 一発
-    for (let i = 0; i < 3; i++) heart(shot.T + .12 + i * .78, .5); hooves(shot.T, 2.3, .05, 5, () => 1); for (let k = 0; k < 2; k++) gun(tS, 1.1, k ? .15 : -.15, .9); put(boom, tS, 1, 0, 1, .9); { let p = 0; add(tS + .05, 2.6, .05, 0, .3, (s) => { p += TAU * 3150 / SR; return sin(p) * exp(-s * 1.5); }); }
-    put(taiko, fall.T + .02, .5, 0, 1, .7); flute(fall.T + .5, [[0, 1.6, 75, -.8], [1.55, 1.9, 74, .8]], .17, 0); drone(fall.T, fall.d, .28, [26, 38, 39], .5); hooves(fall.T + .5, fall.d - .5, .08, 6, (k) => k); for (let i = 0; i < 3; i++) heart(fall.T + .9 + i, .4);
-    riser(vol.T - 1, 1, .5); volley(vol.T, 12, .8, .6); put(boom, vol.T, .8, 0, .5); braam(vol.T, 38, 2, .45); put(boom, wave.T, 1, 0, .5); braam(wave.T, 39, 4, .55); roar(vol.T, vol.d + wave.d, .48, .3, .5); hooves(vol.T, vol.d + wave.d, .20, 14, (k) => min(1, .6 + k)); melee(wave.T, wave.d, .45, 13); volley(wave.T + .2, 9, 3, .45); for (let t = vol.T, n = 0; t < wave.T + wave.d - .5; t += B / 4, n++) { if (n % 2 === 0) put(taiko, t, n % 8 ? .5 : .95, 0, .3); else put(mid, t, .45, n % 4 > 1 ? .3 : -.3, .3); if (n % 2 === 0) { str(t, [38, 39, 45, 39][(n / 2) % 4], .22, -.4); str(t, [50, 51, 57, 51][(n / 2) % 4], .2, .4); } } riser(wave.T + 1.2, 3, .7); }
-  { // 五：題字
-    const e = ITEMS.find((c) => c.title), c = ITEMS[ITEMS.indexOf(e) - 1]; put(taiko, c.T, .5, 0, 1.4, .7); drone(c.T + .4, 9.2, .30, [26, 38, 45, 50], .45); flute(c.T + .9, [[0, 1.2, 69, -1], [1.2, 1.3, 74, -.6]], .16, 0); const T0 = e.T + 1.8; rev(T0, 1.4, .6); put(boom, T0, 1, 0, 1); put(taiko, T0, 1, 0, 1); put(taiko, T0 + .02, .6, .1, 1, .8); braam(T0, 38, 5, .5); braam(T0, 45, 5, .22); put(taiko, T0 + 3.6, .55, 0, 1.4, .85); }
+    for (let t = g.T; t < p.T - .01; t += B / 4, n++) { const k = (t - g.T) / (p.T - g.T), q = n % 16; if (n % 2 === 0) { str(t, riff[(n / 2) % 16] - 12, .16 + .12 * k, -.45); str(t, riff[(n / 2) % 16], .10 + .12 * k, .45); } if ([0, 6, 8, 11].includes(q)) put(taiko, t, q % 8 ? .62 : .9, 0, .3, q === 11 ? 1.12 : 1); if ([4, 12, 14, 15].includes(q) || (k > .5 && q % 2)) put(mid, t, .34 + .22 * k, q % 4 > 1 ? .35 : -.35, .25, R(.96, 1.04)); if (k > .3 && q % 4 === 2) put(rim, t, .3, .5, .4); }
+    put(boom, m.T, .5, 0, .3, 1.2); braam(m.T, 43, 1.6, .30);
+    // 音が遠のき、二人の息と刃だけになる → 引くにつれて戦場の音が戻る
+    rev(p.T, 1, .5); put(boom, p.T, .9, 0, .9, .8); for (let i = 0; i < 2; i++) heart(p.T + .3 + i * .95, .75); put(clang[2], p.T + .7, .55, -.2, 1.6, .42); put(clang[5], p.T + 1.5, .45, .3, 1.6, .38); riser(tE - 1.2, 1.2, .5);
+    const L = E(p) - tE; put(boom, tE, .9, 0, .7); braam(tE, 38, 4.2, .45); braam(tE + 3.6, 34, 4, .32); roar(tE, L, .40, 1.2, 2.2); melee(tE, L, .42, 14, (k) => 1 - k * .8); volley(tE + 1.5, 12, 4.5, .28); for (let i = 0; tE + i * B < E(p) - 1; i++) put(taiko, tE + i * B, .85 - i * .05, 0, .4 + i * .06); }
+  { // 三：小早川。動かぬ背中 → 雪崩
+    const l = K.back, z = K.betray, u = K.down, v = K.down2, o = K.otani; drone(K.hush.T - .3, z.T - K.hush.T + .4, .26, [38, 39], .6); put(taiko, K.hush.T + .3, .5, 0, 1, .8); flute(l.T + .4, [[0, 1.5, 75, 1], [1.45, 2.2, 74, -.6]], .14, .2); for (let i = 0; i < 6; i++) heart(l.T + .3 + i * 1.02, .26 + .07 * i); for (let i = 0; i < 9; i++) gun(l.T + R(.2, l.d - .5), R(.05, .11), R(-.5, .5), 1.4); roar(l.T, l.d, .035, 1, .5); rev(z.T, 1.2, .6);
+    put(boom, z.T, 1, 0, .8); put(taiko, z.T, 1, 0, .8); braam(z.T, 39, 3.6, .55); const e = E(v); roar(z.T + .3, e - z.T - .1, .46, 1.4, .4); hooves(u.T, e - u.T, .20, 18, (k) => .45 + .55 * k); put(boom, u.T, .8, 0, .7, .8); braam(v.T, 41, 3.4, .45); put(boom, v.T, .9, 0, .5); for (let t = u.T, n = 0; t < e - .01; t += B / 2, n++) { const k = (t - u.T) / (e - u.T); put(taiko, t, (n % 4 ? .42 : .85) + .12 * k, 0, .35); if (k > .35) put(mid, t + B / 4, .3 + .25 * k, n % 2 ? .35 : -.35, .3); str(t, (n % 8 < 4 ? 51 : 53) - 12, .2 + .06 * k, -.4); str(t + B / 4, 50 - 12, .18 + .06 * k, .4); } riser(e - 2.4, 2.4, .6);
+    put(boom, o.T, .8, 0, .9); put(taiko, o.T, .8, 0, .9); flute(o.T + .25, [[0, 1.5, 69, -1], [1.5, 1.7, 67, -.5]], .17, -.2); drone(o.T - .5, 5.2, .26, [26, 38], .5); roar(o.T, o.d, .08, .1, 1.2); }
+  { // 四：島津の一発
+    const a = K.aim, h = K.hoof, s = K.shot, f = K.fall, tS = s.T + SHOT_AT; drone(K.gap2.T, tS - K.gap2.T, .24, [26, 37, 38], .4); put(taiko, a.T, .7, 0, .8, .9); hooves(a.T, a.d, .16, 14, (k) => .3 + .7 * k); hooves(h.T, h.d, .34, 8, () => 1); roar(a.T, E(h) - a.T, .14, 1.2, .2); for (let i = 0; i < 3; i++) put(rim, a.T + .4 + i * .7, .10, R(-.5, .5), .5, R(.6, .9)); riser(a.T + .6, E(h) - a.T - .6, .7);
+    for (let i = 0; i < 3; i++) heart(s.T + .12 + i * .78, .5); hooves(s.T, 2.3, .05, 5, () => 1); for (let k = 0; k < 2; k++) gun(tS, 1.1, k ? .15 : -.15, .9); put(boom, tS, 1, 0, 1, .9); { let p = 0; add(tS + .05, 2.6, .05, 0, .3, (q) => { p += TAU * 3150 / SR; return sin(p) * exp(-q * 1.5); }); }
+    put(taiko, f.T + .02, .5, 0, 1, .7); flute(f.T + .5, [[0, 1.6, 75, -.8], [1.55, 1.9, 74, .8]], .17, 0); drone(f.T, f.d + 1.5, .28, [26, 38, 39], .5); hooves(f.T + .5, f.d - .9, .07, 6, (k) => 1 - k); }
+  { // 五：夕暮れの、誰もいない盆地
+    const e = K.dusk; drone(e.T - 1.2, e.d + 2.4, .30, [26, 38, 45, 50], .75); flute(e.T + .6, [[0, 1.4, 69, -1], [1.4, .5, 70], [1.9, 1.9, 74, -.6]], .16, 0); const T0 = e.T + e.titleAt; rev(T0, 1.4, .6); put(boom, T0, 1, 0, 1); put(taiko, T0, 1, 0, 1); put(taiko, T0 + .02, .6, .1, 1, .8); braam(T0, 38, 5, .5); braam(T0, 45, 5, .22); put(taiko, T0 + 3.6, .55, 0, 1.4, .85); }
 
   // ── 残響（8本の遅延線）とまとめ
   { const D = [1687, 1931, 2377, 2833, 3271, 3767, 4391, 4973].map((d) => new Float32Array(d)), ix = new Int32Array(8), lz = new Float64Array(8), o = new Float64Array(8), hp = bq('hp', 90, .7), g = .872; for (let i = 0; i < N; i++) { const x = hp(W[i]) * .30; let s = 0; for (let k = 0; k < 8; k++) { const v = D[k][ix[k]]; lz[k] += (v - lz[k]) * .42; o[k] = lz[k]; s += o[k]; } s *= .25; for (let k = 0; k < 8; k++) { D[k][ix[k]] = x + (o[k] - s) * g; if (++ix[k] >= D[k].length) ix[k] = 0; } L[i] += (o[0] - o[2] + o[4] - o[6]) * .55; Rr[i] += (o[1] - o[3] + o[5] - o[7]) * .55; } }

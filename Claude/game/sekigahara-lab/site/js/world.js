@@ -153,7 +153,7 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
   W.veil = { value: new THREE.Vector4() }; // 寄りで、カメラと相手のあいだの枝葉を払う (相手の位置, 1で有効)
   const treeU = { uVeil: W.veil, tTree: { value: null }, tLeaf: { value: leafTex }, tGrain: TU.tGrain };
   const treeMat = gMaterial({ vs: TREE_VS, uniforms: treeU, side: THREE.DoubleSide, cut: LEAFCUT + '#define CUT if(tk>.5&&tk<1.5&&texture(tLeaf,tuv).a<.42) discard; if(tk>1.5&&texture(tGrain,tl.xy*.21+tl.zx*.17).b<.27) discard;\n',
-    fs: LEAFCUT + `void main(){ vec3 n=normalize(tn); if(tk<.5){ float b=texture(tGrain,tuv*vec2(2.,.6)).g; gbuf(vec3(.115,.082,.058)*(.35+1.3*b),n,.95,0.,0.,0.); return; }
+    fs: LEAFCUT + `void main(){ vec3 n=normalize(tn); if(tk<.5){ if(uVeil.w>.5){ vec3 s=uVeil.xyz-uCam,e=tw-uCam; float k=clamp(dot(e,s)/dot(s,s),0.,1.); if(k<.92&&length(e-s*k)<mix(2.2,1.,k)) discard; } float b=texture(tGrain,tuv*vec2(2.,.6)).g; gbuf(vec3(.115,.082,.058)*(.35+1.3*b),n,.95,0.,0.,0.); return; }
       if(uVeil.w>.5){ vec3 s=uVeil.xyz-uCam,e=tw-uCam; float k=clamp(dot(e,s)/dot(s,s),0.,1.); if(length(e-s*k)<mix(2.6,1.25,k)+.5*texture(tGrain,tl.xy*.3).b) discard; }
       if(tk<1.5){ vec4 t=texture(tLeaf,tuv); float lod=max(length(dFdx(tuv)),length(dFdy(tuv)))*1024.; if(t.a<mix(.45,.22,sat(log2(max(lod,1.))*.28))) discard; float g=t.r/max(t.a,.2); vec3 c=tc*(.42+1.05*g); float q=g*37.; gbuf(c,normalize(n+vec3(sin(q*3.1),.35*cos(q*2.3)+.15,cos(q*4.7))*.75),.58,0.,.7,0.); return; }
       float g=texture(tGrain,tl.xy*.33+tl.zx*.27).b,f=texture(tGrain,tl.xz*.9+tl.y*.5).r; if(g<.27)discard; n=normalize(n+(vec3(f,g,texture(tGrain,tl.zy*.6).r)-.5)*1.1); gbuf(tc*(.35+1.35*g)*(.75+.5*f),n,.8,0.,.45,0.); }` });
