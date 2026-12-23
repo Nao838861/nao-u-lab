@@ -18,7 +18,7 @@ export const U = {
   uShM: { value: [m4(), m4(), m4(), m4()] }, uShInfo: { value: [v4(), v4(), v4(), v4()] },
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uSh3: { value: null },
   uSky: { value: null }, uNoise: { value: null }, uTerr: { value: null }, uTerrInfo: { value: v4() }, uSmokeMap: { value: null },
-  uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uWet: { value: 0 },
+  uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uBank: { value: new THREE.Vector4(0, 0, 0, 0) }, uBankD: { value: new THREE.Vector4(1, 0, 0, 1) }, uWet: { value: 0 },
   uFire: { value: Array.from({ length: 12 }, v4) }, uWind: { value: new THREE.Vector2(1, .3) },
 };
 
@@ -201,7 +201,7 @@ void main(){
 }`;
 
 const VOL_FS = POS + SHADOWGLSL + CLOUDGLSL + SKYGLSL + `
-uniform sampler2D uTerr,uSmokeMap; uniform vec4 uTerrInfo,uFogP; uniform float uFrame,uTime;
+uniform sampler2D uTerr,uSmokeMap; uniform vec4 uTerrInfo,uFogP,uBank,uBankD; uniform float uFrame,uTime; // uBank：低く流れる霧の帯。(x, z, 厚さ, 濃さ)、uBankD：(向きx, 向きz, 始まり, なじませる幅)
 // uFogP: x=霞の濃さ y=朝霧の濃さ z=朝霧の厚さ(m) w=霞の高さ
 float hg(float mu,float g){return .0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);}
 void main(){
@@ -210,22 +210,23 @@ void main(){
   float pm=hg(mu,.62)*.65+hg(mu,-.15)*.35; vec3 amb=skyAmb(vec3(0,1,0)), hor=skyCol(normalize(vec3(dir.x,.06,dir.z)));
   vec3 L=vec3(0); float T=1., t0=0.;
   // 霧と硝煙は地表の薄い層にあるので、見下ろすときは歩数の7割をその区間に充てる
-  float low=clamp(100./max(-dir.y,.012),0.,tMax), ts=sky||tMax-low<tMax*.3?0.:tMax-low; int n1=ts>0.?int(float(STEPS)*.28):0;
+  int N=STEPS+(uBank.w>0.?56:0); /* 霧の帯がある間は刻みを増やし、縞を消す */ float low=clamp((uBank.w>0.?64.:100.)/max(-dir.y,.012),0.,tMax), ts=sky||tMax-low<tMax*.3?0.:tMax-low; int n1=ts>0.?int(float(N)*.28):0;
   // 見上げる視線は、足もとの土煙の層を抜けるまでを先に細かく刻む（粗いと空に網点が出る）
-  if(sky&&dir.y>0.){ ts=min(clamp(34./max(dir.y,.03),20.,700.),tMax*.2); n1=int(float(STEPS)*.34); }
-  for(int i=0;i<STEPS;i++){
-    float f, t1; if(i<n1){ f=float(i+1)/float(n1); t1=ts*f; } else { f=float(i+1-n1)/float(STEPS-n1); t1=ts+(tMax-ts)*(n1>0&&!sky?f:f*f*.93+f*.07); } float ds=t1-t0, t=t0+ds*rnd; t0=t1;
+  if(sky&&dir.y>0.){ ts=min(clamp(34./max(dir.y,.03),20.,700.),tMax*.2); n1=int(float(N)*.34); }
+  for(int i=0;i<N;i++){
+    float f, t1; if(i<n1){ f=float(i+1)/float(n1); t1=ts*f; } else { f=float(i+1-n1)/float(N-n1); t1=ts+(tMax-ts)*(n1>0&&!sky?f:f*f*.93+f*.07); } float ds=t1-t0, t=t0+ds*rnd; t0=t1;
     vec3 p=uCam+dir*t; vec2 uv=p.xz/uTerrInfo.xy+.5; vec2 muv=1.-abs(1.-mod(uv,2.)); vec2 th=textureLod(uTerr,muv,0.).rg;
-    float hz=uFogP.x*exp(-max(p.y-60.,0.)/uFogP.w), mist=0., smo=0., dust=0.;
+    float hz=uFogP.x*exp(-max(p.y-60.,0.)/uFogP.w), mist=0., smo=0., dust=0., bank=0.;
     if(uFogP.y>0.){ float y=p.y-th.g-4.; if(y<uFogP.z*4.){ vec3 q=p; q.xz+=uWind*uTime*2.2; float n=texture(uNoise,q*vec3(1.,2.6,1.)/760.).r*.7+texture(uNoise,q*vec3(1.,2.,1.)/170.+.4).g*.42;
-        float top=uFogP.z*(.45+1.15*n); mist=uFogP.y*smoothstep(top,top*.25,y)*(.35+.95*n); } }
+        float top=uFogP.z*(.45+1.15*n); mist=uFogP.y*smoothstep(top,top*.25,y)*(.35+.95*n); }
+      if(uBank.w>0.&&y<uBank.z*5.){ float s=dot(p.xz-uBank.xy,uBankD.xy),g=clamp((s-uBankD.z)/uBankD.w,0.,1.); if(g>0.){ vec2 e=vec2(s,dot(p.xz-uBank.xy,vec2(-uBankD.y,uBankD.x)))+uWind.yx*uTime*1.6; float b=texture(uNoise,vec3(e.x/620.,e.y/1700.,.31)).r*.66+texture(uNoise,vec3(e.x/210.,e.y/520.,.63)).r*.40,w=texture(uNoise,p*vec3(1.,1.6,1.)/140.+uTime*.004).r,k=smoothstep(.36,.80,b),pt=texture(uNoise,vec3(e.x/260.,e.y/330.,.17)).g,h=uBank.z*(.55+1.1*k)*(.6+.8*w); bank=uBank.w*g*g*(.22+.85*k)*(.35+1.3*smoothstep(.25,.75,pt))*exp(-max(y+4.,0.)/h); mist+=bank; } } }
     if(all(lessThan(abs(uv-.5),vec2(.5)))){ vec4 s=textureLod(uSmokeMap,uv,0.); float y=p.y-th.r;
       if(s.r>.002&&y<90.){ float w=max(s.b/s.r,3.), k=(y-s.g/s.r)/w; vec3 q=p; q.xz+=uWind*uTime*1.1; float n=texture(uNoise,q/120.).r*.62+texture(uNoise,q/37.+vec3(0,-uTime*.012,0)).r*.30+texture(uNoise,q/15.+vec3(0,-uTime*.03,0)).b*.26;
         float q2=exp(-k*k)*min(s.r,2.6); smo=q2*smoothstep(.74-min(q2*.16,.34),1.02-min(q2*.10,.2),n)*.034; }
       if(s.a>.002&&y<14.){ dust=s.a*exp(-y*y/22.)*.022*texture(uNoise,p/21.+vec3(uTime*.02,0,0)).g; } }
     float sg=hz+mist+smo+dust; if(sg<1e-7) continue;
     float sh=shadow1(p)*cloudShadow0(p,uSunDir);
-    vec3 col=(hz*vec3(.86,.93,1.)+mist*vec3(.97,.985,1.)+smo*vec3(.80,.79,.77)+dust*vec3(.78,.62,.42))/sg;
+    vec3 col=(hz*vec3(.86,.93,1.)+(mist-bank)*vec3(.97,.985,1.)+bank*vec3(.70,.67,.60)+smo*vec3(.80,.79,.77)+dust*vec3(.78,.62,.42))/sg;
     float dense=sat((smo+mist)*40.); float beer=mix(1.,.62,dense);
     vec3 S=col*(uSunCol*sh*pm*3.3*beer+mix(hor*.9,amb,.55)*.82);
     float a=exp(-sg*ds); L+=T*S*(1.-a); T*=a; if(T<.004){T=0.;break;}
