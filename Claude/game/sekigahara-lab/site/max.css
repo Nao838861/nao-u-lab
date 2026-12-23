@@ -46,7 +46,7 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
 #start { width: min(880px, 92vw); display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } #start[hidden] { display: none; }
 #start > button { display: grid; gap: 6px; align-content: center; min-height: 132px; padding: 18px 14px; background: rgba(24,20,15,.86); color: #fff; border: 1px solid #d8c7a4; font-size: 14px; cursor: pointer; margin: 0; } #start > button b { font-size: 25px; letter-spacing: .06em; } #start > button small { font-size: 14px; opacity: .85; } #start > button:hover, #start > #hotStart { background: rgba(160,42,23,.92); }
 #start p { grid-column: 1 / -1; background: none; display: flex; gap: 10px; justify-content: center; margin: 0; } #start p button { min-height: 42px; margin: 0; padding: 8px 16px; font-size: 15px; background: rgba(246,241,230,.93); color: #241b11; border: 1px solid #6b5a40; box-shadow: none; }
-.closetalk #title, .closetalk #labels, .closetalk .battle-guide, .closetalk #card, .closetalk #log, .closetalk #credit, .closetalk #sub { display: none !important; }
+.peek #title, .peek #labels, .peek .battle-guide, .peek #log, .peek #credit, .peek #sub, .peek #dispatch, .closetalk #title, .closetalk #labels, .closetalk .battle-guide, .closetalk #card, .closetalk #log, .closetalk #credit, .closetalk #sub { display: none !important; }
 @media (max-width: 900px) { #card { top: auto; } #card:not(.cine):not(.wide) { width: calc(100vw - 32px); } #modes button { padding: 6px 12px; font-size: 14px; } }
 @media (max-width: 700px) { #title h1 { font-size: 0; } #modes { left: 6px; right: auto; top: 6px; } #modes button { min-height: 44px; } #sub, #freeBar { top: 58px; left: 6px; right: 6px; justify-content: flex-start; } #start { grid-template-columns: 1fr; gap: 8px; } #start > button { min-height: 74px; padding: 10px; } #start > button b { font-size: 20px; } #start p { display: flex; } }
 /* 予告編 */
@@ -58,3 +58,6 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
 #start p { flex-wrap: wrap; } #start p #pvStart { background: #f2ead8; font-weight: 700; }
 @media (pointer: coarse) { #pvSaveStart { display: none; } }
 @media (max-width: 700px) { #start { max-height: calc(100vh - 150px); overflow: auto; } #start > button { min-height: 62px; } }
+
+#peekName { position: fixed; left: 26px; bottom: 96px; z-index: 5; color: #fff; font-size: 17px; letter-spacing: .12em; text-shadow: 0 1px 4px #000, 0 0 14px #000; opacity: 0; transition: opacity .8s; pointer-events: none; }
+.peek #peekName { opacity: .92; }

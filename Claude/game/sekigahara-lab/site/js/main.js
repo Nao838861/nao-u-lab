@@ -343,6 +343,7 @@ function restoreReplayPoint(buffer) {
 }
 let seekVersion = 0;
 async function seek(t, interactive = true) {
+  if (hot?.peek) dropPeek(true);
   const version = ++seekVersion;
   openingSkips = 0;
   cameraScene = null;
@@ -486,6 +487,7 @@ function onEvent(e) {
     dispatchTimer = setTimeout(() => { notice.hidden = true; }, 3200);
     if (info.brief) return;
   }
+  if (hot?.peek) dropPeek(true); // 出来事が起きたら、合間の寄りはそこで切り上げる
   // 退き口が続く場合の戦果一覧は、戦後の終幕を閉じたときに開く。
   const conclude = e.id === 'west_win' || e.id === 'draw' ||
     (e.id === 'east_win' && !SIM.flags.breakoutAt) || (e.id === 'finale' && SIM.flags.breakoutAt);
@@ -698,7 +700,7 @@ function updateTalk(alpha) {
     const it = its[i], next = its[i + 1];
     const end = next ? next.t1 : talk.fadeAt - talk.start;
     const signal = cameraScene?.shot === 'signal' && cameraScene.event === talk.event;
-    if (now < it.t0 || ((signal || cameraScene?.shot === 'ridge') && next && now >= next.t0)) {
+    if (now < it.t0 || ((signal || cameraScene?.shot === 'ridge' || closeTalk === talk) && next && now >= next.t0)) { // 寄りでは一人ずつ
       it.el.hidden = true; continue;
     }
     if (!it.shown) {
@@ -1049,7 +1051,7 @@ let fly = null, hot = null, cine = null, pv = null, mode = 'drama', closeTalk = 
 let cameraScene = null;
 let manualCamera = false, lastTouch = -1e9;
 function takeCameraControl() {
-  if (cine || pv) return; if (hot) hot.auto = false; if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } // 激戦区でも、触った時点で自由に動かせる
+  if (cine || pv) return; if (hot?.peek) dropPeek(false); if (hot) hot.auto = false; if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } // 激戦区でも、触った時点で自由に動かせる
   lastTouch = performance.now(); manualCamera = true; // 台詞の途中でも、触った時点で操作を渡す
   fly = null;
 }
@@ -2057,7 +2059,7 @@ function loop() {
     const retreatTime = Math.min(elapsed, activeScene?.retreatLead ?? 0);
     if (activeScene) activeScene.retreatLead -= retreatTime;
     // 地上に近い時は実時間で流し、歩幅と技の速さを本物に合わせる
-    const ground = ui.nearRT && clearance() < 40, pace = pv ? pv.view.rate * slowK : cine ? 0 : (ground ? Math.min(play.speed, 1.6 * ui.tempo) : play.speed) * slowK;
+    const ground = ui.nearRT && clearance() < 40, pace = pv ? pv.view.rate * slowK : cine ? 0 : (ground || hot?.peek ? Math.min(play.speed, 1.6 * ui.tempo) : play.speed) * slowK;
     const standard = play.speed === STANDARD_SPEED && !ground && slowK > .99;
     const slow = standard && highlightTime > 0;
     const retreatSlow = standard && retreatTime > 0;
@@ -2072,7 +2074,7 @@ function loop() {
     else if (descentCall && play.speed > 12) option.label = '松尾山の下山（1秒＝12秒）';
     else if (retreatSlow) option.label = '退き口（1秒＝5秒）';
     else if (slow) option.label = '見せ場（1秒＝45秒）';
-    else if (ground && play.speed > 1) option.label = '地上・近景の速さ';
+    else if ((ground || hot?.peek) && play.speed > 1) option.label = '地上・近景の速さ';
     else if (option.hasAttribute('label')) option.removeAttribute('label');
     let guard = 0;
     while (SIM.t < target && !SIM.over && guard++ < 400) {
@@ -2131,7 +2133,7 @@ function loop() {
   }
   if (!fps || fly) controls.update();
   stepFps(dt);
-  soundStep(dt); if (tour) tourStep(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
+  soundStep(dt); if (tour) tourStep(dt); peekStep(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
   keepAboveGround(); updateLens();
   if (draggingMap && controls.getDistance() < Math.min(3, clearance())) anchorTarget(); // ピンチで寄り切っても止まらない
   updateRetreatGuide();
@@ -2244,9 +2246,9 @@ function hotSpot(seen, who) {
     for (const sg of [1, -1]) { const x = d.x + d.dz * 10 * sg, z = d.z - d.dx * 10 * sg; let m = 1e9; for (const c of on) if (c !== d.a && c !== d.b) m = Math.min(m, Math.hypot(c.x - x, c.z - z)); const sc = Math.min(heat, 7) * 2.2 + Math.min(m, 22) * .55 + d.kind * 3 + d.k * .3 - (far < 160 ? 40 * (1 - far / 160) : 0) + Math.random() * 2; if (!best || sc > best.sc) best = { sc, d, x, z, sg }; } }
   return best;
 }
-function hotName(d) { const n = (g) => { const u = g.company.unit; return (u.name ?? u.def?.name ?? '').replace(/隊$/, ''); }; $('hotName').textContent = `${hhmm(play.gameT)}　${n(d.a)}隊 と ${n(d.b)}隊`; }
+function hotName(d) { const n = (g) => { const u = g.company.unit; return (u.name ?? u.def?.name ?? '').replace(/隊$/, ''); }; $('hotName').textContent = `${hhmm(play.gameT)}　${n(d.a)}隊 と ${n(d.b)}隊`; $('peekName').textContent = `${n(d.a)}隊 と ${n(d.b)}隊`; }
 async function goHot() {
-  if (hot?.busy) return; if (tour) stopTour(); stopFps(); fly = null; if (closeTalk) takeCameraControl(); clearTalks(); closeCard(); pendingCards.length = 0;
+  if (hot?.busy) return; if (hot?.peek) dropPeek(false); if (tour) stopTour(); stopFps(); fly = null; if (closeTalk) takeCameraControl(); clearTalks(); closeCard(); pendingCards.length = 0;
   const enter = !hot; if (enter) hot = { seen: [], last: null, shots: 0, kinds: [] }; const h = hot; h.busy = true; h.fly = null; document.body.classList.add('hot'); play.autoCam = false; $('hotBar').hidden = false; $('start').hidden = true; markMode();
   let b = hotSpot(h.seen), cut = false; if (!b) { cut = true; await fade(true); $('hotName').textContent = '戦いの最中へ時刻を移しています…'; await seek(Math.round(HOT_T * 1800) * 2, false); if (hot !== h) return; clearTalks(); closeCard(); pendingCards.length = 0; $('summary').hidden = true; play.autoCam = false; b = hotSpot(h.seen); }
   if (!b) { h.busy = false; await fade(false); leaveHot(); return; }
@@ -2255,8 +2257,11 @@ async function goHot() {
   glide(h, b); h.auto = true; h.busy = false;
 }
 // 今いる所から引いて舞い上がり、戦場の上を渡って、次の激戦のそばへ降りる
+function landing(d, sg, t1) {
+  const bl = blockers(d); let best = null; for (const g of [sg, -sg]) for (const f of [7, -7, 0, 13, -13]) for (const r of [19, 15, 24]) { const p = hAt(d.x + d.dz * g * r + d.dx * f, d.z - d.dx * g * r + d.dz * f, 5.2), low = p.clone(); low.y -= 2.2; const c = bl(p, t1) + bl(low, t1) + (world.waterAt && world.waterAt(p.x, p.z) < 1 ? 4 : 0) + (g !== sg ? 1.2 : 0) + Math.abs(f - 7) * .04 + Math.abs(r - 19) * .05; if (!best || c < best.c) best = { c, p }; } return best.p;
+}
 function glide(h, b) {
-  const p0 = camera.position.clone(), t0 = controls.target.clone(), d = b.d, v = [d.dz * b.sg, -d.dx * b.sg], p1 = hAt(d.x + v[0] * 19 + d.dx * 7, d.z + v[1] * 19 + d.dz * 7, 5.2), t1 = hAt(d.x, d.z, 1.6), D = Math.hypot(p1.x - p0.x, p1.z - p0.z), back = new THREE.Vector3().subVectors(p0, t0).setY(0).normalize(), H = THREE.MathUtils.clamp(D * .15, 24, 110), side = Math.random() < .5 ? 1 : -1;
+  const p0 = camera.position.clone(), t0 = controls.target.clone(), d = b.d, t1 = hAt(d.x, d.z, 1.6), p1 = landing(d, b.sg, t1), D = Math.hypot(p1.x - p0.x, p1.z - p0.z), back = new THREE.Vector3().subVectors(p0, t0).setY(0).normalize(), H = THREE.MathUtils.clamp(D * .15, 24, 110), side = Math.random() < .5 ? 1 : -1;
   h.fly = { p0, t0, p1, t1, D, back, H, side, k: 0, dur: THREE.MathUtils.clamp(3.6 + D / 170, 4.8, 9.5), fov: camera.fov, roll: 0 }; h.shot = null;
 }
 function glideStep(h, dt) {
@@ -2265,22 +2270,29 @@ function glideStep(h, dt) {
   camera.position.set(x, ground + h0 + f.H * up, z);
   // 離れる戦いを見送り、行く手の軍勢を見渡し、降りる先を捉える
   const a = sm(k / .38), c = sm((k - .34) / .5), ahead = Math.min(1, e + .22), mx = f.p0.x + dx * ahead, mz = f.p0.z + dz * ahead, mid = hAt(mx, mz, 4); controls.target.copy(f.t0).lerp(mid, a).lerp(f.t1, c); { const q = controls.target, ex = q.x - x, ez = q.z - z, hd = Math.hypot(ex, ez), L = f.D || 1, m = hd < 1 ? 0 : Math.min(1, hd / 60), ux = (ex / (hd || 1)) * m + dx / L * (1 - m), uz = (ez / (hd || 1)) * m + dz / L * (1 - m), pt = Math.atan2(q.y - camera.position.y, Math.max(hd, 1)), w = sm((up - .15) / .4) * (1 - c * .55), pc = Math.max(pt, -.40), P = THREE.MathUtils.lerp(pt, pc, w), R = Math.max(hd, 40), n = Math.hypot(ux, uz) || 1; if (w > .001) q.set(x + ux / n * R, camera.position.y + Math.tan(P) * R, z + uz / n * R); } // 真下を向かず、行く手の戦場を見渡す
+  { const q = controls.target, y = camera.position.y - heightAt(x, z), ex = q.x - x, ez = q.z - z, hd = Math.hypot(ex, ez) || 1, w = sm((y - 260) / 420) * sm(k / .3); if (w > 0) { const ux = ex / hd, uz = ez / hd, edge = Math.min(ux ? ((ux > 0 ? HALF.hx : -HALF.hx) - x) / ux : 1e9, uz ? ((uz > 0 ? HALF.hz : -HALF.hz) - z) / uz : 1e9), lim = -(Math.atan2(y, Math.max(edge, 800)) + camera.fov * Math.PI / 360 + .06), P = Math.atan2(q.y - camera.position.y, hd); if (P > lim) q.y = camera.position.y + Math.tan(Math.max(-1.45, THREE.MathUtils.lerp(P, lim, w))) * hd; } }
   camera.lookAt(controls.target); f.roll += (-f.side * Math.sin(2 * Math.PI * Math.min(1, e)) * .13 - f.roll) * Math.min(1, dt * 3); camera.rotateZ(f.roll); setFov(THREE.MathUtils.lerp(f.fov, 38, sm(k * 1.3)) + 9 * up); camera.updateMatrixWorld();
-  if (k >= 1) { h.fly = null; h.shot = { kind: 'settle', t: 0, len: 5.5, fov: 38, step: orbit(controls.target.clone(), camera.position.clone(), { w: .035 * f.side, dolly: -.9, h: 3.0 }) }; }
+  if (k >= 1) { h.fly = null; h.shot = { kind: 'settle', t: 0, len: h.peek ? 2.6 : 5.5, fov: 38, step: orbit(controls.target.clone(), camera.position.clone(), { w: .035 * f.side, dolly: -.9, h: 3.0 }) }; }
 }
 // 注視点のまわりをゆっくり回りながら寄る・引く
 function orbit(c, p, { w = .03, dolly = 0, h = null, follow = null, hy = 1.55 }) { let a = Math.atan2(p.x - c.x, p.z - c.z), R = Math.hypot(p.x - c.x, p.z - c.z), H = p.y - heightAt(p.x, p.z); return (dt, t) => { const f = follow?.(); if (f) { const e = 1 - Math.exp(-dt * 1.6); c.x += (f.x - c.x) * e; c.z += (f.z - c.z) * e; c.y += (heightAt(f.x, f.z) + hy - c.y) * e; } a += w * dt; R = Math.max(4.2, R + dolly * dt); if (h !== null) H += (h - H) * (1 - Math.exp(-dt * .5)); p.set(c.x + Math.sin(a) * R, 0, c.z + Math.cos(a) * R); p.y = heightAt(p.x, p.z) + H; return [p, c]; }; }
 const track = (p0, p1, c0, c1, len) => { const p = p0.clone(), c = c0.clone(); return (dt, t) => { const k = sm(.5 + (t / len - .5) * .94) * .4 + t / len * .6; p.lerpVectors(p0, p1, k); c.lerpVectors(c0, c1, k); p.y = Math.max(p.y, heightAt(p.x, p.z) + .8); return [p, c]; }; };
+// カメラと狙いの間をふさぐ木と竹矢来の重さ
+function blockers(C) {
+  const trees = world.treeObstacles.filter((t) => Math.abs(t.x - C.x) < 90 && Math.abs(t.z - C.z) < 90), pal = (world.palisade ?? []).filter((t) => Math.abs(t[0] - C.x) < 130 && Math.abs(t[1] - C.z) < 130);
+  return (p, c, k = .3) => { const dx = c.x - p.x, dz = c.z - p.z, R = Math.hypot(dx, dz) || 1; let s = 0; for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R * .72 && q < t.r + 1 + a * k && t.top > p.y + (c.y - p.y) * a / R - a * .16) s += 5; } let n = 0; for (const t of pal) { const ex = t[0] - p.x, ez = t[1] - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R - 3 && q < 1.5 + a * k * .7 && t[2] + 3.6 > p.y + (c.y - p.y) * a / R - a * .16) n++; } return s + Math.min(9, n * 1.5); };
+}
 function hotCut(h) {
   const L = troops.agents.all(), C = h.c, near = (a, R) => Math.hypot(a.x - C.x, a.z - C.z) < R, pairs = L.filter((a) => a.st === 'duel' && a.win && a.mate && a.t < 3.6 && near(a, 60) && !(h.foot && (a.type === 4 || a.mate.type === 4))), riders = L.filter((a) => a.type === 4 && a.st === 'run' && a.sv > 5 && near(a, 70)), guns = L.filter((a) => a.type === 1 && (a.st === 'aim' || a.st === 'load') && near(a, 70)), trees = world.treeObstacles.filter((t) => Math.abs(t.x - C.x) < 90 && Math.abs(t.z - C.z) < 90), d = h.d, V = [d.dz, -d.dx], ag = troops.agents.mem(), others = SIM.cohorts.filter((g) => g.n && !ag.has(g.id) && Math.hypot(g.x - C.x, g.z - C.z) < 120);
   // 邪魔の少なさ：レンズの前と、狙う相手までの間に立つ兵・馬・木を数える
   const duelers = L.filter((a) => a.st === 'duel'), sun = U.uSunDir.value, walls = (troops.curtains ?? []).filter((w) => Math.abs(w[0] - C.x) < 90 && Math.abs(w[1] - C.z) < 90), side3 = (ax, az, bx, bz, cx, cz) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
   const walled = (p, c) => { for (const w of walls) { if (side3(p.x, p.z, c.x, c.z, w[0], w[1]) * side3(p.x, p.z, c.x, c.z, w[2], w[3]) < 0 && side3(w[0], w[1], w[2], w[3], p.x, p.z) * side3(w[0], w[1], w[2], w[3], c.x, c.z) < 0) return 14; if (Math.hypot(w[0] - p.x, w[1] - p.z) < 5) return 6; } return 0; };
+  const porters = L.filter((a) => a.type === 3), load = (p, c) => { const dx = c.x - p.x, dz = c.z - p.z, R = Math.hypot(dx, dz) || 1, w = Math.max(3.5, Math.min(9, R * .3)); let n = 0; for (const a of porters) { const ex = a.x - p.x, ez = a.z - p.z, t = (ex * dx + ez * dz) / R; if (t > 1 && t < R + 16 && Math.abs(ex * dz - ez * dx) / R < w * Math.max(.4, t / R)) n++; } return Math.min(8, n * .7); }; // 荷駄が画の中ほどに並ぶ向きは選ばない
   const cost = (p, c, clear = 1.6, whole = true) => { let s = p.y - heightAt(p.x, p.z) > 5.5 ? 0 : walled(p, c); const dx = c.x - p.x, dz = c.z - p.z, R = Math.hypot(dx, dz) || 1; for (const b of L) { const ex = b.x - p.x, ez = b.z - p.z, D = Math.hypot(ex, ez); if (D > R + 4) continue; const W = b.type === 4 ? 2.5 : 1, fix = b.st === 'duel' || b.st === 'align'; if (D < W + clear) s += fix ? 6 : 1.2; const t = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (whole && t > 0 && t < R - 1.9 && q < W + .3) s += fix ? 4 : .35; else if (!whole && t > 0 && t < R * .4 && q < W + t * .25) s += fix ? 2 : .2; }
     let n = 0; for (const a of duelers) if (a.win) { const ex = a.x - p.x, ez = a.z - p.z, t = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (t > 5 && t < R + 26 && q < t * .55) n++; } { const f = (dx * sun.x + dz * sun.z) / R, lo = Math.max(0, Math.min(1, (.62 - sun.y) / .22)); s += 2.6 - .75 * Math.min(6, n) - 1.5 * (1 - lo) * f + lo * 2.2 * Math.max(0, f - .25); } // 周りでも組が斬り結んでいて、日に向かう側から撮る
-    for (const g of others) { const D = Math.hypot(g.x - p.x, g.z - p.z); if (D < 15) s += p.y - heightAt(p.x, p.z) > 5 ? 1 : 7; } for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (Math.hypot(ex, ez) < t.r + 2.5) s += 20; if (a > 0 && a < R + 1 && q < t.r * .5 + 1) s += 6; } s += front(p, c); if (world.waterAt(c.x, c.z) < 2.5) s += 8; if (world.waterAt(p.x, p.z) < 1) s += 5; return s; }; // 川の中の斬り合いは選ばない
+    for (const g of others) { const D = Math.hypot(g.x - p.x, g.z - p.z); if (D < 15) s += p.y - heightAt(p.x, p.z) > 5 ? 1 : 7; } for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (Math.hypot(ex, ez) < t.r + 2.5) s += 20; if (a > 0 && a < R + 1 && q < t.r * .5 + 1) s += 6; } s += front(p, c) + load(p, c); if (world.waterAt(c.x, c.z) < 2.5) s += 8; if (world.waterAt(p.x, p.z) < 1) s += 5; return s; }; // 川の中の斬り合いは選ばない
   // 手前の広い範囲に、大きな木や竹矢来が立ちはだからない所を選ぶ
-  const pal = (world.palisade ?? []).filter((t) => Math.abs(t[0] - C.x) < 130 && Math.abs(t[1] - C.z) < 130), front = (p, c, k = .3) => { const dx = c.x - p.x, dz = c.z - p.z, R = Math.hypot(dx, dz) || 1; let s = 0; for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R * .72 && q < t.r + 1 + a * k && t.top > p.y + (c.y - p.y) * a / R - a * .16) s += 5; } let n = 0; for (const t of pal) { const ex = t[0] - p.x, ez = t[1] - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R - 3 && q < 1.5 + a * k * .7 && t[2] + 3.6 > p.y + (c.y - p.y) * a / R - a * .16) n++; } return s + Math.min(9, n * 1.5); };
+  const front = blockers(C);
   const bestOf = (n, f) => { let b = null; for (let i = 0; i < n; i++) { const s = f(); if (s && (!b || s.s < b.s)) b = s; } return b; }, sg = () => Math.random() < .5 ? 1 : -1, R2 = (a, b) => a + (b - a) * Math.random();
   const mk = {
     // 斬り合う一組を、乱戦の中の一組として 10m 前後から
@@ -2296,13 +2308,13 @@ function hotCut(h) {
     // 引き：軍勢のうねりをゆっくり見渡す
     wide: () => bestOf(16, () => { const w = Math.atan2(d.dx, d.dz) + R2(-.9, .9) + (Math.random() < .5 ? Math.PI : 0), R = R2(75, 110), p = hAt(C.x + Math.sin(w) * R, C.z + Math.cos(w) * R, R2(20, 36)), c = hAt(C.x, C.z, 2), len = R2(6.5, 8.5); return { s: Math.min(12, front(p, c)), fov: R2(26, 34), len, step: orbit(c, p, { w: sg() * .022, dolly: -2.2 }) }; }),
     // 駆ける騎馬と並んで走る
-    ride: () => { if (!riders.length) return null; return bestOf(24, () => { const a = riders[Math.floor(Math.random() * riders.length)], s = sg(), y = a.yaw, p = hAt(a.x + Math.sin(y) * 4.5 + Math.cos(y) * 9 * s, a.z + Math.cos(y) * 4.5 - Math.sin(y) * 9 * s, 2.2), c = hAt(a.x, a.z, 2.7); let vy = y; const q = hAt(p.x + Math.sin(y) * 14, p.z + Math.cos(y) * 14, 2.2), qc = hAt(c.x + Math.sin(y) * 14, c.z + Math.cos(y) * 14, 2.7); return { s: cost(p, c, 1.8) * .6 + cost(q, qc, 1.8) * .4 - Math.min(3, a.sv * .3), fov: 40, len: 5, step: (dt) => { vy += Math.atan2(Math.sin(a.yaw - vy), Math.cos(a.yaw - vy)) * (1 - Math.exp(-dt * 1.4)); const X = a.x + Math.sin(vy) * 4.5 + Math.cos(vy) * 9 * s, Z = a.z + Math.cos(vy) * 4.5 - Math.sin(vy) * 9 * s, e = 1 - Math.exp(-dt * 5); p.x += (X - p.x) * e; p.z += (Z - p.z) * e; p.y += (heightAt(p.x, p.z) + 2.2 - p.y) * e; c.x += (a.x - c.x) * e * 1.4; c.z += (a.z - c.z) * e * 1.4; c.y += (heightAt(a.x, a.z) + 2.7 - c.y) * e; return [p, c]; } }; }); },
+    ride: () => { if (!riders.length) return null; return bestOf(24, () => { const a = riders[Math.floor(Math.random() * riders.length)], s = sg(), y = a.yaw, p = hAt(a.x + Math.sin(y) * 4.5 + Math.cos(y) * 9 * s, a.z + Math.cos(y) * 4.5 - Math.sin(y) * 9 * s, 2.2), c = hAt(a.x, a.z, 2.7); let vy = y; const q = hAt(p.x + Math.sin(y) * 14, p.z + Math.cos(y) * 14, 2.2), qc = hAt(c.x + Math.sin(y) * 14, c.z + Math.cos(y) * 14, 2.7); return { s: cost(p, c, 1.8) * .6 + cost(q, qc, 1.8) * .4 - Math.min(3, a.sv * .3), fov: 40, len: 5, r: a, step: (dt) => { vy += Math.atan2(Math.sin(a.yaw - vy), Math.cos(a.yaw - vy)) * (1 - Math.exp(-dt * 1.4)); const X = a.x + Math.sin(vy) * 4.5 + Math.cos(vy) * 9 * s, Z = a.z + Math.cos(vy) * 4.5 - Math.sin(vy) * 9 * s, e = 1 - Math.exp(-dt * 5); p.x += (X - p.x) * e; p.z += (Z - p.z) * e; p.y += (heightAt(p.x, p.z) + 2.2 - p.y) * e; c.x += (a.x - c.x) * e * 1.4; c.z += (a.z - c.z) * e * 1.4; c.y += (heightAt(a.x, a.z) + 2.7 - c.y) * e; return [p, c]; } }; }); },
     // 鉄砲足軽の肩ごし
     // 列の脇から、火蓋を切る横顔と、流れる煙の向こうの敵を
     guns: () => { if (!guns.length) return null; return bestOf(40, () => { const a = guns[Math.floor(Math.random() * guns.length)], y = a.yaw, s = sg(), f = [Math.sin(y), Math.cos(y)], r = [Math.cos(y) * s, -Math.sin(y) * s], o = R2(5.5, 8), b = R2(-1.5, 2.5), p = hAt(a.x + r[0] * o + f[0] * b, a.z + r[1] * o + f[1] * b, R2(2.0, 2.7)), c = hAt(a.x - r[0] * 3 + f[0] * 3.5, a.z - r[1] * 3 + f[1] * 3.5, 1.9); let n = 0; for (const q of guns) if (Math.hypot(q.x - a.x, q.z - a.z) < 9) n++; return { s: cost(p, c, 2.2, false) - Math.min(8, n) * .4, fov: 38, len: R2(6, 7.5), step: track(p, p.clone().add(new THREE.Vector3(f[0] * 1.8, .1, f[1] * 1.8)), c, c.clone().add(new THREE.Vector3(f[0] * 1.2, 0, f[1] * 1.2)), 7) }; }); },
   };
   const w = { close: 3.2, medium: 2.2, tele: 1.3, truck: 1.4, crane: 1.2, wide: 1.1, ride: 2.4, guns: 1.4 }, last = h.kinds[0], big = ['wide', 'crane', 'truck'], order = Object.keys(mk).filter((k) => h.force ? k === h.force : k !== last && !(big.includes(k) && big.includes(last))).map((k) => [Math.random() ** (1 / (w[k] * (h.kinds.slice(0, 3).includes(k) && k !== 'close' ? .25 : 1))), k]).sort((a, b) => b[0] - a[0]);
-  for (const [, k] of order) { const s = mk[k](); if (!s || s.s > 13) continue; h.shot = { ...s, kind: k, t: 0 }; h.kinds.unshift(k); h.kinds.length = Math.min(4, h.kinds.length); h.shots++; if (s.a) { h.last = s.a; hotName({ a: s.a.G.g, b: s.a.mate.G.g }); } setFov(s.fov); eng.fresh = 1; const [p, c] = s.step(0, 0); eng.focus = p.distanceTo(c); if (['close', 'medium', 'truck', 'crane', 'guns', 'ride'].includes(k)) { setLens(p, c); troops.agents.clearLens(); } return true; }
+  for (const [, k] of order) { const s = mk[k](); if (!s || s.s > 13) continue; h.shot = { ...s, kind: k, t: 0 }; if (h.peek) h.shot.len = Math.min(5.2, h.shot.len); h.kinds.unshift(k); h.kinds.length = Math.min(4, h.kinds.length); h.shots++; if (s.a) { h.last = s.a; hotName({ a: s.a.G.g, b: s.a.mate.G.g }); } setFov(s.fov); eng.fresh = 1; const [p, c] = s.step(0, 0); eng.focus = p.distanceTo(c); if (['close', 'medium', 'truck', 'crane', 'guns', 'ride'].includes(k)) { setLens(p, c); troops.agents.clearLens(); } return true; }
   return false;
 }
 function setLens(p, c) { troops.agents.lens = { x: p.x, z: p.z, tx: c.x, tz: c.z, hw: Math.tan(camera.fov * Math.PI / 360) * camera.aspect }; }
@@ -2312,15 +2324,29 @@ function lensBlocked() { const p = camera.position, e = camera.matrixWorld.eleme
 function hotStep(dt) {
   const h = hot; if (h.busy || !h.auto || fps) return; if (h.fly) { glideStep(h, dt); return; } const s = h.shot; if (!s) { if (!hotCut(h)) h.auto = h.auto; return; }
   // 馬や兵がレンズのすぐ前に居座ったら、早めに次の画へ移る
-  if (s.kind !== 'wide' && s.kind !== 'crane') { s.blk = lensBlocked() ? (s.blk ?? 0) + dt : Math.max(0, (s.blk ?? 0) - dt * .5); if (s.blk > .35 && s.t > .5) { s.len = Math.min(s.len, s.t - .001); s.blk = -1.5; } }
+  if (s.kind !== 'wide' && s.kind !== 'crane') { s.blk = lensBlocked() || (s.r && !(s.r.sv > 2.2)) ? (s.blk ?? 0) + dt : Math.max(0, (s.blk ?? 0) - dt * .5); if (s.blk > .35 && s.t > .5) { s.len = Math.min(s.len, s.t - .001); s.blk = -1.5; } }
   s.t += dt; if (s.t > s.len) { if (h.shots >= 6) { goHot(); return; } if (hotCut(h)) return; s.len += 1.5; }
   const q = dt * (.35 + .65 * slowK), [p, c] = s.step(q, s.t), t = troops.now(), j = camera.fov / 40; camera.position.copy(p); camera.position.y += (Math.sin(t * 1.9) + .5 * Math.sin(t * 3.3)) * .006 * j; camera.position.x += Math.sin(t * 1.3) * .006 * j; if (controls.target !== c) controls.target.copy(c); camera.lookAt(controls.target); camera.updateMatrixWorld();
 }
 // 空へ引いて、今の時刻のままシミュレーションへ戻る
 function leaveHot(quick) {
-  const h = hot; if (!h) return; stopFps(); if (ui.slow) toggleSlow(); document.body.classList.remove('hot'); $('hotBar').hidden = true; hot = null; play.autoCam = mode === 'drama'; manualCamera = false; setFov(BASE_FOV); camera.up.set(0, 1, 0); $('speed').selectedOptions[0]?.removeAttribute('label'); $('fade').classList.remove('on'); markMode(); setPlaying(true); if (quick === true) return;
+  const h = hot; if (!h) return; if (h.peek) { dropPeek(true); return; } stopFps(); if (ui.slow) toggleSlow(); document.body.classList.remove('hot'); $('hotBar').hidden = true; hot = null; play.autoCam = mode === 'drama'; manualCamera = false; setFov(BASE_FOV); camera.up.set(0, 1, 0); $('speed').selectedOptions[0]?.removeAttribute('label'); $('fade').classList.remove('on'); markMode(); setPlaying(true); if (quick === true) return;
   const c = controls.target, v = new THREE.Vector3().subVectors(camera.position, c).setY(0).normalize(); if (!v.lengthSq()) v.set(0, 0, 1); flyCam(hAt(c.x + v.x * 520, c.z + v.z * 520, 330), hAt(c.x, c.z, 0), 3.4);
 }
+// ───────────────── 合間の寄り ─────────────────
+// 会話も出来事もない間は、俯瞰から近くの激戦へ舞い降りて数カット見せ、また空へ戻る。次の出来事が近い時と、見る人が操作している時は入らない
+let idleT = 0, peekT = 30, fovBack = false; const peekSeen = [];
+const nextEventIn = () => { let best = 1e9; for (const e of forecast?.log ?? []) if (e.t > play.gameT && e.t - play.gameT < best) { const i = evInfo(e); if (i && !i.brief) best = e.t - play.gameT; } return best; };
+function peekStep(dt) {
+  if (fovBack && !hot && !closeTalk && !cine && !pv) { const d = BASE_FOV - camera.fov; setFov(Math.abs(d) < .05 ? BASE_FOV : camera.fov + d * Math.min(1, dt * 1.6)); if (camera.fov === BASE_FOV) fovBack = false; }
+  if (hot?.peek) { const h = hot, s = h.shot; h.age += dt; if (h.age > 30 || (h.shots >= 2 && s && s.t + dt >= s.len)) { const { pos, at } = h; dropPeek(false); flyCam(pos, at, 3.4); } return; }
+  peekT += dt; const calm = mode === 'drama' && ui.cuts !== false && play.autoCam && play.playing && !play.seeking && !manualCamera && !draggingMap && !movementKeys.size && !hot && !cine && !pv && !fps && !tour && !fly && !closeTalk && !talks.length && !pendingCards.length && !activeScene && cardEl.hidden && $('start').hidden && !ui.slow && !SIM.over && !document.hidden && !followingRetreat() && !trackingRetreat && clearance() > 90 && innerWidth > 0;
+  idleT = calm ? idleT + dt : Math.min(0, idleT + dt); if (idleT < 2.6 || peekT < 36) return; if (nextEventIn() < 55) { idleT = 0; return; }
+  const b = hotSpot(peekSeen); if (!b) { idleT = -5; return; } peekSeen.unshift({ x: b.d.x, z: b.d.z }); peekSeen.length = Math.min(peekSeen.length, 6);
+  const h = hot = { peek: true, seen: [], last: null, shots: 0, kinds: [], age: 0, pos: camera.position.clone(), at: controls.target.clone(), d: b.d, c: { x: b.d.x, z: b.d.z }, auto: true, busy: false }; play.autoCam = false; hotName(b.d); document.body.classList.add('peek'); glide(h, b); h.fly.dur = THREE.MathUtils.clamp(4.2 + h.fly.D / 700 + clearance() / 1100, 4.8, 7.2);
+}
+// 切り上げる。back なら元の俯瞰へ戻し、そうでなければ今の位置に残す
+function dropPeek(back) { const h = hot; if (!h?.peek) return; hot = null; peekT = 0; idleT = 0; document.body.classList.remove('peek'); play.autoCam = mode === 'drama'; camera.up.set(0, 1, 0); if (back) { camera.position.copy(h.pos); controls.target.copy(h.at); setFov(BASE_FOV); camera.lookAt(controls.target); eng.fresh = 1; troops.fresh = 1; } else fovBack = true; }
 // ───────────────── 要の出来事に差し込む場面 ─────────────────
 // 予告編で作り込んだ舞台を、その出来事の札が開く直前に短く見せる。戦況の計算はその間止まり、終われば元の画へ戻る
 const CUTS = {
@@ -2413,7 +2439,7 @@ function soundStep(dt) {
 }
 const CUTS_KIND = (E) => E.G?.n?.length === 2 ? 'descent' : E.S.length === 4 ? 'rout' : 'clash';
 function setSound(on, user) { sound.set(on, user); try { localStorage.setItem('sekigahara-sound', on ? '1' : '0'); } catch { /* 保存できない所では、その場限りにする */ } for (const b of document.querySelectorAll('.snd')) { b.textContent = on ? '音：入' : '音：切'; b.setAttribute('aria-pressed', String(on)); } }
-{ let on = true; try { on = localStorage.getItem('sekigahara-sound') !== '0'; } catch { /* 既定のまま */ } setSound(on); for (const b of document.querySelectorAll('.snd')) b.onclick = () => setSound(!sound.on, true); $('sndVol').oninput = (e) => { sound.vol = +e.target.value; };
+{ let on = true; try { on = localStorage.getItem('sekigahara-sound') !== '0'; } catch { /* 既定のまま */ } setSound(on); for (const b of document.querySelectorAll('.snd')) b.onclick = () => setSound(!sound.on, true); $('sndVol').oninput = (e) => { sound.vol = +e.target.value; }; $('cutsC').onchange = (e) => { ui.cuts = e.target.checked; if (!ui.cuts && hot?.peek) dropPeek(true); };
   for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => sound.wake(), { capture: true, passive: true }); document.addEventListener('visibilitychange', () => sound.hide(document.hidden));
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setSound(!sound.on, true); }); troops.agents.snd = (k, x, z, g, d) => sound.at(k, x, z, g, d); }
 // ───────────────── 起動 ─────────────────

@@ -19,6 +19,7 @@
 <div id="sub"><button class="snd" type="button">音：入</button><button id="pvBtn" type="button">予告編</button><button id="cineBtn" type="button">名場面　島津の捨て奸</button></div>
 <div id="freeBar"><button class="snd" type="button">音：入</button><button data-view="overview">全景</button><button data-view="ishida">笹尾山（三成）</button><button data-view="ieyasu">桃配山（家康）</button><button data-view="matsuo">松尾山（小早川）</button><button id="landBtn" type="button">降り立つ (F)</button><button id="fpsBtn" type="button">歩く (V)</button></div>
 <div id="cineBar" hidden><i></i><p id="cineText"></p><button id="cineBack" type="button">← 戻る</button><button id="cineAgain" type="button" hidden>もう一度見る</button></div>
+<div id="peekName" aria-hidden="true"></div>
 <div id="hotBar" hidden><button id="hotBack" type="button">← 戻る</button><span id="hotName"></span><button id="hotNext" type="button">別の激戦へ</button><button id="hotSlow" type="button">スロー</button><button class="snd" type="button">音：入</button></div>
 <button id="bareOff" type="button">表示を戻す</button>
 <div id="labels"></div>
@@ -53,6 +54,7 @@
     <label>明るさ <input id="expo" type="range" min="-1.5" max="1.5" step="0.05" value="0"></label>
     <label class="chk"><input id="aiC" type="checkbox" checked> 近くの兵を一人ずつ動かす</label>
     <label class="chk">背中の旗 <select id="flagQ"><option value="1">寄ると減る（標準）</option><option value="2">全員に付ける</option><option value="0">なし（袖印・笠印だけ）</option></select></label>
+    <label class="chk"><input id="cutsC" type="checkbox" checked> ドラマの合間に、地上の合戦と名場面を差し込む</label>
     <label class="chk"><input id="nearRT" type="checkbox" checked> 地上に近い時は人の速さに合わせる</label>
     <label class="chk">近景の動きの速さ <select id="tempo"><option value="1">ゆったり</option><option value="1.35" selected>標準</option><option value="1.7">速い</option></select></label>
     <label class="chk"><input id="mbc" type="checkbox" checked> 動きぼけ</label>
