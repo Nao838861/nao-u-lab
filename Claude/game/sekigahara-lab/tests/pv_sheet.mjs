@@ -17,5 +17,5 @@ try {
   console.log(await p.evaluate(async ({ gap, q, from, to, W }) => {
     const { TOTAL } = await import('./js/pvlist.js'); document.getElementById('pvSaveStart').onclick(); for (let i = 0; i < 100 && !window.__pv; i++) await new Promise((r) => setTimeout(r, 100)); let next = from, n = 0; const t0 = performance.now(), fps = 15, end = Math.min(to, TOTAL);
     await window.__pv.save({ w: W, h: Math.round(W * 9 / 16 / 2) * 2, fps, q, from, to: end, warm: 6, onFrame: async (cv, f, c) => { const T = f / fps; if (T + 1e-4 < next) return; next += gap; n++; await window.__shot(`t${T.toFixed(1).padStart(5, '0')}_${c.key ?? c.k}.jpg`, cv.toDataURL('image/jpeg', .85)); } });
-    return `${n}枚 ${((performance.now() - t0) / 1000).toFixed(0)}秒 全長${TOTAL}秒`; }, { gap: +gap, q, from: +from, to: +to, W: +W }));
+    return `${JSON.stringify(window.__pv.spot ?? '')} ${n}枚 ${((performance.now() - t0) / 1000).toFixed(0)}秒 全長${TOTAL}秒`; }, { gap: +gap, q, from: +from, to: +to, W: +W }));
 } finally { await b.close(); srv.kill(); }
