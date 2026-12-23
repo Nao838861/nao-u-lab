@@ -28,9 +28,11 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
   uniform sampler2D tLevee,tWater,tMask,tMap,tGrain;
   vec2 mapUV(vec2 p){return vec2(p.x/uDemInfo.z+.5,.5-p.y/uDemInfo.w);}
   float leveeD(vec2 uv){vec3 f=abs(textureLod(tLevee,uv,0.).rgb*16.-8.);return min(min(f.r,f.g),f.b);}
+  uniform vec4 uGlade[4]; // 予告編で木を払った道筋 (x, z, 半径, 1で有効)。地面も森から草原に変える
+  float glade(vec2 p){ float g=0.; if(uGlade[0].w<.5) return g; for(int i=0;i<3;i++){ vec4 a=uGlade[i],b=uGlade[i+1]; if(b.w<.5) break; vec2 e=b.xy-a.xy; float t=clamp(dot(p-a.xy,e)/dot(e,e),0.,1.); g=max(g,1.-smoothstep(.78,1.08,length(p-a.xy-e*t)/mix(a.z,b.z,t))); } return g; }
   float relief(vec2 p){ vec2 uv=mapUV(p); float l=leveeD(uv),w=textureLod(tWater,uv,0.).r*24.-12.; return .34*smoothstep(1.25,.35,l)-1.15*smoothstep(1.6,-1.2,w); }`;
   W.DEMGLSL = DEMGLSL; W.RELIEFGLSL = RELIEFGLSL;
-  const TU = W.TU = { uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, tLevee: { value: null }, tWater: { value: null }, tMask: { value: null }, tMap: { value: null }, tGrain: { value: null } };
+  const TU = W.TU = { uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, tLevee: { value: null }, tWater: { value: null }, tMask: { value: null }, tMap: { value: null }, tGrain: { value: null }, uGlade: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
 
   // ───────── 地形 ─────────
   const TERR_FS = `
@@ -43,7 +45,7 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
     if(uPart==0&&inH<uHole.z) discard; if(uPart==1&&inH<uHole.w) discard;
     vec2 p=wPos.xz,uv=mapUV(p),m=1.-abs(1.-mod(uv,2.)); bool out_=any(greaterThan(abs(uv-.5),vec2(.5))); if(out_) uv=m;
     float dist=length(wPos-uCam),fp=max(length(dFdx(p)),length(dFdy(p))); vec3 N=normalize(wN),base=texture(tMap,uv).rgb,cov=texture(tMask,uv).rgb; float rough=.92,hgt=0.;
-    float grow=smoothstep(.17,.24,cov.r),land=smoothstep(.03,.12,cov.r),wood=cov.g*(1.-grow)*land,mead=(1.-cov.g)*(1.-grow)*land;
+    float grow=smoothstep(.17,.24,cov.r),land=smoothstep(.03,.12,cov.r),wood=cov.g*(1.-grow)*land,mead=(1.-cov.g)*(1.-grow)*land; float gd=glade(p)*wood; if(gd>0.){ wood-=gd; mead+=gd; base=mix(base,vec3(.150,.138,.058)*(.78+.5*fbm(p/23.))*mix(vec3(1),vec3(.62,.78,.62),smoothstep(.45,.7,fbm(p/61.+9.))),gd); }
     vec2 bend=vec2(sin(p.y*.19+sin(p.x*.09)),cos(p.x*.23+p.y*.07));
     vec3 broad=texture(tGrain,mat2(.8,.6,-.6,.8)*p/17.).rgb,fine=texture(tGrain,(p+bend*.23)/2.1).rgb,micro=texture(tGrain,p*mat2(.6,-.8,.8,.6)/.63).rgb;
     float nearW=1.-smoothstep(260.,700.,dist),fld=smoothstep(.30,.79,cov.r+(fine.g-.5)*.18);
@@ -109,7 +111,7 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
     int n=int(uG.y); vec2 cell=floor(uCam.xz/uG.x)+vec2(float(gl_InstanceID%n),float(gl_InstanceID/n))-float(n/2); vec2 h=hash22(cell+float(uKind)*71.),h2=hash22(cell+13.7+float(uKind)*9.); vec2 p=(cell+h)*uG.x; float d=distance(p,uCam.xz),R=uG.x*float(n)*.5;
     gl_Position=vec4(0,0,-9,1); vCur=vPrv=vec4(1); gc=gn=vec3(0); gt=0.; if(d>R||d<uG.z||any(greaterThan(abs(p),uDemInfo.zw*.499))) return;
     vec2 uv=mapUV(p); vec3 cov=textureLod(tMask,uv,0.).rgb; float w=textureLod(tWater,uv,0.).r*24.-12.,l=leveeD(uv); if(w<.7||cov.r<.05) return; float fld=smoothstep(.45,.6,cov.r),road=smoothstep(.40,.26,cov.b); if(road>.4&&h2.x>.06) return;
-    vec3 base=textureLod(tMap,uv,1.).rgb*1.15; float hh=1.,pl=0.,pat=texture(uNoise,vec3(p/95.,.3)).r; bool lev=l<1.05; vec3 tint=vec3(1.05,1.1,.72); float wood=cov.g*(1.-smoothstep(.17,.24,cov.r));
+    vec3 base=textureLod(tMap,uv,1.).rgb*1.15; float hh=1.,pl=0.,pat=texture(uNoise,vec3(p/95.,.3)).r; bool lev=l<1.05; vec3 tint=vec3(1.05,1.1,.72); float wood=cov.g*(1.-smoothstep(.17,.24,cov.r)); if(wood>.3){ float gd=glade(p); wood*=1.-gd; base=mix(base,vec3(.150,.138,.058)*.95,gd); }
     if(uKind==1){ if(fld>.5&&!lev) return; float s=smoothstep(.5,.66,pat+(h2.y-.5)*.25); if(wood>.35)return; if(s<.1||lev) return; hh=.75+.65*h2.x; tint=vec3(1.5,1.3,.8); pl=1.; }
     else if(fld>.5&&!lev){ hh=.36+.22*h2.x; float a=cov.g*2.2-1.,ca=cos(a),sa=sin(a); vec2 q=mat2(ca,-sa,sa,ca)*p; q.y=(floor(q.y/.6)+.5)*.6; p=mix(p,transpose(mat2(ca,-sa,sa,ca))*q,.85); tint=mix(vec3(1.9,1.5,.72),vec3(1.2,1.25,.6),step(.8,h2.y)); if(l<1.3)return; }
     else if(lev){ hh=.7+.7*h2.x; base=vec3(.17,.17,.062); tint=mix(vec3(1.,1.12,.8),vec3(1.7,1.25,.6),h2.y*.7); }
@@ -155,6 +157,8 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
       if(uVeil.w>.5){ vec3 s=uVeil.xyz-uCam,e=tw-uCam; float k=clamp(dot(e,s)/dot(s,s),0.,1.); if(length(e-s*k)<mix(2.6,1.25,k)+.5*texture(tGrain,tl.xy*.3).b) discard; }
       if(tk<1.5){ vec4 t=texture(tLeaf,tuv); float lod=max(length(dFdx(tuv)),length(dFdy(tuv)))*1024.; if(t.a<mix(.45,.22,sat(log2(max(lod,1.))*.28))) discard; float g=t.r/max(t.a,.2); vec3 c=tc*(.42+1.05*g); float q=g*37.; gbuf(c,normalize(n+vec3(sin(q*3.1),.35*cos(q*2.3)+.15,cos(q*4.7))*.75),.58,0.,.7,0.); return; }
       float g=texture(tGrain,tl.xy*.33+tl.zx*.27).b,f=texture(tGrain,tl.xz*.9+tl.y*.5).r; if(g<.27)discard; n=normalize(n+(vec3(f,g,texture(tGrain,tl.zy*.6).r)-.5)*1.1); gbuf(tc*(.35+1.35*g)*(.75+.5*f),n,.8,0.,.45,0.); }` });
+  // 予告編の間だけ、道筋 [[x, z, 半径], ...] の木を間引く。keep=残す割合。null で元に戻す。近景・遠景・影が同じ表を読むので、まとめて消える
+  let felled = null; W.glade = (path, keep = .10) => { TU.uGlade.value.forEach((v, i) => { const q = path?.[i]; q ? v.set(q[0], q[1], q[2], 1) : v.set(0, 0, 0, 0); }); const D = W.treeData; if (felled) for (const [i, w] of felled) if (felled.D === D) D[i] = w; const had = felled; felled = null; if (path) { felled = []; felled.D = D; for (let i = 0; i < D.length; i += 8) { if (!D[i + 3]) continue; const x = D[i], z = D[i + 2]; let q = 9; for (let k = 0; k < path.length - 1; k++) { const [ax, az, ar] = path[k], [bx, bz, br] = path[k + 1], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); q = Math.min(q, Math.hypot(x - ax - ex * t, z - az - ez * t) / (ar + (br - ar) * t)); } const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; if (h > keep + (1 - keep) * Math.max(0, Math.min(1, (q - .75) / .35))) { felled.push([i + 3, D[i + 3]]); D[i + 3] = 0; } } } if (felled || had) treeU.tTree.value.needsUpdate = true; return felled?.length ?? 0; };
   W.treeObstacles = { filter(f) { const D = W.treeData, o = []; for (let i = 0; i < D.length; i += 8) if (D[i + 3]) { const t = { x: D[i], z: D[i + 2], base: D[i + 1], top: D[i + 1] + 12 * D[i + 3], r: 3 * D[i + 3] }; if (f(t)) o.push(t); } return o; } };
   // ───── 中景・遠景の木：精細な木を16方向×3仰角から撮り、色の濃淡・法線を持つ板にして立てる ─────
   const IA = 16, IE = [.04, .51, .98, 1.45], IR = 7.3, IY = 6.7, TILE = 160, impU = { ...treeU, tImpA: { value: null }, tImpB: { value: null } };
