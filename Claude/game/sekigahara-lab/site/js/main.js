@@ -2130,6 +2130,9 @@ function nearestGround() {
   for (const [x, y] of [[-1, -1], [0, -1], [1, -1], [0, -.4], [-.6, -.4], [.6, -.4]]) {
     _dir.set(x, y, .5).unproject(camera).sub(camera.position).normalize();
     let t = Math.max(.5, h0 * .3); for (let i = 0; i < 40 && t < best; i++) { const d = camera.position.y + _dir.y * t - heightAt(camera.position.x + _dir.x * t, camera.position.z + _dir.z * t); if (d < .15 + t * .01) break; t += Math.max(.4, d * .75); } best = Math.min(best, t); }
+  // 谷へ向いた時は地面が遠く、手前の境目が兵より奥へ行ってしまう。近くの隊と大将までの距離でも抑える
+  const c = camera.position, lim = (x, z, r) => { const d = Math.hypot(x - c.x, z - c.z); if (d - r < best * .25) best = Math.min(best, Math.max(2, Math.hypot(d, Math.max(0, c.y - heightAt(x, z) - 6)) - r) * 4); };
+  for (const g of SIM?.cohorts ?? []) if (g.n) lim(g.x, g.z, 18); for (const l of troops.leads ?? []) if (l.x) lim(l.x, l.z, 3);
   return best;
 }
 let lastCam = '', stillFor = 0, lastTree = '';
