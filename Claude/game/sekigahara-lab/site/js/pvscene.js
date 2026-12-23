@@ -1,0 +1,83 @@
+// 予告編のために作り込んだ場面。戦況はそのままに、役者だけを野に置き直して撮る（scene.js の舞台と同じ仕組み）。
+// 約束：画面の右が東軍、左が西軍。勝ち負けのある場面は、右が押し、左が倒れる。流血は描かない。
+// u は画面の右、v は画面の奥。カメラは v の負の側から、低い日に向かって構える
+import * as THREE from 'three';
+const { sin, cos, PI, max, min, random, abs, atan2, hypot } = Math, rnd = (a, b) => a + (b - a) * random(), mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
+const FIELD = [-850, -220], DD = { d0: 1.50, d1: 1.55, d2: 3.60, d3: 3.10, d6: 3.40 }, HIT = { d0: 4.86, d1: 3.9, d2: 4.32, d3: 3.24, d6: 3.10 };
+
+// 役者の組：[部隊, 兵種, 組の数]。off は日の方位からカメラの向きをずらす角度
+const CAST = {
+  clash: { off: -1.02, ids: [['fukushima', 'yari', 9], ['ukita', 'yari', 10], ['ii', 'kiba', 4]] },
+  rout: { off: .80, ids: [['kobayakawa', 'yari', 8], ['kobayakawa', 'kiba', 4], ['otani2', 'yari', 7], ['otani', 'yari', 3]] },
+};
+export function pvStage(name, { T, SIM, camera, target, heightAt, sun }) {
+  const A = T.agents, def = CAST[name], C = (id, role, n) => { const u = SIM.byId[id]; return (u.cohorts ?? u.parts.flatMap((p) => p.cohorts)).filter((g) => g.role === role && g.n).slice(0, n).map((g) => g.id); };
+  const sets = def.ids.map(([id, role, n]) => C(id, role, n)), st = A.begin(sets.flat(), null, true), S = A.S(), O = FIELD; st.x = O[0]; st.z = O[1]; for (const a of st.cast) a.ex = 0;
+  const of = (i, f) => st.cast.filter((a) => sets[i].includes(a.G.g.id) && f(a.type)), foot = (t) => t === 0 || t === 5 || t === 6, horse = (t) => t === 4;
+  const w = atan2(sun.x, sun.z) + def.off, f = [sin(w), cos(w)], r = [-f[1], f[0]], X = (u, v) => [O[0] + r[0] * u + f[0] * v, O[1] + r[1] * u + f[1] * v], P = (u, v, h) => { const [x, z] = X(u, v); return new THREE.Vector3(x, heightAt(x, z) + h, z); };
+  const U = (a) => (a.x - O[0]) * r[0] + (a.z - O[1]) * r[1], V = (a) => (a.x - O[0]) * f[0] + (a.z - O[1]) * f[1], yaw = (d) => atan2(d * r[0], d * r[1]);
+  const put = (a, u, v, d, sp = 0, tw = 0) => { [a.x, a.z] = X(u, v); a.yaw = yaw(d) + tw; a.vx = sin(a.yaw) * sp; a.vz = cos(a.yaw) * sp; a.sv = a.gait = sp; a.yv = 0; a.ex = 1; a.hard = 2; a.clip = -1; a.dash = false; a.ram = false; a.brake = null; a.act = null; a.plant = false; a.mate = null; a.c = 0; a.did = false; A.stop(a); A.stay(a, a.yaw); if (a.type !== 4) a.set = a.type === 6 ? 4 : 7; return a; };
+  const clear = () => { for (const a of st.cast) { a.ex = 0; a.hard = 2; a.act = null; a.mate = null; A.stop(a); } };
+  const run = (a, d, sp, v) => { a.act = (q) => { const [x, z] = X(U(q) + 30 * d, v); A.goto(q, x, z, sp, null); }; };
+  // 一組の斬り合い。a が勝ち、b が倒れる。hit 秒（舞台の時間）後に決まる
+  const duel = (a, b, u, v, k, hit, da = -1, cr = 1, at0) => { const h = DD[k] * S / 2, at = at0 ?? max(0, HIT[k] - hit * cr), sw = k === 'd0' || k === 'd1' || k === 'd3'; put(a, u - da * h, v, da); put(b, u + da * h, v, -da); a.set = sw ? 8 : 7; b.set = k === 'd0' || k === 'd1' ? 8 : 7; a.mate = b; b.mate = a; a.type5 = 1; A.play(a, k + 'A', { at, cr, hold: true }); A.play(b, k + 'B', { at, cr, hold: true }); };
+  const pick = (L) => L[Math.floor(random() * L.length)], ycl = ['yThrust', 'yBeat', 'yShout', 'yThrust', 'yGuard'];
+  // 奥で続く乱戦。手前の一組の後ろを人で埋める
+  const melee = (E1, W1, n, v0, v1, span) => { let i = 0; for (; i < n; i++) { const a = E1[i], b = W1[i]; if (!a || !b) break; const east = random() < .62, k = pick(['d2', 'd6', 'd0', 'd3', 'd2']); duel(east ? a : b, east ? b : a, rnd(-span, span), mix(v0, v1, ((i + .5) / n) ** .8) + rnd(-.6, .6), k, rnd(-1.0, 3.2), east ? -1 : 1, rnd(.9, 1.1)); }
+    for (const [L, d] of [[E1, 1], [W1, -1]]) L.slice(n).forEach((a, j) => { const v = mix(v0 - 1, v1 + 6, random()); put(a, d * (span + rnd(0, 16)), v, -d, 2); a.set = 7; const s = rnd(2, 6), stop = rnd(.2, 2); a.act = (q, dt) => { q.c += dt; const [x, z] = X(U(q) - 8 * d, v); if (q.c < stop) A.goto(q, x, z, s, null); else if (!q.did) { q.did = true; A.stay(q, yaw(-d)); if (q.type !== 6) A.play(q, pick(ycl), { at: rnd(0, 1), cr: rnd(.9, 1.2), hold: true }); } }; }); };
+  const puffs = []; T.extraDust = puffs; const puff = (u, v, k, life = 1.4) => { const [x, z] = X(u, v); puffs.push({ x, z, k, t: 0, life }); };
+  const G = { U, V };
+  const SC = name === 'clash' ? clash() : rout(), cutdt = (dt) => { for (let i = puffs.length - 1; i >= 0; i--) if ((puffs[i].t += dt) > puffs[i].life) puffs.splice(i, 1); };
+
+  function clash() {
+    const E1 = of(0, foot), W1 = of(1, foot), K = of(2, horse); G.n = [E1.length, W1.length, K.length];
+    return [
+      // 0：両軍の槍の列が、右と左から駆け寄ってぶつかる
+      { len: 2.4, slow: (t) => t < .95 ? 1 : t < 1.6 ? .5 : .85, set() {
+        const T0 = .98, sp = 7.6, F = 40; const kinds = ['d2', 'd6', 'd2', 'd3', 'd2', 'd6'];
+        for (let i = 0; i < F; i++) { const a = E1[i], b = W1[i], v = -2.6 + i * 1.6 + rnd(-.3, .3), u0 = rnd(-1.6, 1.6), k = kinds[i % 6], h = DD[k] * S / 2, east = i % 5 !== 3, tm = T0 + rnd(-.12, .12), hit = i < 6 ? rnd(.10, .40) : rnd(.05, 1.4), A1 = east ? a : b, B1 = east ? b : a, d = east ? -1 : 1;
+          for (const [q, s] of [[a, 1], [b, -1]]) { put(q, u0 + s * (h + sp * tm), v, -s, sp); q.set = q.type === 5 && random() < .3 ? 8 : 7; q.mate = q === a ? b : a; q.act = (m, dt) => { m.c += dt; const [x, z] = X(U(m) - 20 * s, v); if (m.c < tm) A.goto(m, x, z, sp, null); else if (!m.did) { m.did = true; const at = max(0, HIT[k] - hit), win = m === A1; [m.x, m.z] = X(u0 + s * h, v); m.yaw = yaw(-s); A.stay(m, m.yaw); m.set = (k === 'd0' || k === 'd1' || (k === 'd3' && win)) ? 8 : 7; A.play(m, k + (win ? 'A' : 'B'), { at, cr: 1, hold: true }); if (s > 0) puff(u0, v, .45, 2.0); } }; } }
+        for (const [L, s] of [[E1, 1], [W1, -1]]) L.slice(F).forEach((q, j) => { const row = 1 + Math.floor(j / F), v = -3.2 + (j % F) * 1.6 + rnd(-.6, .6), gap = 4.4 + row * 2.0 + rnd(-.7, .7); put(q, s * (gap + sp * T0), v, -s, sp); const tm = T0 + rnd(-.1, .5); q.act = (m, dt) => { m.c += dt; const [x, z] = X(U(m) - 20 * s, v); if (m.c < tm) A.goto(m, x, z, sp * m.pace ** .3, null); else if (!m.did) { m.did = true; A.stay(m, yaw(-s)); if (m.type !== 6) A.play(m, pick(ycl), { at: rnd(0, .8), cr: rnd(1, 1.3), hold: true }); } }; }); },
+        cam: (t, k) => ({ p: P(mix(-1.2, .8, k), mix(-17.5, -10.5, ease(k * 1.05)), mix(3.3, 2.1, k)), q: P(0, 9, 1.9), fov: 36, dof: .25, shake: t > .95 && t < 1.5 ? 7 : 1.5 }) },
+      // 1：騎馬。初めて馬が出るので、全力で駆けさせる
+      { len: 1.2, slow: .8, set() { K.slice(0, 26).forEach((a, i) => { const v = i === 0 ? 0 : (i % 6) * 2.3 + rnd(-.3, .3), u = 6 + Math.floor(i / 6) * 5.2 + (i % 6) * 1.7 + rnd(-1, 1); put(a, i === 0 ? 5 : u + 2, v, -1, 14.5); a.dash = a.ram = true; run(a, -1, rnd(14, 15), v); }); E1.slice(0, 70).forEach((a, i) => { const v = 17 + rnd(0, 22); put(a, rnd(-30, 50), v, -1, 7); run(a, -1, rnd(6.5, 8), v); }); },
+        cam: (t, k) => { const u = U(K[0]); return { p: P(u - 6.4 - 1.2 * k, -6.6, 1.15), q: P(u + 1.4, 1.2, 2.5), fov: 38, dof: .5, shake: 4 }; } },
+      // 2：槍の一突き。右の兵が踏み込み、左の兵が崩れる
+      { len: 1.2, slow: .95, set() { const e = E1.find((a) => a.type === 0), b = W1.find((a) => a.type === 0); melee(E1.filter((a) => a !== e), W1.filter((a) => a !== b), 34, 6.5, 46, 9); duel(e, b, 0, 0, 'd2', .50, -1, 1); },
+        cam: (t, k) => ({ p: P(mix(.5, -.3, k), mix(-6.4, -5.4, k), 1.7), q: P(mix(-.1, -1.0, ease(k * 1.4)), 0, 1.8), fov: 38, dof: .8, shake: t > .5 && t < .75 ? 7 : 1 }) },
+    ];
+  }
+
+  function rout() {
+    const E1 = of(0, foot), K = of(1, horse), W1 = [...of(2, foot), ...of(3, foot)]; G.n = [E1.length, K.length, W1.length];
+    const ways = [['d2B', 4.36], ['d0B', 4.92], ['d6B', 3.10], ['dShot', .02], ['d3B', 3.30]];
+    // 倒れる：馬や槍が届いたら、その場から崩れ落ちる
+    const fall = (q, d = -1) => { q.did = true; const [c, at] = pick(ways); q.yaw = yaw(-d) + rnd(-.5, .5); q.set = c === 'd0B' ? 8 : 7; A.stay(q, q.yaw); A.play(q, q.type === 6 ? 'dShot' : c, { at: q.type === 6 ? .02 : at, cr: q.type === 6 ? .42 : rnd(.95, 1.2), hold: true }); puff(U(q), V(q), .35, 1.4); };
+    const lying = (q, u, v) => { put(q, u, v, 1, 0, rnd(-1.4, 1.4)); const [c] = pick(ways); q.set = 7; A.play(q, c, { at: c === 'dShot' ? 3.9 : 7.9, cr: 0, hold: true }); };
+    const flee = (q, v, sp) => { q.did = true; A.stop(q); const s = sp ?? rnd(6.5, 8.5); q.act = (m) => { const [x, z] = X(U(m) - 30, v + rnd(-.2, .2)); A.goto(m, x, z, s, null); }; };
+    const chargers = (u, v0, v1, n, m) => { K.slice(0, n).forEach((a, i) => { const v = mix(v0, v1, (i + .5) / n) + rnd(-.6, .6); put(a, u + rnd(0, 7) + (i % 2) * 5, v, -1, 13.5); a.dash = a.ram = true; run(a, -1, rnd(12.5, 14), v); }); E1.slice(0, m).forEach((a) => { const v = rnd(v0 - 2, v1 + 8); put(a, u + 9 + rnd(0, 22), v, -1, 8); run(a, -1, rnd(7.4, 8.8), v); }); };
+    const reach = (q, R = 2.6) => K.some((k) => k.ex > .5 && hypot(k.x - q.x, k.z - q.z) < R + 1.6) || E1.some((k) => k.ex > .5 && hypot(k.x - q.x, k.z - q.z) < R);
+    const stand = (n, u0, u1, v0, v1, pf) => W1.slice(0, n).forEach((q) => { const v = rnd(v0, v1); put(q, rnd(u0, u1), v, 1, 0, rnd(-.2, .2)); if (q.type !== 6) A.play(q, pick(['yWary', 'yGuard', 'yShout']), { at: rnd(0, 2), cr: rnd(.9, 1.1), hold: true }); q.act = (m) => { if (m.did) return; if (reach(m)) { if (random() < pf) fall(m); else flee(m, v); } }; });
+    return [
+      // 0：右から騎馬と槍の波が、左の列へ突っ込む
+      { len: 2.4, slow: (t) => t < .7 ? .9 : t < 1.7 ? .45 : .8, set() { stand(210, -17, 2.0, -3.4, 40, .84); chargers(10.5, -3.0, 30, 24, 190); },
+        cam: (t, k) => ({ p: P(mix(-2, -5.5, k), mix(-15.5, -13, k), mix(3.4, 2.8, k)), q: P(mix(.6, -3.6, k), 6, 1.8), fov: 38, dof: .3, shake: t > .6 ? 6 : 2 }) },
+      // 1：寄り。右の兵の槍に、左の兵が崩れ落ちる
+      { len: 1.2, slow: .95, set() { const e = E1.find((a) => a.type === 0), b = W1.find((a) => a.type === 0), rest = (L, q) => L.filter((a) => a !== q); rest(W1, b).slice(0, 46).forEach((q) => { const v = 4 + rnd(0, 26); if (random() < .4) lying(q, rnd(-14, 6), v); else { put(q, rnd(-9, 4), v, -1, 7); flee(q, v); } }); rest(E1, e).slice(0, 90).forEach((a) => { const v = 4.5 + rnd(0, 32); put(a, rnd(4, 26), v, -1, 7.5); run(a, -1, rnd(6.5, 8), v); }); duel(e, b, .6, 0, 'd3', .46, -1, 1); },
+        cam: (t, k) => ({ p: P(mix(-1.2, -2.0, k), mix(-7.0, -6.2, k), 1.45), q: P(mix(-.2, -2.2, ease(k * 1.3)), 0, mix(1.8, 1.3, k)), fov: 38, dof: .8, shake: t > .45 && t < .7 ? 7 : 1 }) },
+      // 2：旗が倒れる
+      { len: 1.2, slow: .8, set() { const B = W1.filter((a) => a.type === 6), rest = W1.filter((a) => a.type !== 6); B.slice(0, 5).forEach((q, i) => { put(q, [0, -3.6, 3.2, -7, 6][i], [0, 5.5, 8, 11, 14][i], 1); const tm = [.12, .40, .02, .6, .8][i]; q.act = (m, dt) => { m.c += dt; if (!m.did && m.c > tm) fall(m); }; }); rest.slice(0, 60).forEach((q, i) => { const v = 3 + rnd(0, 26); if (i % 3 === 0) lying(q, rnd(-12, 9), v - 1.5); else { put(q, rnd(-6, 9), v, -1, 7.5); flee(q, v); } }); chargers(7, 6, 30, 12, 80); },
+        cam: (t, k) => ({ p: P(mix(1.0, .6, k), -8.2, 1.5), q: P(.6, 0, mix(3.0, 1.7, ease(k * 1.2))), fov: 46, dof: .5, shake: 2 }) },
+      // 3：引いて、総崩れ。左へ逃げる群れと、右から追う波。野には倒れた兵
+      { len: 2.4, slow: .85, set() { W1.forEach((q, i) => { if (i % 5 < 2) lying(q, rnd(-26, 24), rnd(-12, 34)); else { const v = rnd(-6, 60); put(q, rnd(-34, 2) - v * .1, v, -1, 7.5); flee(q, v); } }); K.forEach((a) => { const v = rnd(-4, 56); put(a, rnd(10, 34), v, -1, 12); a.dash = a.ram = true; run(a, -1, rnd(11.5, 13.5), v); }); E1.forEach((a) => { const v = rnd(-7, 66); put(a, rnd(8, 58), v, -1, 7.5); run(a, -1, rnd(7, 8.6), v); }); },
+        cam: (t, k) => ({ p: P(mix(-2, -7, k), mix(-27, -24, k), mix(9.5, 12.5, k)), q: P(mix(-1, -6, k), 14, 0), fov: 46, dof: 0, shake: 1 }) },
+    ];
+  }
+
+  const E = { st, S: SC, G, i: -1, t: 0, slow: 1, dof: 1, focus: 0, done: false, stage: O };
+  G.E = E; E.cut = (i) => { clear(); puffs.length = 0; E.i = i; E.t = 0; SC[i].set(); E.fresh = true; };
+  E.step = (dt) => { E.t = min(E.t + dt, SC[E.i].len); cutdt(dt * E.slow); E.view(); };
+  E.view = () => { const s = SC[E.i], k = min(1, E.t / s.len), c = s.cam(E.t, k), t = T.now(), j = .006 * (c.shake ?? .5); E.slow = typeof s.slow === 'function' ? s.slow(E.t) : s.slow ?? 1; camera.position.copy(c.p); camera.position.x += (sin(t * 13.1) + .5 * sin(t * 29.3)) * j; camera.position.y += (sin(t * 15.7 + 1) + .5 * sin(t * 33.1)) * j; target.copy(c.q); camera.lookAt(target); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); E.focus = c.focus || c.p.distanceTo(c.q); E.dof = c.dof ?? 1; };
+  E.end = () => { T.extraDust = null; };
+  return E;
+}

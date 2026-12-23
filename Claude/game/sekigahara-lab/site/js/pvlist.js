@@ -1,51 +1,50 @@
 // 予告編の構成表。1拍0.6秒（100BPM）。映像も音もこの表だけを見て動く。
 // 方針は「一人が動くと、戦場が動く」。一人の背中・一発・一組の斬り合いから、切らずに十七万人の広さへつなぐ。黒地の文字は2回まで。
 // card=黒地の文字（空なら暗転。章の頭には、時刻を移すあいだの暗転が要る）、rise=足軽の背中から上空へ、pull=一組の斬り合いから真上へ、
-// back=武将の背中ごし、army=軍勢を追う [前, 右, 高さ]（m）、cam=地図上の固定カメラ、lead=武将の寄り、hot=激戦の自動カメラ、cine=島津の捨て奸の一カット
+// back=武将の背中ごし、army=軍勢を追う [前, 右, 高さ]（m）、cam=地図上の固定カメラ、lead=武将の寄り、stage=作り込んだ場面（pvscene.js）、hot=激戦の自動カメラ、cine=島津の捨て奸の一カット（100番台は予告編だけのカット）
 // glade=松尾山の木を払う章。key は音を置く目印
 // 1小節2.4秒。章の頭と大きな見せ場は小節の頭に置く（曲もこの表の key に合わせて鳴る）
 export const SECTIONS = [
   { t: 7.9, items: [
     { d: .6, card: '', key: 'open' },
-    { d: 7.8, k: 'rise', id: 'ukita', key: 'rise', side: -70, fly: [16, 62, 20], fov: 40, rate: 1, sub: '慶長五年九月十五日　関ヶ原', subAt: 4.0, fadeIn: .8 },
+    { d: 7.8, k: 'rise', id: 'ukita', key: 'rise', side: -70, fly: [38, 140, 13], foe: 'fukushima', clear: .98, fov: 40, rate: 1, sub: '慶長五年九月十五日　関ヶ原', subAt: 4.0, fadeIn: .8 },
     { d: 2.4, k: 'lead', id: 'ishida', key: 'ishida', name: '石田三成', place: '西軍　笹尾山' },
     { d: 2.4, k: 'lead', id: 'ieyasu', key: 'ieyasu', name: '徳川家康', place: '東軍　桃配山', out: .2 },
   ] },
-  { t: 9.6, hot: true, bag: 2, warm: 130, who: /^(ukita|fukushima)/, items: [
+  { t: 9.6, hot: true, bag: 2, warm: 130, who: /^(ukita|fukushima)/, items: [ // 開戦。激突・騎馬・槍の一突きは pvscene.js の舞台、空撮と斬り合いからの引きは実際の戦況
     { d: 1.2, card: '天下を分ける、一日。', key: 'card1' },
-    { d: 2.4, k: 'hot', f: ['guns', 'medium'], key: 'guns', hit: 1 },
+    { d: 2.4, k: 'stage', set: 'clash', i: 0, key: 'clash' },
     { d: 2.4, k: 'cam', key: 'smoke', az: 1.9, over: [330, 88], end: [390, 108], fov: 23, rate: 24 },
-    { d: 1.2, k: 'hot', f: ['truck', 'medium'], key: 'melee', hit: 1 },
-    { d: 1.2, k: 'hot', f: ['close', 'medium'] },
+    { d: 1.2, k: 'stage', set: 'clash', i: 1, key: 'kiba' },
+    { d: 1.2, k: 'stage', set: 'clash', i: 2, key: 'spear' },
     { d: 7.2, k: 'pull', key: 'pull', fov: 40, out: .3 },
   ] },
   { t: 12.05, glade: true, items: [
     { d: .6, card: '', key: 'hush' },
-    { d: 4.2, k: 'back', id: 'kobayakawa', key: 'back', to: [136.4620, 35.3650], fov: 40, name: '小早川秀秋', place: '西軍　松尾山', sub: '動かぬ一万五千', subAt: .8, subX: .22, rate: 1 },
+    { d: 4.2, k: 'back', id: 'kobayakawa', key: 'back', to: [136.4620, 35.3650], fov: 40, name: '小早川秀秋', place: '西軍　松尾山', sub: '動かぬ一万五千', subAt: .6, subX: .27, subY: .74, subBig: 74, rate: 1 },
   ] },
-  { t: 12.14, glade: true, items: [
+  { t: 12.14, glade: true, items: [ // 寝返りから西軍の総崩れまで、黒を挟まず一息に
     { d: 1.2, card: '寝返り。', key: 'betray', big: true, hit: 1 },
-    { d: 3.6, k: 'army', id: 'kobayakawa', key: 'down', from: [-210, -130, 66], to: [-110, -95, 38], look: [180, 10, 0], fov: 42, rate: 14 },
-    { d: 2.4, k: 'army', id: 'kobayakawa', key: 'down2', from: [320, 55, 8], to: [275, 45, 6], look: [0, 0, 12], fov: 27, rate: 14 },
+    { d: 1.8, k: 'army', id: 'kobayakawa', key: 'down', from: [-190, -122, 60], to: [-120, -98, 41], look: [180, 10, 0], fov: 42, rate: 18 },
+    { d: 1.8, k: 'army', id: 'kobayakawa', key: 'down2', from: [320, 55, 8], to: [275, 45, 6], look: [0, 0, 12], fov: 27, rate: 14 },
     { d: 2.4, k: 'lead', id: 'otani', key: 'otani', name: '大谷吉継', place: '西軍　山中村' },
-  ] },
-  { t: 12.8, hot: true, warm: 170, guns: -4, who: /^(ii|ukita)/, items: [ // 寝返りを合図に東軍が総攻めに出る。井伊の赤備えと宇喜多の激突（赤と紫で敵味方が分かり、次の井伊直政へ色でつながる）
-    { d: .6, card: '', key: 'gap' },
-    { d: 1.8, k: 'hot', f: ['wide', 'truck'], key: 'crash', hit: 1 },
-    { d: 1.2, k: 'hot', f: ['close', 'medium'], hit: 1 },
-    { d: 1.2, k: 'hot', f: ['truck', 'medium'] },
-    { d: 2.4, k: 'hot', f: ['close', 'medium'], key: 'crash2', slow: .45 },
+    { d: 2.4, k: 'stage', set: 'rout', i: 0, key: 'rout' },
+    { d: 1.2, k: 'stage', set: 'rout', i: 1, key: 'fell' },
+    { d: 1.2, k: 'stage', set: 'rout', i: 2, key: 'flag' },
+    { d: 2.4, k: 'stage', set: 'rout', i: 3, key: 'broken', sub: '西軍、総崩れ', subAt: .3, subX: .5, subY: .80, subBig: 74 },
+    { d: 2.4, k: 'lead', id: 'shimazu', key: 'yoshihiro', name: '島津義弘', place: '西軍　敵中に残る', out: .3 },
   ] },
   { t: 15.2, cine: true, items: [
     { d: .6, card: '', key: 'gap2' },
-    { d: 1.8, k: 'cine', i: 3, key: 'ii', name: '井伊直政', place: '東軍　追撃' },
-    { d: 1.8, k: 'cine', i: 4, key: 'aim', name: '島津勢', place: '西軍　退き口' },
+    { d: 1.8, k: 'cine', i: 100, key: 'nokiguchi', name: '島津勢', place: '西軍　退き口' },
+    { d: 2.4, k: 'cine', i: 101, key: 'ii', name: '井伊直政', place: '東軍　追撃' },
+    { d: 1.8, k: 'cine', i: 4, key: 'aim' },
     { d: 3.0, k: 'cine', i: 6, key: 'shot' },
-    { d: 4.8, k: 'cine', i: 7, key: 'fall', out: .8 },
+    { d: 4.8, k: 'cine', i: 7, key: 'fall', out: .6 },
   ] },
-  { t: 16.93, home: true, items: [ // 冒頭と対。朝に十七万人の上へ出たカメラが、夕暮れには誰もいない野へ降りてくる
+  { t: 16.93, home: true, items: [ // 冒頭と対。朝に十七万人の上へ出たカメラが、夕暮れには倒れた兵の上を越えて、誰もいない野へ降りてくる
     { d: 1.2, card: '', key: 'dusk0' },
-    { d: 9.0, k: 'home', key: 'dusk', at: [-2350, 50], fov: 40, rate: 1, dusk: 1, sub: 'その日のうちに、天下は決まった。', subAt: .5, subEnd: 3.3, title: true, titleAt: 3.6, fadeIn: .5, out: 1.0 },
+    { d: 9.0, k: 'home', key: 'dusk', at: [-2350, 50], fov: 40, rate: 1, dusk: 1, duskEl: .09, sub: 'その日のうちに、天下は決まった。', subAt: .5, subEnd: 3.3, title: true, titleAt: 3.6, fadeIn: .5, out: 1.0 },
     { d: .6, card: '', key: 'end' },
   ] },
 ];

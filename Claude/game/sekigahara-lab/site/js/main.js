@@ -2101,7 +2101,7 @@ function loop() {
   }
   if (!fps || fly) controls.update();
   stepFps(dt);
-  if (tour) tourStep(dt); if (hot) hotStep(dt); if (cine) cineStep(dt); if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
+  if (tour) tourStep(dt); if (hot) hotStep(dt); if (cine) cineStep(dt); if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
   keepAboveGround();
   if (draggingMap && controls.getDistance() < Math.min(3, clearance())) anchorTarget(); // ピンチで寄り切っても止まらない
   updateRetreatGuide();
@@ -2317,7 +2317,7 @@ async function startPV(save) {
   if (cine || pv || hot?.busy) return; if (hot) { hot.busy = false; leaveHot(true); } if (tour) stopTour(); stopFps(); fly = null; if (closeTalk) takeCameraControl(); clearTalks(); closeCard(); pendingCards.length = 0; if (ui.slow) toggleSlow();
   const keep = { t: play.gameT, pos: camera.position.clone(), at: controls.target.clone(), start: !$('start').hidden, auto: play.autoCam, playing: play.playing, quality, speed: play.speed };
   const { makePV } = await import('./pv.js'); $('start').hidden = true; play.autoCam = false; controls.enabled = false; document.body.classList.add('pv');
-  const api = { THREE, $, eng, world, troops, camera, controls, play, heightAt, ll2xz, seek, loop, setQuality, setPlaying, setFov, hotSpot, hotCut, marchPosition, get SIM() { return SIM; }, get quality() { return quality; },
+  const api = { THREE, U, $, eng, world, troops, camera, controls, play, heightAt, ll2xz, seek, loop, setQuality, setPlaying, setFov, hotSpot, hotCut, marchPosition, get SIM() { return SIM; }, get quality() { return quality; },
     clean() { clearTalks(); closeCard(); pendingCards.length = 0; $('summary').hidden = true; $('dispatch').hidden = true; fly = null; manualCamera = false; },
     lead(id) { if (!leadShot(id, { event: {} })) return null; const f = fly; fly = null; closeTalk = null; document.body.classList.remove('closetalk'); const l = leadOf(id); return { p0: f.p0.clone(), p1: f.p1.clone(), c: f.t1.clone(), x: l.x, z: l.z }; }, unlead() { clearLeadShot(); },
     async done() { pv = null; clearLeadShot(); world.glade(null); troops.agents.end(); document.body.classList.remove('pv'); eng.pr = undefined; if (quality !== keep.quality) setQuality(keep.quality); slowK = 1; camera.fov = BASE_FOV; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); eng.resize(); await seek(keep.t, false); api.clean(); play.speed = keep.speed; camera.position.copy(keep.pos); controls.target.copy(keep.at); controls.enabled = true; controls.update(); play.autoCam = keep.auto; $('start').hidden = !keep.start; if (keep.start) { play.playing = false; syncPlayButton(); } else setPlaying(keep.playing); eng.fresh = 1; troops.fresh = 1; markMode(); } };
