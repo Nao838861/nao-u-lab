@@ -19,7 +19,7 @@ export const U = {
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uSh3: { value: null },
   uSky: { value: null }, uNoise: { value: null }, uTerr: { value: null }, uTerrInfo: { value: v4() }, uSmokeMap: { value: null },
   uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uBank: { value: new THREE.Vector4(0, 0, 0, 0) }, uBankD: { value: new THREE.Vector4(1, 0, 0, 1) }, uWet: { value: 0 },
-  uFill: { value: v4() }, uFillAt: { value: new THREE.Vector3() }, uFire: { value: Array.from({ length: 12 }, v4) }, uWind: { value: new THREE.Vector2(1, .3) },
+  uThin: { value: 1 }, uFill: { value: v4() }, uFillAt: { value: new THREE.Vector3() }, uFire: { value: Array.from({ length: 12 }, v4) }, uWind: { value: new THREE.Vector2(1, .3) },
 };
 
 export const GLSL = `
@@ -201,14 +201,14 @@ void main(){
 }`;
 
 const VOL_FS = POS + SHADOWGLSL + CLOUDGLSL + SKYGLSL + `
-uniform sampler2D uTerr,uSmokeMap; uniform vec4 uTerrInfo,uFogP,uBank,uBankD; uniform float uFrame,uTime; // uBank：低く流れる霧の帯。(x, z, 厚さ, 濃さ)、uBankD：(向きx, 向きz, 始まり, なじませる幅)
+uniform sampler2D uTerr,uSmokeMap; uniform vec4 uTerrInfo,uFogP,uBank,uBankD; uniform float uFrame,uTime,uThin; // uBank：低く流れる霧の帯。(x, z, 厚さ, 濃さ)、uBankD：(向きx, 向きz, 始まり, なじませる幅)
 // uFogP: x=霞の濃さ y=朝霧の濃さ z=朝霧の厚さ(m) w=霞の高さ
 float hg(float mu,float g){return .0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);}
 void main(){
   float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,min(d,.999999)),dir=normalize(P-uCam); bool sky=d>=1.;
   float tEnd=sky?26000.:length(P-uCam), tMax=min(tEnd,15000.), rnd=ign(gl_FragCoord.xy,uFrame), mu=dot(dir,uSunDir);
   float pm=hg(mu,.62)*.65+hg(mu,-.15)*.35; vec3 amb=skyAmb(vec3(0,1,0)), hor=skyCol(normalize(vec3(dir.x,.06,dir.z)));
-  vec3 L=vec3(0); float T=1., t0=0.;
+  vec3 L=vec3(0); float T=1., t0=0.; // uThin：見下ろす高さの時に、硝煙と土煙をどれだけ残すか
   // 霧と硝煙は地表の薄い層にあるので、見下ろすときは歩数の7割をその区間に充てる
   int N=STEPS+(uBank.w>0.?56:0); /* 霧の帯がある間は刻みを増やし、縞を消す */ float low=clamp((uBank.w>0.?64.:100.)/max(-dir.y,.012),0.,tMax), ts=sky||tMax-low<tMax*.3?0.:tMax-low; int n1=ts>0.?int(float(N)*.28):0;
   // 見上げる視線は、足もとの土煙の層を抜けるまでを先に細かく刻む（粗いと空に網点が出る）
@@ -225,7 +225,7 @@ void main(){
         float q2=exp(-k*k)*min(s.r,2.2), e=texture(uNoise,q/6.5+vec3(uTime*.02,-uTime*.05,0)).r; n+=(e-.5)*.22; float th2=.80-min(q2*.13,.26); smo=q2*smoothstep(th2,th2+.30,n)*.021*mix(.30,1.,smoothstep(6.,55.,t)); // 濃い所と抜けた所をはっきり分け、カメラのすぐ前では薄くする
         if(smo>1e-5){ float od=0.; for(int j=1;j<=2;j++){ float a=float(j)*float(j)*7.; vec3 q3=p+uSunDir*a; vec4 z=textureLod(uSmokeMap,q3.xz/uTerrInfo.xy+.5,0.); if(z.r>.002){ float w3=max(z.b/z.r,3.),k3=(q3.y-th.r-z.g/z.r)/w3; vec3 u=q3; u.xz+=uWind*uTime*1.1; od+=exp(-k3*k3)*min(z.r,2.2)*smoothstep(.34,.72,texture(uNoise,u/37.+vec3(0,-uTime*.012,0)).r)*a; } } lit=exp(-od*.085); } } // 日の側にある煙が、こちら側に影を落とす
       if(s.a>.002&&y<14.){ dust=(1.-exp(-s.a*1.15))*mix(.45,1.,smoothstep(4.,40.,t))*exp(-y*y/22.)*.022*texture(uNoise,p/21.+vec3(uTime*.02,0,0)).g; } }
-    float sg=hz+mist+smo+dust; if(sg<1e-7) continue;
+    smo*=uThin; dust*=uThin; float sg=hz+mist+smo+dust; if(sg<1e-7) continue;
     float sh=shadow1(p)*cloudShadow0(p,uSunDir);
     vec3 col=(hz*vec3(.86,.93,1.)+(mist-bank)*vec3(.97,.985,1.)+bank*vec3(.70,.67,.60)+smo*mix(vec3(.52,.55,.60),vec3(.76,.74,.70),lit)+dust*vec3(.78,.62,.42))/sg;
     float dense=sat((smo+mist)*40.), sl=mix(1.,.16+.95*lit,smo/sg); float beer=mix(1.,.62,dense)*sl;

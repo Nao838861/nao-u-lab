@@ -12,9 +12,9 @@ const CAST = {
   descent: { at: [-3036, 1258], dir: [-.285, -.958], ids: [['kobayakawa', 'yari', 62], ['kobayakawa', 'kiba', 8]] },
   rout: { off: .80, ids: [['kobayakawa', 'yari', 8], ['kobayakawa', 'kiba', 4], ['otani2', 'yari', 7], ['otani', 'yari', 3]] },
 };
-export function pvStage(name, { T, SIM, camera, target, heightAt, sun }) {
+export function pvStage(name, { T, SIM, camera, target, heightAt, sun, ids }) {
   const A = T.agents, def = CAST[name], C = (id, role, n) => { const u = SIM.byId[id]; return (u.cohorts ?? u.parts.flatMap((p) => p.cohorts)).filter((g) => g.role === role && g.n).slice(0, n).map((g) => g.id); };
-  const sets = def.ids.map(([id, role, n]) => C(id, role, n)), st = A.begin(sets.flat(), null, true), S = A.S(), O = def.at ?? FIELD; st.x = O[0]; st.z = O[1]; for (const a of st.cast) a.ex = 0;
+  const sets = (ids ?? def.ids).map(([id, role, n]) => C(id, role, n)); if (sets.some((s) => !s.length)) return null; const st = A.begin(sets.flat(), null, true), S = A.S(), O = def.at ?? FIELD; st.x = O[0]; st.z = O[1]; for (const a of st.cast) a.ex = 0;
   const of = (i, f) => st.cast.filter((a) => sets[i].includes(a.G.g.id) && f(a.type)), foot = (t) => t === 0 || t === 5 || t === 6, horse = (t) => t === 4;
   const w = def.dir ? 0 : atan2(sun.x, sun.z) + def.off, r = def.dir ? [-def.dir[0], -def.dir[1]] : [-cos(w), sin(w)], f = [r[1], -r[0]], X = (u, v) => [O[0] + r[0] * u + f[0] * v, O[1] + r[1] * u + f[1] * v], P = (u, v, h) => { const [x, z] = X(u, v); return new THREE.Vector3(x, heightAt(x, z) + h, z); };
   const U = (a) => (a.x - O[0]) * r[0] + (a.z - O[1]) * r[1], V = (a) => (a.x - O[0]) * f[0] + (a.z - O[1]) * f[1], yaw = (d) => atan2(d * r[0], d * r[1]);
