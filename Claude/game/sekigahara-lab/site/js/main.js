@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Engine, PRESETS_Q, U } from './engine.js';
 import { makeWorld, rand } from './world.js';
 import { makeTroops } from './troops.js';
+import { makeSound } from './sound.js';
 
 // ───────────────── 地形データ ─────────────────
 const M = window.DEM_META;
@@ -70,6 +71,7 @@ let VIS = []; // 部隊ごとの描画データ
 const SMOKE_N = 8000;
 const signalSite = ll2xz(136.4587, 35.3720);
 await loadNote('兵と馬を組み立てています', .5);
+const sound = makeSound(); let soundBoost = 0;
 const troops = makeTroops({ scene, eng, W: world, UNITS, ll2xz, heightAt, state, SHARED, N: SMOKE_N, CROWD_SAMPLES, C });
 const smoke = troops.smoke, addCorpse = troops.addCorpse;
 function buildArmies() {
@@ -83,6 +85,7 @@ function puff(x, z, t, big = 0) {
   smoke.g.attributes.aBirth.setX(i, t);
   smoke.g.attributes.aBig.setX(i, big);
   smoke.dirty = true;
+  if (big !== 2 && !play.seeking && play.playing) { const n = big ? 1 : 2; for (let k = 0; k < n; k++) sound.at(big ? 'big' : 'gun', x + (Math.random() - .5) * 14, z + (Math.random() - .5) * 14, big ? 1.4 : .75 + Math.random() * .4, Math.random() * .9); }
 }
 function clearSmoke() { smoke.g.attributes.aBirth.array.fill(-1e9); smoke.dirty = true; }
 
@@ -460,6 +463,7 @@ function addHistoryEntry(info,e) {
   logEl.prepend(li);
 }
 function onEvent(e) {
+  if (!play.seeking && (CUTS[e.id] || e.id === 'toi_deppo' || e.id === 'breakout')) soundBoost = 1;
   const info=evInfo(e);
   if (!info) return;
   SIM.cardHistory.push([SIM.log.length-1,info]);
@@ -2124,7 +2128,7 @@ function loop() {
   }
   if (!fps || fly) controls.update();
   stepFps(dt);
-  if (tour) tourStep(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
+  soundStep(dt); if (tour) tourStep(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
   keepAboveGround(); updateLens();
   if (draggingMap && controls.getDistance() < Math.min(3, clearance())) anchorTarget(); // ピンチで寄り切っても止まらない
   updateRetreatGuide();
@@ -2384,6 +2388,26 @@ async function startPV(save) {
   pv = makePV(api); if (window.__manual) window.__pv = pv; pv.fit(); if (save) pv.ask(); else pv.play();
 }
 $('pvStart').onclick = $('pvBtn').onclick = () => startPV(false); $('pvSaveStart').onclick = () => startPV(true);
+// ───────────────── 音 ─────────────────
+let soundT = 0, soundS = null, gunCue = 0;
+function soundStep(dt) {
+  if (!sound.ctx()) return; const show = cine?.auto || (cine && cine.e), pvOn = !!pv, talk = talks.length > 0; soundBoost = Math.max(0, soundBoost - dt / 45);
+  if ((soundT -= dt) <= 0 || !soundS) {
+    soundT = .16; const c = camera.position, h = clearance(), R = camera.matrixWorld.elements, l = Math.hypot(R[0], R[2]) || 1, rx = R[0] / l, rz = R[2] / l; let din = 0, roar = 0, mur = 0, hoof = 0, pan = 0, hp = 0, near = 1e9, fights = 0;
+    if (cine?.e) { const E = cine.e, K = E.S.length > 6 ? 'shimazu' : CUTS_KIND(E); for (const a of E.st.cast) if (a.ex > .5 && (a.type === 4 || a.type === 7) && a.sv > 3) { const d = Math.hypot(a.x - c.x, a.z - c.z); hoof += .30 / (1 + d / 8); } din = K === 'clash' ? .9 : K === 'rout' ? .4 : 0; roar = K === 'shimazu' ? .12 : .85; near = 8; fights = K === 'shimazu' ? 0 : 200; }
+    else { for (const g of SIM.cohorts) { if (!g.n) continue; const dx = g.x - c.x, dz = g.z - c.z, d = Math.hypot(dx, dz, h); if (g.phase === 'contact') { fights++; const w = 1 / (1 + (d / 34) ** 1.7), w2 = 1 / (1 + (d / 120) ** 1.5); din += w * .30; roar += w2 * .10; pan += w * .30 * (dx * rx + dz * rz) / Math.max(d, 8); near = Math.min(near, d); } else if (d < 260) mur += .22 / (1 + (d / 40) ** 1.6); if (g.role === 'kiba' && d < 420 && Math.hypot(g.x - g.px, g.z - g.pz) > 3) hoof += .5 / (1 + (d / 40) ** 1.7); }
+      if (troops.agents.count) for (const a of troops.agents.all()) if (a.type === 4 && a.G && a.sv > 4 && a.st !== 'dead') { const dx = a.x - c.x, dz = a.z - c.z, d = Math.hypot(dx, dz, h), w = .42 / (1 + (d / 9) ** 1.5); hoof += w; hp += w * (dx * rx + dz * rz) / Math.max(d, 3); } }
+    const T = play.gameT / 3600, over = SIM.over || T > 14.6, f = Math.min(1, fights / 150); let level = fights ? 1 + 1.5 * f + .9 * Math.min(1, din) : 0; if (hot) level += .7; if (talk || !$('card').hidden) level -= .5; level += 1.4 * soundBoost; if (cine?.e) level = cine.e.S.length > 6 ? (cine.e.i >= 7 ? 3 : 2) : 4; if (T > 14.4 && T < 15.4 && !cine) level = Math.max(level, 2.2); if (!play.playing && !cine) level = 0;
+    soundS = { ear: { x: c.x, z: c.z, h, rx, rz }, run: play.playing || !!cine, mute: pvOn, music: .62, talk, din: Math.min(1, din), roar: Math.min(1, roar), murmur: Math.min(1, mur), hoof: Math.min(1, hoof), pan: din ? pan / Math.max(din, .3) : 0, hpan: hoof ? hp / Math.max(hoof, .3) : 0, lp: Math.max(420, 9000 / (1 + Math.min(near, 900) / 45)), hlp: 2600, level };
+  }
+  soundS.mute = pvOn; soundS.talk = talk; sound.tick(dt, soundS);
+  if (cine?.e && cine.e.S.length > 6) { const E = cine.e, k = E.i * 10; if (E.i === 6 && E.t >= 2.5 && gunCue !== k) { gunCue = k; const c = camera.position; sound.at('big', c.x + 2, c.z, 1.6); sound.at('gun', c.x + 5, c.z + 3, .9, .10); sound.at('gun', c.x - 6, c.z + 6, .8, .23); } if (E.i !== 6) gunCue = 0; }
+}
+const CUTS_KIND = (E) => E.G?.n?.length === 2 ? 'descent' : E.S.length === 4 ? 'rout' : 'clash';
+function setSound(on, user) { sound.set(on, user); try { localStorage.setItem('sekigahara-sound', on ? '1' : '0'); } catch { /* 保存できない所では、その場限りにする */ } for (const b of document.querySelectorAll('.snd')) { b.textContent = on ? '音：入' : '音：切'; b.setAttribute('aria-pressed', String(on)); } }
+{ let on = true; try { on = localStorage.getItem('sekigahara-sound') !== '0'; } catch { /* 既定のまま */ } setSound(on); for (const b of document.querySelectorAll('.snd')) b.onclick = () => setSound(!sound.on, true); $('sndVol').oninput = (e) => { sound.vol = +e.target.value; };
+  for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => sound.wake(), { capture: true, passive: true }); document.addEventListener('visibilitychange', () => sound.hide(document.hidden));
+  addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setSound(!sound.on, true); }); troops.agents.snd = (k, x, z, g, d) => sound.at(k, x, z, g, d); }
 // ───────────────── 起動 ─────────────────
 bindUI();
 const queryOptions = new URLSearchParams(location.search).get('if');
@@ -2433,6 +2457,6 @@ buildMarkers();
   if (q.has('zukan')) { zukan.open(q.get('zukan') || undefined); }
 }
 loadEl.remove();
-window.__ready = true; window.__loop = loop; window.__seek = seek; window.__g = { eng, world, troops, camera, controls, play, U, PRESETS, heightAt, ll2xz, startTour, stopTour, setPlaying, T3: THREE };
+window.__ready = true; window.__snd = sound; if (!window.__manual) setTimeout(() => sound.load(), 700); window.__loop = loop; window.__seek = seek; window.__g = { eng, world, troops, camera, controls, play, U, PRESETS, heightAt, ll2xz, startTour, stopTour, setPlaying, T3: THREE };
 window.__sim = () => SIM;
 loop();
