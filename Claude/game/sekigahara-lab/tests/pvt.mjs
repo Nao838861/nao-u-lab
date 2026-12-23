@@ -1,0 +1,8 @@
+import {open} from './lib.mjs';
+const only=JSON.parse(process.argv[2]),q=process.argv[3]||'light',W=+(process.argv[4]||900);const o=await open('new','?q='+q,W,Math.round(W/2.39)),p=o.p;p.on('pageerror',e=>console.log('PAGEERR',e.message));
+await p.evaluate(()=>{window.__manual=1});await p.waitForFunction('window.__ready',null,{timeout:200000});
+await p.evaluate(async()=>{const L=await import('/js/pvlist.js');window.L=L;const g=window.__g;window.R=g.eng.render;document.getElementById('pvSaveStart').click();});await p.waitForFunction('window.__pv');
+for(const s of only){for(const m of await p.evaluate(async s=>{const P=window.__pv,g=window.__g;P.state='save';document.getElementById('pvBox').hidden=true;await P.enter(s);window.__dt=1/30;g.eng.render=()=>g.troops.E.uCam.value.copy(g.camera.position);const k0=L.SECTIONS[s].items[0];P.T=k0.T;P.cur=k0;for(let i=0;i<75;i++)window.__loop();return L.SECTIONS[s].items.map((c,i)=>i)},s)){
+ const r=await p.evaluate(([s,m])=>{const P=window.__pv,g=window.__g,c=L.SECTIONS[s].items[m];g.eng.render=()=>g.troops.E.uCam.value.copy(g.camera.position);const e=c.d*(c.title?.8:c.i===6?.9:.6);if(c.k)for(let t=0;t<e;t+=1/30){P.T=c.T+t;window.__loop()}else P.T=c.T+e;g.eng.render=R;if(c.k)for(let i=0;i<5;i++){P.T+=1/60;window.__dt=1/60;window.__loop()}window.__dt=1/30;const v=document.getElementById('pvText');P.paint(v.getContext('2d'),v.width,v.height,P.T);return [c.T,c.card??c.k+(c.name??c.i??''),g.camera.position.toArray().map(x=>x|0),g.eng.r.getContext().getError()].join(' ')},[s,m]);
+ console.log(r);await p.screenshot({path:`v_${s}_${String(m).padStart(2,'0')}.png`,timeout:200000})}}
+await o.close();

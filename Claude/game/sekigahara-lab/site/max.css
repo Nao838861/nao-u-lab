@@ -1,0 +1,60 @@
+/* 高画質版で足した表示だけ。元の style.css はそのまま */
+html, body { background: #14130f; }
+#loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 14px; background: #14130f; color: #ece4d2; }
+#loading b { font-size: 30px; letter-spacing: .14em; } #loading p { margin: 0; font-size: 14px; max-width: 80vw; text-align: center; }
+#loading span { width: 240px; height: 3px; background: #3a352b; } #loading i { display: block; height: 3px; width: 4%; background: #b3321d; transition: width .3s; }
+.gfx p { margin: 0; font-size: 12px; color: #8a2a1a; } #gpu { opacity: .7; overflow-wrap: anywhere; }
+#title { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75), 0 0 18px rgba(0,0,0,.45); }
+#caption { position: fixed; left: 50%; bottom: calc(34px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(760px, 92vw); padding: 10px 20px; color: #fff; font-size: 17px; line-height: 1.6; text-align: center; text-shadow: 0 1px 4px #000, 0 0 14px rgba(0,0,0,.8); pointer-events: none; }
+#caption[hidden] { display: none; }
+#bareOff { display: none; position: fixed; right: 12px; top: 12px; z-index: 7; padding: 10px 14px; background: rgba(20,19,15,.55); color: #fff; border: 1px solid rgba(255,255,255,.45); }
+.bare #bareOff, .touring #bareOff { display: block; }
+.bare #labels, .bare #title, .bare #panel, .bare #panelToggle, .bare #log, .bare #timeline, .bare #credit, .bare #card, .bare #info, .bare .battle-guide, .bare #dispatch, .bare #start,
+.touring #labels, .touring #title, .touring #panel, .touring #panelToggle, .touring #log, .touring #timeline, .touring #credit, .touring #card, .touring #info, .touring .battle-guide, .touring #dispatch, .touring #start, .touring #retreat-detail, .touring #summary { display: none !important; }
+#panel { max-height: calc(100vh - 104px); }
+#labels, #labels .lbl { touch-action: none; }
+#fpsHint { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: 94vw; padding: 7px 14px; background: rgba(20,19,15,.6); color: #fff; font-size: 13px; text-align: center; pointer-events: none; }
+#fpsHint[hidden], .bare #fpsHint { display: none; } #fpsBtn.on { background: #8a2a1a; color: #fff; }
+.fps #labels { pointer-events: none; } .fps #labels .lbl { pointer-events: none; } .fps #view canvas { cursor: crosshair; }
+.fps #panel, .fps #panelToggle, .fps #title, .fps #log, .fps #credit, .fps #card, .fps #info { display: none !important; }
+#slowBtn.on { background: #8a2a1a; color: #fff; }
+
+/* 激戦区 */
+#fade { position: fixed; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; transition: opacity .28s; } #fade.on { opacity: 1; }
+#hotBar { position: fixed; left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 7; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 0 14px; color: #fff; pointer-events: none; }
+#hotBar[hidden] { display: none; } #hotBar button { pointer-events: auto; min-height: 44px; padding: 10px 16px; font-size: 15px; background: rgba(20,19,15,.62); color: #fff; border: 1px solid rgba(255,255,255,.5); cursor: pointer; }
+#hotBar #hotBack { font-size: 17px; background: #f2ead8; color: #1c1710; border-color: #f2ead8; } #hotBar #hotSlow.on { background: #a02a17; }
+#hotName { min-width: 12em; text-align: center; font-size: 15px; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
+.hot #labels, .hot #title, .hot #panel, .hot #panelToggle, .hot #log, .hot #timeline, .hot #credit, .hot #card, .hot #info, .hot #talk, .hot .battle-guide, .hot #dispatch, .hot #start, .hot #retreat-detail, .hot #retreat-road, .hot #summary, .hot #modes, .touring #modes, .bare #modes, .fps #modes, .bare #hotBar, .hot #sub, .touring #sub, .bare #sub, .fps #sub, .cine #labels, .cine #title, .cine #panel, .cine #panelToggle, .cine #log, .cine #timeline, .cine #credit, .cine #card, .cine #info, .cine #talk, .cine .battle-guide, .cine #dispatch, .cine #start, .cine #retreat-detail, .cine #retreat-road, .cine #summary, .cine #modes, .cine #sub { display: none !important; }
+@media (max-width: 700px) { #hotName { order: -1; flex-basis: 100%; } #hotBar button { padding: 10px 12px; } }
+/* 名場面 */
+#cineBar { position: fixed; inset: 0; z-index: 7; pointer-events: none; } #cineBar[hidden] { display: none; }
+#cineBar::before, #cineBar::after { content: ''; position: absolute; left: 0; right: 0; height: max(0px, calc((100vh - 100vw / 2.39) / 2)); max-height: 16vh; min-height: 5vh; background: #000; } #cineBar::before { top: 0; } #cineBar::after { bottom: 0; }
+#cineText { position: absolute; left: 50%; bottom: max(7vh, min(18vh, calc((100vh - 100vw / 2.39) / 2 + 16px))); transform: translateX(-50%); margin: 0; width: max-content; max-width: 90vw; z-index: 1; color: #fff; font-size: clamp(16px, 2.1vw, 28px); line-height: 1.7; letter-spacing: .08em; text-align: center; text-shadow: 0 1px 5px #000, 0 0 18px rgba(0,0,0,.85); }
+#cineBar button { pointer-events: auto; position: absolute; z-index: 1; min-height: 40px; padding: 8px 14px; background: rgba(20,19,15,.55); color: #fff; border: 1px solid rgba(255,255,255,.4); cursor: pointer; } #cineBar button[hidden] { display: none; }
+#cineBack { left: 14px; top: calc(12px + env(safe-area-inset-top)); } #cineAgain { left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 18px; padding: 14px 22px !important; }
+/* 見かたの切り替え */
+#modes { position: fixed; right: 92px; top: 12px; z-index: 11; display: flex; }
+#modes button { min-height: 44px; padding: 8px 18px; font-size: 16px; background: rgba(246,241,230,.93); color: #241b11; border: 1px solid #6b5a40; margin-left: -1px; cursor: pointer; } #modes button.on { background: #a02a17; color: #fff; }
+#panelToggle { position: fixed; display: block; z-index: 11; right: 12px; top: 12px; min-width: 68px; min-height: 44px; font-size: 15px; color: #241b11; background: rgba(246,241,230,.93); border: 1px solid #6b5a40; cursor: pointer; }
+#panel { display: none; top: 64px; z-index: 10; max-height: calc(100vh - 170px); } .panel-open #panel { display: block; }
+#panel details.more > summary { cursor: pointer; padding: 6px 0; }
+#sub, #freeBar { position: fixed; right: 12px; top: 64px; z-index: 4; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: min(620px, 92vw); } #sub button, #freeBar button { min-height: 38px; padding: 6px 12px; font-size: 14px; background: rgba(20,19,15,.72); color: #fff; border: 1px solid rgba(255,255,255,.4); cursor: pointer; }
+body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar, body:has(#start:not([hidden])) :is(#modes, #sub, #freeBar) { display: none; }
+.hot #sub, .hot #freeBar, .cine #freeBar, .touring #freeBar, .touring #sub, .bare #freeBar, .fps #freeBar { display: none !important; }
+#card { top: 64px; } #card:not(.cine):not(.wide) { width: min(520px, calc(100vw - 660px)); }
+#start { width: min(880px, 92vw); display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } #start[hidden] { display: none; }
+#start > button { display: grid; gap: 6px; align-content: center; min-height: 132px; padding: 18px 14px; background: rgba(24,20,15,.86); color: #fff; border: 1px solid #d8c7a4; font-size: 14px; cursor: pointer; margin: 0; } #start > button b { font-size: 25px; letter-spacing: .06em; } #start > button small { font-size: 14px; opacity: .85; } #start > button:hover, #start > #hotStart { background: rgba(160,42,23,.92); }
+#start p { grid-column: 1 / -1; background: none; display: flex; gap: 10px; justify-content: center; margin: 0; } #start p button { min-height: 42px; margin: 0; padding: 8px 16px; font-size: 15px; background: rgba(246,241,230,.93); color: #241b11; border: 1px solid #6b5a40; box-shadow: none; }
+.closetalk #title, .closetalk #labels, .closetalk .battle-guide, .closetalk #card, .closetalk #log, .closetalk #credit, .closetalk #sub { display: none !important; }
+@media (max-width: 900px) { #card { top: auto; } #card:not(.cine):not(.wide) { width: calc(100vw - 32px); } #modes button { padding: 6px 12px; font-size: 14px; } }
+@media (max-width: 700px) { #title h1 { font-size: 0; } #modes { left: 6px; right: auto; top: 6px; } #modes button { min-height: 44px; } #sub, #freeBar { top: 58px; left: 6px; right: 6px; justify-content: flex-start; } #start { grid-template-columns: 1fr; gap: 8px; } #start > button { min-height: 74px; padding: 10px; } #start > button b { font-size: 20px; } #start p { display: flex; } }
+/* 予告編 */
+.pv > *:not(#view):not(#pv):not(script) { display: none !important; } body.pv { background: #000; } .pv #view { position: fixed; inset: 0; display: grid; place-items: center; background: #000; } .pv #view canvas { position: static !important; }
+#pv { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; } #pv[hidden] { display: none; } #pvText { grid-area: 1 / 1; }
+#pvTop { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top)) 14px; opacity: 0; transition: opacity .3s; } #pv.ui #pvTop, #pvTop:focus-within { opacity: 1; }
+#pv button, #pv select { min-height: 44px; padding: 8px 16px; font: inherit; font-size: 16px; background: rgba(20,19,15,.75); color: #fff; border: 1px solid rgba(255,255,255,.45); cursor: pointer; } #pv button.main { background: #a02a17; border-color: #a02a17; }
+#pvBox { grid-area: 1 / 1; z-index: 1; width: min(520px, 88vw); box-sizing: border-box; max-height: 88vh; overflow: auto; padding: 22px 24px; background: rgba(20,18,14,.95); color: #f2ead8; border: 1px solid #6b5a40; font-size: 16px; line-height: 1.7; } #pvBox[hidden] { display: none; } #pvBox h2 { margin: 0 0 10px; font-size: 21px; } #pvBox p { margin: 8px 0; } #pvBox label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; } #pvBox .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; } #pvBox progress { width: 100%; height: 10px; accent-color: #b3321d; }
+#start p { flex-wrap: wrap; } #start p #pvStart { background: #f2ead8; font-weight: 700; }
+@media (pointer: coarse) { #pvSaveStart { display: none; } }
+@media (max-width: 700px) { #start { max-height: calc(100vh - 150px); overflow: auto; } #start > button { min-height: 62px; } }

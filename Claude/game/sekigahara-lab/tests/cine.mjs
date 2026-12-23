@@ -1,0 +1,7 @@
+import {open} from './lib.mjs';import fs from 'fs';
+const list=JSON.parse(process.argv[2]||'[[0,3],[0,6],[1,2],[1,5.5],[2,3],[3,2.5]]'),q=process.argv[3]||'high';const o=await open('new','?q='+q,960,540),p=o.p;p.on('pageerror',e=>console.log('PAGEERR',e.message));p.on('console',m=>{const t=m.text();if(/ERROR/.test(t))console.log(t.slice(0,700))});
+await p.evaluate(()=>{window.__manual=1});await p.waitForFunction('window.__ready',null,{timeout:200000});
+await p.evaluate(()=>document.getElementById('cineStart').click());for(let i=0;i<200;i++){await p.waitForTimeout(500);if(await p.evaluate(()=>window.__cine()?.e&&!window.__cine().busy))break}
+console.log(await p.evaluate(()=>{const S=window.__sim();return ['shimazu','ii','toyohisa'].map(i=>i+[S.byId[i].x|0,S.byId[i].z|0]).join(' ')+' '+['ii_wound','toyohisa_die'].filter(k=>S.fired.has(k))+' t'+S.t+' guns'+window.__cine().e.st.cast.length}));
+let n=0;for(const [i,t] of list){const r=await p.evaluate(([i,t])=>{const g=window.__g,e=window.__cine().e;window.__dt=1/30;const R=g.eng.render;g.eng.render=()=>{g.troops.E.uCam.value.copy(g.camera.position)};e.done=false;if(e.i!==i||e.t>t)e.cut(i);while(e.i===i&&e.t<t-.12&&!e.done)window.__loop();g.eng.render=R;for(let k=0;k<4;k++)window.__loop();const l=e.st.lead;return [e.i,e.t.toFixed(2),l.x|0,l.z|0,l.sv.toFixed(1),g.eng.r.getContext().getError()].join()},[i,t]);console.log(r);await p.screenshot({path:`c_${n}.png`,timeout:200000});n++}
+await o.close();

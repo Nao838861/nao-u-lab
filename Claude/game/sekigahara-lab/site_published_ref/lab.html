@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><title>lab</title><body style="margin:0;background:#888"><canvas id=c width=1600 height=900></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three'; import {bake,REST,NB,Q,V} from './js/motion.js'; import {footman,kiba} from './js/bodies.js';
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(1600,900,false);r.setClearColor('#9aa0a0');
+const K=bake(),geo={yari:footman('yari',0,true),kata:footman('yari',0,false),teppo:footman('teppo',0),yumi:footman('yumi',0),nob:footman('nob',0),kiba:kiba(0)};
+window.tris=Object.fromEntries(Object.entries(geo).map(([k,g])=>[k,g.attributes.position.count/3]));
+function pose(g,name,t){const [row,n,len]=K.info[K.id[name]];const f=Math.max(0,Math.min(n,t/len*n)),i=Math.min(n-1,Math.floor(f)),u=f-i,bones=[];for(let b=0;b<NB;b++){const a=(row+i)*NB*8+b*8,c2=a+NB*8;const q=[0,1,2,3].map(k=>K.data[a+k]*(1-u)+K.data[c2+k]*u),l=Math.hypot(...q);bones.push([q.map(v=>v/l),[4,5,6].map(k=>K.data[a+k]*(1-u)+K.data[c2+k]*u)])}
+ const o=g.clone(),p=o.attributes.position,nn=o.attributes.normal,bn=g.attributes.bn;for(let i=0;i<p.count;i++){const v=[p.getX(i),p.getY(i),p.getZ(i)],m=[nn.getX(i),nn.getY(i),nn.getZ(i)],w=bn.getZ(i);let P=[0,0,0],N=[0,0,0];for(const [b,k] of [[bn.getX(i),1-w],[bn.getY(i),w]]){if(!k)continue;P=V.add(P,V.mul(V.add(Q.rot(bones[b][0],V.sub(v,REST[b])),bones[b][1]),k));N=V.add(N,V.mul(Q.rot(bones[b][0],m),k))}p.setXYZ(i,...P);nn.setXYZ(i,...N)}return o}
+const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:2});
+// cells: [{m:[[geo,clip,t,x,z,yaw]], cam:[x,y,z], at:[x,y,z]}]
+window.sheet=(cells,cols,fov=30)=>{const rows=Math.ceil(cells.length/cols),w=1600/cols,h=900/rows;r.setScissorTest(true);cells.forEach((s,i)=>{const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight('#cfe0ff','#8a7a60',1.6));const l=new THREE.DirectionalLight('#fff',3);l.position.set(3,5,4);sc.add(l);const gr=new THREE.GridHelper(8,16,'#555','#777');sc.add(gr);for(const [g,n,t,x=0,z=0,yaw=0] of s.m){const G=pose(geo[g],n,t);{const col=G.attributes.color,a=G.attributes.a0;for(let k=0;k<col.count;k++)if(a.getX(k)>.5||a.getY(k)>.5)col.setXYZ(k,yaw>1?.45:.12,.08,yaw>1?.06:.16)}const m=new THREE.Mesh(G,mat);m.position.set(x,0,z);m.rotation.y=yaw;sc.add(m)}
+ const cam=new THREE.PerspectiveCamera(fov,w/h,.05,100);cam.position.set(...s.cam);cam.lookAt(...s.at);const X=(i%cols)*w,Y=900-(Math.floor(i/cols)+1)*h;r.setViewport(X,Y,w,h);r.setScissor(X,Y,w,h);r.render(sc,cam)});return c.toDataURL('image/jpeg',.9)};window.__ready=1;
+</script>

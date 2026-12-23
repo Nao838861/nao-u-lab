@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><body style="margin:0"><canvas id=c width=1800 height=1000></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three';import {loadHeads} from './js/heads.js';const H=await loadHeads();
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});r.setSize(1800,1000,false);r.setClearColor('#7d8284');r.toneMapping=THREE.ACESFilmicToneMapping;
+const mat=new THREE.MeshStandardMaterial({vertexColors:true,side:2,roughness:.55});
+function mk(g,w,hide=[]){const o=g.clone(),p=o.attributes.position,a=o.attributes.a0;for(let i=0;i<p.count;i++){let v=[p.getX(i),p.getY(i),p.getZ(i)];for(let k=0;k<6;k++){const m=g.attributes['m'+k];v[0]+=w[k]*m.getX(i);v[1]+=w[k]*m.getY(i);v[2]+=w[k]*m.getZ(i)}if(hide.includes(a.getZ(i)))v=[0,1.5,0];p.setXYZ(i,...v)}if(!hide.length||1)o.computeVertexNormals();return o}
+const L=[[[0,0,0,0,0,0],[2,22,23],0],[[0,0,0,0,0,0],[23],.6],[[1,0,.6,0,0,0],[23],.5],[[.5,1,0,.3,0,0],[2,23],.4],[[.2,0,1,0,0,0],[2],-.5],[[0,.3,0,1,0,0],[2,22,23],1.5],[[.3,0,.4,0,1,0],[22,23],.4],[[.3,0,.4,0,0,1],[23],0]];
+L.forEach(([w,h,a],i)=>{const s=new THREE.Scene();s.add(new THREE.HemisphereLight('#cfe0ff','#6a5a40',.9));const l=new THREE.DirectionalLight('#fff2dd',3.2);l.position.set(2,2.2,2);s.add(l);s.add(new THREE.Mesh(mk(H.head,w,h),mat));const m=new THREE.Mesh(H.handL,mat);m.position.set(-.06,.66,.0);s.add(m);const W=450,Y=i<4?500:0,k=new THREE.PerspectiveCamera(16,450/500,.05,9);k.position.set(Math.sin(a)*1.35,1.54,Math.cos(a)*1.35);k.lookAt(0,1.515,0);r.setScissorTest(true);r.setViewport(i%4*W,Y,W,500);r.setScissor(i%4*W,Y,W,500);r.render(s,k)});window.__ready=1;
+</script>

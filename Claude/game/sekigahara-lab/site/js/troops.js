@@ -1,0 +1,442 @@
+// 兵・騎馬・旗指物。17万人の姿勢を先に1枚のテクスチャへ計算し（1人1画素）、
+// 影4段と本描画はその結果を読むだけにする。前フレームの姿勢も残し、動きベクトルを作る。
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { U, gMaterial, Pass, GLSL } from './engine.js';
+import { rand } from './world.js';
+import { makeAgents } from './agents.js';
+import { bake, skin, REST, NB, STRIDE, T_FIRE, T_LOOSE, ZE } from './motion.js';
+import { footman, kiba } from './bodies.js';
+
+const POSE_GLSL = `
+float wrapA(float a) { return mod(a + PI, 2.0 * PI) - PI; }
+float hash1(float n) { return fract(sin(n) * 43758.5453); }
+float soldierSeed() { return fract(aRank*271.79+fract(aCohort*0.7548777)*17.1); }
+vec4 crowdSample(int id, int age) {
+  int layer=(crowdHead+\${CROWD_SAMPLES}-age)%\${CROWD_SAMPLES};
+  return texelFetch(crowdMap,ivec2(id%64,(id/64)*\${CROWD_SAMPLES}+layer),0);
+}
+// xyは組の足取り、zは列の向き、wは移動・交戦による列の乱れ。各兵が違う時点を辿る。
+vec4 delayedPose(int id, float seconds) {
+  // 最も早い兵も、歩いて到達した二点の間を動く。
+  float age=1.0+seconds/\${CROWD_INTERVAL}-crowdPhase;
+  int i=int(floor(age));
+  vec4 recent=crowdSample(id,i), older=crowdSample(id,i+1);
+  float t=fract(age);
+  return vec4(mix(recent.xy,older.xy,t),recent.z+wrapA(older.z-recent.z)*t,mix(recent.w,older.w,t));
+}
+// 兵一人の足元（ワールド xz）と体の向き。yaw は rotY の角度（前 = (sin, cos)）。act は動きの大きさ（上下動用）
+void unitPose(out vec2 foot, out float yaw, out float act) {
+  vec2 slot=aSlot;
+  vExit = 1.0;
+  int id=int(aCohort), col=(id%64)*3, row=id/64;
+  vec4 path=texelFetch(cohortMap,ivec2(col,row),0);
+  vec4 pose=texelFetch(cohortMap,ivec2(col+1,row),0);
+  vec4 state=texelFetch(cohortMap,ivec2(col+2,row),0);
+  if (aRank>pose.w) { foot=path.zw; yaw=pose.z; act=-1.0; return; }
+  // 組と兵の番号で決める。描画人数が変わっても同じ兵と指物は同じ一歩を踏む。
+  float seed=soldierSeed();
+  float side=hash1(seed*57.7), phase=6.2831853*side;
+  vec2 local=slot+vec2(seed-0.5,side-0.5)*(1.0-state.y)*1.8;
+  vec4 personal=vec4(0.0);
+  if (aFoot>=0.0) {
+    int person=int(aFoot);
+    personal=texelFetch(footMap,ivec2(person%256,person/256),0);
+  }
+  // 待機が続いた組は履歴を読まない。個別の足取りを持つ兵は最後の一歩まで描く。
+  if (state.x<0.0) {
+    yaw=pose.y+wrapA(pose.z-pose.y)*cohortAlpha;
+    foot=path.zw+rotY(local,state.z); act=0.0;
+    if (aFoot>=0.0) {
+      vec2 walk=personal.zw-personal.xy;
+      foot=mix(personal.xy,personal.zw,cohortAlpha);
+      act=clamp(length(walk)/2.4,0.0,1.0);
+      if (length(walk)>0.3) yaw=atan(walk.x,walk.y);
+    }
+    return;
+  }
+  // 数人ずつ先に出る場所と後に続く場所を作り、同じ場所でも全員は同時に出さない。
+  float pocket=0.5+0.5*sin(slot.x*0.46+slot.y*0.21+aCohort*4.7);
+  float reaction=smoothstep(0.12,0.87,0.59*seed+0.31*pocket+0.10*clamp(0.5-slot.y*0.1,0.0,1.0));
+  float spread=state.x;
+  float delay=spread*reaction*(4.15+0.55*sin(crowdTime*0.45+phase));
+  float alpha=cohortAlpha;
+  vec2 center=mix(path.xy,path.zw,alpha);
+  float rankYaw=pose.x+wrapA(state.z-pose.x)*alpha;
+  if (state.w>0.0) { center=path.xy; rankYaw=pose.x; }
+  vec4 past=delayedPose(id,delay);
+  // 早送りでも列の中に長い空白を作らない。共通の足取りから兵一人が遅れる距離だけを抑える。
+  if (spread<0.99) {
+    vec4 formation=delayedPose(id,0.0);
+    vec2 gap=past.xy-formation.xy;
+    float limit=mix(4.0,19.0,reaction)*spread/(1.0-spread);
+    past.xy=formation.xy+gap*min(1.0,limit/max(0.001,length(gap)));
+    past.z=formation.z+wrapA(past.z-formation.z)*spread;
+  }
+  vec2 behind=past.xy-center;
+  // 横を回り込む兵と一歩ずつ押し引きする兵。数秒かけて収束し、静止時にはずれを残さない。
+  float push=sin(crowdTime*(0.30+0.18*seed)+phase+3.1*pocket);
+  vec2 detour=vec2((side-0.5)*8.0+2.2*sin(crowdTime*0.36+phase),
+                   (pocket-0.5)*7.0+push*4.2)*past.w*spread;
+  vec2 offset=behind+rotY(detour,past.z);
+  if (state.w > 0.0) {
+    // 潰走を始めた足元から、再生倍率に依存しない走幅で逃がす。旗も持ち主と同じ軌跡を取る。
+    float age=max(0.0,uAnim-(state.w-1.0));
+    float heading=pose.z+(seed-0.5)*0.38;
+    float runAge=max(0.0,age-reaction*2.8);
+    vec2 start=aFoot>=0.0?personal.zw:path.xy+rotY(local,pose.x);
+    start+=behind+rotY(detour,past.z)*(1.0-smoothstep(1.0,4.5,age));
+    foot=start+vec2(sin(heading),cos(heading))*runAge*(aFoot>=0.0?1.30:mix(4.2,5.4,seed));
+    yaw=pose.y+wrapA(heading-pose.y)*smoothstep(0.0,0.4,age);
+    act=1.4*smoothstep(0.0,0.18,runAge);
+    float leave=3.0+3.5*hash1(aCohort*3.7+aRank*79.0);
+    vExit=1.0-smoothstep(leave,leave+1.4,age);
+  } else if (aFoot>=0.0) {
+    foot=mix(personal.xy,personal.zw,alpha)+offset;
+    vec2 walk=personal.zw-personal.xy;
+    yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
+    act=clamp(length(walk)/2.4,0.0,1.0);
+    if (length(walk)>0.3 && state.x<0.5) yaw=atan(walk.x,walk.y);
+  } else {
+    foot=center+rotY(local,past.z)+offset;
+    yaw=pose.y+wrapA(pose.z-pose.y)*alpha;
+    act=past.w;
+  }
+  if (state.w<=0.0) {
+    yaw+=wrapA(past.z-rankYaw)+(side-0.5)*0.75*past.w*spread;
+    act=min(1.0,max(act,past.w)*(0.58+0.42*sin(crowdTime*1.65+phase)));
+  }
+}
+
+`;
+// ───────────────── 家紋・旗印 ─────────────────
+// 識別色は前作のまま、意匠だけを足す。[種類, 紋の色, 帯の色]
+const CREST = { ishida: ['txt6', '#111'], sakon: ['mitsuba', '#111'], gamo: ['tsuru', '#111'], shimazu: ['jumonji', '#fff'], toyohisa: ['jumonji', '#fff'], konishi: ['cross', '#fff'], ukita: ['ji', '#fff'], otani: ['cho', '#fff'], otani2: ['cho', '#fff'], hiratsuka: ['tomoe', '#fff'], wakisaka: ['wa2', '#fff'], kutsuki: ['meyui', '#fff'], ogawa: ['tachi', '#fff'], akaza: ['band', '#fff'], kobayakawa: ['kama', '#fff'], mori: ['mitsuboshi', '#fff'], kikkawa: ['hiki', '#fff'], ankokuji: ['hishi', '#fff'], natsuka: ['hanabishi', '#111'], chosokabe: ['katabami', '#fff'], ieyasu: ['aoi', '#14110c'], fukushima: ['yamamichi', '#fff'], ii: ['tachibana', '#f0c64a'], tadayoshi: ['aoi', '#111'], honda: ['hon', '#fff'], kuroda: ['tomoe', '#fff'], takenaka: ['kuyo3', '#fff'], hosokawa: ['kuyo', '#111'], kato: ['janome', '#fff'], tanaka: ['hidari', '#fff'], tsutsui: ['umebachi', '#fff'], ikoma: ['wa2', '#fff'], kanamori: ['umebachi', '#111'], furuta: ['mitsubiki', '#fff'], oda: ['mokko', '#111'], todo: ['mochi3', '#fff'], kyogoku: ['meyui', '#fff'], terazawa: ['hiki', '#fff'], ikeda: ['cho', '#fff'], asano: ['takanoha', '#fff'], yamauchi: ['kashiwa', '#fff'], arima: ['tomoe', '#111'] };
+const AT = 8, TW = 256, THH = 384; // アトラス 8列
+function crestAtlas(ids) {
+  const rows = Math.ceil(ids.length / AT), cv = document.createElement('canvas'); cv.width = AT * TW; cv.height = rows * THH; const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height);
+  const T = 6.2832, font = (s) => `900 ${s}px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Noto Serif JP",serif`;
+  const disc = (a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, T); x.fill(); }, ring = (a, b, r, w) => { x.lineWidth = w; x.beginPath(); x.arc(a, b, r, 0, T); x.stroke(); }, cut = (f) => { x.save(); x.globalCompositeOperation = 'destination-out'; f(); x.restore(); };
+  const petal = (n, r, f) => { for (let i = 0; i < n; i++) { x.save(); x.rotate(i / n * T); f(r); x.restore(); } }, leaf = (r, w) => { x.beginPath(); x.moveTo(0, 0); x.bezierCurveTo(w, -r * .3, w, -r * .8, 0, -r); x.bezierCurveTo(-w, -r * .8, -w, -r * .3, 0, 0); x.fill(); };
+  const heart = (r) => { x.beginPath(); x.moveTo(0, -r * .12); x.bezierCurveTo(r * .75, -r * .15, r * .62, -r * .95, 0, -r); x.bezierCurveTo(-r * .62, -r * .95, -r * .75, -r * .15, 0, -r * .12); x.fill(); };
+  const D = {
+    txt6: () => { x.font = font(92); ['大', '一', '大', '万', '大', '吉'].forEach((c, i) => x.fillText(c, i < 3 ? 52 : -52, -108 + (i % 3) * 104)); }, jumonji: (r) => { ring(0, 0, r * .84, r * .2); x.fillRect(-r * .84, -r * .13, r * 1.68, r * .26); x.fillRect(-r * .13, -r * .84, r * .26, r * 1.68); },
+    ji: () => { x.font = font(210); x.fillText('兒', 0, 4); }, hon: () => { x.font = font(210); x.fillText('本', 0, 4); }, cross: (r) => { ring(0, 0, r * .92, r * .1); x.fillRect(-r * .6, -r * .14, r * 1.2, r * .28); x.fillRect(-r * .14, -r * .75, r * .28, r * 1.5); },
+    mitsuboshi: (r) => { x.fillRect(-r * .8, -r * .95, r * 1.6, r * .3); disc(0, -r * .18, r * .34); disc(-r * .42, r * .52, r * .34); disc(r * .42, r * .52, r * .34); }, kuyo: (r) => { disc(0, 0, r * .36); petal(8, r, () => disc(0, -r * .74, r * .2)); }, kuyo3: (r) => { disc(0, 0, r * .3); petal(6, r, () => disc(0, -r * .7, r * .26)); },
+    janome: (r) => ring(0, 0, r * .62, r * .5), mochi3: (r) => [-1, 0, 1].forEach((i) => disc(0, i * r * 1.12, r * .47)), wa2: (r) => { ring(-r * .3, 0, r * .55, r * .16); ring(r * .3, 0, r * .55, r * .16); }, meyui: (r) => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { x.lineWidth = r * .2; x.strokeRect(a * r * .45 - r * .29, b * r * .45 - r * .29, r * .58, r * .58); x.fillRect(a * r * .45 - r * .06, b * r * .45 - r * .06, r * .12, r * .12); } },
+    kama: (r) => { x.lineWidth = r * .2; for (const s of [1, -1]) { x.save(); x.scale(s, 1); x.rotate(.62); x.fillRect(-r * .07, -r * .7, r * .14, r * 1.7); x.beginPath(); x.arc(-r * .2, -r * .62, r * .5, -.5, 1.9, true); x.stroke(); x.restore(); } }, aoi: (r) => { ring(0, 0, r * .93, r * .1); petal(3, r, () => { heart(r * .84); }); cut(() => { x.lineWidth = r * .035; petal(3, r, () => { for (const k of [-.5, -.25, 0, .25, .5]) { x.beginPath(); x.moveTo(0, -r * .18); x.quadraticCurveTo(k * r * .6, -r * .5, k * r * .75, -r * .78); x.stroke(); } }); }); },
+    tomoe: (r) => petal(3, r, () => { x.beginPath(); x.arc(0, -r * .5, r * .33, 0, T); x.fill(); x.lineWidth = r * .2; x.beginPath(); x.arc(0, 0, r * .78, -1.35, .25); x.stroke(); }), yamamichi: () => { x.lineWidth = 34; for (const y of [-90, 0, 90]) { x.beginPath(); for (let i = 0; i <= 6; i++) x.lineTo(-150 + i * 50, y + (i % 2 ? -26 : 26)); x.stroke(); } }, band: () => { x.fillRect(-140, -150, 280, 70); x.fillRect(-140, 70, 280, 70); }, hiki: () => { x.fillRect(-140, -46, 280, 36); x.fillRect(-140, 14, 280, 36); }, mitsubiki: () => [-70, -14, 42].forEach((y) => x.fillRect(-140, y, 280, 30)),
+    hishi: (r) => { x.save(); x.scale(1, .62); x.rotate(Math.PI / 4); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) x.fillRect(a * r * .42 - r * .36, b * r * .42 - r * .36, r * .72, r * .72); x.restore(); }, hanabishi: (r) => { petal(4, r, () => leaf(r * .92, r * .42)); cut(() => disc(0, 0, r * .16)); }, katabami: (r) => { petal(7, r, () => { heart(r * .8); }); cut(() => disc(0, 0, r * .12)); }, tachibana: (r) => { ring(0, 0, r * .93, r * .09); disc(0, -r * .1, r * .36); for (const s of [-1, 1]) { x.save(); x.translate(0, r * .55); x.rotate(s * 1.05); leaf(r * .85, r * .3); x.restore(); } x.fillRect(-r * .06, 0, r * .12, r * .7); },
+    umebachi: (r) => { disc(0, 0, r * .2); petal(5, r, () => disc(0, -r * .58, r * .31)); }, mokko: (r) => { petal(5, r, () => disc(0, -r * .55, r * .4)); cut(() => petal(5, r, () => disc(0, -r * .55, r * .25))); petal(5, r, () => disc(0, -r * .52, r * .15)); disc(0, 0, r * .2); }, takanoha: (r) => { for (const s of [1, -1]) { x.save(); x.rotate(s * .72); x.fillRect(-r * .24, -r, r * .48, r * 1.5); cut(() => { x.fillRect(-r * .03, -r, r * .06, r * 1.9); for (let i = 0; i < 5; i++) { x.save(); x.translate(0, -r * .8 + i * r * .26); x.rotate(.7); x.fillRect(0, 0, r * .5, r * .05); x.restore(); } }); x.fillRect(-r * .04, r * .5, r * .08, r * .4); x.restore(); } }, kashiwa: (r) => petal(3, r, () => { leaf(r * .95, r * .52); cut(() => x.fillRect(-r * .025, -r * .85, r * .05, r * .8)); }), cho: (r) => { for (const s of [1, -1]) { x.save(); x.scale(s, 1); x.beginPath(); x.moveTo(r * .05, r * .2); x.bezierCurveTo(r * .3, -r * 1.1, r * 1.1, -r * .9, r * .82, -r * .1); x.bezierCurveTo(r * .75, r * .2, r * .4, r * .25, r * .05, r * .2); x.fill(); x.beginPath(); x.ellipse(r * .35, r * .48, r * .34, r * .24, .5, 0, T); x.fill(); x.lineWidth = r * .06; x.beginPath(); x.arc(r * .22, -r * .72, r * .2, 3.1, 5.6); x.stroke(); x.restore(); } x.beginPath(); x.ellipse(0, 0, r * .11, r * .5, 0, 0, T); x.fill(); },
+    mitsuba: (r) => { petal(3, r, () => { x.save(); x.rotate(Math.PI); leaf(r * .9, r * .3); x.restore(); }); disc(0, 0, r * .2); }, tsuru: (r) => { for (const s of [1, -1]) { x.lineWidth = r * .16; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(0, 0, r * (.9 - i * .19), -1.2 + (s > 0 ? 0 : Math.PI + .8), .8 + (s > 0 ? 0 : Math.PI + .8)); x.stroke(); } } disc(0, -r * .3, r * .16); }, tachi: (r) => { x.lineWidth = r * .13; for (const y of [-.55, 0, .55]) { x.beginPath(); x.moveTo(-r * .85, y * r + r * .2); x.quadraticCurveTo(0, y * r - r * .35, r * .85, y * r + r * .2); x.stroke(); } }, hidari: (r) => D.tomoe(r),
+  };
+  ids.forEach((id, i) => { x.save(); x.beginPath(); x.rect((i % AT) * TW, Math.floor(i / AT) * THH, TW, THH); x.clip(); x.translate((i % AT + .5) * TW, (Math.floor(i / AT) + .5) * THH); x.fillStyle = x.strokeStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; const k = CREST[id]?.[0]; if (k) D[k](['mochi3'].includes(k) ? 92 : 96); x.restore(); });
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return [t, rows];
+}
+
+// ───────────────── 本体 ─────────────────
+const cyl = (a, b, h, s = 6, open = false) => new THREE.CylinderGeometry(a, b, h, s, 1, open);
+const LORDS = { ii: 0, ishida: 1, ieyasu: 2, honda: 3, kuroda: 4, fukushima: 5, otani: 6, kobayakawa: 7, shimazu: 8, ukita: 9, sakon: 10 };
+const TYPES = ['yari', 'teppo', 'yumi', 'nimotsu', 'kiba', 'bushi', 'nob', 'taisho', 'uma', 'umafan'], IW = 1024, PW = 512;
+const K = bake(), CL = K.id, F1 = (x) => x.toFixed(4);
+// 殺陣の一覧：[名前, 向かい合う距離]。A が勝ち、B が倒れる
+const DUETS = [['d0', 1.50], ['d1', 1.55], ['d2', 3.60], ['d3', 3.10], ['d4', 1.40], ['d5', 3.40], ['d6', 3.40]], ND = 7;
+const SETS = ['yari', 'teppo', 'yumi', 'nimotsu', 'nob', 'kata', 'yc', 'kc']; // 移動の型。6 は馬
+// 速さから使う歩様2つと混ぜ具合を決める。x:下の段 y:混ぜ具合（馬は 静止・常歩・速歩・駈歩・襲歩）
+const GAITGLSL = `
+vec2 hgait(float v){ return v<1.?vec2(0.,smoothstep(.10,.55,v)):v<2.6?vec2(1.,smoothstep(1.65,2.05,v)):v<5.2?vec2(2.,smoothstep(3.7,4.4,v)):vec2(3.,smoothstep(6.0,6.9,v)); }`;
+const CLIPGLSL = `
+uniform sampler2D tClip; uniform vec4 uClip[${K.info.length}]; uniform vec3 uRest[${NB}];
+const float LOCO[24]=float[24](${[0, 1, 2].flatMap((m) => SETS.map((k) => CL[k + ['Idle', 'Walk', 'Run'][m]])).map(F1).join(',')}); const float HL[5]=float[5](${['hIdle', 'hWalk', 'hTrot', 'hCant', 'hRun'].map((k) => F1(CL[k])).join(',')});
+${GAITGLSL}
+void samp(float clip,float t,int b,out vec4 q,out vec3 p){ vec4 c=uClip[int(clip+.5)]; float f=t/c.z; f=(c.w>.5?fract(f):clamp(f,0.,1.))*c.y; int i=min(int(f),int(c.y)-1),r=int(c.x)+i;
+  #if LOD<2
+  float u=f-float(i); vec4 a=texelFetch(tClip,ivec2(b*2,r),0),d=texelFetch(tClip,ivec2(b*2,r+1),0); q=mix(a,d,u); p=mix(texelFetch(tClip,ivec2(b*2+1,r),0).xyz,texelFetch(tClip,ivec2(b*2+1,r+1),0).xyz,u);
+  #else
+  q=texelFetch(tClip,ivec2(b*2,r),0); p=texelFetch(tClip,ivec2(b*2+1,r),0).xyz;
+  #endif
+}
+void lay(inout vec4 q,inout vec3 p,vec4 q2,vec3 p2,float w,int b){ if(b>=15&&b<=17&&abs(p.y-p2.y)>5.){ if(w>.5){q=q2;p=p2;} return; } q=mix(q,dot(q,q2)<0.?-q2:q2,w); p=mix(p,p2,w); }
+// 歩調(ph)と速さ(v)で待機・歩き・走りを混ぜ、その上に技を重ねる
+void bone(int b,vec4 s1,vec4 s2,float now,float seed,out vec4 q,out vec3 p){ int set=int(s2.w); float v=s1.z,w=s2.z; vec4 q2; vec3 p2;
+  if(w<.999){ float ca,cb,k; if(set==6){ vec2 g=hgait(v); int i=int(g.x); ca=HL[i]; cb=HL[i+1]; k=g.y; } else { float kw=smoothstep(.08,.45,v),kr=smoothstep(1.6,2.35,v); if(kr>0.){ int e=set>6?set-1:set; ca=LOCO[8+e]; cb=LOCO[16+e]; k=kr; } else { int e=set>6?set-1:set; ca=LOCO[e]; cb=LOCO[8+e]; k=kw; } }
+    float ia=set==6?HL[0]:LOCO[set>6?set-1:set]; if(k<.999) samp(ca,ca==ia?now*(.80+.4*seed)+seed*200.:s1.w*uClip[int(ca+.5)].z,b,q,p); else samp(cb,s1.w*uClip[int(cb+.5)].z,b,q,p); if(k>0.&&k<.999){ samp(cb,s1.w*uClip[int(cb+.5)].z,b,q2,p2); lay(q,p,q2,p2,k,b); }
+    if(w>0.){ samp(s2.x,s2.y,b,q2,p2); lay(q,p,q2,p2,w,b); } }
+  else samp(s2.x,s2.y,b,q,p);
+  q=normalize(q); }
+vec3 qrot(vec4 q,vec3 v){vec3 t=2.*cross(q.xyz,v);return v+q.w*t+cross(q.xyz,t);}
+`;
+const TROOP_VS = `
+in vec3 color; in vec4 a0; in vec3 bn; in float iid;
+#ifdef HERO
+in vec3 m0,m1,m2,m3,m4,m5;
+// 武将ごとの顔：老い・肉付き・骨ばり・平たさ ／ 髭 1口 2顎 4頬 ／ 白髪
+const vec4 FACE[16]=vec4[16](vec4(.35,.0,.9,0),vec4(.25,-.1,.35,.1),vec4(.85,.75,.1,.35),vec4(.75,.05,1.,0),vec4(.45,.05,.55,.1),vec4(.4,.35,.5,.5),vec4(.5,-.2,.6,0),vec4(-.25,.05,-.1,.15),vec4(1.1,.0,.8,.1),vec4(.0,.0,.3,.0),vec4(.75,.05,1.1,.1),vec4(.5,.3,.3,.4),vec4(.5,.1,.3,.2),vec4(.5,.1,.3,.2),vec4(.5,.1,.3,.2),vec4(.5,.1,.3,.2)); const int BRD[16]=int[16](1,1,3,7,1,7,0,0,7,1,7,3,1,1,1,1); const float GRY[16]=float[16](0.,0.,.55,.35,0.,0.,0.,0.,.9,0.,.45,.2,0.,0.,0.,0.);
+#endif
+uniform sampler2D tInst,tClan,tP0,tP1,tP2,tQ0,tQ1,tQ2; uniform float uScale[10]; uniform float uAct,uActP,uTime,uPxW; uniform vec3 uCam; uniform vec2 uWind;
+out vec3 vc,vn,vl; out vec2 vu; flat out vec4 vk; flat out vec3 vfc,vcc; flat out vec3 vm;
+${CLIPGLSL}
+vec2 rotY(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x+s*v.y,-s*v.x+c*v.y);}
+float hash1(float n){return fract(sin(n)*43758.5453);}
+vec4 qmul(vec4 a,vec4 b){ return vec4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w*b.w-dot(a.xyz,b.xyz)); }
+// 焼いた動きの上に、息・重心のふらつき・目配り・猫背や反り身の癖・力みの震えを一人ずつ違う調子で重ねる
+struct Alive{ vec4 c; vec4 h; vec3 o; float on; };
+Alive alive(vec4 s1,vec4 s2,float now,float seed){ Alive a; a.on=0.; a.c=a.h=vec4(0,0,0,1); a.o=vec3(0); 
+  #if LOD<2
+  int set=int(s2.w); float w=s2.z,oy=.86; vec3 o=vec3(0,set==6?1.70:.86,0); if(w>.5){ vec4 c=uClip[int(s2.x+.5)]; float f=s2.y/c.z; f=(c.w>.5?fract(f):clamp(f,0.,1.))*c.y; o=texelFetch(tClip,ivec2(1,int(c.x)+min(int(f),int(c.y)-1)),0).xyz; }
+  float up=set==6?.6:smoothstep(.42,.72,o.y); a.o=o+vec3(0,.10,0); a.on=1.; float s=seed*61.,f1=.7+.5*fract(seed*7.1),tired=fract(seed*13.7),fight=w>.5||set>6?1.:0.; bool fine=w>.5&&(set==1||set==2);
+  float br=sin(now*(fight>.5?3.2+1.8*tired:1.7+.8*tired)+s),k=up*(fine?.35:1.);
+  float n1=sin(now*f1+s)+.5*sin(now*f1*2.3+s*1.7),n2=sin(now*f1*.83+s*2.1)+.5*sin(now*f1*1.9+s*.6),n3=sin(now*f1*1.17+s*3.3)+.5*sin(now*f1*2.7+s*1.1);
+  float st=(tired-.35)*.17*(set==6?.5:1.); // 猫背〜反り身
+  float ln=(fract(s2.w)-.5); vec3 e=vec3((st+br*(.012+.018*fight*tired)+n1*.022)*k+(set==6?0.:ln*.9)*up+br*.012*(1.-up), n2*.055*k, n3*(.028+.012*smoothstep(.3,1.5,s1.z))*k);
+  e+=vec3(sin(now*41.+s),sin(now*37.+s*2.),0.)*.0035*fight*fract(seed*29.)*up;
+  a.c=normalize(vec4(e*.5,1.));
+  float per=1.1+1.9*fract(seed*5.3),u=now/per+s,i=floor(u),g=smoothstep(0.,.16/per+.05,fract(u)); vec2 A=vec2(fract(sin(i*12.9+s)*4375.5),fract(sin(i*7.7+s)*7531.1)),B=vec2(fract(sin((i-1.)*12.9+s)*4375.5),fract(sin((i-1.)*7.7+s)*7531.1)),L=mix(B,A,g)-.5; L.x=sign(L.x)*L.x*L.x*2.2; float amp=(fine?.12:w>.5?.55:s1.z>1.8?.45:1.)*up;
+  a.h=normalize(vec4(vec3(L.y*.30-st*.6-ln*.5,L.x*1.5,L.x*L.y*.5)*amp*.5,1.));
+  #endif
+  return a; }
+void live(Alive a,int b,inout vec4 q,inout vec3 p){ if(a.on<.5||b<1||(b>8&&b<15)||b>17) return; if(b==2) q=qmul(a.h,q); p=a.o+qrot(a.c,p-a.o); q=qmul(a.c,q); }
+vec3 place(vec3 v,vec3 nr,vec4 s1,vec4 s2,float now,float seed,out vec3 n2){ int b0=int(bn.x+.5),b1=int(bn.y+.5); Alive al=alive(s1,s2,now,seed); vec4 q; vec3 p; bone(b0,s1,s2,now,seed,q,p); live(al,b0,q,p); vec3 r=qrot(q,v-uRest[b0])+p; n2=qrot(q,nr);
+  #if LOD<2
+  if(bn.z>.002){ bone(b1,s1,s2,now,seed,q,p); live(al,b1,q,p); r=mix(r,qrot(q,v-uRest[b1])+p,bn.z); n2=mix(n2,qrot(q,nr),bn.z); }
+  #endif
+  if(int(s2.w)==6){ float a=(fract(s2.w)-.5)*.9,c=cos(a),s=sin(a); r.yz=vec2(c*r.y+s*r.z,c*r.z-s*r.y); n2.yz=vec2(c*n2.y+s*n2.z,c*n2.z-s*n2.y); a=s1.x-2.; c=cos(a); s=sin(a); r.xy=vec2(c*r.x-s*r.y,c*r.y+s*r.x); n2.xy=vec2(c*n2.x-s*n2.y,c*n2.y+s*n2.x); } // 坂と曲がりに合わせて傾く
+  return r; }
+uniform float uFlag; const vec3 CAPE[16]=vec3[16](${['#8f2417','#4d5a26','#23201c','#17171a','#28323c','#5e2316','#d9d4c6','#a5121f','#35322c','#4c2358','#6e1a12','#7a2418','#7a2418','#7a2418','#7a2418','#7a2418'].map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; }).join(',')});
+void main(){
+  int id=int(iid); ivec2 pi=ivec2(id%${PW},id/${PW}); vec4 p0=texelFetch(tP0,pi,0),p1=texelFetch(tP1,pi,0),p2=texelFetch(tP2,pi,0);
+  gl_Position=vec4(0,0,-9,1); vCur=vPrv=vec4(1); vc=vn=vl=vec3(0); vu=vec2(0); vk=vec4(0); vfc=vcc=vm=vec3(0); if(p1.x<=0.) return;
+  ivec2 ii=ivec2((id*2)%${IW},(id*2)/${IW}); vec4 t0=texelFetch(tInst,ii,0),t1=texelFetch(tInst,ii+ivec2(1,0),0); int clan=int(t1.z)/16,type=int(t1.z)%16; float seed=t1.w;
+  vec4 c0=texelFetch(tClan,ivec2(0,clan),0),c1=texelFetch(tClan,ivec2(1,clan),0),c2=texelFetch(tClan,ivec2(2,clan),0);
+  float h1=hash1(seed*91.7),h2=hash1(seed*37.3),dist=distance(uCam,p0.xyz); int bi=int(bn.x+.5),kind=int(a0.z+.5); vec3 p=position,n=normal;
+  int vr=int(seed*16.); if(type==7){ if(kind>=10&&kind<=21&&kind-10!=vr) return; if(kind==26&&vr==6) return; }
+  #ifdef HERO
+  if((kind==29&&vr!=0)||(kind==28&&vr==0)) return; { int bd=type==7?BRD[vr]:h2<.30?0:h2<.55?1:h2<.85?3:7; if((kind==2&&(bd&1)==0)||(kind==22&&(bd&2)==0)||(kind==23&&(bd&4)==0)) return;
+    vec4 fw=type==7?FACE[vr]:vec4(max(0.,h1*1.5-.45),(hash1(seed*61.3)-.45)*.9,(hash1(seed*17.9)-.25)*1.1,(hash1(seed*43.7)-.35)*.9); bool alv=p1.x>0.; float fight=type<7&&(p2.z>.5||p2.w>7.)?1.:0.,yell=fight*smoothstep(.45,.80,sin(uAct*(.8+h1)+seed*50.)),bl=fract(uAct/(2.4+2.2*h1)+seed*9.); yell=max(yell,.22*fight+(type==7?.08:0.)); p+=m0*fw.x+m1*fw.y+m2*fw.z+m3*fw.w+m4*yell+m5*(1.-smoothstep(.0,.035,abs(bl-.05)))*(1.-yell); }
+  #endif
+  if(type<6&&(kind==5||a0.y>.5)){ float hf=hash1(seed*151.3),near=type==4?.80:type==5?.85:.13,fr=uFlag<.5?0.:uFlag>1.5?1.5:mix(near,type==4||type==5?1.4:.72,smoothstep(90.,340.,dist)),k=smoothstep(0.,.10,fr-hf); if(k<=0.) return; vec3 an=vec3(0,1.35,-.185); p=an+(p-an)*k; }
+  if(bi==15&&a0.w>.4){ float k=clamp(uPxW*dist*.62/.018,1.,5.); p.xz*=k; }
+  if(a0.x>.5&&bi<9) p.xz*=.985+.05*h2; // 具足の厚みの個体差
+  if(kind==3&&a0.y>.5){ bool big=type>=6; float fx=uv.x,g=.55+.45*sin(uTime*.6+t0.x*.1+p0.x*.02),sz=type==6?1.6:type>=7?2.4:.62,t=uTime*(big?3.6:5.6)+seed*50.,w1=sin(t+uv.x*4.5+uv.y*(big?7.:2.6)),w2=sin(t*1.7+uv.x*8.-uv.y*4.),A=(big?(.35+.65*(1.-uv.y)):1.)*fx*g; p.z+=(w1*.20+w2*.07)*A*sz-fx*min(p1.z,3.)*.10*sz; p.x+=fx*fx*.07*sz*g; n=normalize(n+vec3(cos(t+uv.x*4.5+uv.y*3.)*.62*fx*g,-.25*cos(t+uv.y*5.)*fx,0.)*sign(n.z+1e-4)); }
+  else if(kind==3) p+=normal*sin(uTime*3.+position.y*21.+seed*40.+position.x*17.)*.004*(1.+min(p1.z,3.));
+  float S=uScale[type]*(type<6?.95+.10*h2:1.); vec3 nn; vec3 bw=type<6?vec3(.93+.15*h1,1.,.93+.15*h1):vec3(1.); if(type<6&&type!=4) S*=.965+.07*h1; vec3 lp=place(p,n,p1,p2,uAct,seed,nn); lp*=S*bw; vec2 w=rotY(lp.xz,p0.w); nn.xz=rotY(nn.xz,p0.w); vec3 W=vec3(p0.x+w.x,p0.y+lp.y,p0.z+w.y),PW=W;
+  #if LOD<2 && !defined(SHADOW)
+  { vec4 q0=texelFetch(tQ0,pi,0),q1=texelFetch(tQ1,pi,0),q2=texelFetch(tQ2,pi,0); if(q1.x>0.&&distance(q0.xz,p0.xz)<4.&&abs(q2.x-p2.x)<.5){ vec3 dn; vec3 lq=place(p,n,q1,q2,uActP,seed,dn)*S*bw; vec2 v=rotY(lq.xz,q0.w); PW=vec3(q0.x+v.x,q0.y+lq.y,q0.z+v.y); if(distance(PW,W)>3.)PW=W; } }
+  #endif
+  float v=1.+(h1-.5)*.4; vec3 arm=c0.rgb*v; if(c0.a<.5){ arm=mix(arm,h2<.34?vec3(.030,.034,.055):h2<.62?vec3(.075,.030,.020):vec3(.045,.036,.028),.62)*v; } if(type==5||type==4||type==7) arm*=1.25;
+  vc=color; if(a0.x>.5) vc*=arm; else if(kind==27) vc=CAPE[vr];
+  #ifdef HERO
+  else if(kind==22||kind==23||kind==2) vc=mix(vc,vec3(.42,.40,.37),(type==7?GRY[vr]:smoothstep(.80,1.,h1)*.6)*(.5+.5*hash1(position.x*911.+position.y*377.)));
+  #endif
+  else if(kind==6) vc=c1.rgb*.92; else if(kind==7) vc=c2.rgb; else if(kind==1) vc*=mix(vec3(.62,.56,.52),vec3(1.05,1.,.95),h1); else if(kind==2){ if(h2<.45&&LOD>=0) vc=vec3(.482,.254,.125)*mix(vec3(.62,.56,.52),vec3(1.05,1.,.95),h1); } else if(kind==3&&a0.y<.5&&color.r<.1) vc*=mix(vec3(1),vec3(1.7,1.15,.75),h1)*(.7+.9*h2);
+  else if(kind==4&&color.r>.03){ float hc=hash1(seed*53.1); vc=hc>.90?vec3(.36,.33,.28):mix(vec3(.022,.014,.011),vec3(.125,.052,.022),smoothstep(.1,.8,hc)); vc*=mix(1.,.35,smoothstep(.55,.2,position.y)); if(hash1(seed*17.)>.7&&position.y<.34&&position.x>0.) vc=vec3(.42,.39,.34); }
+  float ex=p1.y;
+  #ifndef SHADOW
+  ex*=smoothstep(.55,1.25,distance(uCam,W));
+  #endif
+  vn=nn; vl=position; vu=uv; vk=vec4(a0.y,a0.w,c2.w,ex); vfc=c1.rgb*(.92+.16*h1); vcc=c2.rgb; vm=vec3(seed,float(type),step(.5,a0.x)); emit(W,PW);
+}`;
+const TROOP_FS = `
+#ifdef HERO
+const vec3 LACE[16]=vec3[16](${['#a8281a', '#27566a', '#6b5a24', '#1a1a20', '#7a7f86', '#2f6a55', '#4a6ea0', '#b23a24', '#2c3350', '#5b2f78', '#9c2a1c', '#7a2418', '#7a2418', '#7a2418', '#7a2418', '#7a2418'].map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; }).join(',')});
+#endif
+in vec3 vc,vn,vl; in vec2 vu; flat in vec4 vk; flat in vec3 vfc,vcc; flat in vec3 vm; uniform sampler2D tCrest,tGrain; uniform vec2 uCrestN; uniform float uFrame,uPxW; uniform vec3 uCam;
+void main(){ if(vk.w<.999&&vk.w<=ign(gl_FragCoord.xy,uFrame)) discard; vec3 n=normalize(vn); if(!gl_FrontFacing)n=-n; vec3 c=vc; float ro=.88,me=0.,tr=0.;
+  #ifdef HERO
+  int vr=int(vm.x*16.); bool lord=vm.y>6.5&&vm.y<7.5; float gl=vk.y; if(vk.x<.5&&gl>.05&&gl<.62&&abs(gl-.5)>.02){
+    if(gl>.55){ // 札と威糸。大将は毛引、士分は素懸、足軽は塗りの板
+      float x=vu.x,y=vu.y,fx=fwidth(x),q=fract(x)-.5,fad=1.-sat(fx*1.5); vec3 lac=lord?LACE[vr]:mix(vfc,vec3(.10,.03,.02),.35); c*=(.80+.24*cos(q*6.283)*fad)*mix(.42,1.,smoothstep(.0,.30,y)); ro=.30; float cov=smoothstep(.02,.08,y)*smoothstep(.84,.76,y),m=0.,sh=1.;
+      if(lord){ m=smoothstep(.47,.38,abs(q))*cov; m=mix(.82*cov,m,fad); sh=(.62+.50*cos(q*3.3))*(.86+.14*sin((y*26.+abs(q)*7.)*3.14)*fad); sh=mix(.86,sh,fad); }
+      else if(vm.y>3.5){ float z=abs(abs(fract(x/7.)-.5)-.085)*7.; m=smoothstep(.44,.32,z)*cov*(1.-sat(fx*.8)); sh=.75+.3*cos(z*3.); }
+      c=mix(c,lac*sh,m); ro=mix(ro,.82,m); c*=1.+.5*smoothstep(.90,.99,y)*(1.-m); }
+    else if(gl>.42){ ro=.10; }
+    else if(gl>.225){ float g=texture(tGrain,vl.xy*17.+vl.z*9.).g,h=texture(tGrain,vl.xy*3.1+vm.x*5.).b; c*=(.90+.18*g)*(.90+.20*h); c=mix(c,c*vec3(.62,.52,.44),.45*smoothstep(.52,.75,texture(tGrain,vl.xz*2.3+vm.x*3.).b)*(lord?.3:1.)); ro=.50-.10*g; tr=.10; }
+    else if(gl>.175){ float w=abs(fract(vu.x+.5*floor(vu.y))-.5)+abs(fract(vu.y)-.5); c=mix(c,c*vec3(.45,.22,.16),smoothstep(.36,.30,w)*smoothstep(.10,.16,w)); ro=.7; tr=.2; }
+    else { float w=texture(tGrain,vl.xy*vec2(9.,14.)).g; c*=.80+.34*w; vec2 e=vu; if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))&&vl.z<0.){ vec2 t=(vec2(mod(vk.z,uCrestN.x),floor(vk.z/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; c=mix(c,vec3(.62,.57,.46),texture(tCrest,vec2(t.x,1.-t.y)).r); } ro=.86; tr=.25; }
+  } else
+  #endif
+  if(vk.x>.5){ vec2 q=vu; bool tall=vm.y>5.5; float asp=vm.y>6.5?1.33:tall?1.6:1.37; vec2 e=tall?vec2(q.x,(q.y-(vm.y>6.5?.5:.70))*(vm.y>6.5?1.9:4.33)/1.5*1.04+.5):vec2(q.x,(q.y-.5)*1.45+.5); float m=0.; float k=vk.z; vec2 g=fract(q*1.); if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))){ vec2 t=(vec2(mod(k,uCrestN.x),floor(k/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; m=texture(tCrest,vec2(t.x,1.-t.y)).r; }
+    c=mix(vfc,vcc,m); if(tall&&vm.y<6.5){ float s=smoothstep(.008,.0,abs(q.y-.10)-.028)+smoothstep(.008,.0,abs(q.y-.21)-.028); c=mix(c,vcc,s); } float w=texture(tGrain,q*vec2(.5,1.2)+vm.x).g; c*=.86+.24*w; float hem=smoothstep(.0,.03,min(min(q.x,1.-q.x),min(q.y,1.-q.y))); c*=.75+.25*hem; ro=.9; tr=.72; }
+  else if(vk.y>.9){ me=c.r>c.b*2.?.45:.85; ro=.3; } else if(vk.y>.4){ ro=.34; if(vm.z>.5){ float y=vl.y*24.,x=vl.x*62.; float d=length(vl); float f=fwidth(y); float s=mix(smoothstep(.12,.3,abs(fract(y)-.5)),.75,sat(f*1.6)); c*=.55+.6*s; float lace=smoothstep(.5,.62,abs(fract(x+floor(y)*.5)-.5)*2.)*(1.-s)*(1.-sat(f*1.6))*(1.-sat(fwidth(x)*1.4)); c=mix(c,mix(vec3(.28,.05,.03),vfc*.55,.5),lace*.8); ro=mix(.34,.75,lace); n=normalize(n+vec3(0,(fract(y)-.5)*.35*(1.-sat(f*1.6)),0)); } }
+  float mud=texture(tGrain,vl.xy*.9+vm.x*7.).b; float low=smoothstep(.55,.0,vl.y)*step(vm.y,3.5+3.); c=mix(c,vec3(.12,.085,.05)*(.6+mud),low*.55*smoothstep(.35,.6,mud+low*.25)); gbuf(c,n,ro,me,tr,0.); }`;
+export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARED, N, CROWD_SAMPLES, C }) {
+  const T = { VIS: [] }, ids = UNITS.map((u) => u.id), [crest, rows] = crestAtlas(ids.filter((i) => CREST[i])), crestIds = ids.filter((i) => CREST[i]);
+  const tex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+  const TU = { ...W.TU, ...SHARED, tInst: { value: null }, tClan: { value: null }, tP0: { value: null }, tP1: { value: null }, tQ0: { value: null }, tCrest: { value: crest }, uCrestN: { value: new THREE.Vector2(AT, rows) }, uFlag: { value: 1 }, uLeadAg: { value: new THREE.Vector4(-1, 0, 0, 0) }, tAgM: { value: null }, tAg: { value: null }, tGrid: { value: null }, uGrid: { value: new THREE.Vector4() }, uScale: { value: new Array(10).fill(1) }, tP2: { value: null }, tQ1: { value: null }, tQ2: { value: null }, tDuel: { value: null }, uAct: { value: 0 }, uActP: { value: 0 }, tClip: { value: tex(K.data, K.width, K.rows) }, uClip: { value: K.info.map((v) => new THREE.Vector4(...v)) }, uRest: { value: REST.map((v) => new THREE.Vector3(...v)) }, uPxW: { value: .001 }, tFight: { value: null }, tLead: { value: null } };
+  const mats = [0, 1, 2, 3].map((LOD) => gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD }, side: THREE.DoubleSide, cut: '#define CUT\n' }));
+  const LODS = [0, 1, 2, 3], GEO = TYPES.map((t) => LODS.map((l) => t === 'kiba' ? kiba(l) : t === 'taisho' ? kiba(l, true) : t === 'bushi' ? footman('yari', l, true) : footman(t, l, false)));
+  T.flag = TU.uFlag; T.tris = GEO.map((g) => g.map((x) => x.attributes.position.count / 3));
+  const meshes = []; GEO.forEach((ls, t) => ls.forEach((g, l) => { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); const m = new THREE.Mesh(q, mats[l]); m.frustumCulled = false; m.userData.shMax = 2; scene.add(m); meshes.push({ m, t, l, buf: {} }); }));
+  // 寄り専用の段：近くにいる者だけを一人ずつ選んで差し替える
+  const matH = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, HERO: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), HM = new Array(10).fill(null); T.hMax = 60; T.hero = true;
+  T.loadHero = async (note) => { const [{ loadHeads }, { footmanH, kibaH }] = await Promise.all([import('./heads.js'), import('./hero.js')]), H = await loadHeads(); for (const t of [0, 1, 2, 5, 4, 7, 3, 6]) { const n = TYPES[t], g = n === 'kiba' ? kibaH(H) : n === 'taisho' ? kibaH(H, true) : n === 'bushi' ? footmanH('yari', H, true) : footmanH(n, H), q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); const m = new THREE.Mesh(q, matH); m.frustumCulled = false; m.userData.shMax = -1; scene.add(m); HM[t] = { m, a: new THREE.InstancedBufferAttribute(new Float32Array(400), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; m.visible = false; await note?.(t); } };
+  const pose = new Pass(`
+    #define LOD 2
+    uniform sampler2D tInst,tFight,tLead,tDuel,tS0,tS1,tS2,footMap,cohortMap,crowdMap; uniform float cohortAlpha,crowdPhase,crowdTime,uAnim,uTime,uAct,uDt,uFresh,uVmax,uScale[10]; uniform int crowdHead,uCount; uniform sampler2D tGrid,tAgM,tAg; uniform vec4 uGrid,uLeadAg; uniform float uRate; uniform vec3 shotSubject; uniform vec3 uCam;
+    ${W.DEMGLSL} ${W.RELIEFGLSL}
+    vec2 rotY(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x+s*v.y,-s*v.x+c*v.y);}
+    vec2 aSlot; float aRank,aCohort,aFoot,vExit;
+    ${POSE_GLSL.replaceAll('${CROWD_SAMPLES}', CROWD_SAMPLES).replaceAll('${CROWD_INTERVAL}', '0.45')}
+    const float DA[7]=float[7](${DUETS.map((d) => F1(CL[d[0] + 'A'])).join(',')}),DB[7]=float[7](${DUETS.map((d) => F1(CL[d[0] + 'B'])).join(',')}),DD[7]=float[7](${DUETS.map((d) => F1(d[1])).join(',')});
+    const vec2 ZE[7]=vec2[7](${DUETS.map((d) => `vec2(${F1(ZE[d[0]][0])},${F1(ZE[d[0]][1])})`).join(',')}); const float ASET[7]=float[7](5.,5.,0.,5.,5.,0.,0.),BSET[7]=float[7](5.,5.,0.,0.,5.,0.,0.);
+    ${GAITGLSL}
+    const float SETOF[10]=float[10](0.,1.,2.,3.,6.,0.,4.,6.,4.,4.);
+    layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
+    void main(){ ivec2 q=ivec2(gl_FragCoord.xy); int id=q.y*${PW}+q.x; o0=vec4(0,-500,0,0); o1=vec4(0); o2=vec4(0); if(id>=uCount) return;
+      ivec2 i=ivec2((id*2)%${IW},(id*2)/${IW}); vec4 a=texelFetch(tInst,i,0),b=texelFetch(tInst,i+ivec2(1,0),0),s0=texelFetch(tS0,q,0),s1=texelFetch(tS1,q,0),s2=texelFetch(tS2,q,0); aSlot=a.xy; aRank=a.w; aCohort=b.x; aFoot=b.y; int type=int(b.z)%16; float seed=b.w,idx=floor(fract(b.z)*256.+.5),S=uScale[type],now=uAct;
+      vec2 f; float yaw,act,vis=1.,ex=1.; float clip=-1.,ct=0.,set=SETOF[type],near=1.2*S; bool snap=uFresh>.5||s1.x<=0.,hold=false,duel=false;
+      int sl=-1; if(aCohort>=0.){ int g=int(aCohort); vec4 am=texelFetch(tAgM,ivec2(g%64,g/64),0); if(am.x>.5) sl=int(am.x+.5)-1+id-int(am.y+.5); } else if(type==7&&abs(-aCohort-1.-uLeadAg.x)<.5&&uLeadAg.y>.5) sl=int(uLeadAg.y+.5)-1;
+      if(sl>=0){
+        ivec2 b0=ivec2(sl%512,(sl/512)*3); vec4 A0=texelFetch(tAg,b0,0),A1=texelFetch(tAg,b0+ivec2(0,1),0),A2=texelFetch(tAg,b0+ivec2(0,2),0); if(A2.y<=0.) return;
+          bool nw=uFresh>.5||s1.x<=0.||!(abs(s0.x)<1e6)||!(abs(s0.w)<1e6); float dt=uDt,k=nw||A2.z>1.2?1.:1.-exp(-dt*(4.+16.*A2.z)); vec2 p=nw?A0.xy:mix(s0.xz,A0.xy,k); if(length(p-A0.xy)>12.) p=A0.xy; float y=nw?A0.z:s0.w+wrapA(A0.z-s0.w)*k;
+          float sp=abs(A0.w)/S,v=nw?sp:mix(s1.z,sp,1.-exp(-dt*12.)),stride; if(type==4||type==7){ vec2 gt=hgait(v); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(gt.x); stride=mix(ST[i],ST[i+1],gt.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,v));
+          float ph=nw?seed*7.:s1.w; ph=fract(ph+min(v*dt/stride,dt*2.4)*(A0.w<0.?-1.:1.)+1.);
+          float c2=A1.x,t2=A1.y,w2; if(!nw&&s2.z>.12&&abs(c2-s2.x)>.4&&A1.w<.5){ c2=s2.x; t2=s2.y+dt; w2=max(0.,s2.z-dt*7.); } else w2=nw||A1.w>1.5?A1.z:s2.z+clamp(A1.z-s2.z,-dt*7.,dt*(A1.w>.5?14.:7.)); // 技が変わる時は一度構えに戻してつなぐ
+          float ln=nw?0.:mix(fract(s2.w)-.5,A2.w,1.-exp(-dt*7.)),bk=type==4||type==7?(nw?0.:mix(s1.x-2.,clamp(-wrapA(A0.z-s0.w)/max(dt,.001)*v*S*.022,-.22,.22),1.-exp(-dt*4.))):0.; if(type==4||type==7){ vec2 e=vec2(sin(y),cos(y))*1.3*S; ln=nw?0.:mix(fract(s2.w)-.5,clamp(atan(demH(p+e)-demH(p-e),2.6*S)/.9,-.45,.45),1.-exp(-dt*5.)); }
+          o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y); o1=vec4(2.+bk,nw||A1.w>1.5?A2.y:s1.y+clamp(A2.y-s1.y,-dt*2.,dt*2.),v,ph); o2=vec4(c2,t2,w2,floor(A2.x+.5)+.5+clamp(ln,-.45,.45)); return;
+      }
+      if(aCohort<0.){ int k=int(-aCohort)-1; vec4 l=texelFetch(tLead,ivec2(k,0),0); f=l.xy+rotY(aSlot,l.z); yaw=l.z; ex=l.w; vis=l.w>.01?1.:0.; }
+      else {
+        int g=int(aCohort);
+        unitPose(f,yaw,act); if(act<0.){ return; } ex=vExit; vec4 st=texelFetch(tFight,ivec2(g%64,g/64),0),D0=texelFetch(tDuel,ivec2((g%64)*2,g/64),0),D1=texelFetch(tDuel,ivec2((g%64)*2+1,g/64),0);
+        if(shotSubject.z>0.){ vec2 s=uCam.xz-shotSubject.xy,of=f-shotSubject.xy; float al=clamp(dot(of,s)/max(dot(s,s),.01),0.,1.); ex*=smoothstep(shotSubject.z,shotSubject.z+1.4,length(of-al*s)); }
+        yaw+=a.z*(act<.05?1.:.3); bool inf=type==0||type==1||type==2||type==5; float P4=3.3+1.6*fract(seed*17.3),slot4=floor((now+seed*40.)/P4),t4=mod(now+seed*40.,P4)/P4*4.,hs=hash12(vec2(slot4,seed*971.));
+        if(st.x>.3&&dot(D0.zw,D0.zw)>.2){
+          vec2 M=D0.xy,dir=normalize(D0.zw),dc=D1.z<.5?dir:-dir,lat=vec2(dc.y,-dc.x);
+          if(inf&&idx<D1.x-.5){ // 一騎ずつの組み合い。両者が同じ乱数と時計を引く
+            float ps=fract(D1.y*.618+idx*.37),P=17.+4.*fract(ps*7.3),tt=now+ps*P*3.,n=floor(tt/P),t=tt-n*P,h=hash12(vec2(n+D1.y,idx*3.1)),hp=hash12(vec2(n-1.+D1.y,idx*3.1)),h2=hash12(vec2(n*1.7+D1.y,idx+9.)),h3=hash12(vec2(n+3.,idx*5.+D1.y));
+            duel=true; bool A=(h<.5)==(D1.z<.5),lost=(hp<.5)!=(D1.z<.5); int du=D1.w>.5?(h2<.20?2:h2<.40?5:h2<.60?6:h2<.76?3:h2<.88?4:h2<.94?0:1):(h2<.30?0:h2<.58?1:4),dq=int(D1.w+.5);
+            float t0=2.6; vec2 c=M+lat*((mod(idx,3.)-1.)*5.4+(h3-.5)*1.6)+dc*((floor(idx/3.)-1.)*5.1+(h2-.5)*1.4); float pre=1.-smoothstep(t0-1.6,t0-.1,t); vec2 ax=rotY(-(h<.5?dc:-dc),(h3-.5)*1.3+pre*(h3-.5)*1.7); f=c+ax*(DD[du]*.5+pre*.7)*S*(A?-1.:1.); yaw=A?atan(ax.x,ax.y):atan(-ax.x,-ax.y); near=1.6*S; vec2 fw=vec2(sin(yaw),cos(yaw));
+            set=A?ASET[du]:BSET[du];
+            if(t<t0){ clip=set>4.5?${F1(CL.kGuard)}:${F1(CL.yGuard)}; ct=t-t0+4.; if(lost){ if(t<uDt*2.+.03){ s0.xz=M+dir*(9.5+2.*h3)*1.05+lat*((h2-.5)*10.); snap=false; s2.z=0.; s1.z=1.; s1.x=2.; s0.w=atan(-dir.x,-dir.y); } ex*=smoothstep(.0,.5,t); } }
+            else if(t<t0+8.){ clip=A?DA[du]:DB[du]; ct=t-t0; if(!A&&du!=5&&ct>4.5) hold=true; if(!A&&du==5) hold=true; }
+            else if(A){ if(t-uDt<t0+8.) s0.xz+=fw*ZE[du].x*S; f+=fw*ZE[du].x*S; float u=t-t0-8.; clip=h3<.35&&u<4.?(set>4.5?${F1(CL.kShout)}:${F1(CL.yShout)}):h3>.62&&u<4.&&set<1.?${F1(CL.yPant)}:(set>4.5?${F1(CL.kGuard)}:${F1(CL.yGuard)}); ct=u; }
+            else if(du==5){ if(t-uDt<t0+8.){ s0.xz+=fw*ZE[du].y*S; s0.w+=2.93; s2.z=0.; } f=M+dir*17.+lat*((h2-.5)*12.); yaw=atan(dir.x,dir.y); clip=-1.; set=SETOF[type]; ex*=1.-smoothstep(P-2.0,P-1.0,t); }
+            else { clip=DB[du]; ct=8.; hold=true; ex*=1.-smoothstep(P-1.1,P-.1,t); }
+          } else if(type==4){ // 数騎ずつが列の前を駆け抜けては返す。残りは後ろで控える
+            if(idx<5.5){ float th=now*.44+idx*1.0472+D1.y*2.+(D1.z<.5?0.:3.1),cs=cos(th),sn=sin(th); f=M+dir*(11.2+sn*(2.0+5.5*smoothstep(.62,.95,abs(cs))))+lat*cs*19.; near=0.; }
+            else { f+=dir*17.; yaw=atan(-dir.x,-dir.y)+(seed-.5)*.5; near=1.6; if(hs<.10) clip=${F1(CL.hRear)}; ct=t4; }
+          } else { // 後ろに控える列：槍衾、鬨、撃ち込み。怯む者、息を切らす者も混じる
+            f=M+dir*(14.6+(4.5-aSlot.y)*.95+(seed-.5)*1.1)+(D1.z<.5?1.:-1.)*lat*(aSlot.x*1.08+(fract(seed*9.7)-.5)*.5); yaw=atan(-dir.x,-dir.y)+(seed-.5)*.5; bool front=aSlot.y>1.;
+            if(type==0||type==5){ ct=t4; float g=hs+(type==5?-.08:.10*(fract(seed*3.9)-.5)); clip=front?(g<.20?${F1(CL.yThrust)}:g<.34?${F1(CL.yBeat)}:g<.52?${F1(CL.yGuard)}:g<.68?${F1(CL.yWary)}:g<.77?${F1(CL.yFlinch)}:g<.86?${F1(CL.yJostle)}:g<.93?${F1(CL.yShout)}:${F1(CL.yPoint)}):(g<.20?${F1(CL.yGuard)}:g<.38?${F1(CL.yWary)}:g<.50?${F1(CL.yShout)}:g<.62?${F1(CL.yJostle)}:g<.72?${F1(CL.yPant)}:g<.80?${F1(CL.yFlinch)}:g<.88?${F1(CL.yPoint)}:g<.95?${F1(CL.yWipe)}:-1.); }
+            else if(type==1){ clip=${F1(CL.teppo)}; ct=mod(now+seed*1.6+floor(aSlot.y*.6)*3.+D1.y,9.); } else if(type==2){ clip=${F1(CL.yumi)}; ct=mod(now+seed*2.2+D1.y,6.); }
+          }
+        } else if(st.y>.3&&type==1){ clip=${F1(CL.teppo)}; ct=mod(now+seed*1.6+floor(aSlot.y*.6)*3.+aCohort,9.); }
+        else if(st.x>.3&&type==2){ clip=${F1(CL.yumi)}; ct=mod(now+seed*2.2,6.); }
+        else if(st.z>.3&&(type==0||type==5)){ clip=hs<.42?${F1(CL.yGuard)}:hs<.62?${F1(CL.yWary)}:hs<.74?${F1(CL.yJostle)}:hs<.84?${F1(CL.yPoint)}:${F1(CL.yShout)}; ct=t4; }
+        else if((type==0||type==5)&&hs<.16){ clip=hs<.09?${F1(CL.yLean)}:${F1(CL.yMop)}; ct=t4; }
+        else if(type==4&&hs>.985){ clip=${F1(CL.hRear)}; ct=t4; }
+      }
+      float dt=uDt,lean=fract(s2.w)-.5,bank=s1.x-2.; if(snap){ lean=0.; bank=0.; } vec2 p=snap?f:s0.xz,p00=p,d=f-p; float L=length(d); if(L>90.){ p=p00=f; d=vec2(0); L=0.; } float y0=snap?yaw:s0.w,v0=snap?0.:s1.z*S,rush=1.+uRate; bool horse=type==4||(type==7&&aCohort<0.);
+      // ── 周りの体。格子に書いた前の時刻の位置を読み、重なった分だけ退く ──
+      vec2 pu=vec2(0); float room=99.,me=float(id),jam=0.; vec2 fwd=vec2(sin(y0),cos(y0)); bool grid=uGrid.z>.5&&dt>1e-5&&!snap&&!hold&&max(abs(p.x-uGrid.x),abs(p.y-uGrid.y))<105.;
+      if(grid){ ivec2 gh=ivec2(floor((p-uGrid.xy)/2.4))+160; int R=horse?2:1; for(int gy=-R;gy<=R;gy++)for(int gx=-R;gx<=R;gx++){ ivec2 cc=gh+ivec2(gx,gy); if(cc.x<0||cc.y<0||cc.x>319||cc.y>319)continue; vec4 o=texelFetch(tGrid,cc+ivec2(320,0),0); if(o.w<.5||abs(o.w-1.-me)<.5)continue; vec2 oa=vec2(sin(o.z),cos(o.z));
+          if(horse){ for(float s=-.8;s<1.;s+=1.6){ vec2 e=p+fwd*s*S-o.xy; float tt=clamp(dot(e,oa),-1.*S,1.*S); vec2 q2=e-oa*tt; float l=length(q2),R2=1.02*S; if(l<R2) pu+=(l>.03?q2/l:vec2(oa.y,-oa.x)*sign(me-o.w+1.5))*(R2-l)*.5; if(l<.62*S&&o.w-1.<me) jam=1.; } vec2 e=o.xy-p; float ahead=dot(e,fwd),sd=abs(dot(e,vec2(fwd.y,-fwd.x))); if(ahead>0.&&sd<1.15*S&&dot(oa,fwd)>-.3) room=min(room,ahead-2.7*S); }
+          else { vec2 e=p-o.xy; float tt=clamp(dot(e,oa),-1.2*S,1.25*S); vec2 q2=e-oa*tt; float l=length(q2),R2=.74*S; if(l<R2) pu+=(l>.03?q2/l:vec2(oa.y,-oa.x))*(R2-l)*(duel?.5:1.); } }
+        if(!horse){ ivec2 gp=ivec2(floor((p-uGrid.xy)/.75))+160; for(int gy=-1;gy<=1;gy++)for(int gx=-1;gx<=1;gx++){ ivec2 cc=gp+ivec2(gx,gy); if(cc.x<0||cc.y<0||cc.x>319||cc.y>319)continue; vec4 o=texelFetch(tGrid,cc,0); if(o.w<.5||abs(o.w-1.-me)<.5)continue; vec2 e=p-o.xy; float l=length(e),R2=.56*S; if(l<R2) pu+=(l>.02?e/l:vec2(cos(me),sin(me)))*(R2-l)*.5*(duel?.35:1.); } } }
+      if(dt>1e-5&&uCam.y-demH(p)<4.2*S){ vec2 e=p-uCam.xz; float R=horse?4.7:type==3?1.9:1.7,l=length(e); if(l<R) pu+=(l>.01?e/l:vec2(1,0))*(R-l)*(snap?20.:1.); } // カメラの前は避けて通る
+      if(!horse&&clip>=0.&&s2.z>.35&&length(pu)<.16*S) pu=vec2(0); // 踏ん張っている者は少し押されても動かない
+      { float l=length(pu); if(l>1e-5) pu*=min(l*min(1.,dt*7.),(horse?2.8:1.6)*dt)/l; if(snap) pu=vec2(0); }
+      bool planted=false; float acc=0.;
+      if(horse){ // 馬は前へしか進めない。曲がるには弧を描き、止まるにも距離が要る
+        float want=min(max(0.,L-.4)*1.25,uVmax*1.55*(1.+max(0.,L-25.)*.05)),ty=mix(yaw,atan(d.x,d.y),smoothstep(.7,1.6,L)); if(L<=.7) ty=yaw; float dy=wrapA(ty-y0); want*=mix(1.,.30,smoothstep(.45,1.5,abs(dy))); want=min(want,max(0.,room*1.6)+.0); bool back=L<3.*S&&L>.6&&abs(wrapA(atan(d.x,d.y)-y0))>1.9; if(back){ want=0.; dy=wrapA(yaw-y0); }
+        float v1=snap?0.:v0+clamp(want-v0,-8.5*rush*dt,5.2*rush*dt),wm=min(1.7,6.5/max(v1,2.))*mix(.55,1.,smoothstep(.0,1.5,v1))*rush,turn=clamp(dy*2.6,-wm,wm); y0+=turn*dt; fwd=vec2(sin(y0),cos(y0)); p+=fwd*v1*dt+(back?d/L*.8*dt:vec2(0)); acc=dt>1e-5?(v1-v0)/dt:0.;
+        vec2 e=fwd*1.3*S; float sl=atan(demH(p+e)-demH(p-e),2.6*S); float k=1.-exp(-dt*5.); lean=mix(lean,clamp((sl+clamp(acc*.006,-.05,.05))/.9,-.45,.45),snap?1.:k); bank=mix(bank,clamp(-turn*v1*.022,-.22,.22),k);
+      } else {
+        // 撃つ・構える間は足を止める。大きくずれたときだけ構えを解いて歩き直す
+        planted=clip>=0.&&s2.z>.35&&!snap&&L<(duel?.55:1.5)*S; float want=hold||planted?0.:min(L*4.5,uVmax*(1.+max(0.,L-16.)*.10)); if(!duel&&clip>=0.&&s2.z>.05&&L>.1) want=0.; // 構えが解けるまで動き出さない
+        float v1=snap?0.:clamp(want,v0-14.*rush*dt,v0+7.*rush*dt); float mv=min(L,v1*dt); if(L>1e-4) p+=d/L*mv; acc=dt>1e-5?(v1-v0)/dt:0.; lean=mix(lean,clamp(acc*.030,-.22,.26),snap?1.:1.-exp(-dt*7.)); bank=0.;
+        float ty=yaw; if(v0>.5*S&&L>.3) ty=atan(d.x,d.y); y0+=clamp(wrapA(ty-y0),-dt*6.*rush,dt*6.*rush); if(clip>=0.&&(planted||hold)&&duel) y0=y0+clamp(wrapA(yaw-y0),-dt*9.,dt*9.);
+      }
+      if(horse&&grid) ex=min(ex,s1.y<.02&&jam>.5?0.:clamp(s1.y+(jam>.5?-1.6:.8)*dt,0.,1.)); // どうしても重なる馬は、片方が退く
+      p+=pu; float v=dt>1e-5?length(p-p00)/dt/S:s1.z,sp=snap?0.:mix(s1.z,v,1.-exp(-dt*14.)); if(planted&&length(pu)<.002) sp=min(sp,v+.0);
+      float stride; if(set>5.5&&horse){ vec2 g=hgait(sp); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(g.x); stride=mix(ST[i],ST[i+1],g.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,sp)); float ph=snap?seed*7.:s1.w; ph=fract(ph+min(sp*dt/stride,dt*2.4));
+      float ready=duel?near:.30*S; if(horse) ready=near; float wt=clip>=0.&&(hold||planted||L<ready)?1.:0.; if(horse&&sp>.35) wt=0.; if(!duel&&!horse&&!planted&&sp>.6) wt=0.; float ws=duel?6.:3.2,w=snap?wt:clamp(s2.z+clamp(wt-s2.z,-dt*ws,dt*ws),0.,1.);
+      if(clip<0.){ clip=s2.x; ct=s2.y; }
+      o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y0); o1=vec4(vis>0.?2.+bank:0.,ex,sp,ph); o2=vec4(clip,ct,w,floor(set+.5)+.5+clamp(lean,-.45,.45)); }`, { ...TU, uCount: { value: 0 }, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uRate: { value: 0 }, uDt: { value: 0 }, uFresh: { value: 1 }, uVmax: { value: 8 } }, { mrt: true });
+  // 近くの兵の位置を格子へ書く。左半分は徒歩（0.75m）、右半分は馬（2.4m）
+  const gridRT = new THREE.WebGLRenderTarget(640, 320, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }), gridGeo = new THREE.BufferGeometry(), gridScene = new THREE.Scene(), gridCam = new THREE.Camera();
+  const gridMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { tInst: TU.tInst, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uGrid: TU.uGrid }, vertexShader: `in float gid; uniform highp sampler2D tInst,tS0,tS1,tS2; uniform vec4 uGrid; flat out vec4 o1; const float DBL[7]=float[7](${DUETS.map((d) => F1(CL[d[0] + 'B'])).join(',')});
+    void main(){ gl_Position=vec4(9,9,9,1); gl_PointSize=1.; o1=vec4(0); int id=int(gid); ivec2 q=ivec2(id%${PW},id/${PW}); vec4 a=texelFetch(tS0,q,0),b=texelFetch(tS1,q,0); if(b.x<=0.||b.y<.3)return; vec4 c=texelFetch(tS2,q,0),ii=texelFetch(tInst,ivec2((id*2)%${IW}+1,(id*2)/${IW}),0); int t=int(ii.z)%16; bool h=t==4||t==7; if(!h&&c.z>.5&&c.y>5.) for(int i=0;i<7;i++) if(abs(c.x-DBL[i])<.4) return; if(!h&&c.z>.5&&abs(c.x-${F1(CL.dShot)})<.4&&c.y>1.5) return; float cs=h?2.4:.75; vec2 g=floor((a.xz-uGrid.xy)/cs)+160.; if(any(lessThan(g,vec2(0)))||any(greaterThan(g,vec2(319))))return; o1=vec4(a.xz,a.w,float(id)+1.); if(h)g.x+=320.; gl_Position=vec4((g+.5)/vec2(320.,160.)-1.,0.,1.); }`, fragmentShader: 'flat in vec4 o1; out vec4 o; void main(){ o=o1; }' }); const gridPts = new THREE.Points(gridGeo, gridMat); gridPts.frustumCulled = false; gridScene.add(gridPts);
+  const drawGrid = (r, p) => { const e = U.uCam.value, on = e.y - heightAt(e.x, e.z) < 90; TU.uGrid.value.set(Math.round(e.x / 2.4) * 2.4, Math.round(e.z / 2.4) * 2.4, on ? 1 : 0, 0); if (!on) return; const u = gridMat.uniforms; u.tS0.value = p.texture[0]; u.tS1.value = p.texture[1]; u.tS2.value = p.texture[2]; const o = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(gridRT); r.setClearColor(0, 0); r.clear(); r.autoClear = false; r.render(gridScene, gridCam); r.autoClear = ac; r.setRenderTarget(o); TU.tGrid.value = gridRT.texture; };
+  let P2 = [], hi = 0, duel, pairOf = new Map(), lead, fight, clan, cohorts = [], count = 0, corpses = null, corpseN = 0, curtain = null;
+  const mkPose = (h) => { const r = new THREE.WebGLMultipleRenderTargets(PW, h, 3, { depthBuffer: false }); r.texture.forEach((t) => { t.type = THREE.FloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; }); return r; };
+  // 倒れた兵
+  const fallen = [['d0B', 8], ['d2B', 8], ['d1B', 8], ['d6B', 8], ['d4B', 8]].map(([c, t], q) => { const src = footman(q === 1 ? 'teppo' : 'none', 1, q === 2), o = skin(src, K, c, t), A = src.attributes.a0, keep = []; for (let i = 0; i < A.count; i += 3) if (A.getY(i) < .5 && A.getZ(i) !== 5 && o.attributes.position.getY(i) > -5) keep.push(i, i + 1, i + 2); const g = new THREE.BufferGeometry(), pick = (at, n) => { const a = new Float32Array(keep.length * n); keep.forEach((i, k) => { for (let c = 0; c < n; c++) a[k * n + c] = at.array[i * n + c]; }); return new THREE.BufferAttribute(a, n); }; g.setAttribute('position', pick(o.attributes.position, 3)); g.setAttribute('normal', pick(o.attributes.normal, 3)); g.setAttribute('color', pick(o.attributes.color, 3)); g.setAttribute('armor', new THREE.BufferAttribute(new Float32Array(keep.map((i) => A.getX(i))), 1)); g.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(keep.length), 1)); g.translate(0, .02, 0); return g; });
+  const d3 = new THREE.Object3D(), cc = new THREE.Color();
+  T.resetCorpses = () => { corpses?.forEach((m) => { scene.remove(m); m.dispose(); }); const cap = Math.ceil((UNITS.reduce((s, u) => s + u.n, 0) * .45 + 200) / 3); corpses = fallen.map((g) => { const m = new THREE.InstancedMesh(g, W.staticMat, cap); m.count = 0; m.frustumCulled = false; m.userData.shMax = 1; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); scene.add(m); return m; }); corpseN = 0; };
+  T.addCorpse = (x, z, yaw, color) => { const m = corpses[corpseN++ % corpses.length]; if (m.count >= m.instanceMatrix.count) return; const e = 1.2, h = (a, b) => heightAt(x + a, z + b); d3.position.set(x, h(0, 0), z); d3.rotation.set(Math.atan2(h(0, e) - h(0, -e), 2 * e) * -1, yaw * 7.3, 0, 'XYZ'); d3.scale.setScalar(state.scale); d3.updateMatrix(); m.setMatrixAt(m.count, d3.matrix); m.setColorAt(m.count, cc.copy(color).multiplyScalar(.8)); m.count++; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; };
+  T.build = (SIM, Footsteps) => {
+    const S = state.scale, L = [], VIS = [], jm = [], fires = []; cohorts = SIM.cohorts.map((g) => ({ g, parts: [] })); let total = 0, ln = 0; clan = new Float32Array(SIM.units.length * 3 * 4); fight = new Float32Array(64 * Math.ceil(SIM.cohorts.length / 64) * 4); duel = new Float32Array(128 * Math.ceil(SIM.cohorts.length / 64) * 8); pairOf = new Map(); lead = new Float32Array(128 * 2 * 4); T.leads = [];
+    SIM.units.forEach((unit, ui) => { const u = unit.def, rnd = rand(unit.id.split('').reduce((a, c) => a * 31 + c.charCodeAt(0), 7)), cx = unit.def0x(), cz = unit.def0z(), b = THREE.MathUtils.degToRad(u.face), fx = Math.sin(b), fz = -Math.cos(b), rx = Math.cos(b), rz = Math.sin(b), base = unit.originalCohorts;
+      const ac = C(u.armor || '#3a302a'), fc = C(u.color), key = CREST[u.id] ? u.id : u.parent && CREST[u.parent] ? u.parent : 'ishida', cr = CREST[key], k2 = C(cr[1]); clan.set([ac.r, ac.g, ac.b, u.armor ? 1 : 0, fc.r, fc.g, fc.b, 1, k2.r, k2.g, k2.b, crestIds.indexOf(key)], ui * 12);
+      const guards = base.filter((g) => g.formation && g.band === 'honjin'), guard = guards.reduce((p, g) => !p || Math.hypot(g.lx, g.lz) < Math.hypot(p.lx, p.lz) ? g : p, null), depth = Math.max(...base.map((g) => Math.abs(g.lz))), hq = [unit.fixedHQ ? 0 : guard?.lx ?? 0, unit.fixedHQ ? 0 : guard?.lz ?? -depth, 10, 9];
+      const push = (co, type, x, z, a, rank, foot) => { const ps = cohorts[co].parts; let q = ps[ps.length - 1]; if (!q || q.t !== type) ps.push(q = { t: type, s: L.length / 8, n: 0 }); q.n++; L.push(x, z, a, rank, co, foot, ui * 16 + type + Math.min(255, Math.floor(rank * cohorts[co].g.cap)) / 256, rnd()); };
+      for (const g of base) { const n = g.cap, files = Math.ceil(Math.sqrt(n * 1.5)), A = [], B = []; for (let i = 0; i < n; i++) { const row = Math.floor(i / files), inR = Math.min(files, n - row * files), x = (i % files - (inR - 1) / 2 + (rnd() - .5) * .28) * 1.35, z = ((Math.ceil(n / files) - 1) / 2 - row + (rnd() - .5) * .24) * 1.8, seat = g.formation ? Footsteps.seat(g, i) : { x, z }, t = TYPES.indexOf(g.role), e = [seat.x, seat.z, (rnd() - .5) * .32, (i + .5) / n, g.firstFoot === undefined ? -1 : g.firstFoot + i]; (t < 4 && i % 11 === 0 ? B : A).push([t < 4 && i % 11 === 0 ? 5 : t, ...e]); }
+        for (const e of [...A, ...B]) push(g.id, ...(e[0] === 4 ? [4, e[1] * 1.45, e[2] * 2.3, ...e.slice(3)] : e)); if (!g.formation || g === g.company.groups.find((q) => q.band === 'honjin')) push(g.id, 6, 0, 0, 0, .001, g.firstFoot ?? -1); }
+      if (!u.hidden) total += unit.group ? unit.n0 : u.n; let anchorL = [0, 0];
+      if (!u.hidden && (!u.alternateFormation || unit.command)) { const [hu, hv, hw, hd] = hq, W2 = (lx, lz) => { const x = cx - rx * lx + fx * lz, z = cz - rz * lx + fz * lz; return [x, heightAt(x, z), z]; }, cs = [[hu - hw, hv + hd], [hu + hw, hv + hd], [hu + hw, hv - hd], [hu - hw, hv - hd], [hu - hw, hv + hd]]; for (let e = 0; e < 4; e++) { const [a0, b0] = cs[e], [a1, b1] = cs[e + 1], sg = Math.max(1, Math.ceil(Math.hypot(a1 - a0, b1 - b0) / 1.6)); for (let s = 0; s < sg; s++) { if (e === 0 && Math.abs((s + .5) / sg - .5) < .14) continue; const p = (q) => { const t = q / sg, sag = Math.sin(q * 2.1) * .12; return W2(a0 + (a1 - a0) * t + (e % 2 ? sag : 0), b0 + (b1 - b0) * t + (e % 2 ? 0 : sag)); }; jm.push([p(s), p(s + 1), fc]); } } for (const k of [-.5, .5]) { const f = W2(hu + hw * k, hv + hd + 1.5); fires.push([f[0], f[1] + 1.15, f[2]]); }
+        anchorL = [hu, hv]; const q = { u: unit, l: anchorL, i: ln++ }; T.leads.push(q); q.s = L.length / 8; q.t = 7; q.b = u.leaderMark === 'fan' ? 9 : 8; L.push(0, 0, 0, 0, -(q.i + 1), -1, ui * 16 + 7, ((LORDS[u.id] ?? LORDS[u.parent] ?? 11) + .5) / 16); L.push(-2.4, -2.2, 0, 0, -(q.i + 1), -1, ui * 16 + q.b, rnd()); }
+      VIS.push({ id: u.id, unitId: unit.id, label: !unit.group || unit.command, def: u, mats: { uni: { uRout: { value: new THREE.Vector3() }, uExtent: { value: new THREE.Vector2() }, uVis: { value: 1 }, uLook: { value: new THREE.Vector3() }, uMarch: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } } }, armorCol: ac, vis: u.hidden ? 0 : 1, anchorL }); });
+    count = L.length / 8; const h = Math.ceil(count * 2 / IW), D = new Float32Array(IW * h * 4); D.set(L); for (const k of ['tInst', 'tClan', 'tFight', 'tLead', 'tDuel']) TU[k].value?.dispose(); TU.tInst.value = tex(D, IW, h); TU.tClan.value = tex(clan, 3, SIM.units.length); TU.tFight.value = tex(fight, 64, fight.length / 256); TU.tDuel.value = tex(duel, 128, duel.length / 512); TU.tLead.value = tex(lead, 128, 2);
+    T.agents?.reset(); P2.forEach((p) => p.dispose()); P2 = [mkPose(Math.ceil(count / PW)), mkPose(Math.ceil(count / PW))]; T.fresh = 3; pose.u.uCount.value = count; gridGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3)); gridGeo.setAttribute('gid', new THREE.BufferAttribute(new Float32Array(count).map((_, i) => i), 1)); TU.uScale.value = TYPES.map((_, i) => i === 6 ? 1 + (S - 1) * .75 : i > 6 ? Math.max(1.3, S * (i === 7 ? 1.05 : 1)) : S);
+    // 陣幕：白地に隊の色の帯。上下を細かく割り、風で膨らませる
+    if (curtain) { scene.remove(curtain); curtain.geometry.dispose(); } const PP = [], CC = [], hY = 2.7; for (const [a, e, f] of jm) for (let i = 0; i < 6; i++) { const y0 = .12 + i / 6 * hY, y1 = .12 + (i + 1) / 6 * hY, c = i === 2 || i === 3 ? f : { r: .74, g: .71, b: .63 }, q = [[a[0], a[1] + y0, a[2]], [e[0], e[1] + y0, e[2]], [e[0], e[1] + y1, e[2]], [a[0], a[1] + y1, a[2]]]; for (const k of [0, 1, 2, 0, 2, 3]) { PP.push(...q[k]); CC.push(c.r, c.g, c.b); } } const jg = new THREE.BufferGeometry(); jg.setAttribute('position', new THREE.Float32BufferAttribute(PP, 3)); jg.setAttribute('color', new THREE.Float32BufferAttribute(CC, 3)); jg.setAttribute('armor', new THREE.BufferAttribute(new Float32Array(PP.length / 3), 1)); jg.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(PP.length / 3).fill(3), 1)); jg.computeVertexNormals(); curtain = new THREE.Mesh(jg, W.staticMat); curtain.frustumCulled = false; scene.add(curtain);
+    T.baskets && scene.remove(T.baskets); const bg = [0, 1, 2].map((i) => W.sp(cyl(.03, .03, 1.5, 5), '#1a1613', Math.cos(i * 2.09) * .2, .62, Math.sin(i * 2.09) * .2, { rz: Math.cos(i * 2.09) * .3, rx: -Math.sin(i * 2.09) * .3 })); bg.push(W.sp(cyl(.30, .16, .34, 9, true), '#14110f', 0, 1.25, 0)); for (let i = 0; i < 5; i++) bg.push(W.sp(cyl(.045, .045, .7, 5), '#3a2416', 0, 1.38, 0, { rz: 1.2 + i * .1, ry: i * 1.3 })); T.baskets = W.inst(mergeGeometries(bg), fires.map(([x, , z]) => [x, z, 0, 1.25]), 1); W.setFires(fires.map(([x, y, z]) => [x, y + .55, z]));
+    T.VIS = VIS; T.total = total; T.resetCorpses(); return VIS; };
+  // 接敵している組どうしを一対一に結ぶ。一度結んだ相手とは離れるまで組み続ける
+  const WEI = { yari: 9, teppo: 5, yumi: 5, nimotsu: 0, kiba: 0 };
+  function pairUp(SIM) {
+    if (T.pairT === SIM.t && !T.fresh) return; T.pairT = SIM.t; const C2 = SIM.cohorts, live = (g) => g && g.n > 3 && g.phase === 'contact' && !g.company.unit.routView, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), side = (g) => g.company.unit.side;
+    for (const [a, b] of [...pairOf]) if (!live(C2[a]) || !live(C2[b]) || dist(C2[a], C2[b]) > 21) { pairOf.delete(a); pairOf.delete(b); }
+    const cs = C2.filter(live); duel.fill(0);
+    for (const g of cs) { if (pairOf.has(g.id) || !WEI[g.role]) continue; const h = C2[g.contactWith]; let best = live(h) && !pairOf.has(h.id) && WEI[h.role] && side(h) !== side(g) && dist(g, h) < 18 ? h : null, bd = 17; if (!best) for (const e of cs) { if (side(e) === side(g) || pairOf.has(e.id) || !WEI[e.role]) continue; const d = dist(e, g); if (d < bd) { bd = d; best = e; } } if (best) { pairOf.set(g.id, best.id); pairOf.set(best.id, g.id); } }
+    for (const g of cs) { const o = C2[pairOf.get(g.id)] ?? C2[g.contactWith]; if (!o) continue; const paired = pairOf.has(g.id), first = paired ? g.id < o.id : true, i = g.id * 8, dx = g.x - o.x, dz = g.z - o.z, l = Math.hypot(dx, dz) || 1; duel[i] = (g.x + o.x) / 2; duel[i + 1] = (g.z + o.z) / 2; duel[i + 2] = dx / l; duel[i + 3] = dz / l; duel[i + 4] = paired ? Math.min(WEI[g.role], WEI[o.role], Math.floor(Math.min(g.n, o.n) * .5)) : 0; duel[i + 5] = Math.min(g.id, o.id) % 97; duel[i + 6] = first ? 0 : 1; duel[i + 7] = g.role === 'yari' && o.role === 'yari' ? 1 : 0; }
+    TU.tDuel.value.needsUpdate = true;
+  }
+  // 戦闘・射撃の度合いを組ごとになめらかに変える
+  T.agents = makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, K, cohorts: () => cohorts, pairOf: () => pairOf, duel: () => duel, fight: () => fight, PW, IW });
+  T.update = (SIM, dt, a, marchPosition, uAnim) => { T.alpha = a; if (T.bound !== SIM) { T.bound = SIM; cohorts.forEach((c, i) => { c.g = SIM.cohorts[i]; }); for (const l of T.leads) l.u = SIM.byId[l.u.id] ?? l.u; pairOf.clear(); T.pairT = -1; } const fire = new Set(); for (const u of SIM.units) if (u.shooters && !u.routView && u.status !== 'gone') for (const g of u.shooters) fire.add(g.id); T.fire = fire; const k = 1 - Math.exp(-dt * 2.6), q = T.fresh ? 1 : k; for (const { g } of cohorts) { const i = g.id * 4, c = g.phase === 'contact' && !g.company.unit.routView ? 1 : 0, f = fire.has(g.id) ? 1 : 0; fight[i] += ((g.role === 'teppo' ? c * (1 - f) * .6 : c) - fight[i]) * q; fight[i + 1] += (f - fight[i + 1]) * q; fight[i + 2] += ((!c && g.phase === 'march' && g.company.unit.contacts?.length ? 1 : 0) - fight[i + 2]) * q; }
+    pairUp(SIM); TU.tFight.value.needsUpdate = true;
+    for (const l of T.leads) { const u = l.u, m = u.march, p = marchPosition(m, l.l[0], l.l[1], a), V = T.VIS.find((v) => v.unitId === u.id), r = V.mats.uni.uRout.value, yaw = m.prevLook[1] + (m.look[1] - m.prevLook[1]) * a, x = (p.x ?? p[0]) + r.x * r.z, z = (p.z ?? p[1]) + r.y * r.z, i = l.i * 4, o = lead[i + 512]; const sp = Math.hypot(x - lead[i], z - lead[i + 1]); lead[i] = x; lead[i + 1] = z; lead[i + 2] = yaw; lead[i + 3] = V.vis * (1 - THREE.MathUtils.smoothstep(r.z, 5.5, 7)); lead[512 + i + 1] += (Math.min(1, sp / Math.max(dt, .01) / 3) - lead[512 + i + 1]) * Math.min(1, dt * 4); l.x = x; l.z = z; } TU.tLead.value.needsUpdate = true; };
+  T.P2 = () => P2[hi]; T.U = TU, T.E = U, T.G = gridRT, T.partsOf = (id) => cohorts[id].parts;
+  T.duels = () => [...pairOf].filter(([a, b]) => a < b).map(([a, b]) => { const i = a * 8; return { a: cohorts[a].g, b: cohorts[b].g, x: duel[i], z: duel[i + 1], dx: duel[i + 2], dz: duel[i + 3], k: duel[i + 4], kind: duel[i + 7] }; });
+  T.runPose = (r, dt = 0, rate = 0) => { const u = pose.u, step = () => { hi ^= 1; const c = P2[hi], p = P2[hi ^ 1]; u.tS0.value = p.texture[0]; u.tS1.value = p.texture[1]; u.tS2.value = p.texture[2]; if (u.uDt.value > 0 && !u.uFresh.value) drawGrid(r, p); else TU.uGrid.value.z = 0; pose.run(r, c); };
+    if (T.fresh) { T.freshId = (T.freshId ?? 0) + 1; u.uFresh.value = 1; u.uDt.value = 0; step(); step(); u.uFresh.value = 0; u.uVmax.value = 9; u.uRate.value = 1; u.uDt.value = .05; for (let i = 0; i < 60; i++) { TU.uAct.value += .05; T.agents.tick(r, .05, 1, P2[hi]); step(); } T.fresh = 0; T.agents.settled(); } // 場面を移した直後は、少し先まで進めて持ち場につかせる
+    TU.uActP.value = TU.uAct.value; TU.uAct.value += dt; T.agents.tick(r, dt, rate, P2[hi]); u.uDt.value = dt; u.uVmax.value = 8.2 + rate * 2.6; u.uRate.value = rate; step(); const c = P2[hi], p = P2[hi ^ 1]; for (let i = 0; i < 3; i++) { TU['tP' + i].value = c.texture[i]; TU['tQ' + i].value = p.texture[i]; } };
+  const fr = new THREE.Frustum(), sp = new THREE.Sphere(), pm = new THREE.Matrix4();
+  const HS = new Set(); T.lod = (view, cam, bias) => { pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, zm = Math.max(.22, Math.tan(cam.fov ? cam.fov * Math.PI / 360 : .344) / .344), zf = sh < 0 ? (T.zoom = Math.min(1, zm)) : T.zoom ?? 1, A = [24 * Math.min(bias, 1.6) / zf, 92 * bias / zf, 480 * bias / zf];
+    if (sh < 0) { HS.clear(); for (const h of HM) if (h) h.n = 0; const e0 = cam.position, RH = 20 * Math.min(bias, 1.8) / zf, L = []; if (T.hero) for (const G of T.agents?.mem()?.values() ?? []) for (const a of G.list) { if (a.ex < .5 || !HM[a.type]) continue; const d = Math.hypot(a.x - e0.x, a.z - e0.z); if (d > RH) continue; sp.center.set(a.x, heightAt(a.x, a.z) + 1.6, a.z); sp.radius = 3.2; if (fr.intersectsSphere(sp)) L.push([d, a.id, a.type]); } L.sort((a, b) => a[0] - b[0]); for (const [, id, t] of L.slice(0, T.hMax)) { HS.add(id); const h = HM[t]; if (h.n < 400) h.a.array[h.n++] = id; } }
+    for (const t of meshes) { const b = t.buf[view] ??= { a: new THREE.InstancedBufferAttribute(new Float32Array(2048), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; b.n = 0; } if (sh === 3) { for (const t of meshes) t.m.visible = false; return; }
+    const put = (ty, l, s, n) => { const b = meshes[ty * 4 + l].buf[view]; if (b.n + n > b.a.count) { const a = new Float32Array(Math.max(b.a.count * 2, b.n + n)); a.set(b.a.array.subarray(0, b.n)); b.a = new THREE.InstancedBufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage); } const a = b.a.array; for (let i = 0; i < n; i++) a[b.n + i] = s + i; b.n += n; };
+    const putH = (ty, l, s, n) => { if (sh >= 0 || !HS.size) { put(ty, l, s, n); return; } let a = s; for (let i = s; i <= s + n; i++) if (i === s + n || HS.has(i)) { if (i > a) put(ty, l, a, i - a); a = i + 1; } };
+    let seen = 0; for (const { g, parts } of cohorts) { const sg = T.agents?.stage; if (sg) { if (sg.ids.has(g.id)) { for (const p of parts) if (p.t !== 6) putH(p.t, sh >= 0 ? (sh === 2 ? 3 : 1) : 0, p.s, p.n); continue; } if (Math.hypot(g.x - sg.x, g.z - sg.z) < 260) continue; } if (!g.n || (g.company.unit.status === 'gone' && !g.company.unit.routView && g.company.unit.id !== 'shimazu')) continue; const rv = g.company.unit.routView, x = rv ? g.routOrigin?.x ?? g.x : g.x, z = rv ? g.routOrigin?.z ?? g.z : g.z; sp.center.set(x, heightAt(x, z) + 3, z); sp.radius = rv ? 75 : 46; if (!fr.intersectsSphere(sp)) continue; const d = Math.max(0, sp.center.distanceTo(e) - 14); let l = d < A[0] ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (sh === 0) l = Math.max(1, l); if (sh === 1) l = Math.max(2, l); if (sh === 2) l = 3; for (const p of parts) putH(p.t, l, p.s, p.n); if (sh < 0) seen += g.n; }
+    for (const q of T.leads) { sp.center.set(q.x || 0, heightAt(q.x || 0, q.z || 0) + 6, q.z || 0); sp.radius = 18; if (!fr.intersectsSphere(sp)) continue; const d = sp.center.distanceTo(e); const l = d < 60 * bias / zf ? 0 : d < 300 * bias / zf ? 1 : 2, h7 = HM[7]; if (sh < 0 && T.hero && h7 && d < 34 * Math.min(bias, 1.8) / zf && h7.n < 400) h7.a.array[h7.n++] = q.s; else put(q.t, l, q.s, 1); put(q.b, l, q.s + 1, 1); }
+    for (const h of HM) if (h) { h.m.visible = sh < 0 && h.n > 0; if (sh < 0) { const g = h.m.geometry; g.setAttribute('iid', h.a); g._maxInstanceCount = undefined; g.instanceCount = h.n; h.a.needsUpdate = true; } } T.heroN = HS.size;
+    if (sh < 0) T.seen = seen; for (const t of meshes) { const b = t.buf[view], g = t.m.geometry; t.m.visible = b.n > 0; g.setAttribute('iid', b.a); g._maxInstanceCount = undefined; g.instanceCount = b.n; b.a.clearUpdateRanges(); b.a.addUpdateRange(0, b.n); b.a.needsUpdate = true; } };
+  // ───── 技の時刻に合わせた火花・閃光・筒先の煙・矢 ─────
+  const FN = 9000, quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]; T.uRun = { value: 0 };
+  const FXVS = GLSL + `in float iid; uniform sampler2D tP0,tP1,tP2; uniform float uTime,uAct,uScale[10]; uniform vec3 uCam; float h1(float n){return fract(sin(n)*43758.5453);} vec4 A,B2,C2; int fid; vec3 fwd,rgt; bool load(){ gl_Position=vec4(0,0,-9,1); fid=int(iid); ivec2 q=ivec2(fid%${PW},fid/${PW}); A=texelFetch(tP0,q,0); B2=texelFetch(tP1,q,0); C2=texelFetch(tP2,q,0); fwd=vec3(sin(A.w),0,cos(A.w)); rgt=vec3(-cos(A.w),0,sin(A.w)); return B2.x>0.&&C2.z>.5; }\n`;
+  const fxMesh = (P, extra, vs, fs, blending, o = {}) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); for (const k in extra) g.setAttribute(k, new THREE.Float32BufferAttribute(extra[k][0], extra[k][1])); const a = new THREE.InstancedBufferAttribute(new Float32Array(FN), 1).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iid', a); g.instanceCount = 0; const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending, ...o, uniforms: { ...U, ...TU, tDepth: eng.depthU }, vertexShader: FXVS + vs, fragmentShader: GLSL + 'uniform sampler2D tDepth; uniform vec2 uRes,uNearFar; out vec4 o; void cutDepth(){ if(texture(tDepth,gl_FragCoord.xy/uRes).r<gl_FragCoord.z) discard; }\n' + fs })); m.frustumCulled = false; eng.fx.add(m); return { a, g }; };
+  const MUZ = `bool gunClip(){ return abs(C2.x-${F1(CL.teppo)})<.4||abs(C2.x-${F1(CL.zShot)})<.4; } vec3 muzzle(){ float S=uScale[1]; return A.xyz+(fwd*1.50+rgt*.10+vec3(0,abs(C2.x-${F1(CL.zShot)})<.4?.88:1.44,0))*S; }\n`;
+  const flash = fxMesh(quad, {}, 'out vec2 fu; out float fk; ' + MUZ + `void main(){ fu=position.xy; fk=0.; if(!load()||!gunClip())return; float t=C2.y-${F1(T_FIRE)}; if(t<0.||t>.11)return; fk=1.-t/.11; float S=uScale[1],s=h1(iid*.173); vec4 c=viewMatrix*vec4(muzzle(),1.); float z=(.55+.5*s)*S*(1.6-fk*.6)*max(1.,-c.z/420.); c.xy+=position.xy*z; gl_Position=projectionMatrix*c; }`, `in vec2 fu; in float fk; void main(){ cutDepth(); float r=length(fu),a=atan(fu.y,fu.x),s=pow(max(0.,1.-r),3.)+.5*pow(max(0.,1.-r),1.5)*pow(abs(cos(a*2.5+fk*3.)),14.); o=vec4(vec3(60.,24.,6.)*s*fk+vec3(30.)*pow(max(0.,1.-r*2.4),4.)*fk,1.); }`, THREE.AdditiveBlending);
+  // 筒先から噴く白煙：前へ吹き出し、減速して膨らむ
+  const PN = 7, puffP = [], puffK = []; for (let i = 0; i < PN; i++) for (let k = 0; k < 6; k++) { puffP.push(...quad.slice(k * 3, k * 3 + 3)); puffK.push(i / (PN - 1)); }
+  const gsm = fxMesh(puffP, { pk: [puffK, 1] }, 'in float pk; out vec2 fu; out float fk,fs,vZ; ' + MUZ + `void main(){ fu=position.xy; fk=fs=vZ=0.; if(!load()||!gunClip())return; float t=C2.y-${F1(T_FIRE)}; if(t<0.)t+=9.; if(t>3.6||C2.y<${F1(T_FIRE)}&&t>2.4)return; float S=uScale[1]; fs=h1(iid*.31+pk*7.); float go=1.-exp(-t*(3.2+2.*fs)); vec3 p=muzzle()+(fwd*(.3+2.3*pk)*go+rgt*(fs-.5)*.9*go+vec3(0,(.25+.5*fs)*t*.45+(h1(fs*9.)-.5)*.4*go,0))*S+vec3(.5,0,.15)*t*t*.35; vec4 c=viewMatrix*vec4(p,1.); vZ=-c.z; float z=(.12+(.55+.5*fs)*(1.-exp(-t*2.1)))*S; c.xy+=position.xy*z; fk=smoothstep(0.,.05,t)*pow(1.-t/3.6,1.4)*.55*step(vZ,260.); gl_Position=projectionMatrix*c; }`, `in vec2 fu; in float fk,fs,vZ; uniform sampler3D uNoise; uniform vec3 uSunCol; uniform float uTime; void main(){ float r=length(fu),n=texture(uNoise,vec3(fu*.26+fs*7.,fs*3.+uTime*.05)).r,m=texture(uNoise,vec3(fu*.7+fs*3.,uTime*.09)).b,a=smoothstep(1.,.1,r+(n-.5)*1.3+(m-.5)*.6)*fk; float d=texture(tDepth,gl_FragCoord.xy/uRes).r,z=uNearFar.x*uNearFar.y/(uNearFar.y-d*(uNearFar.y-uNearFar.x)); a*=clamp((z-vZ)/.8,0.,1.); if(a<.004)discard; float l=.55+.45*fu.y; vec3 c=(uSunCol*.11*l+vec3(.9,1.05,1.25)*.42)*vec3(.92,.90,.87)*(.62+.6*n); o=vec4(c*a,a); }`, THREE.CustomBlending, { blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  // 刃と柄がぶつかる瞬間の火花。[殺陣, 時刻, 高さ, 相手までの割合]
+  const EV = [[0, 1.12, 1.52, .55], [0, 2.92, 1.12, .28], [1, .64, 1.45, .60], [1, 2.98, 1.35, .7], [2, 1.0, 1.02, .5], [2, 1.34, .92, .5], [2, 2.56, 1.08, .5], [2, 3.97, .98, .5], [3, 2.62, 1.05, .55], [3, 2.98, 1.35, .6], [4, .68, 1.35, .5], [5, 1.55, 1.2, .45], [6, 1.27, 1.55, .85]];
+  const SN = 14, spP = [], spK = [], rs = rand(5); for (let i = 0; i < SN; i++) { const k = [rs(), rs(), rs()]; for (let q = 0; q < 6; q++) { spP.push(...quad.slice(q * 3, q * 3 + 3)); spK.push(...k); } }
+  const spark = fxMesh(spP, { sk: [spK, 3] }, `in vec3 sk; out vec2 fu; out float fk; const vec4 EV[${EV.length}]=vec4[${EV.length}](${EV.map((e) => `vec4(${F1(CL[DUETS[e[0]][0] + 'A'])},${F1(e[1])},${F1(e[2])},${F1(e[3] * DUETS[e[0]][1])})`).join(',')}); void main(){ fu=position.xy; fk=0.; if(!load())return; for(int i=0;i<${EV.length};i++){ vec4 e=EV[i]; float t=C2.y-e.y; if(abs(C2.x-e.x)>.4||t<0.||t>.42)continue; float S=uScale[0]; vec3 v=vec3(sk.x-.5,sk.y*.9-.15,sk.z-.5)*(5.+5.*h1(sk.x*77.)); vec3 p=A.xyz+(fwd*e.w+vec3(0,e.z,0))*S+v*t*(1.-t*.6)-vec3(0,4.9*t*t,0); vec4 c=viewMatrix*vec4(p,1.),d=viewMatrix*vec4(p-(v-vec3(0,9.8*t,0))*.022,1.); vec2 dir=c.xy-d.xy; dir=length(dir)>1e-4?normalize(dir):vec2(1,0); float w=max(.007,-c.z*.0011); c.xy=mix(d.xy,c.xy,position.x*.5+.5)+vec2(-dir.y,dir.x)*position.y*w; fk=pow(1.-t/.42,1.5)*(.4+.6*sk.z); gl_Position=projectionMatrix*c; } }`, `in vec2 fu; in float fk; void main(){ cutDepth(); o=vec4(vec3(30.,13.,3.5)*fk*(1.-abs(fu.y)),1.); }`, THREE.AdditiveBlending);
+  // 矢：離れの瞬間から放物線で飛ぶ
+  const aq = []; for (const [x, z] of [[1, 0], [0, 1]]) aq.push(-.0*x, 0, 0, .012 * x, 0, .012 * z, .012 * x, 1, .012 * z, 0, 0, 0, .012 * x, 1, .012 * z, 0, 1, 0, -.012 * x, 0, -.012 * z, 0, 0, 0, 0, 1, 0, -.012 * x, 0, -.012 * z, 0, 1, 0, -.012 * x, 1, -.012 * z); for (const [x, z] of [[1, 0], [0, 1]]) aq.push(-.05 * x, .04, -.05 * z, .05 * x, .04, .05 * z, .05 * x, .22, .05 * z, -.05 * x, .04, -.05 * z, .05 * x, .22, .05 * z, -.05 * x, .22, -.05 * z);
+  const arrow = fxMesh(aq, {}, `out float ay; void main(){ ay=position.y; if(!load()||abs(C2.x-${F1(CL.yumi)})>.4)return; float t=C2.y-${F1(T_LOOSE)}; if(t<0.||t>2.7)return; float S=uScale[2],s=h1(iid*.37),el=.20+.22*h1(iid*.91); vec3 v=normalize(fwd*cos(el)+vec3(0,sin(el),0)+rgt*(s-.5)*.10)*(34.+8.*s),p=A.xyz+(fwd*.8+vec3(0,1.42,0))*S+v*t-vec3(0,4.9*t*t,0),d=normalize(v-vec3(0,9.8*t,0)),x=normalize(cross(d,vec3(0,1,0))),y=cross(x,d); float w=max(1.,length(p-uCam)*.035); vec3 q=p+(d*position.y*.95+(x*position.x+y*position.z)*w)*S; gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`, `in float ay; uniform vec3 uSunCol; void main(){ cutDepth(); vec3 c=ay<.23&&ay>.03?vec3(.62,.58,.5):vec3(.20,.13,.07); o=vec4(c*(uSunCol*.18+.7),1.); }`, THREE.NoBlending, { transparent: false, side: THREE.DoubleSide });
+  T.flash = (cam) => { const L = { 1: [flash, gsm], 2: [arrow] }, n = [0, 0, 0], e = cam.position; for (const c of cohorts) { const k = c.g.id * 4, sg = T.agents.stage?.ids.has(c.g.id), on = sg || (!T.agents.stage && (fight[k] > .3 || fight[k + 1] > .3)); if (!on) continue; const d = sg ? 0 : Math.hypot(c.g.x - e.x, c.g.z - e.z); if (d > 1500) continue; for (const p of c.parts) { if (p.t === 1) for (let i = 0; i < p.n && n[0] < FN; i++) flash.a.array[n[0]++] = p.s + i; if (p.t === 2 && d < 500) for (let i = 0; i < p.n && n[1] < FN; i++) arrow.a.array[n[1]++] = p.s + i; if (d < 160 && (p.t < 3 || p.t === 5)) for (let i = 0; i < p.n && n[2] < FN; i++) spark.a.array[n[2]++] = p.s + i; } }
+    gsm.a.array.set(flash.a.array.subarray(0, n[0])); for (const [f, c] of [[flash, n[0]], [gsm, n[0]], [arrow, n[1]], [spark, n[2]]]) { f.g.instanceCount = c; f.g._maxInstanceCount = undefined; f.a.needsUpdate = true; } };
+  // 硝煙：上から見た密度の地図に焼き、体積霧の中で光らせる。狼煙と出たばかりの煙だけは板で描く
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('aBirth', new THREE.BufferAttribute(new Float32Array(N).fill(-1e9), 1)); g.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(N).map(() => Math.random()), 1)); g.setAttribute('aBig', new THREE.BufferAttribute(new Float32Array(N), 1));
+  const su = { uNow: { value: 0 }, uPx: { value: 800 }, tDepth: eng.depthU }, SM = `in float aBirth,aSeed,aBig; uniform float uNow; out float vA; out float vS; float age,k,nr,big,sz; vec3 smokeAt(){ age=uNow-aBirth; nr=step(1.9,aBig); big=aBig*(1.-nr); float life=mix(200.+big*300.,480.,nr); k=clamp(age/life,0.,1.); vec3 pS=vec3(sin(aSeed*40.)*k*28.+k*34.,k*(17.+big*40.),cos(aSeed*31.)*k*28.+k*9.); vec3 pN=vec3(k*k*90.+sin(aSeed*40.+age*.05)*(1.+k*8.),age*1.2,k*k*25.+cos(aSeed*31.)*(1.+k*6.)); sz=mix(5.+(26.+big*50.)*sqrt(k),5.+26.*k,nr); vA=(age<0.||age>life)?0.:mix((1.-k)*(1.-k*.4)*(.42+big*.3),pow(1.-k,1.5)*.6,nr)*min(1.,age/3.+.15); vS=aSeed; return mix(pS,pN,nr); }\n`;
+  const splat = new THREE.Points(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: su, defines: { MX: W.TU.uDemInfo.value.z.toFixed(2), MZ: W.TU.uDemInfo.value.w.toFixed(2) }, vertexShader: SM + `out vec2 vh; void main(){ vec3 q=smokeAt(); vec3 p=position+q; vh=vec2(q.y+3.,2.+sz*.26); if(nr>.5)vA=0.; gl_Position=vA<=.001?vec4(9,9,9,1):vec4(p.x/MX*2.,p.z/MZ*2.,0.,1.); gl_PointSize=min(64.,sz*2.4/(MX/2048.)); }`, fragmentShader: `in float vA; in vec2 vh; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=exp(-dot(q,q)*3.2)*smoothstep(1.,.6,length(q))*vA; o=vec4(d,d*vh.x,d*vh.y,0.); }` })); splat.frustumCulled = false; eng.splat.add(splat);
+  const DN = 5000, dg = new THREE.BufferGeometry(), da = new THREE.BufferAttribute(new Float32Array(DN * 3), 3).setUsage(THREE.DynamicDrawUsage); dg.setAttribute('position', da); const dust = new THREE.Points(dg, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, defines: splat.material.defines, vertexShader: `out float vA; void main(){ vA=position.y; gl_Position=vec4(position.x/MX*2.,position.z/MZ*2.,0.,1.); gl_PointSize=9.; }`, fragmentShader: `in float vA; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; o=vec4(0.,0.,0.,exp(-dot(q,q)*2.5)*vA); }` })); dust.frustumCulled = false; eng.splat.add(dust);
+  T.dust = (run, dry) => { let n = 0; for (const { g } of cohorts) { if (!g.n || n >= DN) continue; const v = Math.hypot(g.x - g.px, g.z - g.pz), k = (Math.min(1, v / 3) * (g.role === 'kiba' ? 1.8 : 1) + fight[g.id * 4] * .8) * dry; if (k < .05) continue; da.setXYZ(n++, g.x, k * .6, g.z); } if (T.agents?.stage) for (const a of T.agents.stage.cast) if (n < DN && a.ex > .5 && a.sv > 1.5) da.setXYZ(n++, a.x, (a.type >= 4 && a.type !== 5 ? .26 : .08) * dry, a.z); dg.setDrawRange(0, n); da.needsUpdate = true; };
+  const spr = new THREE.Points(g, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...U, ...su }, vertexShader: 'precision highp float;' + SM + `uniform float uPx; out float vZ; void main(){ vec3 q=smokeAt(); vec4 mv=viewMatrix*vec4(position+q,1.); vZ=-mv.z; if(nr<.5) vA*=.6*(1.-smoothstep(8.,45.,age)); gl_Position=vA<=.004?vec4(9,9,9,1):projectionMatrix*mv; gl_PointSize=min(700.,sz*(nr>.5?1.1:.8)*uPx/vZ); }`, fragmentShader: GLSL + `in float vA,vS,vZ; uniform sampler2D tDepth; uniform sampler3D uNoise; uniform vec2 uRes,uNearFar; uniform vec3 uSunCol,uSunDir; uniform mat4 viewMatrix_; uniform float uTime; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; q.y=-q.y; float r=length(q); float n=texture(uNoise,vec3(q*.30+vS*7.,vS*3.+uTime*.03)).r,m=texture(uNoise,vec3(q*.8+vS*3.,uTime*.05)).b; float a=smoothstep(1.,.15,r+(n-.5)*1.3+(m-.5)*.5)*vA; float d=texture(tDepth,gl_FragCoord.xy/uRes).r,z=uNearFar.x*uNearFar.y/(uNearFar.y-d*(uNearFar.y-uNearFar.x)); a*=clamp((z-vZ)/4.,0.,1.); if(a<.004)discard; float l=.5+.5*dot(normalize(vec3(q*.8,.6)),normalize(vec3(.5,.7,.3))); vec3 c=(uSunCol*.095*l+vec3(.9,1.05,1.25)*.42)*vec3(.92,.90,.87)*(.62+.6*n); o=vec4(c*a,a); }`.replace('uniform mat4 viewMatrix_;', '') })); spr.frustumCulled = false; eng.fx.add(spr);
+  T.smoke = { g, m: { uniforms: su }, i: 0, dirty: false }; T.U = TU; return T; }
