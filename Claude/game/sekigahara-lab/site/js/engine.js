@@ -403,6 +403,11 @@ export class Engine {
     cam.updateMatrixWorld(); cam.updateProjectionMatrix(); const P = cam.projectionMatrix; U.uVP.value.multiplyMatrices(P, cam.matrixWorldInverse); U.uInvVP.value.copy(U.uVP.value).invert(); U.uCam.value.copy(cam.position); U.uRes.value.set(w, h); U.uNearFar.value.set(cam.near, cam.far);
     if (jitter) { const i = this.frame % 16 + 1, H = (b) => { let f = 1, r = 0, n = i; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - .5; }; P.elements[8] += H(2) * 2 / w; P.elements[9] += H(3) * 2 / h; U.uInvVP.value.multiplyMatrices(P, cam.matrixWorldInverse).invert(); }
   }
+  // まだ画面に出ていない物の描画プログラムを、裏で先に翻訳しておく。初めて映った瞬間に1秒ほど止まるのを防ぐ
+  warm() {
+    const r = this.r, keep = r.getRenderTarget(), jobs = [], go = (rt, sc) => { r.setRenderTarget(rt); jobs.push(r.compileAsync(sc, this.camera).catch(() => {})); }; go(this.b.gb, this.scene); go(this.b.hdr, this.fx); go(this.b.hdr, this.late);
+    const swap = []; this.scene.traverse((m) => { const s = m.isMesh && m.material.userData?.shadow; if (s) { swap.push([m, m.material]); m.material = s; } }); go(this.shRT[0], this.scene); for (const [m, x] of swap) m.material = x;
+    for (const k in this.p) go(k === 'final' ? null : this.b.hdr, this.p[k].scene); r.setRenderTarget(keep); return Promise.all(jobs); }
   /** groundDist: 視界の中で最も近い地面までの距離のめやす */
   render(dt, groundDist, still) {
     const r = this.r, cam = this.camera, b = this.b, p = this.p, Q = this.Q; r.info.reset(); this.frame++; U.uFrame.value = this.frame;

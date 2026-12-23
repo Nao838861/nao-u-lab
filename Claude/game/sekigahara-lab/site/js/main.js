@@ -2278,7 +2278,7 @@ function hotCut(h) {
   const walled = (p, c) => { for (const w of walls) { if (side3(p.x, p.z, c.x, c.z, w[0], w[1]) * side3(p.x, p.z, c.x, c.z, w[2], w[3]) < 0 && side3(w[0], w[1], w[2], w[3], p.x, p.z) * side3(w[0], w[1], w[2], w[3], c.x, c.z) < 0) return 14; if (Math.hypot(w[0] - p.x, w[1] - p.z) < 5) return 6; } return 0; };
   const cost = (p, c, clear = 1.6, whole = true) => { let s = p.y - heightAt(p.x, p.z) > 5.5 ? 0 : walled(p, c); const dx = c.x - p.x, dz = c.z - p.z, R = Math.hypot(dx, dz) || 1; for (const b of L) { const ex = b.x - p.x, ez = b.z - p.z, D = Math.hypot(ex, ez); if (D > R + 4) continue; const W = b.type === 4 ? 2.5 : 1, fix = b.st === 'duel' || b.st === 'align'; if (D < W + clear) s += fix ? 6 : 1.2; const t = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (whole && t > 0 && t < R - 1.9 && q < W + .3) s += fix ? 4 : .35; else if (!whole && t > 0 && t < R * .4 && q < W + t * .25) s += fix ? 2 : .2; }
     let n = 0; for (const a of duelers) if (a.win) { const ex = a.x - p.x, ez = a.z - p.z, t = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (t > 5 && t < R + 26 && q < t * .55) n++; } { const f = (dx * sun.x + dz * sun.z) / R, lo = Math.max(0, Math.min(1, (.62 - sun.y) / .22)); s += 2.6 - .75 * Math.min(6, n) - 1.5 * (1 - lo) * f + lo * 2.2 * Math.max(0, f - .25); } // 周りでも組が斬り結んでいて、日に向かう側から撮る
-    for (const g of others) { const D = Math.hypot(g.x - p.x, g.z - p.z); if (D < 15) s += p.y - heightAt(p.x, p.z) > 5 ? 1 : 7; } for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (Math.hypot(ex, ez) < t.r + 2.5) s += 20; if (a > 0 && a < R + 1 && q < t.r * .5 + 1) s += 6; } s += front(p, c); return s; };
+    for (const g of others) { const D = Math.hypot(g.x - p.x, g.z - p.z); if (D < 15) s += p.y - heightAt(p.x, p.z) > 5 ? 1 : 7; } for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (Math.hypot(ex, ez) < t.r + 2.5) s += 20; if (a > 0 && a < R + 1 && q < t.r * .5 + 1) s += 6; } s += front(p, c); if (world.waterAt(c.x, c.z) < 2.5) s += 8; if (world.waterAt(p.x, p.z) < 1) s += 5; return s; }; // 川の中の斬り合いは選ばない
   // 手前の広い範囲に、大きな木や竹矢来が立ちはだからない所を選ぶ
   const pal = (world.palisade ?? []).filter((t) => Math.abs(t[0] - C.x) < 130 && Math.abs(t[1] - C.z) < 130), front = (p, c, k = .3) => { const dx = c.x - p.x, dz = c.z - p.z, R = Math.hypot(dx, dz) || 1; let s = 0; for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R * .72 && q < t.r + 1 + a * k && t.top > p.y + (c.y - p.y) * a / R - a * .16) s += 5; } let n = 0; for (const t of pal) { const ex = t[0] - p.x, ez = t[1] - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R - 3 && q < 1.5 + a * k * .7 && t[2] + 3.6 > p.y + (c.y - p.y) * a / R - a * .16) n++; } return s + Math.min(9, n * 1.5); };
   const bestOf = (n, f) => { let b = null; for (let i = 0; i < n; i++) { const s = f(); if (s && (!b || s.s < b.s)) b = s; } return b; }, sg = () => Math.random() < .5 ? 1 : -1, R2 = (a, b) => a + (b - a) * Math.random();
@@ -2308,8 +2308,11 @@ function hotCut(h) {
 function setLens(p, c) { troops.agents.lens = { x: p.x, z: p.z, tx: c.x, tz: c.z, hw: Math.tan(camera.fov * Math.PI / 360) * camera.aspect }; }
 // 低く寄っている間は、カメラと狙う相手のあいだを兵が通り過ぎても立ち止まらないようにする
 function updateLens() { const A = troops.agents; if (pv || cine || closeTalk) { A.lens = null; return; } const p = camera.position, c = controls.target, d = Math.hypot(p.x - c.x, p.z - c.z), k = hot?.shot?.kind; if (k === 'guns' || k === 'wide' || k === 'tele' || hot?.fly || fps || d < 4 || d > 34 || p.y - heightAt(p.x, p.z) > 8) { A.lens = null; return; } setLens(p, c); }
+function lensBlocked() { const p = camera.position, e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l; if (p.y - heightAt(p.x, p.z) > 4.4) return false; for (const a of troops.agents.all()) { if (a.ex < .5 || Math.abs(a.x - p.x) > 6 || Math.abs(a.z - p.z) > 6) continue; const H = a.type === 4; for (const u of H ? [-1.4, 0, 1.4] : [0]) { const x = a.x + Math.sin(a.yaw) * u - p.x, z = a.z + Math.cos(a.yaw) * u - p.z, f = x * fx + z * fz, r = Math.abs(x * fz - z * fx); if (f > -.3 && f < (H ? 3.8 : 2) && r < f * .75 + (H ? .6 : .2)) return true; } } return false; }
 function hotStep(dt) {
   const h = hot; if (h.busy || !h.auto || fps) return; if (h.fly) { glideStep(h, dt); return; } const s = h.shot; if (!s) { if (!hotCut(h)) h.auto = h.auto; return; }
+  // 馬や兵がレンズのすぐ前に居座ったら、早めに次の画へ移る
+  if (s.kind !== 'wide' && s.kind !== 'crane') { s.blk = lensBlocked() ? (s.blk ?? 0) + dt : Math.max(0, (s.blk ?? 0) - dt * .5); if (s.blk > .35 && s.t > .5) { s.len = Math.min(s.len, s.t - .001); s.blk = -1.5; } }
   s.t += dt; if (s.t > s.len) { if (h.shots >= 6) { goHot(); return; } if (hotCut(h)) return; s.len += 1.5; }
   const q = dt * (.35 + .65 * slowK), [p, c] = s.step(q, s.t), t = troops.now(), j = camera.fov / 40; camera.position.copy(p); camera.position.y += (Math.sin(t * 1.9) + .5 * Math.sin(t * 3.3)) * .006 * j; camera.position.x += Math.sin(t * 1.3) * .006 * j; if (controls.target !== c) controls.target.copy(c); camera.lookAt(controls.target); camera.updateMatrixWorld();
 }
@@ -2461,7 +2464,7 @@ buildMarkers();
   }
   if (q.has('zukan')) { zukan.open(q.get('zukan') || undefined); }
 }
-loadEl.remove();
+loadEl.remove(); const warmed = eng.warm();
 window.__ready = true; window.__snd = sound; if (!window.__manual) setTimeout(() => sound.load(), 700); window.__loop = loop; window.__seek = seek; window.__g = { eng, world, troops, camera, controls, play, U, PRESETS, heightAt, ll2xz, startTour, stopTour, setPlaying, T3: THREE };
 window.__sim = () => SIM;
 loop();

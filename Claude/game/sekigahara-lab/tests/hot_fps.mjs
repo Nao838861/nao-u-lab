@@ -1,0 +1,11 @@
+// 激戦モードを実時間で走らせ、1コマの時間の分布を測る。node tests/hot_fps.mjs [時刻=9.7] [品質=high] [秒=22] [比べる版のフォルダ]
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer'), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const [T = '9.7', q = 'high', sec = '22', dir = root] = process.argv.slice(2), port = 8300 + process.pid % 400, srv = spawn('python', [path.join(dir, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 1200));
+const b = await puppeteer.launch({ headless: true, protocolTimeout: 200000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+try {
+  const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await p.setViewport({ width: 1920, height: 1080 }); await p.goto(`http://localhost:${port}/?q=${q}`, { timeout: 120000 }); await p.waitForFunction('window.__ready===true', { timeout: 180000 });
+  await p.evaluate(() => { window.CPU = []; const q = requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => q((t) => { const s = performance.now(); f(t); const e = performance.now() - s; if (e > .3) CPU.push(e); }); });
+  const r = await p.evaluate(async (T, sec) => { await __seek(T * 3600, false); document.getElementById('mHot').click(); await new Promise((r) => setTimeout(r, 6000)); const d = []; let l = performance.now(), n = 0, on = 0, w = []; const t0 = l; while (performance.now() - t0 < sec * 1000) { await new Promise(requestAnimationFrame); const t = performance.now(), k = t - l; d.push(k); l = t; const s = (__g.troops.nearShots ?? []).filter(Boolean).length; if (s) { on++; w.push(k); } } const S = (a) => { a.sort((x, y) => x - y); return a.length ? { n: a.length, fps: +(1000 * a.length / a.reduce((x, y) => x + y, 0)).toFixed(1), p50: +a[a.length >> 1].toFixed(1), p95: +a[Math.floor(a.length * .95)].toFixed(1), p99: +a[Math.floor(a.length * .99)].toFixed(1), max: +a.at(-1).toFixed(0) } : null; }; return { all: S(d), shots: S(w), cpu: S(CPU.slice(-400)) }; }, +T, +sec);
+  console.log(T, q, JSON.stringify(r));
+} finally { await b.close(); srv.kill(); }
