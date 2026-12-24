@@ -50,6 +50,9 @@ html, body { background: #14130f; }
 #sub, #freeBar { position: fixed; right: 12px; top: 64px; z-index: 4; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: min(620px, 92vw); } #sub button, #freeBar button { min-height: 38px; padding: 6px 12px; font-size: 14px; background: rgba(20,19,15,.72); color: #fff; border: 1px solid rgba(255,255,255,.4); cursor: pointer; }
 body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar, body:has(#start:not([hidden])) :is(#modes, #sub, #freeBar) { display: none; }
 .hot #sub, .hot #freeBar, .cine #freeBar, .touring #freeBar, .touring #sub, .bare #freeBar, .fps #freeBar { display: none !important; }
+/* 上の説明：重要な転機は赤、普通の解説は灰。後ろが白い霧でも黒い煙でも字が読める濃さにする */
+#card:not(.cine):not(.wide), .cutin #card:not(.cine):not(.wide) { background: rgba(66,68,70,.94); color: #fbf6ea; border-top: 3px solid #b9bcbe; } #card:not(.cine):not(.wide) .meta { color: #e6e2d6; opacity: 1; }
+#card.turn:not(.cine):not(.wide), .cutin #card.turn:not(.cine):not(.wide) { background: rgba(142,24,16,.95); color: #fff8ec; border-top-color: #f0c987; } #card.turn:not(.cine):not(.wide) .meta { color: #ffe6bf; }
 #card { top: 64px; } #card:not(.cine):not(.wide) { width: min(520px, calc(100vw - 660px)); }
 #start { width: min(880px, 92vw); display: grid; grid-template-columns: minmax(0, 460px); justify-content: center; gap: 16px; } #start[hidden] { display: none; }
 #start > button { display: grid; gap: 6px; align-content: center; min-height: 132px; padding: 18px 14px; background: rgba(24,20,15,.86); color: #fff; border: 1px solid #d8c7a4; font-size: 14px; cursor: pointer; margin: 0; } #start > button b { font-size: 25px; letter-spacing: .06em; } #start > button small { font-size: 14px; opacity: .85; } #start > button:hover, #start > #startBtn { background: rgba(160,42,23,.92); }
@@ -106,5 +109,15 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
   .closetalk #talk .talk img, .closetalk #talk .talk > i { width: 68px; height: 85px; }
   .closetalk #talk .tb, .closetalk #talk .tb b { font-size: 15px; }
 }
+/* 右上の「この戦いを近くで見る」の列と、左の履歴の間に説明を収める（幅の狭い画面で重なっていた） */
+@media (min-width: 1101px) and (max-width: 1516px) { body:not(.cutin) #card:not(.cine):not(.wide) { left: calc(50% - 116px); width: min(520px, calc(100vw - 784px)); min-width: 310px; } }
+@media (min-width: 901px) and (max-width: 1100px) { body:not(.closetalk):not(.cutin) #card:not(.cine):not(.wide) { top: 110px; } }
+/* 結び：夕暮れの戦場に筆の字を置く。黒い帯や黒地は使わない */
+.ending > *:not(#view):not(#ending):not(#summary):not(#fade):not(#zukan):not(script) { display: none !important; }
+#ending { position: fixed; inset: 0; z-index: 4; } #ending[hidden] { display: none; } #ending p { position: absolute; margin: 0; opacity: 0; transition: opacity .9s, transform 4s ease-out; color: #fff6e2; font-family: var(--brush); text-shadow: 0 0 34px rgba(40,14,0,.75), 0 0 8px rgba(30,10,0,.7), 0 2px 4px rgba(20,6,0,.6); pointer-events: none; }
+#enWord { left: 0; right: 0; top: 17%; text-align: center; white-space: nowrap; font-size: min(5.6vw, 10vh); letter-spacing: .1em; text-indent: .1em; transform: scale(.985); } #ending #enWord { color: #2a1005; text-shadow: 0 0 24px rgba(255,214,140,.75), 0 0 6px rgba(255,214,140,.5); } #ending #enWord.on { opacity: 1; transform: none; }
+#enTitle { left: 0; right: 0; top: 34%; text-align: center; transform: scale(.985); } #enTitle b { display: block; font-weight: 400; font-size: min(15vw, 26vh); line-height: 1.05; letter-spacing: .05em; } #enTitle small { display: block; margin-top: .3em; font-size: min(3.2vw, 5vh); letter-spacing: .3em; text-indent: .3em; } #ending #enTitle.on { opacity: 1; transform: none; }
+/* 飛ばす所は、探せば見つかる程度に控えめに */ #enSkip { position: absolute; right: 10px; bottom: 8px; min-width: 64px; min-height: 44px; padding: 8px 14px; font-size: 13px; background: none; color: #fff6e2; border: 0; opacity: 0; text-shadow: 0 1px 3px rgba(20,6,0,.8); transition: opacity .8s; cursor: pointer; } #enSkip.on, #enSkip.near { opacity: .5; } #enSkip:hover, #enSkip:focus-visible { opacity: .95; } #enSkip[hidden] { display: none; }
+#tourBack { position: fixed; right: 18px; top: 14px; z-index: 7; min-height: 44px; padding: 8px 20px; font-size: 15px; background: rgba(20,14,8,.55); color: #fff; border: 1px solid rgba(255,240,210,.5); cursor: pointer; } #tourBack[hidden], body:has(#tourBack:not([hidden])) #bareOff { display: none !important; }
 /* 音の入切はスピーカーの絵で示す */
 #sub .snd, #freeBar .snd, .btns .snd { display: inline-grid; place-items: center; min-width: 44px; padding: 6px 10px; } .snd svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .snd .box { fill: currentColor; } .snd[aria-pressed="true"] .mute, .snd[aria-pressed="false"] .wave { display: none; } .snd[aria-pressed="false"] { opacity: .72; }

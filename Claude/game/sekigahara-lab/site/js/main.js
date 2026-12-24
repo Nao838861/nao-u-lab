@@ -376,7 +376,7 @@ async function seek(t, interactive = true) {
   $('summary').hidden = true;
   fly = null;
   pendingCards.length = 0;
-  highlightLeft = 0;
+  highlightLeft = 0; endingDue = null;
   closeCard();
   clearTalks();
   play.seeking = true;
@@ -443,6 +443,11 @@ let activeScene = null;
 const highlightEvents = new Set(['kobaya_betray', 'kobaya_early', 'shimazu_shoot', 'konishi_flee', 'ukita_flee']);
 const retreatMessages = new Set(['breakout', 'breakout_ieyasu', 'pursuit', 'sutegamari', 'sute_first', 'sute_again',
   'ii_wound', 'honda_fall', 'chojuin', 'toyohisa_stand', 'toyohisa_die', 'shimazu_escape']);
+// 戦の流れを変えた出来事。上の説明を赤で出す。ほかはすべて灰色
+const TURNS = new Set(['nukegake', 'fukushima_first', 'sakon', 'kobaya_betray', 'kobaya_early', 'four_betray', 'yoshitsugu', 'konishi_flee', 'ukita_flee', 'mitsunari_flee', 'east_win', 'breakout', 'ii_wound',
+  'kobaya_neutral', 'kobaya_west', 'shimazu_join', 'mori_descend', 'mori_rear', 'kobaya_breakthrough', 'ieyasu_withdraw', 'west_win', 'draw']);
+// 説明を読み終えるのに要る時間（題を見つける間も入れる）
+const readMs = (info) => Math.max(4000, info.body.replace(/<[^>]*>/g, '').length * 110) + 600;
 let highlightLeft = 0;
 const pendingCards = [];
 const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
@@ -477,7 +482,7 @@ function evInfo(e) {
 let dispatchTimer;
 function addHistoryEntry(info,e) {
   const li = document.createElement('li');
-  li.className = 'tag-' + info.tag;
+  li.className = 'tag-' + info.tag; li.dataset.id = e.id;
   li.innerHTML = `<time>${hhmm(e.t)}</time>${info.title}`;
   li.onclick = async () => {
     const replayEnding = SIM.over;
@@ -514,12 +519,11 @@ function onEvent(e) {
     if (info.brief) return;
   }
   if (hot?.peek) dropPeek(true); // 出来事が起きたら、合間の寄りはそこで切り上げる
-  // 退き口が続く場合の戦果一覧は、戦後の終幕を閉じたときに開く。
-  const conclude = e.id === 'west_win' || e.id === 'draw' ||
-    (e.id === 'east_win' && !SIM.flags.breakoutAt) || (e.id === 'finale' && SIM.flags.breakoutAt);
-  const totals = conclude ? sideTotals(SIM) : null;
+  // 東軍が勝てば家康の「兜の緒」の後、西軍の勝ちと引き分けではその知らせを読み終えた所から、結びの映像へ入る
+  if (e.id === 'finale') { endingDue = sideTotals(SIM); return; } // 三成たちのその後を語る図は、履歴から読める
+  const totals = e.id === 'west_win' || e.id === 'draw' ? sideTotals(SIM) : null;
   // 隊列の位置が肝心な三場面は、追手がその場所にいるうちに映す。直前の解説は履歴から再生できる。
-  if (activeScene && (e.impact || e.rearGroup != null)) {
+  if (activeScene && !activeScene.late && (e.impact || e.rearGroup != null)) {
     pendingCards.length = 0;
     clearTalks();
     closeCard();
@@ -711,15 +715,13 @@ function updateTalk(alpha) {
         play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
       const column = advancingOnSasao(SIM.flags.sasaoAdvance?.id);
       if (column?.order.target === 'ishida') {
-        cardEl.hidden = true;
         cameraScene.shot = 'sasao';
         frameSasao(column);
         activeScene.closingFlight = fly;
       }
     }
     if (finished.event.id === 'bento' && play.autoCam && !manualCamera && !draggingMap && !movementKeys.size) {
-      // 広家の独白が消えてから南宮山を離れ、交戦中の平地を見渡して場面を結ぶ。
-      cardEl.hidden = true;
+      // 広家の独白が消えてから南宮山を離れ、交戦中の平地を見渡して場面を結ぶ。説明は、見渡し終えるまで残す
       const front = ['otani', 'ukita', 'fukushima', 'konishi', 'shimazu', 'ishida', 'kuroda']
         .filter(id => !isBroken(SIM.byId[id]));
       focusUnits(front, 1500, 0.43, 2.2, true);
@@ -827,8 +829,14 @@ function updateTalk(alpha) {
   }
 }
 function showCard(info, e, totals = null, fromHistory = false, seen = false) {
-  if (!fromHistory && (mode !== 'drama' || hot || cine)) { if (totals && !hot && !cine) showSummary(totals); return; } // 自由視点と激戦では解説で止めない
-  const cut = !fromHistory && !seen && wantCut(e);
+  if (!fromHistory && (mode !== 'drama' || hot || cine)) { if (totals) endingDue = totals; return; } // 自由視点と激戦では解説で止めない
+  const cut = !fromHistory && !seen && wantCut(e), late = cut && CUTS[e.id].late;
+  if (late) { // 題も本文も履歴も伏せたまま、誰の所へ行くかだけを見せて場面へ入る。説明は場面の後に出る（飛ばした時も同じ）
+    closeCard(); const li = logEl.querySelector(`li[data-id="${e.id}"]`); if (li) li.hidden = true;
+    cameraScene = { event: e, shot: info.shot }; retakeCamera(); if (!manualCamera) focusEvent(info, e);
+    activeScene = { info, eventTime: e.t, finish() {}, readyAt: Infinity, paceUntil: Infinity, closingShot: 0, retreatLead: 0, late: true };
+    nextLead = info.focus?.[0] ?? null; cutWait = { at: performance.now() + 2400, go() { cutWait = null; nextLead = null; cutIn(CUTS[e.id], info, e, totals); } }; return;
+  }
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
@@ -838,7 +846,7 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
     <h2>${info.title}</h2>${info.cine ? `<div class="cine-wrap">${cardMaps(info.map)}<p class="cine-copy">${info.body.replace(/\d+/g, '<i>$&</i>')}</p></div>` : info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
     <div class="card-actions"><span role="status"></span>${opening ? `<button type="button" data-next>次へ</button><button type="button" class="go" data-skip>関ヶ原、開戦へ</button>` : '<button type="button" data-next>次に進む</button>'}</div>`;
   cardEl.classList.toggle('wide', !!info.map);
-  cardEl.classList.toggle('cine', !!info.cine); cardEl.classList.toggle('open', opening && info.map === 'opening');
+  cardEl.classList.toggle('cine', !!info.cine); cardEl.classList.toggle('turn', !info.cine && TURNS.has(e.id)); cardEl.classList.toggle('open', opening && info.map === 'opening');
   runCardAnim(cardEl);
   // 動く地図の間は控えめな「スキップ」。終わったら押したくなる「次へ」に変える
   const nextBtn = cardEl.querySelector('[data-next]'), cineFig = cardEl.querySelector('[data-cine]');
@@ -862,16 +870,16 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
   const finish = () => {
     if (opening && e.id === openingCards.at(-1) && !openingSkipped) { skipOpening(true); return; } // 最後の一枚を見終えたら、そのまま開戦へ
     closeCard();
-    if (totals) showSummary(totals);
+    if (totals) endingDue = totals;
     const next = pendingCards.shift();
     if (next) showCard(next.info, next.e, next.totals);
   };
   // 戦場では、台詞とその余韻が終わればクリックを待たず次の出来事へ進む。
-  const readTime = shown ? 3600 : talkTime || Math.max(9000, info.body.length * 110);
+  const late2 = shown && CUTS[e.id].late, readTime = late2 ? readMs(info) : shown ? 3600 : Math.max(talkTime || 9000, readMs(info));
   const now = performance.now();
   const readUntil = now + readTime;
   const closingShot = e.id === 'bento' ? 2.2 : e.id === 'ukita_flee' ? 1.8 : 0;
-  const scene = { info, eventTime: e.t, finish, readyAt: cineFig ? Infinity : readUntil,
+  const scene = { info, eventTime: e.t, finish, readyAt: cineFig ? Infinity : readUntil, readBy: shown && !late2 ? 0 : now + readMs(info),
     paceUntil: Math.max(readUntil, cineFig ? now + Number(cineFig.dataset.end) * 1000 + 2500 : 0),
     closingShot };
   activeScene = scene;
@@ -921,66 +929,50 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); e.stopImmediatePropagation();
   (skip ?? next).click();
 }, true);
+// 説明を後に出す場面で伏せていた履歴を、説明と一緒に出す
+function unveilLog() { for (const li of logEl.querySelectorAll('li[hidden]')) li.hidden = false; }
 function closeCard() {
+  unveilLog();
   activeScene = null;
   cardEl.hidden = true;
 }
-// 合戦の結果：両軍の比較、勝敗を動かした武将（押すと図鑑）、図鑑ともしもへの案内
+// 結びの一枚絵：映像の最後の画をそのまま残し、勝敗・この戦いを動かした武将・三つの行き先を直接のせる
+const RESULT = { E: '東軍の勝利', W: '西軍の勝利', D: '決着つかず' };
 const SUMMARY_KEY = [
+  ['otani', { E: '裏切りを読み、最後まで戦った', W: '小早川の裏切りを退けた', D: '持ち場を守り抜いた' }],
+  ['ishida', { E: '西軍を率い、敗れて斬首', W: '西軍を勝利に導いた', D: '笹尾山を守り抜いた' }],
   ['ieyasu', { E: '勝者。直属の3万は最後まで温存した', W: '敗れて江戸へ退く', D: '決着つかず、陣を引く' }],
   ['kobayakawa', { E: '寝返りで勝敗を決めた', W: '動きが勝敗を分けた', D: '最後まで迷い続けた' }],
-  ['otani', { E: '裏切りを読み、最後まで戦った', W: '小早川の裏切りを退けた', D: '持ち場を守り抜いた' }],
   ['shimazu', { E: '敵中を突破して薩摩へ', W: '鬼島津の名を残した', D: '最後まで陣を崩さなかった' }],
-  ['ishida', { E: '西軍を率い、敗れて斬首', W: '西軍を勝利に導いた', D: '笹尾山を守り抜いた' }],
 ];
 function showSummary(T) {
   showVariants();
   try { localStorage.setItem(clearKey, '1'); } catch { /* 今回の解放状態は画面に残る。 */ }
-  const w = SIM.result?.winner, key = w === 'E' ? 'E' : w === 'W' ? 'W' : 'D';
-  const head = w === 'E' ? '東軍の勝利' : w === 'W' ? '西軍の勝利' : '決着つかず';
-  const span = SIM.result ? Math.round((SIM.result.t - 8 * 3600) / 360) / 10 : null;
-  const max = Math.max(T.W.n0, T.E.n0);
-  const side = (k, name) => {
-    const n0 = T[k].n0, killed = Math.min(n0, T[k].killed), left = n0 - killed;
-    return `<div class="sm-side ${k}"><h3>${name}</h3>
-      <div class="sm-bar" title="兵 ${n0.toLocaleString()} 人"><i class="left" style="width:${(left / max * 100).toFixed(1)}%"></i><i class="lost" style="width:${(killed / max * 100).toFixed(1)}%"></i></div>
-      <dl><dt>兵数</dt><dd>${Math.round(n0).toLocaleString()}</dd><dt>死傷</dt><dd class="lost">${Math.round(killed).toLocaleString()}</dd><dt>残った兵</dt><dd>${Math.round(left).toLocaleString()}</dd></dl></div>`;
-  };
-  const people = SUMMARY_KEY.map(([id, txt]) => {
-    const d = CARD_FACES[id];
-    return `<button type="button" class="sm-face ${d.side}" data-zk="${id}" title="${d.name}（図鑑で読む）"><img src="img/faces/${d.portrait ?? id + '.jpg'}" alt=""><b>${d.name}</b><small>${txt[key]}</small></button>`;
-  }).join('');
-  const el = document.getElementById('summary');
+  const w = SIM.result?.winner, key = w === 'E' || w === 'W' ? w : 'D', max = Math.max(T.W.n0, T.E.n0), man = (n) => Math.round(n).toLocaleString();
+  const side = (k, name) => { const n0 = T[k].n0, killed = Math.min(n0, T[k].killed);
+    return `<div class="sm-side ${k}"><b>${name}</b><span class="sm-bar" style="width:${(n0 / max * 100).toFixed(1)}%"><i style="width:${(killed / n0 * 100).toFixed(1)}%"></i></span><span>兵 ${man(n0)}</span><span>死傷 ${man(killed)}</span><span>残った兵 ${man(n0 - killed)}</span></div>`; };
+  const el = $('summary'), on = (sel, f) => { el.querySelector(sel).onclick = f; };
   el.className = 'win-' + key;
-  el.innerHTML = `<button class="x" title="閉じる">×</button>
-    <p class="sm-kicker">慶長5年9月15日　関ヶ原</p>
-    <h2>${head}</h2>
-    <p class="sm-when">${SIM.result ? `決着 ${hhmm(SIM.result.t)}（${koku(SIM.result.t)}）・開戦からおよそ${span}時間` : '日没までに決着はつかなかった'}</p>
-    <div class="sm-sides">${side('W', '西軍')}<span class="sm-vs">対</span>${side('E', '東軍')}</div>
-    <p class="caveat">死傷はこの再現での数。史料では西軍約8千、東軍約4千などとされ、諸説ある。</p>
-    <h4>この戦いを動かした武将</h4>
-    <div class="sm-people">${people}</div>
-    <div class="sm-actions">
-      <button type="button" class="sm-zukan">武将図鑑で、この日の武将たちを読む ▶</button>
-      <button type="button" class="sm-again">条件を変えてもう一度（もしも）</button>
-    </div>`;
-  el.hidden = false;
-  el.querySelector('.x').onclick = () => { el.hidden = true; };
-  el.querySelectorAll('[data-zk]').forEach((b) => { b.onclick = () => zukan.open(b.dataset.zk); });
-  el.querySelector('.sm-zukan').onclick = () => zukan.open();
-  el.querySelector('.sm-again').onclick = () => {
-    el.hidden = true;
-    requestAnimationFrame(() => {
-      const toggle = $('panelToggle');
-      if (toggle.offsetWidth && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
-      $('variantToggle').open = true;
-      const box = $('variants');
-      box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      box.querySelector('select').focus({ preventScroll: true });
-      box.classList.remove('sm-flash'); void box.offsetWidth; box.classList.add('sm-flash');
-    });
-  };
+  el.innerHTML = `<header class="sm-head"><p>慶長5年9月15日　関ヶ原</p><h2>${RESULT[key]}</h2><p class="sm-when">${w === 'E' || w === 'W' ? `決着 ${hhmm(SIM.result.t)}（${koku(SIM.result.t)}）　開戦からおよそ${Math.round((SIM.result.t - 8 * 3600) / 360) / 10}時間` : '日が暮れて、勝敗は翌日へ持ち越された'}</p>
+      <div class="sm-sides">${side('W', '西軍')}${side('E', '東軍')}</div><p class="caveat">死傷はこの再現での数。史料では西軍約8千、東軍約4千などとされ、諸説ある。</p></header>
+    <div class="sm-lords" role="group" aria-label="この戦いを動かした武将">${SUMMARY_KEY.map(([id, txt]) => { const d = CARD_FACES[id]; return `<button type="button" class="${d.side}" data-zk="${id}" title="${d.name}（図鑑で読む）"><img src="img/faces/${d.portrait ?? id + '.jpg'}" alt=""><b>${d.name}</b><small>${txt[key]}</small></button>`; }).join('')}</div>
+    <nav class="sm-choices"><button type="button" data-go="book"><b>武将図鑑</b><small>この日を戦った武将たちの、顔と逸話</small></button><button type="button" data-go="cg"><b>CG技術解説</b><small>この戦場を、どう描いているか</small></button><button type="button" data-go="if"><b>もしも</b><small>${['west', 'neutral'].includes(play.opts.kobaya) ? '小早川が寝返っていたら' : '小早川が動かなかったら'}</small></button></nav>
+    <p class="sm-links"><button type="button" data-go="title">タイトルへ戻る</button><button type="button" data-go="again">もう一度見る</button><button type="button" data-go="field">戦場を眺める</button></p>
+    <section class="sm-ifs" hidden><h3>もしも</h3><p>条件を変えると、合戦の行方が変わる。</p><div class="sm-box"></div><button type="button" data-go="ifback">戻る</button></section>`;
+  el.querySelectorAll('[data-zk]').forEach((b) => { b.onclick = () => zukan.open(b.dataset.zk, true); });
+  on('[data-go="book"]', () => zukan.open(undefined, true)); on('[data-go="cg"]', visitCgGuide); on('[data-go="if"]', () => showIfs(true)); on('[data-go="ifback"]', () => showIfs(false));
+  for (const to of ['title', 'again', 'field']) on(`[data-go="${to}"]`, () => leaveEnding(to));
+  el.hidden = false; if (!ending?.quiet) el.querySelector('[data-go="book"]').focus({ preventScroll: true });
 }
+// 設定の「異説・もしも」を、一枚絵の上へ借りてくる。閉じる時と一枚絵を離れる時に返す
+function showIfs(on) {
+  const el = $('summary'), box = $('variants'), sheet = el.querySelector('.sm-ifs'); if (!sheet) return;
+  if (on) { sheet.querySelector('.sm-box').append(box); sheet.hidden = false; box.querySelector('select')?.focus({ preventScroll: true }); }
+  else { if (box.parentElement !== $('variantToggle')) $('variantToggle').append(box); if (!sheet.hidden) { sheet.hidden = true; el.querySelector('[data-go="if"]').focus({ preventScroll: true }); } }
+}
+// CG技術解説の入口。解説の側が window.__kaisetsu(back) を用意する（見終えたら back() を呼べば、一枚絵へ戻る）。まだ無い間は「描画の見どころ」を一巡りする
+function openCgGuide(back) { if (window.__kaisetsu) window.__kaisetsu?.(back); else startTour(0, back); }
+async function visitCgGuide() { if (!ending || ending.busy) return; const { T } = ending, t = play.gameT; await leaveEnding('guide'); openCgGuide(async () => { await fade(true); await seek(t, false); await startEnding(T, true); }); }
 
 // ───────────────── 名札 ─────────────────
 const labelLayer = document.getElementById('labels');
@@ -2036,8 +2028,9 @@ function showVariants() {
     l.innerHTML = `${o.label}<select data-opt="${o.id}">${grp('通説', [hist])}${grp('異説（史料の読み方の違い）', rest.filter((c) => c[2] === 'alt'))}${grp('もしも（起きたことを変える）', rest.filter((c) => c[2] !== 'alt'))}</select>`;
     box.appendChild(l);
   }
-  $('ifRun').onclick = () => {
+  $('ifRun').onclick = async () => {
     box.querySelectorAll('select').forEach((s) => { play.opts[s.dataset.opt] = s.value; });
+    if (ending) { await leaveEnding('again'); buildMarkers(); return; }
     $('summary').hidden = true;
     seek(T_START); buildMarkers(); setPlaying(true);
   };
@@ -2046,7 +2039,9 @@ function showVariants() {
 const zukan = initZukan({
   units: UNITS,
   onOpen: () => { if (play.playing) togglePlay(); },
-  onLocate: (id) => { const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); takeCameraControl(); focusUnits([id], 420); } },
+  onClose: () => { if (ending?.shown) { $('summary').classList.add('read'); ending.idle = 0; } }, // 見終えたら「タイトルへ戻る」をはっきり出す
+  onHome: () => leaveEnding('title'),
+  onLocate: async (id) => { if (ending || !$('summary').hidden) await leaveEnding('field'); const V = VIS.find((v) => v.id === id && v.label); if (V) { select(V); takeCameraControl(); focusUnits([id], 420); } },
 });
 function syncPlayButton() {
   $('playBtn').textContent = play.playing ? '❚❚' : '▶';
@@ -2056,29 +2051,16 @@ function togglePlay() { setPlaying(!play.playing); }
 // 先に最後まで計算して、年表に主な出来事の印をつける
 let markerJob = 0;
 let forecast;
-// 通常速度で次の出来事に間に合わないときだけ、まだ表示していない時間を一度だけ詰める。
+// 次の出来事に間に合わない時だけ、二人目からの台詞の間と余韻を一度だけ詰める。上の説明を読む時間（scene.readBy まで）と、最初の台詞までの間は削らない
 function trimSceneReading(scene, talk, now, shortage) {
-  if (scene.trimmed || shortage <= 0 || !Number.isFinite(scene.readyAt) || now >= scene.readyAt ||
-      scene.info.cine || scene.info.lineTrimMs) return;
-  scene.trimmed = true;
-  let cut = Math.min(shortage, (scene.readyAt - now) * 0.18);
-  if (talk) {
-    const at = now - talk.start, last = talk.items.at(-1);
-    const tail = Math.max(0, talk.fadeAt - talk.start - Math.max(at, last.t1));
-    const tailCut = Math.min(shortage, tail * 0.7);
-    const unread = Math.max(0, last.t1 - at);
-    const lineCut = Math.min(shortage - tailCut, unread * 0.18);
-    const fraction = unread > 0 ? lineCut / unread : 0;
-    for (const item of talk.items) {
-      item.t0 -= Math.max(0, item.t0 - at) * fraction;
-      item.t1 -= Math.max(0, item.t1 - at) * fraction;
-    }
-    cut = tailCut + lineCut;
-    talk.fadeAt -= cut;
-    talk.end -= cut;
-  }
-  scene.readyAt -= cut;
-  scene.paceUntil -= cut;
+  const spare = scene.readyAt - Math.max(now, scene.readBy);
+  if (scene.trimmed || shortage <= 0 || !talk || !(spare > 0) || !Number.isFinite(spare) || scene.info.cine || scene.info.lineTrimMs) return;
+  scene.trimmed = true; shortage = Math.min(shortage, spare);
+  const at = Math.max(now - talk.start, talk.items[0].t0), last = talk.items.at(-1);
+  const tailCut = Math.min(shortage, Math.max(0, talk.fadeAt - talk.start - Math.max(at, last.t1)) * 0.7);
+  const unread = Math.max(0, last.t1 - at), lineCut = Math.min(shortage - tailCut, unread * 0.18), fraction = unread > 0 ? lineCut / unread : 0, cut = tailCut + lineCut;
+  for (const item of talk.items) { item.t0 -= Math.max(0, item.t0 - at) * fraction; item.t1 -= Math.max(0, item.t1 - at) * fraction; }
+  talk.fadeAt -= cut; talk.end -= cut; scene.readyAt -= cut; scene.paceUntil -= cut;
 }
 // 家康の台詞が始まれば、同じ刻に並んだ追撃の札を待つ間も兵を動かす。
 function campReplyReleasesClock(now = performance.now()) {
@@ -2158,7 +2140,7 @@ function renderMarkers(box, S2) {
     if (!info || !info.slow) continue;
     const m = document.createElement('i');
     m.style.left = ((e.t - T_START) / (end - T_START) * 100) + '%';
-    m.title = `${hhmm(e.t)} ${info.title}`;
+    m.title = `${hhmm(e.t)} ${info.mark ?? info.title}`;
     m.className = 'tag-' + info.tag;
     m.onclick = async () => { if (await seek(Math.max(T_START, e.t - 40))) setPlaying(true); };
     box.appendChild(m);
@@ -2243,7 +2225,7 @@ function loop(ts) {
   smoke.m.uniforms.uNow.value = play.gameT;
   smoke.m.uniforms.uPx.value = eng.b.h / (2 * Math.tan(camera.fov * Math.PI / 360));
   troops.uRun.value = running ? 1 : 0; troops.spread = !pv; { const y = clearance(), q = THREE.MathUtils.smoothstep; U.uThin.value = pv || cine ? 1 : 1 - .52 * q(y, 7, 30) * (1 - .7 * q(y, 90, 220)); } // 見下ろして戦いを追う高さでは、煙を薄くして組み合う者を見せる
-  updateEnvironment(play.gameT);
+  updateEnvironment(pv?.view.envT ?? play.gameT); // 結びの映像は、決着の時刻によらず夕暮れで見せる
   moveCamera(dt);
   zoomCamera(dt);
   troops.leadStep(SIM, dt, a, marchPosition); followLead(dt); // 大将を先に動かしてから、同じ位置をカメラが追う
@@ -2267,8 +2249,9 @@ function loop(ts) {
     }
   }
   if (!fps || fly) controls.update();
+  endingStep(elapsed);
   stepFps(dt);
-  openingStep(); if (tour) tourStep(dt); peekStep(dt); markHot(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (!pv) U.uFilm.value.set(0, 0, 0, 0); if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; { const q = pv.view.film; U.uFilm.value.set(...(Array.isArray(q) ? q : [q, q, q]), pv.view.air); } if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
+  openingStep(); if (tour) tourStep(dt); peekStep(dt); markHot(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (!pv) U.uFilm.value.set(0, 0, 0, 0); if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; { const q = pv.view.film; U.uFilm.value.set(...(Array.isArray(q) ? q : [q, q, q]), pv.view.air); } if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); if (pv.view.cloud) U.uCloud.value.x = pv.view.cloud; eng.haze = pv.view.haze ?? 4.6; eng.p.final.u.uWarm.value = pv.view.warm ?? 3.4; if (pv.view.low) { f.x = pv.view.low[2]; f.y = pv.view.low[0]; f.z = pv.view.low[1]; } } } // 結びは、日が沈みきる直前の色に寄せる
   keepAboveGround(); updateLens();
   if (draggingMap && controls.getDistance() < Math.min(3, clearance())) anchorTarget(); // ピンチで寄り切っても止まらない
   updateRetreatGuide();
@@ -2315,7 +2298,7 @@ function draw(dt, a, rate = 0) {
   const d = camera.position.distanceTo(controls.target), k = camera.matrixWorld.elements.map((v) => v.toFixed(3)).join(); stillFor = k === lastCam && !play.playing ? stillFor + 1 : 0; lastCam = k;
   if (pv) { eng.focus = pv.view.focus; eng.dofK = .30 * pv.view.dof; } else if (cine?.e) { eng.focus = cine.e.focus; eng.dofK = ui.dof ? .30 * cine.e.dof : 0; } else { eng.focus += (d - eng.focus) * Math.min(1, dt * 6); } if (!cine?.e && !pv) eng.dofK = ui.dof && !fps ? (hot?.shot?.dof ?? tour?.dof ?? 1) * (1 - THREE.MathUtils.smoothstep(d, 14, 150)) * (closeTalk ? .40 : .24) : 0; if (!pv && !cine) troops.agents.still = !!closeTalk;
   eng.onLod = (view, cam) => { world.lod(view, cam, Q.lod); troops.lod(view, cam, Q.lod); };
-  if (!pv?.dark) troops.crowd(renderer, camera, !pv && !cine && window.__crowd !== 0); const veiled = !cardEl.hidden && cardEl.querySelector('.cine-fig')?.dataset.veil === '1' && !closeTalk; if (!pv?.dark && !veiled) eng.render(dt, nearGround, stillFor > 3); else troops.E.uCam.value.copy(camera.position);
+  if (!pv?.dark) troops.crowd(renderer, camera, (!pv || pv.ending) && !cine && window.__crowd !== 0); const veiled = !cardEl.hidden && cardEl.querySelector('.cine-fig')?.dataset.veil === '1' && !closeTalk; if (!pv?.dark && !veiled) eng.render(dt, nearGround, stillFor > 3); else troops.E.uCam.value.copy(camera.position);
 }
 let paceK = 0; const ui = { dof: true, chosen: false, slow: false, nearRT: true, tempo: 1.35 };
 let quality = 'ultra';
@@ -2511,12 +2494,12 @@ const CUTS = {
   fukushima_clash: { k: 'clash', seq: [0, 1, 2] },
   kobaya_betray: { k: 'descent', seq: [0, 1] }, kobaya_early: { k: 'descent', seq: [0, 1] },
   ukita_flee: { k: 'rout', seq: [0, 2, 3], ids: [['fukushima', 'yari', 8], ['kobayakawa', 'kiba', 4], ['ukita_front', 'yari', 7], ['ukita', 'yari', 3]] },
-  ii_wound: { k: 'shimazu', seq: [3, 6, 7] },
+  ii_wound: { k: 'shimazu', seq: [3, 6, 7], late: true }, // 先に題を出すと結末が分かるので、この場面だけは説明を後に出す
   honda_fall: { k: 'shimazu', who: 'honda', seq: [0] }, // 軽く一カットだけ
 };
 const wantCut = (e) => !!CUTS[e.id] && ui.cuts !== false && play.autoCam && play.playing && !fps && !tour && !play.seeking && !document.hidden;
 async function cutIn(c, info, e, totals) {
-  activeScene = { info, eventTime: e.t, finish() {}, readyAt: Infinity, paceUntil: Infinity, closingShot: 0, retreatLead: 0 };
+  activeScene = { info, eventTime: e.t, finish() {}, readyAt: Infinity, paceUntil: Infinity, closingShot: 0, retreatLead: 0, late: c.late };
   const h = cine = { auto: true, pos: camera.position.clone(), at: controls.target.clone(), fov: camera.fov, busy: true, e: null, seq: c.seq, n: 0 }, over = new Promise((r) => { h.over = r; });
   try {
     await fade(true); if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); } fly = null; controls.enabled = false; document.body.classList.add('cine', 'cutin'); $('cineBar').hidden = false; $('cineText').textContent = ''; $('cineAgain').hidden = true; $('cineBack').textContent = 'スキップ';
@@ -2525,7 +2508,7 @@ async function cutIn(c, info, e, totals) {
     h.e = c.k === 'shimazu' ? m.shimazuScene(ctx) : m.pvStage(c.k, ctx); if (!h.e) throw new Error('役者の隊がいない');
     drawnSeek = seekVersion; troops.update(SIM, 0, 1, marchPosition); troops.fresh = 1; for (const a of h.e.st.cast) a.ex = 0; troops.runPose(renderer, 0, 0); h.e.cut(c.seq[0]); h.e.view(); eng.fresh = 1; h.busy = false; await fade(false);
   } catch (err) { console.warn('場面を飛ばします', err); h.busy = false; endCut(h); }
-  await over; if (activeScene?.readyAt === Infinity && activeScene.eventTime === e.t) activeScene = null; if (!activeScene) showCard(info, e, totals, false, true);
+  await over; if (activeScene?.readyAt === Infinity && activeScene.eventTime === e.t) activeScene = null; unveilLog(); if (!activeScene) showCard(info, e, totals, false, true);
 }
 async function endCut(h) {
   if (cine !== h || h.busy) return; h.busy = true; await fade(true); h.e?.end?.(); troops.agents.end(); if (h.glade) world.glade(null); troops.extraDust = null; troops.muzzle.set(null); document.body.classList.remove('cine', 'cutin'); $('cineBar').hidden = true; $('cineBack').textContent = '← 戻る'; cine = null; controls.enabled = true; slowK = 1;
@@ -2549,8 +2532,8 @@ async function leaveCine() { // 終わったら、その時刻のまま戦場を
   const h = cine; if (!h || h.busy) return; if (h.auto) { endCut(h); return; } h.busy = true; await fade(true); const c = camera.position.clone(); troops.agents.end(); document.body.classList.remove('cine'); $('cineBar').hidden = true; cine = null; controls.enabled = true; slowK = 1; camera.fov = BASE_FOV; camera.updateProjectionMatrix(); play.autoCam = mode === 'drama'; $('speed').selectedOptions[0]?.removeAttribute('label');
   camera.position.set(c.x + 420, heightAt(c.x, c.z) + 380, c.z + 520); controls.target.set(c.x, heightAt(c.x, c.z), c.z); controls.update(); eng.fresh = 1; troops.fresh = 1; markMode(); setPlaying(true); await fade(false);
 }
-async function startTour(i = 0) {
-  if (tour?.busy) return; stopFps(); takeCameraControl(); document.body.classList.add('touring'); const token = {}; tour = { i, k: 0, busy: true, token };
+async function startTour(i = 0, back = tour?.back) { // back＝見終えた時、途中でやめた時に戻る先
+  if (tour?.busy) return; stopFps(); takeCameraControl(); document.body.classList.add('touring'); const token = {}; tour = { i, k: 0, busy: true, token, back }; $('tourBack').hidden = !back;
   const s = SHOTS[i]; $('caption').hidden = false; $('caption').textContent = '時刻を移しています…'; setPlaying(false);
   await seek(Math.round(s.t * 1800) * 2, false); if (tour?.token !== token) return;
   clearTalks(); closeCard(); pendingCards.length = 0; $('summary').hidden = true; $('start').hidden = true; let p, q;
@@ -2558,12 +2541,14 @@ async function startTour(i = 0) {
   else { const v = ([lo, la, h]) => { const [x, z] = ll2xz(lo, la); return new THREE.Vector3(x, heightAt(x, z) + h, z); }; p = v(s.from); q = v(s.to); }
   Object.assign(tour, { busy: false, s, p, q }); $('caption').textContent = s.text; play.speed = 15; $('speed').value = '15'; setPlaying(true); tourStep(0); eng.fresh = 1; eng.focus = p.distanceTo(q);
 }
-function stopTour() { if (!tour) return; tour = null; document.body.classList.remove('touring'); $('caption').hidden = true; setPlaying(false); }
+function stopTour() { if (!tour) return; const { back } = tour; tour = null; document.body.classList.remove('touring'); $('caption').hidden = $('tourBack').hidden = true; setPlaying(false); $('start').hidden = true; back?.(); }
+$('tourBack').onclick = () => stopTour();
+addEventListener('keydown', (e) => { if (tour?.back && e.key === 'Escape') { e.stopImmediatePropagation(); stopTour(); } }, true);
 function tourStep(dt) {
   if (!tour?.s) return; tour.k += dt / tour.s.sec; const k = Math.min(1, tour.k), e = k * k * (3 - 2 * k), s = tour.s, u = tour.q.clone().sub(tour.p).setY(0).normalize(), r = new THREE.Vector3(-u.z, 0, u.x);
   fly = null; camera.position.copy(tour.p).addScaledVector(s.unit || s.duel ? u : new THREE.Vector3(1, 0, 0), s.drift[0] * e).addScaledVector(s.unit || s.duel ? r : new THREE.Vector3(0, 0, 1), s.drift[2] * e); camera.position.y += s.drift[1] * e;
   camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + (s.duel ? 1.2 : 2.2)); controls.target.copy(tour.q); camera.lookAt(tour.q); camera.updateMatrixWorld();
-  if (tour.k >= 1 && !window.__manual) startTour((tour.i + 1) % SHOTS.length);
+  if (tour.k >= 1 && tour.back && tour.i === SHOTS.length - 1) stopTour(); else if (tour.k >= 1 && (tour.back || !window.__manual)) startTour((tour.i + 1) % SHOTS.length);
 }
 
 // ───────────────── 予告編 ─────────────────
@@ -2578,12 +2563,54 @@ async function startPV(save) {
   pv = makePV(api); if (window.__manual) window.__pv = pv; pv.fit(); if (save) pv.ask(); else pv.play();
 }
 window.__startPV = startPV;
+// ───────────────── 結び：夕暮れの戦場 → 結果 → 武将図鑑 → タイトル ─────────────────
+// endingDue＝結びを待つ両軍の損害。台詞や寄りが残っていれば、終わるのを待って始める
+let ending = null, endingDue = null, skipT = 0; const firstOpts = {}; // firstOpts＝開いた時の条件（?if= を含む）
+// still＝映像を飛ばして、最後の一枚絵から始める
+async function startEnding(T, still = false) {
+  stopFps(); if (tour) stopTour(); if (closeTalk) endLeadShot({ event: {} }); fly = null; if (ui.slow) toggleSlow(); play.autoCam = false; controls.enabled = false;
+  mode = 'drama'; markMode(); const h = ending = { T, busy: true, idle: 0, film: null }; await fade(true); clearTalks(); closeCard();
+  const [{ makeEpilogue, EPILOGUE }, music] = await Promise.all([import('./epilogue.js'), import('../data/epilogue.js').catch(() => null)]), w = SIM.result?.winner, key = w === 'E' || w === 'W' ? w : 'D'; if (ending !== h) return;
+  document.body.classList.add('ending'); $('ending').hidden = false; $('enWord').textContent = EPILOGUE.words[key]; h.len = EPILOGUE.len;
+  pv = h.film = makeEpilogue({ THREE, eng, world, troops, camera, controls, heightAt, setFov, lead(id) { if (!leadShot(id, { event: {} })) return null; fly = null; closeTalk = null; document.body.classList.remove('closetalk'); SHARED.shotSubject.value.z = 1.95; /* 旗持ちと馬印も払う */ const l = leadOf(id); return { x: l.x, z: l.z }; }, unlead() { clearLeadShot(); } }, w);
+  if (window.__manual) window.__pv = pv; pv.fit(); pv.start(); if (still) pv.skip(); sound.epilogue(music?.MUSIC, 0, still); h.busy = false; await fade(false);
+}
+// 映像を飛ばして、すぐ結果へ
+function skipEnding() { const h = ending; if (!h || h.busy || h.shown) return; h.film.skip(); sound.epilogue(null, 1); }
+function endingStep(dt) {
+  if (endingDue && !ending && !pv && !hot && !cine && !activeScene && !talks.length && !pendingCards.length) { const T = endingDue; endingDue = null; startEnding(T, mode !== 'drama'); } // 自由視点では映像を飛ばし、最後の一枚絵だけを見せる
+  const h = ending; if (!h || h.busy) return; const t = h.film.T, on = (el, a, b) => $(el).classList.toggle('on', t >= a && t < b);
+  on('enWord', 5.7, 8.7); on('enTitle', 10.2, h.len - .5); on('enSkip', 3.5, h.len); $('enSkip').hidden = t >= h.len; // 飛ばす所は、少し経つか、手を動かした時にだけそっと出す
+  if (t >= h.len && !h.shown) { h.shown = true; showSummary(h.T); }
+  // 何も押されなければ、しばらくしてタイトルへ戻る。図鑑を読んでいる間と、手を動かしている間は待つ
+  if (!h.shown) return; h.idle = $('zukan').hidden && $('summary').querySelector('.sm-ifs').hidden ? h.idle + dt : 0; const left = ($('summary').classList.contains('read') ? 25 : 40) - h.idle; $('summary').classList.toggle('soon', left < 8); if (left <= 0) leaveEnding('title');
+}
+for (const k of ['pointermove', 'pointerdown', 'wheel', 'keydown']) addEventListener(k, () => { if (!ending) return; ending.idle = 0; $('enSkip').classList.add('near'); clearTimeout(skipT); skipT = setTimeout(() => $('enSkip').classList.remove('near'), 2500); }, { capture: true, passive: true });
+$('enSkip').onclick = skipEnding;
+addEventListener('keydown', (e) => { // 結びの間は戦場の操作を止める。Esc・Enter・Space で飛ばせる
+  if (!ending || !$('zukan').hidden || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() === 'm') return; const ifs = $('summary').querySelector('.sm-ifs:not([hidden])'); if (ending.shown && ifs) { if (e.key === 'Escape') { showIfs(false); e.preventDefault(); } e.stopImmediatePropagation(); return; }
+  if (ending.shown && (e.key === 'Tab' || ((e.key === 'Enter' || e.code === 'Space') && e.target.closest?.('button')))) return;
+  if (!e.repeat && ['Escape', 'Enter', ' '].includes(e.key)) skipEnding(); if (e.key !== 'Tab') e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+// to＝'title'（タイトルへ）、'again'（はじめから）、'field'（結びの前の戦場に戻り、自由に眺める）、'guide'（CG技術解説へ。暗いまま渡す）
+async function leaveEnding(to) {
+  const h = ending; if (h?.busy) return; if (h) h.busy = true; sound.epilogue(null, 2); await fade(true); showIfs(false);
+  if (h) { h.film.end(); pv = null; ending = null; document.body.classList.remove('ending'); $('ending').hidden = true; controls.enabled = true; slowK = 1; }
+  $('summary').hidden = true; camera.up.set(0, 1, 0); camera.fov = BASE_FOV; camera.updateProjectionMatrix(); troops.agents.end();
+  if (to === 'title' && OPTIONS.some((o) => play.opts[o.id] !== firstOpts[o.id])) { Object.assign(play.opts, firstOpts); for (const q of $('ifs').querySelectorAll('select')) q.value = play.opts[q.dataset.opt]; await seek(T_START, false); buildMarkers(); } // タイトルからは、開いた時と同じ条件で始める
+  else if (to === 'title' || to === 'again') await seek(T_START, false);
+  mode = to === 'field' ? 'free' : 'drama'; play.autoCam = mode === 'drama'; const [x, z] = ll2xz(136.4990, 35.3560), [lx, lz] = ll2xz(136.4630, 35.3640), k = to === 'field' ? .45 : 1; // タイトルと同じ、盆地を見下ろす高み
+  camera.position.set(lx + (x - lx) * k, heightAt(x, z) + 2100 * k, lz + (z - lz) * k); controls.target.set(lx, heightAt(lx, lz), lz); controls.update(); eng.fresh = 1; troops.fresh = 1; markMode();
+  if (to === 'guide') { fade(false); return; }
+  if (to === 'title') { play.playing = false; syncPlayButton(); $('start').hidden = false; $('startBtn').focus({ preventScroll: true }); } else if (to === 'again') setPlaying(true);
+  await fade(false);
+}
 // ───────────────── 音 ─────────────────
 let soundT = 0, soundS = null, gunCue = 0, cineSnd = false;
 // 退き口：前へ逃げる島津の、大勢が走る音の大きさと向き。離れてもかすかに残し、近づくと少しだけ上げる
 function fleeSound(c, h, rx, rz) { let g = 0, d1 = 1e9, p = 0; if (!cine) for (const id of ['shimazu', 'toyohisa']) { const u = SIM.byId[id]; if (!u?.n || u.status === 'gone' || u.order?.type !== 'path' || u.order.done) continue; const dx = u.x - c.x, dz = u.z - c.z, d = Math.hypot(dx, dz, h); if (d < d1) { d1 = d; g = .12 + .14 / (1 + (d / 70) ** 1.6); p = (dx * rx + dz * rz) / Math.max(d, 30); } } return [g, p, d1]; }
 function soundStep(dt) {
-  if (!sound.ctx()) return; const act = !!(cine?.e && !cine.busy); if (cineSnd && !act) sound.hush(); if (act && !cineSnd) soundT = 0; cineSnd = act; /* 場面を抜けたら、鳴り残りも止める */ const show = cine?.auto || (cine && cine.e), pvOn = !!pv, talk = talks.length > 0; soundBoost = Math.max(0, soundBoost - dt / 45);
+  if (!sound.ctx()) return; const act = !!(cine?.e && !cine.busy); if (cineSnd && !act) sound.hush(); if (act && !cineSnd) soundT = 0; cineSnd = act; /* 場面を抜けたら、鳴り残りも止める */ const show = cine?.auto || (cine && cine.e), pvOn = !!pv && !pv.ending, talk = talks.length > 0; soundBoost = Math.max(0, soundBoost - dt / 45);
   if ((soundT -= dt) <= 0 || !soundS) {
     soundT = .16; const c = camera.position, h = clearance(), R = camera.matrixWorld.elements, l = Math.hypot(R[0], R[2]) || 1, rx = R[0] / l, rz = R[2] / l; let din = 0, roar = 0, mur = 0, hoof = 0, pan = 0, hp = 0, near = 1e9, fights = 0;
     if (cine?.e) { const E = cine.e, K = E.S.length > 6 ? 'shimazu' : CUTS_KIND(E); for (const a of E.st.cast) if (a.ex > .5 && (a.type === 4 || a.type === 7) && a.sv > 3) { const d = Math.hypot(a.x - c.x, a.z - c.z); hoof += .30 / (1 + d / 8); } din = K === 'clash' ? .9 : K === 'rout' ? .4 : 0; roar = K === 'shimazu' ? .12 : .85; near = 8; fights = K === 'shimazu' ? 0 : 200; }
@@ -2616,6 +2643,7 @@ if (queryOptions) {
     }
   }
 }
+Object.assign(firstOpts, play.opts);
 await loadNote('森と村を植えています', .7);
 world.buildVillages();
 world.addFires(eng.fx, eng.depthU);

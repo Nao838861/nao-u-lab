@@ -1612,7 +1612,7 @@ const EVENTS = {
     body: '義弘が選んだ退路は、後ろの伊吹山ではなく前だった。山へ逃げれば、逃げ惑う味方と追う敵に呑まれて全滅する。勝ちに浮かれた敵のど真ん中を突き抜け、伊勢街道から薩摩を目指す。' },
   sutegamari: { title: '捨て奸（すてがまり）', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true, freezeOnEvent: true,
     body: '追手が迫ると、島津は数人から数十人をその場に残す。残った兵は座り込んで鉄砲を構え、馬上の大将を狙い撃つ。生きて帰る望みはない。全滅するまで撃ち続け、そのあいだに本隊が逃げる。これが「捨て奸」だ。' },
-  ii_wound: { title: '井伊直政、撃たれる', tag: '通説', who: ['ii'], focus: ['ii'], slow: true,
+  ii_wound: { title: '井伊直政、撃たれる', mark: '井伊直政の追撃', tag: '通説', who: ['ii'], focus: ['ii'], slow: true,
     body: '捨て奸の一発が、先頭を駆ける井伊直政を撃ち抜いた。直政は落馬し、この傷がもとで2年後に世を去る。' },
   honda_fall: { title: '本多忠勝、落馬', tag: '逸話', who: ['honda'], focus: ['honda'], slow: true,
     body: '本多忠勝の馬が撃たれ、忠勝は地面に投げ出される。生涯57度の戦で傷一つ負わなかった猛将の足が、ここで止まる。' },
@@ -1622,9 +1622,9 @@ const EVENTS = {
     body: '家老の長寿院盛淳は、義弘の陣羽織をまとって「我こそ島津兵庫頭」と名乗り、追手を引きつけて討死した。' },
   shimazu_escape: { title: '島津義弘、逃げ切る', tag: '通説', who: ['shimazu'], focus: ['shimazu'], slow: true, freezeOnEvent: true,
     body: '追手を振り切った。義弘は伊勢から大坂を経て、海路で薩摩を目指す。関ヶ原に入った約1,500のうち、薩摩の土を踏めるのは80余人にすぎない。' },
-  nangu_withdraw: { title: '南宮山の諸隊、戦わずに退く', tag: '史実', who: ['mori', 'kikkawa', 'chosokabe'], focus: ['mori', 'chosokabe'], cam: 'nangu', brief: true,
+  nangu_withdraw: { title: '南宮山の諸隊、戦わずに退く', tag: '史実', who: ['mori', 'kikkawa', 'chosokabe'], focus: ['mori', 'chosokabe'], cam: 'nangu',
     body: '南宮山の毛利秀元らは、一戦も交えずに退いていく。吉川の内通で守ったはずの毛利家は、戦後、120万石から約37万石へ減らされることになる。' },
-  nangu_return: { title: '南宮山の諸隊、戦場を離れる', tag: 'もしも', brief: true, focus: ['mori', 'kikkawa'],
+  nangu_return: { title: '南宮山の諸隊、戦場を離れる', tag: 'もしも', focus: ['mori', 'kikkawa'],
     body: '東軍の勝利を受け、南宮山から参戦した諸隊も戦場を離れる。' },
   east_win: { title: '東軍の勝利', tag: '史実', who: ['ieyasu'], cam: 'overview', slow: true,
     body: '西軍の主力が崩れ、天下分け目の戦いは東軍の勝利に終わった。勝負は、わずか半日で決した。' },
@@ -3525,7 +3525,7 @@ const zkRatingRows = (id) => {
   return officerTraits.map((t, i) => `<div class="rating"><span>${t}</span><i aria-hidden="true"><u style="width:${s[i]}%"></u></i><b>${s[i]}</b></div>`).join('');
 };
 
-function initZukan({ units, onOpen, onLocate }) {
+function initZukan({ units, onOpen, onLocate, onClose, onHome }) {
   // 合同隊は一人ずつの項目に分ける。unit は戦場の部隊 id
   const list = units.flatMap((d) => (ZK_PEOPLE[d.id] ?? [{}]).map((p) => ({ ...d, ...p, unit: d.id, unitName: ZK_PEOPLE[d.id] ? d.name : null })))
     .filter((d) => ZUKAN[d.id] && officerRatings[d.id]);
@@ -3539,6 +3539,7 @@ function initZukan({ units, onOpen, onLocate }) {
       <h2>武将図鑑 <small>関ヶ原に集った${list.length}人</small></h2>
       <div class="zk-row"><span>並べ替え</span><div class="zk-chips" data-k="sort">${ZK_SORTS.map((s) => `<button data-v="${s.id}">${s.label}</button>`).join('')}</div></div>
       <div class="zk-row"><span>しぼりこみ</span><div class="zk-chips" data-k="filter">${ZK_FILTERS.map((s) => `<button data-v="${s.id}">${s.label}</button>`).join('')}</div></div>
+      <span class="zk-homes" hidden><button class="zk-back">結果へ戻る</button><button class="zk-home">タイトルへ戻る</button></span>
       <button class="zk-x" title="閉じる (Esc)">×</button>
     </div>
     <div class="zk-grid"></div>
@@ -3605,10 +3606,10 @@ function initZukan({ units, onOpen, onLocate }) {
     art.scrollTop = 0;
     art.querySelector('.zk-x').onclick = () => hidePop();
     art.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => show(b.dataset.go); });
-    art.querySelector('.zk-locate').onclick = () => { close(); onLocate?.(d.unit); };
+    art.querySelector('.zk-locate').onclick = () => { shut(); onLocate?.(d.unit); };
     art.focus?.();
   }
-  function hidePop() { pop.hidden = true; st.cur = null; grid.querySelector(`[data-id="${CSS.escape(st.lastId ?? '')}"]`)?.focus(); }
+  function hidePop() { pop.hidden = true; st.cur = null; (grid.querySelector(`[data-id="${CSS.escape(st.lastId ?? '')}"]`) ?? root).focus(); } // 焦点を図鑑の中に残し、続けて Esc で閉じられるようにする
 
   root.querySelectorAll('.zk-chips button').forEach((b) => {
     b.onclick = () => { st[b.parentElement.dataset.k] = b.dataset.v; render(); };
@@ -3616,6 +3617,7 @@ function initZukan({ units, onOpen, onLocate }) {
   grid.onclick = (e) => { const c = e.target.closest('.zk-card'); if (c) { st.lastId = c.dataset.id; show(c.dataset.id); } };
   pop.onclick = (e) => { if (e.target === pop) hidePop(); };
   root.querySelector('.zk-head .zk-x').onclick = () => close();
+  const home = root.querySelector('.zk-homes'); home.children[0].onclick = () => close(); home.children[1].onclick = () => { shut(); onHome?.(); };
   root.addEventListener('keydown', (e) => {
     e.stopPropagation(); // 図鑑を開いている間は戦場の操作キー（WASD・スペース）を止める
     if (e.key === 'Escape') { if (!pop.hidden) hidePop(); else close(); }
@@ -3625,14 +3627,17 @@ function initZukan({ units, onOpen, onLocate }) {
     }
   });
 
-  function open(id) {
+  // fromEnd＝合戦の結果から開いた時。結果の一枚絵にも、タイトルにも戻れる
+  function open(id, fromEnd = false) {
     onOpen?.();
+    home.hidden = !fromEnd;
     render();
     root.hidden = false;
     root.focus();
-    if (id) show(ZK_PEOPLE[id]?.[0].id ?? id); // 部隊 id で開かれたら一人目を見せる
+    if (id) show(st.lastId = ZK_PEOPLE[id]?.[0].id ?? id); // 部隊 id で開かれたら一人目を見せる
   }
-  function close() { pop.hidden = true; root.hidden = true; }
+  function shut() { pop.hidden = true; root.hidden = true; }
+  function close() { shut(); onClose?.(); }
   return { open, close };
 }
 
