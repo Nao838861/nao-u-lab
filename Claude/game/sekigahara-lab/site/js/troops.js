@@ -64,7 +64,8 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   float pocket=0.5+0.5*sin(slot.x*0.46+slot.y*0.21+aCohort*4.7);
   float reaction=smoothstep(0.12,0.87,0.59*seed+0.31*pocket+0.10*clamp(0.5-slot.y*0.1,0.0,1.0));
   float spread=state.x;
-  float delay=spread*reaction*(4.15+0.55*sin(crowdTime*0.45+phase));
+  float sway=1.0-uCrowd; // 新しい群衆では、時計で揺れる目標を使わない（行ったり来たりの元になる）
+  float delay=spread*reaction*(4.15+0.55*sway*sin(crowdTime*0.45+phase));
   float alpha=cohortAlpha;
   vec2 center=mix(path.xy,path.zw,alpha);
   float rankYaw=pose.x+wrapA(state.z-pose.x)*alpha;
@@ -80,10 +81,11 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   }
   vec2 behind=past.xy-center;
   // 横を回り込む兵と一歩ずつ押し引きする兵。数秒かけて収束し、静止時にはずれを残さない。
-  float push=sin(crowdTime*(0.30+0.18*seed)+phase+3.1*pocket);
-  vec2 detour=vec2((side-0.5)*8.0+2.2*sin(crowdTime*0.36+phase),
+  float push=sway*sin(crowdTime*(0.30+0.18*seed)+phase+3.1*pocket);
+  vec2 detour=vec2((side-0.5)*8.0+2.2*sway*sin(crowdTime*0.36+phase),
                    (pocket-0.5)*7.0+push*4.2)*past.w*spread;
   vec2 offset=behind+rotY(detour,past.z);
+  gRout=state.w;
   if (state.w > 0.0) {
     // 潰走を始めた足元から、再生倍率に依存しない走幅で逃がす。旗も持ち主と同じ軌跡を取る。
     float age=max(0.0,uAnim-(state.w-1.0));
@@ -109,7 +111,7 @@ void unitPose(out vec2 foot, out float yaw, out float act) {
   }
   if (state.w<=0.0) {
     yaw+=wrapA(past.z-rankYaw)+(side-0.5)*0.75*past.w*spread;
-    act=min(1.0,max(act,past.w)*(0.58+0.42*sin(crowdTime*1.65+phase)));
+    act=min(1.0,max(act,past.w)*(0.58+0.42*mix(1.0,sin(crowdTime*1.65+phase),sway)));
   }
 }
 
@@ -400,7 +402,8 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     uniform sampler2D tInst,tFight,tLead,tDuel,tS0,tS1,tS2,footMap,cohortMap,crowdMap; uniform float cohortAlpha,crowdPhase,crowdTime,uAnim,uTime,uAct,uDt,uFresh,uVmax,uScale[10]; uniform int crowdHead,uCount; uniform sampler2D tGrid,tAgM,tAg; uniform vec4 uGrid,uLeadAg; uniform float uRate; uniform vec3 shotSubject; uniform vec3 uCam; uniform vec3 uEye;
     ${W.DEMGLSL} ${W.RELIEFGLSL} ${FENCEGLSL}
     vec2 rotY(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x+s*v.y,-s*v.x+c*v.y);}
-    vec2 aSlot; float aRank,aCohort,aFoot,vExit;
+    uniform float uCrowd,uLoose; uniform mat4 uSee; vec2 aSlot; float aRank,aCohort,aFoot,vExit,gRout=0.;
+    bool seen(vec3 w){ vec4 c=uSee*vec4(w,1.); return c.w>-20.&&max(abs(c.x),abs(c.y))<c.w*1.12+30.; }
     ${POSE_GLSL.replaceAll('${CROWD_SAMPLES}', CROWD_SAMPLES).replaceAll('${CROWD_INTERVAL}', '0.45')}
     const float DA[${ND}]=float[${ND}](${DUETS.map((d) => F1(CL[d[0] + 'A'])).join(',')}),DB[${ND}]=float[${ND}](${DUETS.map((d) => F1(CL[d[0] + 'B'])).join(',')}),DD[${ND}]=float[${ND}](${DUETS.map((d) => F1(d[1])).join(',')});
     const vec2 ZE[${ND}]=vec2[${ND}](${DUETS.map((d) => `vec2(${F1(ZE[d[0]][0])},${F1(ZE[d[0]][1])})`).join(',')}); const float ASET[${ND}]=float[${ND}](5.,5.,0.,5.,5.,0.,0.,0.,5.),BSET[${ND}]=float[${ND}](5.,5.,0.,0.,5.,0.,0.,0.,5.);
@@ -413,20 +416,20 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
       int sl=-1; if(aCohort>=0.){ int g=int(aCohort); vec4 am=texelFetch(tAgM,ivec2(g%64,g/64),0); if(am.x>.5) sl=int(am.x+.5)-1+id-int(am.y+.5); } else if(type==7&&abs(-aCohort-1.-uLeadAg.x)<.5&&uLeadAg.y>.5) sl=int(uLeadAg.y+.5)-1;
       if(sl>=0){
         ivec2 b0=ivec2(sl%512,(sl/512)*3); vec4 A0=texelFetch(tAg,b0,0),A1=texelFetch(tAg,b0+ivec2(0,1),0),A2=texelFetch(tAg,b0+ivec2(0,2),0); if(A2.y<=0.) return;
-          bool nw=uFresh>.5||s1.x<=0.||!(abs(s0.x)<1e6)||!(abs(s0.w)<1e6); float dt=uDt,k=nw||A2.z>1.2?1.:1.-exp(-dt*(4.+16.*A2.z)); vec2 p=nw?A0.xy:mix(s0.xz,A0.xy,k); if(length(p-A0.xy)>12.) p=A0.xy; float y=nw?A0.z:s0.w+wrapA(A0.z-s0.w)*k;
+          bool nw=uFresh>.5||s1.x<=0.||!(abs(s0.x)<1e6)||!(abs(s0.w)<1e6); float dt=uDt,k=nw||A2.z>1.2?1.:1.-exp(-dt*(4.+16.*A2.z)); vec2 mv=aCohort<0.?uLeadAg.zw:vec2(0); if(aCohort<0.) k=nw?1.:1.-exp(-dt*7.); vec2 p=nw?A0.xy:mix(s0.xz+mv,A0.xy,k); if(length(p-A0.xy)>12.) p=A0.xy; float y=nw?A0.z:s0.w+wrapA(A0.z-s0.w)*k;
           float sp=abs(A0.w)/S,v=nw?sp:mix(s1.z,sp,1.-exp(-dt*12.)),stride; if(type==4||type==7){ vec2 gt=hgait(v); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(gt.x); stride=mix(ST[i],ST[i+1],gt.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,v));
           float ph=nw?seed*7.:s1.w; ph=fract(ph+min(v*dt/stride,dt*2.4)*(A0.w<0.?-1.:1.)+1.);
           float c2=A1.x,t2=A1.y,w2; if(!nw&&s2.z>.12&&abs(c2-s2.x)>.4&&A1.w<.5){ c2=s2.x; t2=s2.y+dt; w2=max(0.,s2.z-dt*7.); } else { float br=A1.w<-.1?-A1.w:7.; w2=nw||A1.w>1.5?A1.z:s2.z+clamp(A1.z-s2.z,-dt*br,dt*(A1.w>.5?14.:br)); } /* 負の値はつなぎの速さ */ // 技が変わる時は一度構えに戻してつなぐ
           float ln=nw?0.:mix(fract(s2.w)-.5,A2.w,1.-exp(-dt*7.)),bk=type==4||type==7?(nw?0.:mix(s1.x-2.,clamp(-wrapA(A0.z-s0.w)/max(dt,.001)*v*S*.022,-.22,.22),1.-exp(-dt*4.))):0.; if(type==4||type==7){ vec2 e=vec2(sin(y),cos(y))*1.3*S; ln=nw?0.:mix(fract(s2.w)-.5,clamp(atan(demH(p+e)-demH(p-e),2.6*S)/.9,-.45,.45),1.-exp(-dt*5.)); }
           if(type!=4&&type!=7) bk=clamp((A2.x-floor(A2.x+.5))/.45,0.,1.)*.9; // 徒は、槍をどれだけ立てているか
-          o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y); o1=vec4(2.+bk,nw||A1.w>1.5?A2.y:s1.y+clamp(A2.y-s1.y,-dt*2.,dt*2.),v,ph); o2=vec4(c2,t2,w2,floor(A2.x+.5)+.5+clamp(ln,-.45,.45)); return;
+          float gy=demH(p)+relief(p)*.85; if(aCohort<0.&&!nw&&abs(gy-s0.y)<1.5) gy=mix(s0.y+dot(mv,vec2(demH(p+vec2(1,0))-demH(p-vec2(1,0)),demH(p+vec2(0,1))-demH(p-vec2(0,1)))*.5),gy,1.-exp(-dt*9.)); /* 畦を越える時の小さな段をならす */ o0=vec4(p.x,gy,p.y,y); o1=vec4(2.+bk,nw||A1.w>1.5?A2.y:s1.y+clamp(A2.y-s1.y,-dt*2.,dt*2.),v,ph); o2=vec4(c2,t2,w2,floor(A2.x+.5)+.5+clamp(ln,-.45,.45)); return;
       }
       if(aCohort<0.){ int k=int(-aCohort)-1; vec4 l=texelFetch(tLead,ivec2(k,0),0); f=l.xy+rotY(aSlot,l.z); yaw=l.z; ex=l.w; vis=l.w>.01?1.:0.; if(type>=8&&shotSubject.z>1.92&&shotSubject.z<1.98&&length(f-shotSubject.xy)<5.){ vec2 bk=normalize(shotSubject.xy-uCam.xz); f=shotSubject.xy+bk*9.+vec2(bk.y,-bk.x)*4.6; } } // 寄りの間、馬印の太い竿は武将の斜め後ろへ
       else {
         int g=int(aCohort);
         unitPose(f,yaw,act); if(act<0.){ return; } ex=vExit; vec4 st=texelFetch(tFight,ivec2(g%64,g/64),0),D0=texelFetch(tDuel,ivec2((g%64)*2,g/64),0),D1=texelFetch(tDuel,ivec2((g%64)*2+1,g/64),0);
         if(shotSubject.z>0.){ vec2 s=(uEye.z>.5?uEye.xy:uCam.xz)-shotSubject.xy,of=f-shotSubject.xy; float al=clamp(dot(of,s)/max(dot(s,s),.01),0.,1.); float rr=shotSubject.z+(type==4?1.5:type==6&&shotSubject.z>1.92?1.7:.4)-.5*(1.-al); float od=length(of-al*s); ex*=uEye.z>.5?step(rr+.1,od):smoothstep(rr,rr+.25,od); } // 目の位置を決めてある寄りでは、退く者を先に決めて、溶けかけの姿を見せない
-        yaw+=a.z*(act<.05?1.:.3); bool inf=type==0||type==1||type==2||type==5; float P4=3.3+1.6*fract(seed*17.3),slot4=floor((now+seed*40.)/P4),t4=mod(now+seed*40.,P4)/P4*4.,hs=hash12(vec2(slot4,seed*971.));
+        yaw+=a.z*(uCrowd>.5?mix(1.,.3,smoothstep(0.,.3,act)):act<.05?1.:.3); bool inf=type==0||type==1||type==2||type==5; float P4=3.3+1.6*fract(seed*17.3),slot4=floor((now+seed*40.)/P4),t4=mod(now+seed*40.,P4)/P4*4.,hs=hash12(vec2(slot4,seed*971.));
         if(st.x>.3&&dot(D0.zw,D0.zw)>.2){
           vec2 M=D0.xy,dir=normalize(D0.zw),dc=D1.z<.5?dir:-dir,lat=vec2(dc.y,-dc.x);
           if(inf&&idx<D1.x-.5){ // 一騎ずつの組み合い。両者が同じ乱数と時計を引く
@@ -454,7 +457,12 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
         else if(type==4&&hs>.985){ clip=${F1(CL.hRear)}; ct=t4; }
       }
       bool fnc=uFn.z!=0.&&!snap&&!duel&&!hold; if(fnc) f=fnVia(s0.xz,f); /* 竹矢来の向こうへは、切れ目か破れ口から */
-      float dt=uDt,lean=fract(s2.w)-.5,bank=s1.x-2.; if(snap){ lean=0.; bank=0.; } vec2 p=snap?f:s0.xz,p00=p,d=f-p; float L=length(d); if(L>90.){ p=p00=f; d=vec2(0); L=0.; } float y0=snap?yaw:s0.w,v0=snap?0.:s1.z*S,fr=smoothstep(3.,9.,uRate),rush=mix(1.+uRate,1.8+uRate*smoothstep(5.,22.,L),fr); bool horse=type==4||(type==7&&aCohort<0.);
+      float dt=uDt,lean=fract(s2.w)-.5,bank=s1.x-2.; if(snap){ lean=0.; bank=0.; } vec2 p=snap?f:s0.xz,p00=p,d=f-p; float L=length(d);
+      // 新しい群衆：隊列の兵は、実時間で決めた人と馬の限りの中で持ち場を追う。戦い・総崩れ・大将は従来の追い方のまま
+      bool nat=uCrowd>.5&&!snap&&!duel&&!hold&&aCohort>=0.&&gRout<=0.&&near>0.&&dt>1e-5,away=false; float rel=1.;
+      if(nat){ float D=length(vec3(p.x,s0.y,p.y)-uCam)/uLoose; rel=max(1.,D*D)*(1.+max(0.,L-35.)*.06); // 脚の見えない遠くと、極端に遅れた時だけ限りを緩める
+        if(L>1.5&&!seen(vec3(p.x,s0.y+1.,p.y))&&!seen(vec3(f.x,s0.y+1.,f.y))){ p=f; d=vec2(0); L=0.; away=true; } } // 映っていない間に遅れを詰める
+      if(L>(nat?200.:90.)){ p=p00=f; d=vec2(0); L=0.; } float y0=snap?yaw:s0.w,v0=snap?0.:s1.z*S,fr=smoothstep(3.,9.,uRate),rush=mix(1.+uRate,1.8+uRate*smoothstep(5.,22.,L),fr); if(nat){ fr=0.; rush=rel; } bool horse=type==4||(type==7&&aCohort<0.);
       // ── 周りの体。格子に書いた前の時刻の位置を読み、重なった分だけ退く ──
       vec2 pu=vec2(0); float room=99.,me=float(id),jam=0.; vec2 fwd=vec2(sin(y0),cos(y0)); bool grid=uGrid.z>.5&&dt>1e-5&&!snap&&!hold&&max(abs(p.x-uGrid.x),abs(p.y-uGrid.y))<105.;
       if(grid){ ivec2 gh=ivec2(floor((p-uGrid.xy)/2.4))+160; int R=horse?2:1; for(int gy=-R;gy<=R;gy++)for(int gx=-R;gx<=R;gx++){ ivec2 cc=gh+ivec2(gx,gy); if(cc.x<0||cc.y<0||cc.x>319||cc.y>319)continue; vec4 o=texelFetch(tGrid,cc+ivec2(320,0),0); if(o.w<.5||abs(o.w-1.-me)<.5)continue; vec2 oa=vec2(sin(o.z),cos(o.z));
@@ -466,9 +474,14 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
       { float l=length(pu); if(l>1e-5) pu*=min(l*min(1.,dt*7.),(horse?2.8:1.6)*dt)/l; if(snap) pu=vec2(0); }
       bool planted=false; float acc=0.;
       if(horse){ // 馬は前へしか進めない。曲がるには弧を描き、止まるにも距離が要る
-        float want=min(max(0.,L-.4)*1.25,mix(uVmax*1.55*(1.+max(0.,L-25.)*.05),8.5+max(0.,L-8.)*1.8,fr))*mix(1.,smoothstep(2.,10.,L),fr),ty=mix(yaw,atan(d.x,d.y),smoothstep(.7,1.6,L)); if(L<=.7) ty=yaw; float dy=wrapA(ty-y0); want*=mix(1.,.30,smoothstep(.45,1.5,abs(dy))); want=min(want,max(0.,room*1.6)+.0); bool back=L<3.*S&&L>.6&&abs(wrapA(atan(d.x,d.y)-y0))>1.9; if(back){ want=0.; dy=wrapA(yaw-y0); }
+        float want=min(max(0.,L-.4)*1.25,nat?9.6*S*(.9+.1*seed)*rel:mix(uVmax*1.55*(1.+max(0.,L-25.)*.05),8.5+max(0.,L-8.)*1.8,fr))*mix(1.,smoothstep(2.,10.,L),fr),ty=mix(yaw,atan(d.x,d.y),smoothstep(.7,1.6,L)); if(L<=.7) ty=yaw; float dy=wrapA(ty-y0); want*=mix(1.,.30,smoothstep(.45,1.5,abs(dy))); want=min(want,max(0.,room*1.6)+.0); bool back=L<3.*S&&L>.6&&abs(wrapA(atan(d.x,d.y)-y0))>1.9; if(back){ want=0.; dy=wrapA(yaw-y0); }
         float v1=snap?0.:v0+clamp(want-v0,-8.5*rush*dt,5.2*rush*dt),wm=min(1.7,6.5/max(v1,2.))*mix(.55,1.,smoothstep(.0,1.5,v1))*rush,turn=clamp(dy*2.6,-wm,wm); y0+=turn*dt; fwd=vec2(sin(y0),cos(y0)); p+=fwd*v1*dt+(back?d/L*.8*dt:vec2(0)); acc=dt>1e-5?(v1-v0)/dt:0.;
         vec2 e=fwd*1.3*S; float sl=atan(demH(p+e)-demH(p-e),2.6*S); float k=1.-exp(-dt*5.); lean=mix(lean,clamp((sl+clamp(acc*.006,-.05,.05))/.9,-.45,.45),snap?1.:k); bank=mix(bank,clamp(-turn*v1*.022,-.22,.22),k);
+      } else if(nat){ // 徒：歩き出しと止まり際に遊びを持たせ、速い時は体の向いた方へ進む
+        planted=clip>=0.&&s2.z>.35&&L<1.5*S; vec2 u=L>1e-4?d/L:fwd; float al=dot(fwd,u),want=planted||L<(v0<.15*S?.45:.10)*S?0.:min(L*1.6,4.1*S*(.86+.14*seed)*rel);
+        if(want>1.2*S) want=max(1.2*S,want*mix(.3,1.,smoothstep(-.3,.75,al))); if(clip>=0.&&s2.z>.05&&L>.1) want=0.;
+        float v1=v0+clamp(want-v0,-5.*S*rel*dt,3.2*S*rel*dt); vec2 go=mix(u,fwd,smoothstep(1.,2.2,v0/S)*.85); go/=max(length(go),.001); p+=go*min(v1*dt,max(L,v0*dt*.5)); acc=(v1-v0)/dt; lean=mix(lean,clamp(acc*.030,-.22,.26),1.-exp(-dt*7.)); bank=0.;
+        float ty=L>1.3*S||v0>.9*S&&L>.6*S?atan(d.x,d.y):yaw; y0+=clamp(wrapA(ty-y0)*5.,-3.2,3.2)*min(dt,.2);
       } else {
         // 撃つ・構える間は足を止める。大きくずれたときだけ構えを解いて歩き直す
         planted=clip>=0.&&s2.z>.35&&!snap&&L<(duel?.55:1.5)*S; float want=hold||planted?0.:min(L*4.5,mix(uVmax*(1.+max(0.,L-16.)*.10),5.2+max(0.,L-5.)*2.2,fr)); want=mix(want,mix(min(want,L*.35),want,smoothstep(4.,11.,L)),fr); if(!duel&&clip>=0.&&s2.z>.05&&L>.1) want=0.; // 構えが解けるまで動き出さない
@@ -476,11 +489,11 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
         float ty=yaw; if(v0>mix(.5,2.4,fr)*S&&L>.3) ty=atan(d.x,d.y); y0+=clamp(wrapA(ty-y0),-dt*6.*rush,dt*6.*rush); if(clip>=0.&&(planted||hold)&&duel) y0=y0+clamp(wrapA(yaw-y0),-dt*9.,dt*9.);
       }
       if(horse&&grid) ex=min(ex,s1.y<.02&&jam>.5?0.:clamp(s1.y+(jam>.5?-1.6:.8)*dt,0.,1.)); // どうしても重なる馬は、片方が退く
-      p+=pu; if(fnc&&dt>1e-5) p=fnBlock(p00,p); float v=dt>1e-5?length(p-p00)/dt/S:s1.z,sp=snap?0.:mix(s1.z,v,1.-exp(-dt*14.)); if(planted&&length(pu)<.002) sp=min(sp,v+.0);
-      float stride; if(set>5.5&&horse){ vec2 g=hgait(sp); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(g.x); stride=mix(ST[i],ST[i+1],g.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,sp)); float ph=snap?seed*7.:s1.w; ph=fract(ph+min(sp*dt/stride,dt*mix(2.4,1.5,fr)));
+      p+=pu; if(fnc&&dt>1e-5) p=fnBlock(p00,p); float v=dt>1e-5?length(p-p00)/dt/S:s1.z; if(away) v=min(v,horse?9.6:4.1); float sp=snap?0.:mix(s1.z,v,1.-exp(-dt*14.)); if(planted&&length(pu)<.002) sp=min(sp,v+.0);
+      float stride; if(set>5.5&&horse){ vec2 g=hgait(sp); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(g.x); stride=mix(ST[i],ST[i+1],g.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,sp)); float ph=snap?seed*7.:s1.w; ph=nat?fract(ph+min(v*dt/stride,dt*3.)*(dot(p-p00,vec2(sin(y0),cos(y0)))<0.?-1.:1.)+1.):fract(ph+min(sp*dt/stride,dt*mix(2.4,1.5,fr))); // 進んだ分だけ脚を進める
       float ready=duel?near:.30*S; if(horse) ready=near; float wt=clip>=0.&&(hold||planted||L<ready)?1.:0.; if(horse&&sp>.35) wt=0.; if(!duel&&!horse&&!planted&&sp>.6) wt=0.; float ws=duel?6.:3.2,w=snap?wt:clamp(s2.z+clamp(wt-s2.z,-dt*ws,dt*ws),0.,1.);
       if(clip<0.){ clip=s2.x; ct=s2.y; }
-      o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y0); o1=vec4(vis>0.?2.+bank:0.,ex,sp,ph); o2=vec4(clip,ct,w,floor(set+.5)+.5+clamp(lean,-.45,.45)); }`, { ...TU, uCount: { value: 0 }, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uRate: { value: 0 }, uDt: { value: 0 }, uFresh: { value: 1 }, uVmax: { value: 8 }, uEye: { value: new THREE.Vector3() }, uFn: { value: new THREE.Vector4() }, uFnB: { value: [0, 0] } }, { mrt: true }); T.eye = pose.u.uEye.value;
+      o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y0); o1=vec4(vis>0.?2.+bank:0.,ex,sp,ph); o2=vec4(clip,ct,w,floor(set+.5)+.5+clamp(lean,-.45,.45)); }`, { ...TU, uCount: { value: 0 }, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uCrowd: { value: 1 }, uLoose: { value: 420 }, uSee: { value: new THREE.Matrix4() }, uRate: { value: 0 }, uDt: { value: 0 }, uFresh: { value: 1 }, uVmax: { value: 8 }, uEye: { value: new THREE.Vector3() }, uFn: { value: new THREE.Vector4() }, uFnB: { value: [0, 0] } }, { mrt: true }); T.eye = pose.u.uEye.value;
   // 近くの兵の位置を格子へ書く。左半分は徒歩（0.75m）、右半分は馬（2.4m）
   const gridRT = new THREE.WebGLRenderTarget(640, 320, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }), gridGeo = new THREE.BufferGeometry(), gridScene = new THREE.Scene(), gridCam = new THREE.Camera();
   const gridMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { tInst: TU.tInst, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uGrid: TU.uGrid }, vertexShader: `in float gid; uniform highp sampler2D tInst,tS0,tS1,tS2; uniform vec4 uGrid; flat out vec4 o1; const float DBL[${ND}]=float[${ND}](${DUETS.map((d) => F1(CL[d[0] + 'B'])).join(',')});
@@ -547,9 +560,22 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
   }
   // 戦闘・射撃の度合いを組ごとになめらかに変える
   T.anim = SHARED.uAnim; T.agents = makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, K, cohorts: () => cohorts, pairOf: () => pairOf, duel: () => duel, fight: () => fight, PW, IW });
+  // 大将のいる所。本陣を据えている間はそこに、動く間は旗本の組の中に。組が尽きたら近くの組へ移る
+  const follow = (l, u, home, dt, a) => {
+    if (!T.natural || T.staged) { l.fx = undefined; return home; }
+    let g = l.g; if (!g || g.n <= 0 || !u.cohorts.includes(g)) { const X = l.fx ?? home[0], Z = l.fz ?? home[1]; let b = 1e18; g = null; for (const c of u.cohorts) if (c.n > 0) { const d = Math.hypot(c.x - X, c.z - Z) + (c.band === 'honjin' ? 0 : 60); if (d < b) { b = d; g = c; } } l.g = g; }
+    const camp = !g || (u.fixedHQ && !u.moving && u.status !== 'rout'), tx = camp ? home[0] : g.px + (g.x - g.px) * a, tz = camp ? home[1] : g.pz + (g.z - g.pz) * a;
+    const dx = tx - l.fx, dz = tz - l.fz, L = Math.hypot(dx, dz);
+    if (l.fx === undefined || T.fresh || !(L < 200)) { l.fx = tx; l.fz = tz; l.fv = 0; return [tx, tz]; }
+    const s = TU.uScale.value[0], c = T.camera?.position, D = c ? Math.hypot(l.fx - c.x, c.y - heightAt(l.fx, l.fz), l.fz - c.z) / T.loose : 1, rel = Math.max(1, D * D) * (1 + Math.max(0, L - 35) * .06), run = u.status === 'rout' ? 9.6 : 3.9;
+    const want = L < .3 * s ? 0 : Math.min(L * 1.6, run * s * rel); l.fv += Math.max(-6 * s * rel * dt, Math.min(3.4 * s * rel * dt, want - l.fv)); const k = L > 1e-4 ? Math.min(1, l.fv * dt / L) : 0; l.fx += dx * k; l.fz += dz * k; return [l.fx, l.fz];
+  };
+  const placeLeads = (dt, a, marchPosition) => {
+    for (const l of T.leads) { const u = l.u, m = u.march, p = follow(l, u, marchPosition(m, l.l[0], l.l[1], a), dt, a), V = T.VIS.find((v) => v.unitId === u.id), r = V.mats.uni.uRout.value, yaw = m.prevLook[1] + (m.look[1] - m.prevLook[1]) * a, x = (p.x ?? p[0]) + r.x * r.z, z = (p.z ?? p[1]) + r.y * r.z, i = l.i * 4, o = lead[i + 512]; const sp = Math.hypot(x - lead[i], z - lead[i + 1]); lead[i] = x; lead[i + 1] = z; lead[i + 2] = yaw; lead[i + 3] = V.vis * (1 - THREE.MathUtils.smoothstep(r.z, 5.5, 7)); lead[512 + i + 1] += (Math.min(1, sp / Math.max(dt, .01) / 3) - lead[512 + i + 1]) * Math.min(1, dt * 4); l.x = x; l.z = z; l.vis = lead[i + 3]; } };
+  let ledNow = false; T.leadStep = (SIM, dt, a, marchPosition) => { for (const l of T.leads) l.u = SIM.byId[l.u.id] ?? l.u; placeLeads(dt, a, marchPosition); ledNow = true; };
   T.update = (SIM, dt, a, marchPosition, uAnim) => { T.alpha = a; if (T.bound !== SIM) { T.bound = SIM; cohorts.forEach((c, i) => { c.g = SIM.cohorts[i]; }); for (const l of T.leads) l.u = SIM.byId[l.u.id] ?? l.u; pairOf.clear(); T.pairT = -1; kept.clear(); foeOf.clear(); badAt.clear(); firedAt.clear(); } const fire = new Set(); for (const u of SIM.units) if (u.shooters && !u.routView && u.status !== 'gone') for (const g of u.shooters) fire.add(g.id); T.fire = fire; const k = 1 - Math.exp(-dt * 2.6), q = T.fresh ? 1 : k; for (const { g } of cohorts) { const i = g.id * 4, live = g.n > 0 && g.phase !== 'rout' && !g.company.unit.routView, c = live && (g.phase === 'contact' || kept.get(g.id)?.kind > 0) ? 1 : 0; if (fire.has(g.id)) firedAt.set(g.id, clock); const f = live && clock - (firedAt.get(g.id) ?? -99) < ((T.rate ?? 1) > 3 ? 2.6 : .05) ? 1 : 0; /* 持ち場の判断（settle）とそろえる。引いて時間が速い時は、撃つ・止むの細かい切り替わりも追わない */ fight[i] += ((g.role === 'teppo' ? c * (1 - f) * .6 : c) - fight[i]) * q; fight[i + 1] += (f - fight[i + 1]) * q; fight[i + 2] += ((!c && g.phase === 'march' && g.company.unit.contacts?.length ? 1 : 0) - fight[i + 2]) * q; }
     pairUp(SIM, dt); TU.tFight.value.needsUpdate = true;
-    for (const l of T.leads) { const u = l.u, m = u.march, p = marchPosition(m, l.l[0], l.l[1], a), V = T.VIS.find((v) => v.unitId === u.id), r = V.mats.uni.uRout.value, yaw = m.prevLook[1] + (m.look[1] - m.prevLook[1]) * a, x = (p.x ?? p[0]) + r.x * r.z, z = (p.z ?? p[1]) + r.y * r.z, i = l.i * 4, o = lead[i + 512]; const sp = Math.hypot(x - lead[i], z - lead[i + 1]); lead[i] = x; lead[i + 1] = z; lead[i + 2] = yaw; lead[i + 3] = V.vis * (1 - THREE.MathUtils.smoothstep(r.z, 5.5, 7)); lead[512 + i + 1] += (Math.min(1, sp / Math.max(dt, .01) / 3) - lead[512 + i + 1]) * Math.min(1, dt * 4); l.x = x; l.z = z; l.vis = lead[i + 3]; } TU.tLead.value.needsUpdate = true; };
+    if (!ledNow) placeLeads(dt, a, marchPosition); ledNow = false; TU.tLead.value.needsUpdate = true; };
   T.P2 = () => P2[hi]; T.U = TU, T.E = U, T.G = gridRT, T.partsOf = (id) => cohorts[id].parts;
   // 撃っている組（鉄砲・弓）と、その撃つ先
   T.firing = () => cohorts.filter((c) => c.g.n > 8 && (c.g.role === 'teppo' || c.g.role === 'yumi') && (fight[c.g.id * 4 + 1] > .3 || (fight[c.g.id * 4] > .3 && pairOf.has(c.g.id)))).map((c) => c.g);
@@ -572,7 +598,9 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     cam.getWorldDirection(csDir); const h = Math.max(5, cam.position.y - heightAt(cam.position.x, cam.position.z)), D = Math.min(2600, h / Math.max(.05, -csDir.y)), k = D * Math.hypot(csDir.x, csDir.z) / (Math.hypot(csDir.x, csDir.z) || 1), size = 2 ** (Math.ceil(Math.log2(Math.min(6200, Math.max(500, D * 2.5))) * 2) / 2), tx = size / 4096, f = (v) => Math.round(v / tx) * tx;
     c.set(f(cam.position.x + csDir.x * k), f(cam.position.z + csDir.z * k), size, 0); const l = Math.hypot(L.x, L.z) || 1; csMat.uniforms.uSun.value.set(-L.x / l, -L.z / l, l / L.y, state.scale); csMat.uniforms.tS0.value = P2[hi].texture[0]; csMat.uniforms.tS1.value = P2[hi].texture[1];
     const o = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(csRT); r.setClearColor(0, 0); r.clear(); r.autoClear = false; r.render(csScene, gridCam); r.autoClear = ac; r.setRenderTarget(o); };
-  T.runPose = (r, dt = 0, rate = 0) => { const u = pose.u, step = () => { hi ^= 1; const c = P2[hi], p = P2[hi ^ 1]; u.tS0.value = p.texture[0]; u.tS1.value = p.texture[1]; u.tS2.value = p.texture[2]; if (u.uDt.value > 0 && !u.uFresh.value) drawGrid(r, p); else TU.uGrid.value.z = 0; pose.run(r, c); };
+  // 群衆の方式。false で前の追い方（?crowd=old）。staged は予告編など、前の追い方で組んだ場面
+  T.natural = new URLSearchParams(location.search).get('crowd') !== 'old'; T.staged = false; T.loose = 420; T.camera = null;
+  T.runPose = (r, dt = 0, rate = 0) => { const u = pose.u; u.uCrowd.value = T.natural && !T.staged ? 1 : 0; u.uLoose.value = T.loose; if (T.camera) u.uSee.value.multiplyMatrices(T.camera.projectionMatrix, T.camera.matrixWorldInverse); const step = () => { hi ^= 1; const c = P2[hi], p = P2[hi ^ 1]; u.tS0.value = p.texture[0]; u.tS1.value = p.texture[1]; u.tS2.value = p.texture[2]; if (u.uDt.value > 0 && !u.uFresh.value) drawGrid(r, p); else TU.uGrid.value.z = 0; pose.run(r, c); };
     if (T.fresh) { T.freshId = (T.freshId ?? 0) + 1; u.uFresh.value = 1; u.uDt.value = 0; step(); step(); u.uFresh.value = 0; u.uVmax.value = 9; u.uRate.value = 1; u.uDt.value = .05; for (let i = 0, n = T.warm || 60; i < n; i++) { TU.uAct.value += .05; T.agents.tick(r, .05, 1, P2[hi]); step(); } T.fresh = 0; T.agents.settled(); } // 場面を移した直後は、少し先まで進めて持ち場につかせる
     TU.uActP.value = TU.uAct.value; TU.uAct.value += dt; T.agents.tick(r, dt, rate, P2[hi]); T.rate = rate; u.uDt.value = dt; u.uVmax.value = 8.2 + rate * 2.6; u.uRate.value = rate; { const Q = T.fence; if (Q?.on && rate < 6) { u.uFn.value.set(...Q.geo); u.uFnB.value[0] = Q.bits[0]; u.uFnB.value[1] = Q.bits[1]; } else u.uFn.value.set(0, 0, 0, 0); } step(); nearRead(r, P2[hi]); drawTramp(r, P2[hi]); const c = P2[hi], p = P2[hi ^ 1]; for (let i = 0; i < 3; i++) { TU['tP' + i].value = c.texture[i]; TU['tQ' + i].value = p.texture[i]; } };
   // 群れのまま動く隊（時計が速い時、個別に動かす人数があふれた時）は、一人ずつの居場所を GPU しか知らない。画面の近くに映る隊だけ、描画を止めずに読み戻す

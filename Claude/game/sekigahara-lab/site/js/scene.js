@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import { T_FIRE } from './motion.js';
 const { sin, cos, PI, max, min, random, abs } = Math, rnd = (a, b) => a + (b - a) * random(), mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
-export function shimazuScene({ T, SIM, camera, target, heightAt }) {
+export function shimazuScene({ T, SIM, camera, target, heightAt, who = 'ii' }) {
   const A = T.agents, C = (id, role, n) => { const u = SIM.byId[id]; return (u.cohorts ?? u.parts.flatMap((p) => p.cohorts)).filter((g) => g.role === role).slice(0, n).map((g) => g.id); };
-  const sute = C('sute1', 'teppo', 2), men = [...C('toyohisa', 'yari', 2), ...C('toyohisa', 'teppo', 1)], hs = C('ii', 'kiba', 2), ft = C('ii', 'yari', 3), st = A.begin([...sute, ...men, ...hs, ...ft], 'ii'), by = (ids, f) => st.cast.filter((a) => ids.includes(a.G.g.id) && f(a.type));
+  const sute = C('sute1', 'teppo', 2), men = [...C('toyohisa', 'yari', 2), ...C('toyohisa', 'teppo', 1)], hs = C(who, 'kiba', 2), ft = C(who, 'yari', 3), st = A.begin([...sute, ...men, ...hs, ...ft], who), by = (ids, f) => st.cast.filter((a) => ids.includes(a.G.g.id) && f(a.type));
   const guns = by(sute, (t) => t === 1).slice(0, 13), runs = by(men, (t) => t < 6 && t !== 4).slice(0, 70), rid = by(hs, (t) => t === 4).slice(0, 44), foot = by(ft, (t) => t === 0 || t === 5).slice(0, 90), lord = st.lead;
   // 道の向き。u は追手の来る方、v は横
-  const R = SIM.flags.route ?? [], a0 = [-540, 1235], b0 = [-522, 1624], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), e = [(a0[0] - b0[0]) / L, (a0[1] - b0[1]) / L], r = [e[1], -e[0]], O = [mix(a0[0], b0[0], .72), mix(a0[1], b0[1], .72)]; st.x = O[0]; st.z = O[1];
+  const R = SIM.flags.route ?? [], a0 = [-540, 1235], b0 = [-522, 1624], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), e = [(a0[0] - b0[0]) / L, (a0[1] - b0[1]) / L], r = [e[1], -e[0]], place = who === 'honda' ? .50 : .72, O = [mix(a0[0], b0[0], place), mix(a0[1], b0[1], place)]; st.x = O[0]; st.z = O[1];
   const X = (u, v) => [O[0] + e[0] * u + r[0] * v, O[1] + e[1] * u + r[1] * v], fy = Math.atan2(e[0], e[1]), P = (u, v, h) => { const [x, z] = X(u, v); return new THREE.Vector3(x, heightAt(x, z) + h, z); };
   const U = (a) => (a.x - O[0]) * e[0] + (a.z - O[1]) * e[1], Vv = (a) => (a.x - O[0]) * r[0] + (a.z - O[1]) * r[1];
   const put = (a, u, v, yaw, sp = 0) => { [a.x, a.z] = X(u, v); a.yaw = yaw; a.vx = sin(yaw) * sp; a.vz = cos(yaw) * sp; a.sv = a.gait = sp; a.yv = 0; a.ex = 1; a.hard = 2; a.clip = -1; a.dash = false; a.brake = null; a.act = null; a.plant = false; A.stop(a); A.stay(a, yaw); };
@@ -39,6 +39,11 @@ export function shimazuScene({ T, SIM, camera, target, heightAt }) {
     { len: 11, text: '直政は一命を取りとめるが、この傷がもとで二年後に世を去る。', text2: '薩摩の土を踏めた島津の兵は、八十余人と伝わる。', set() { put(lord, 24, .3, fy + PI, 0); A.play(lord, 'hHit', { at: 3.0, cr: .8, hold: true }); for (let i = 0; i < 46; i++) { const a = foot[i], n = i < 9, w = n ? i / 9 * 6.283 : 0, u = n ? 25.5 + cos(w) * 4.6 : rnd(36, 58), v = n ? 1.6 + sin(w) * 4.6 : rnd(-10, 10), gu = n ? u : rnd(-26, 14), gv = v; put(a, n ? u + 9 : u, v, fy + PI, n ? 5 : 6); a.set = 7; const [x, z] = X(gu, gv); a.act = (q) => { const d = Math.hypot(x - q.x, z - q.z); if (n && d < .6) A.stay(q, fy + PI + w); else A.goto(q, x, z, n ? 5 : 6 * a.pace, null); }; } charge(18, 52, 12, 11.5); },
       cam: (t, k) => { const z = ease((t - 2.6) / 8.2) ** 1.25; return { p: P(mix(31, 62, z), mix(-5.5, -14, z), mix(1.7, 58, z)), q: P(mix(24.5, -150, z), mix(1.2, 10, z), mix(1.5, 0, z)), fov: mix(30, 40, z) }; } },
   ];
+  // 本多忠勝：馬を撃たれて投げ出される。井伊の場面と重ならないよう、横から引いて一カットだけ
+  if (who === 'honda') S.splice(0, S.length, { len: 4.3, slow: (t) => t < .55 ? .8 : t < 2.5 ? .50 : .85, set() {
+    charge(30, 44, 8, 12.6); rid.forEach((a, i) => { const v = Vv(a); if (abs(v) < 3.2) { const w = (i % 2 ? 1 : -1) * (3.4 + (i % 4) * 1.5), s = 12.4 * rnd(.92, 1.05), [x, z] = X(U(a), w); a.x = x; a.z = z; a.act = (q) => { const [x, z] = X(U(q) - 40, w); A.goto(q, x, z, s, null); }; } });
+    row('zShot', (i) => T_FIRE - .42 - (i ? rnd(-.5, .25) : 0), () => 1); lead(38, 0, 13); const go = lord.act; let c = 0; lord.act = (q, dt) => { c += dt; if (c < .46) { go(q); return; } q.brake = 11; q.dash = false; A.play(q, 'hDown', { cr: 1, hold: true }); q.hard = 1; let w = 0, n = 0; q.act = (m, d) => { w += d; const cut = [.45, .95, 1.2]; if (n < 3 && w > cut[n]) { n++; for (let i = 0; i < 4 + n; i++) puff(U(m) + rnd(-2.2, 1.6), Vv(m) + rnd(-1.4, 1.4), .30, 1.9); } }; }; },
+    cam: (t, k) => ({ p: P(mix(13.5, 14.5, k), mix(-14.5, -13.2, k), mix(1.9, 1.6, k)), q: P(max(23.5, U(lord) - 1.2), Vv(lord) * .6, mix(2.5, 1.5, ease((t - 1.1) / 1.6))), fov: mix(31, 28, k), shake: 1.6 }) });
   // 予告編だけのカット（番号は 100 から）
   const PV = [
     { len: 2.4, slow: .9, set() { charge(20, 74, 12); runs.forEach((a, i) => { const v = rnd(-2, 22); put(a, rnd(-6, 34), v, fy + PI, rnd(6, 7.5)); a.set = a.type === 1 ? 1 : 7; const s = rnd(6.6, 8.2); a.act = (q) => { const [x, z] = X(U(q) - 30, v + .8 * sin(U(q) * .15 + i)); A.goto(q, x, z, s, null); }; }); guns.forEach((g, i) => { const v = rnd(0, 6); put(g, rnd(-2, 12), v, fy + PI, 6.5); g.act = (q) => { const [x, z] = X(U(q) - 30, v); A.goto(q, x, z, 7, null); }; }); },

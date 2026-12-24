@@ -106,3 +106,5 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
   .closetalk #talk .talk img, .closetalk #talk .talk > i { width: 68px; height: 85px; }
   .closetalk #talk .tb, .closetalk #talk .tb b { font-size: 15px; }
 }
+/* 音の入切はスピーカーの絵で示す */
+#sub .snd, #freeBar .snd, .btns .snd { display: inline-grid; place-items: center; min-width: 44px; padding: 6px 10px; } .snd svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .snd .box { fill: currentColor; } .snd[aria-pressed="true"] .mute, .snd[aria-pressed="false"] .wave { display: none; } .snd[aria-pressed="false"] { opacity: .72; }

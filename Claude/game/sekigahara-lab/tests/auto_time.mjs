@@ -1,0 +1,11 @@
+// 自動再生で、区間を見終えるまでの実時間（秒）。node tests/auto_time.mjs 始 終（時刻は 14.6 のような小数）
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const puppeteer = createRequire(import.meta.url)('puppeteer'); const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), [a, z] = process.argv.slice(2), port = 8800 + process.pid % 900;
+const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 1200));
+const b = await puppeteer.launch({ headless: true, protocolTimeout: 100000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+try { const p = await b.newPage(); p.on('pageerror', e => console.log('PAGEERR', e.message)); await p.setViewport({ width: 256, height: 144 }); await p.evaluateOnNewDocument(() => { window.__manual = 1; window.__dt = 1 / 12; let off = 0; const n0 = performance.now.bind(performance); performance.now = () => n0() * 0 + off; window.__adv = (ms) => { off += ms; }; });
+  await p.goto(`http://localhost:${port}/?q=light`, { timeout: 100000 }); await p.waitForFunction('window.__ready === true', { timeout: 100000 });
+  const T0 = Date.now(); let r; await p.evaluate(async (a) => { document.getElementById('start').hidden = true; document.getElementById('mDrama').click(); const g = window.__g; await window.__seek(a * 3600, false); g.setPlaying(true); g.eng.render = () => g.troops.E.uCam.value.copy(g.camera.position); window.__n = 0; }, +a);
+  do { r = await p.evaluate(async (z) => { const g = window.__g; for (let i = 0; i < 120; i++) { if (g.play.gameT >= z * 3600) return { t: g.play.gameT / 3600, s: window.__n / 12, done: 1 }; window.__adv(1000 / 12); window.__loop(); window.__n++; if (i % 12 === 0) await new Promise((r) => setTimeout(r)); if (!g.play.playing) { window.__pz = (window.__pz ?? 0) + 1; g.setPlaying(true); } } return { t: g.play.gameT / 3600, s: window.__n / 12, pz: window.__pz }; }, +z); } while (!r.done && Date.now() - T0 < 70000);
+  console.log(path.basename(root), a, '→', r.t.toFixed(2), `${r.s.toFixed(0)}秒`, r.done ? '' : '途中', r.pz ?? '');
+} finally { await b.close(); srv.kill(); }

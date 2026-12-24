@@ -1061,7 +1061,7 @@ function updateLabels(a) {
     if (V.label) updateUnitLabel(L, army, st === 'gone' || st === 'rout' ? st : '');
     if (u.hidden && !u.used) { L.el.style.display = 'none'; continue; }
     const men = u.hidden && Cohorts.center(u, a);
-    let [ax, az] = men ? [men.x, men.z] : marchPosition(u.march, V.anchorL[0], V.anchorL[1], a);
+    const q = V.q ??= troops.leads.find((l) => l.u.id === V.unitId); let [ax, az] = men ? [men.x, men.z] : q?.fx !== undefined ? [q.fx, q.fz] : marchPosition(u.march, V.anchorL[0], V.anchorL[1], a); // 名札は大将に付ける
     const rout = V.mats.uni.uRout.value;
     ax += rout.x * rout.z; az += rout.y * rout.z;
     L.anchor ??= new THREE.Vector3();
@@ -1154,6 +1154,17 @@ renderer.domElement.addEventListener('pointercancel', () => { draggingMap = fals
 // ───────── 自由視点 ─────────
 // 寄る・動く・回る量は、注視点ではなく実際の地面までの距離から決める。
 const CLEAR = 0.8, _fw = new THREE.Vector3(), _ray = new THREE.Vector3();
+// 映っている隊が、人と馬の足で付いて行ける時計の上限。遠くは脚が見えないので緩める（troops.js の uLoose と同じ式）
+const _see = new THREE.Matrix4();
+function paceLimit() {
+  const e = _see.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, c = camera.position, sc = troops.U.uScale.value, L = []; let all = 0; troops.loose = play.autoCam && !manualCamera ? 200 : 420;
+  for (const g of SIM.cohorts) {
+    if (!g.n || g.routOrigin) continue; const v = Math.hypot(g.x - g.px, g.z - g.pz) / SIM_DT; if (v < .05) continue;
+    const y = c.y - clearance(), w = e[3] * g.x + e[7] * y + e[11] * g.z + e[15]; if (w < 0 || Math.abs(e[0] * g.x + e[4] * y + e[8] * g.z + e[12]) > w || Math.abs(e[1] * g.x + e[5] * y + e[9] * g.z + e[13]) > w * 1.2) continue;
+    const d = Math.hypot(g.x - c.x, y - c.y, g.z - c.z) / troops.loose, h = g.role === 'kiba'; L.push([(h ? 9.6 * sc[4] : 4.1 * sc[0]) * .75 * ui.tempo * Math.max(1, d * d) / v, g.n]); all += g.n;
+  }
+  L.sort((a, b) => a[0] - b[0]); let s = 0; for (const [k, n] of L) if ((s += n) > all * .25) return k; return Infinity;
+}
 const clearance = () => camera.position.y - heightAt(camera.position.x, camera.position.z);
 function groundAlong(o, d, max = 25000) {
   let t = 0, step = 0;
@@ -1340,7 +1351,7 @@ function leadShot(id, talk, dive = 0, who = null) {
 }
 // 寄りの間の仕草と、ゆっくりした動き
 function settleLead(l, id, talk, p1, t1) {
-  const said = (talk.items ?? []).filter((q) => talk.leadWho ? q.who === talk.leadWho : q.unit === id).map((q) => q.el?.textContent ?? '').join(''); troops.agents.actor = SUPPORTING_SPEAKERS[talk.leadWho] ? null : { l, seq: /かか|進め|討て|撃て|放て|攻め|続け|押し|突|行け|駆け|退け|守れ|下知|！/.test(said) ? ['hSai', 'hTalk'] : ['hTalk', 'hTalk'] };
+  const said = (talk.items ?? []).filter((q) => talk.leadWho ? q.who === talk.leadWho : q.unit === id).map((q) => q.el?.textContent ?? '').join(''); troops.agents.actor = SUPPORTING_SPEAKERS[talk.leadWho] ? { l, seq: [] } : { l, seq: /かか|進め|討て|撃て|放て|攻め|続け|押し|突|行け|駆け|退け|守れ|下知|！/.test(said) ? ['hSai', 'hTalk'] : ['hTalk', 'hTalk'] };
   flyCam(p1, t1, 9); fly.lead = { l, x: l.x, z: l.z, y: heightAt(l.x, l.z) }; leadCam = { l, x: l.x, z: l.z, y: heightAt(l.x, l.z), w: l.u.march.look[1] };
 }
 // 遠近は掛け算でそろえて動かす。遠くでは大きく、近くでは静かに寄るので、位置関係を見失わない。rise は途中で舞い上がる高さ
@@ -1367,9 +1378,9 @@ function leadPv(l, id, talk) {
 }
 let leadN = 0, leadCam = null;
 // 寄りの間、動く武将にカメラと補助光が付いていく
-function followLead() { const c = leadCam; if (!c || !closeTalk) { U.uFill.value.w = 0; return; } const { l } = c, g = heightAt(l.x, l.z), dx = l.x - c.x, dz = l.z - c.z, dy = (g - c.y) * .5; if (dx || dz) { for (const v of fly?.lead ? [fly.p0, fly.p1, fly.t0, fly.t1, camera.position, controls.target] : [camera.position, controls.target]) { v.x += dx; v.z += dz; v.y += dy; } c.x = l.x; c.z = l.z; c.y += dy; SHARED.shotSubject.value.set(l.x, l.z, SHARED.shotSubject.value.z || 1.9); world.veil.value.set(l.x, controls.target.y, l.z, 1); }
+function followLead(dt = 1 / 60) { const c = leadCam; if (!c || !closeTalk) { U.uFill.value.w = 0; return; } const { l } = c, g = heightAt(l.x, l.z), dx = l.x - c.x, dz = l.z - c.z, g0 = c.g ?? g, sv = (g - g0) / Math.max(dt, .001) / 5, dy = g - sv + (c.y - g0 + sv) * Math.exp(-dt * 5) - c.y; c.g = g; if (dx || dz || Math.abs(dy) > 1e-4) { for (const v of fly?.lead ? [fly.p0, fly.p1, fly.t0, fly.t1, camera.position, controls.target] : [camera.position, controls.target]) { v.x += dx; v.z += dz; v.y += dy; } c.x = l.x; c.z = l.z; c.y += dy; SHARED.shotSubject.value.set(l.x, l.z, SHARED.shotSubject.value.z || 1.9); world.veil.value.set(l.x, controls.target.y, l.z, 1); }
   // 武将が向きを変えたら、顔の側に残るようにゆっくり回り込む
-  if (c.w != null) { const now = performance.now(), dt = Math.min(.05, (now - (c.at ?? now)) / 1000 || (window.__manual ? 1 / 60 : 0)); c.at = now; const e = Math.atan2(Math.sin(l.u.march.look[1] - c.w), Math.cos(l.u.march.look[1] - c.w)), v = (c.v ?? 0) + (Math.max(-.9, Math.min(.9, e * 1.3)) - (c.v ?? 0)) * Math.min(1, dt * 2.5), k = v * dt; c.v = v; if (Math.abs(k) > 1e-5) { c.w += k; const s = Math.sin(k), q = Math.cos(k); for (const p of fly?.lead ? [fly.p0, fly.p1, fly.t0, fly.t1, camera.position, controls.target] : [camera.position, controls.target]) { const x = p.x - l.x, z = p.z - l.z; p.x = l.x + x * q + z * s; p.z = l.z - x * s + z * q; } camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.1); } }
+  if (c.w != null) { const e = Math.atan2(Math.sin(l.u.march.look[1] - c.w), Math.cos(l.u.march.look[1] - c.w)), v = (c.v ?? 0) + (Math.max(-.9, Math.min(.9, e * 1.3)) - (c.v ?? 0)) * Math.min(1, dt * 2.5), k = v * dt; c.v = v; if (Math.abs(k) > 1e-5) { c.w += k; const s = Math.sin(k), q = Math.cos(k); for (const p of fly?.lead ? [fly.p0, fly.p1, fly.t0, fly.t1, camera.position, controls.target] : [camera.position, controls.target]) { const x = p.x - l.x, z = p.z - l.z; p.x = l.x + x * q + z * s; p.z = l.z - x * s + z * q; } camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.1); } }
   { const D = U.uSunDir.value, vx = camera.position.x - l.x, vz = camera.position.z - l.z, b = -(vx * D.x + vz * D.z) / (Math.hypot(vx, vz) * Math.hypot(D.x, D.z) || 1); U.uFill.value.set(l.x, g + 2.1 * state.scale, l.z, .34 + .34 * Math.max(0, b)); } U.uFillAt.value.copy(camera.position); U.uFillAt.value.y += 2.2; }
 function clearLeadShot() { undress(); closeTalk = null; leadCam = null; troops.agents.actor = null; U.uFill.value.w = 0; SHARED.shotSubject.value.z = 0; world.veil.value.w = 0; }
 function endLeadShot(talk) {
@@ -1910,7 +1921,7 @@ function updateRetreatCamera(dt, a) {
     }
     if (nearest) frame.add(THREE.MathUtils.lerp(nearest.px, nearest.x, a), THREE.MathUtils.lerp(nearest.pz, nearest.z, a));
     const { anchorL } = VIS.find(v => v.unitId === unit.id);
-    const [flagX, flagZ] = marchPosition(unit.march, ...anchorL, a);
+    const q = troops.leads.find((l) => l.u === unit), [flagX, flagZ] = q?.fx !== undefined ? [q.fx, q.fz] : marchPosition(unit.march, ...anchorL, a);
     frame.add(flagX, flagZ, 40);
   }
   const nextPoint = route[Math.min(front.order.i ?? 0, route.length-1)];
@@ -2163,7 +2174,7 @@ function loop() {
     if (activeScene) activeScene.retreatLead -= retreatTime;
     // 地上に近い時は実時間で流し、歩幅と技の速さを本物に合わせる
     // 上へ引く間は、高さに合わせて少しずつ時計を速める。境目で一度に60倍へ跳ぶと、早送りに見えて兵の動きも切れる
-    const cl = clearance(), near = Math.min(play.speed, 1.6 * ui.tempo), up = hot?.peek ? 0 : ui.nearRT ? THREE.MathUtils.smoothstep(cl, 40, play.autoCam && !manualCamera ? 130 : 420) : 1, /* 自動カメラのドラマは間延びしないよう早めに戻す */ goal = near * (play.speed / near) ** up;
+    const cl = clearance(), near = Math.min(play.speed, 1.6 * ui.tempo), up = hot?.peek ? 0 : ui.nearRT ? THREE.MathUtils.smoothstep(cl, 40, play.autoCam && !manualCamera ? 130 : 420) : 1, /* 自動カメラのドラマは間延びしないよう早めに戻す */ wish = near * (play.speed / near) ** up, goal = ui.nearRT && troops.natural && !pv && !cine ? Math.min(wish, Math.max(near, paceLimit(), play.autoCam && !manualCamera ? wish * .5 : 0)) : wish; // 自動カメラの物語は、半分より遅くしない
     if (!(paceK > 0) || play.speed <= near || troops.fresh || !ui.nearRT) paceK = goal; else paceK *= Math.exp(THREE.MathUtils.clamp(Math.log(goal / paceK), -2.4 * elapsed, 1.3 * elapsed)); // 札やカットで高さが急に変わっても、時計はなだらかに
     const ground = ui.nearRT && paceK < play.speed * .97, pace = pv ? pv.view.rate * slowK : cine ? 0 : paceK * slowK;
     const standard = play.speed === STANDARD_SPEED && !ground && slowK > .99;
@@ -2220,7 +2231,7 @@ function loop() {
   updateEnvironment(play.gameT);
   moveCamera(dt);
   zoomCamera(dt);
-  followLead();
+  troops.leadStep(SIM, dt, a, marchPosition); followLead(dt); // 大将を先に動かしてから、同じ位置をカメラが追う
   updateDescentShot();
   updateSouthernShot();
   updateSasaoWatch(dt);
@@ -2284,7 +2295,7 @@ function draw(dt, a, rate = 0) {
   world.clearing.value = pv ? pv.view.clear : cine ? cine.e?.clear ?? 6 : hot ? 7 : closeTalk ? 5 : 0; const Q = eng.Q; world.update(camera.position, heightAt(camera.position.x, camera.position.z), eng.fire ?? 0);
   camera.updateMatrixWorld(); camera.updateProjectionMatrix(); nearGround = nearestGround();
   troops.U.uPxW.value = 2 * Math.tan(camera.fov * Math.PI / 360) / eng.b.h;
-  troops.fence = world.fence; world.fence.step(SIM.cohorts, play.gameT, dt * slowK, !pv && !cine); troops.update(SIM, dt, a, marchPosition); troops.dust(play.playing, 1 - U.uWet.value * .75); troops.agents.look(controls.target); troops.runPose(renderer, play.playing || SIM.t <= T_START || SIM.over ? dt * slowK * ui.tempo : 0, rate / ui.tempo); troops.flash(camera);
+  troops.fence = world.fence; world.fence.step(SIM.cohorts, play.gameT, dt * slowK, !pv && !cine); troops.update(SIM, dt, a, marchPosition); troops.dust(play.playing, 1 - U.uWet.value * .75); troops.agents.look(controls.target); troops.camera = camera; troops.staged = !!pv; troops.runPose(renderer, play.playing || SIM.t <= T_START || SIM.over ? dt * slowK * ui.tempo : 0, rate / ui.tempo); troops.flash(camera);
   const d = camera.position.distanceTo(controls.target), k = camera.matrixWorld.elements.map((v) => v.toFixed(3)).join(); stillFor = k === lastCam && !play.playing ? stillFor + 1 : 0; lastCam = k;
   if (pv) { eng.focus = pv.view.focus; eng.dofK = .30 * pv.view.dof; } else if (cine?.e) { eng.focus = cine.e.focus; eng.dofK = ui.dof ? .30 * cine.e.dof : 0; } else { eng.focus += (d - eng.focus) * Math.min(1, dt * 6); } if (!cine?.e && !pv) eng.dofK = ui.dof && !fps ? (hot?.shot?.dof ?? tour?.dof ?? 1) * (1 - THREE.MathUtils.smoothstep(d, 14, 150)) * (closeTalk ? .40 : .24) : 0; if (!pv && !cine) troops.agents.still = !!closeTalk;
   eng.onLod = (view, cam) => { world.lod(view, cam, Q.lod); troops.lod(view, cam, Q.lod); };
@@ -2308,7 +2319,7 @@ function initQuality() {
   $('tourBtn').onclick = () => { $('start').hidden = true; startTour(); };
   addEventListener('keydown', (e) => { if (editingControl(e.target)) return; if (e.code === 'KeyH') document.body.classList.toggle('bare'); if (e.code === 'KeyG') startTour(); if (e.code === 'KeyB' && !e.repeat) toggleSlow(); if (e.code === 'Escape' && tour) stopTour(); });
   renderer.domElement.addEventListener('pointerdown', () => { if (tour) stopTour(); }); $('bareBtn').onclick = () => document.body.classList.add('bare'); $('bareOff').onclick = () => { document.body.classList.remove('bare'); stopTour(); };
-  $('slowBtn').onclick = toggleSlow; $('hotNext').onclick = goHot; $('hotBack').onclick = () => { mode = 'drama'; leaveHot(); }; $('cineBtn').onclick = startCine; $('cineBack').onclick = leaveCine; $('cineAgain').onclick = () => cine?.e && playCine(cine); if (window.__manual !== undefined) window.__cine = () => cine, window.__hot = () => hot, window.__lead = (id) => leadShot(id, { event: {} }); addEventListener('keydown', (e) => { if (e.code === 'Escape' && cine) leaveCine(); if (e.code === 'Escape' && hot && !fps && !e.defaultPrevented) leaveHot(); }, true); $('aiC').onchange = (e) => { troops.agents.on = e.target.checked; }; $('tempo').onchange = (e) => { ui.tempo = +e.target.value; }; $('flagQ').onchange = (e) => { troops.flag.value = +e.target.value; }; $('nearRT').onchange = (e) => { ui.nearRT = e.target.checked; }; $('mbc').onchange = (e) => { eng.blur = e.target.checked; };
+  $('slowBtn').onclick = toggleSlow; $('hotNext').onclick = goHot; $('hotBack').onclick = () => { mode = 'drama'; leaveHot(); }; window.__startCine = startCine; $('cineBack').onclick = leaveCine; $('cineAgain').onclick = () => cine?.e && playCine(cine); if (window.__manual !== undefined) window.__cine = () => cine, window.__hot = () => hot, window.__lead = (id) => leadShot(id, { event: {} }); addEventListener('keydown', (e) => { if (e.code === 'Escape' && cine) leaveCine(); if (e.code === 'Escape' && hot && !fps && !e.defaultPrevented) leaveHot(); }, true); $('aiC').onchange = (e) => { troops.agents.on = e.target.checked; }; $('tempo').onchange = (e) => { ui.tempo = +e.target.value; }; $('flagQ').onchange = (e) => { troops.flag.value = +e.target.value; }; $('nearRT').onchange = (e) => { ui.nearRT = e.target.checked; }; $('mbc').onchange = (e) => { eng.blur = e.target.checked; };
   setQuality(id);
 }
 function toggleSlow() { ui.slow = !ui.slow; $('slowBtn').classList.toggle('on', ui.slow); document.body.classList.toggle('slow', ui.slow); }
@@ -2485,6 +2496,7 @@ const CUTS = {
   kobaya_betray: { k: 'descent', seq: [0, 1] }, kobaya_early: { k: 'descent', seq: [0, 1] },
   ukita_flee: { k: 'rout', seq: [0, 2, 3], ids: [['fukushima', 'yari', 8], ['kobayakawa', 'kiba', 4], ['ukita_front', 'yari', 7], ['ukita', 'yari', 3]] },
   ii_wound: { k: 'shimazu', seq: [3, 6, 7] },
+  honda_fall: { k: 'shimazu', who: 'honda', seq: [0] }, // 軽く一カットだけ
 };
 const wantCut = (e) => !!CUTS[e.id] && ui.cuts !== false && play.autoCam && play.playing && !fps && !tour && !play.seeking && !document.hidden;
 async function cutIn(c, info, e, totals) {
@@ -2493,7 +2505,7 @@ async function cutIn(c, info, e, totals) {
   try {
     await fade(true); if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); } fly = null; controls.enabled = false; document.body.classList.add('cine', 'cutin'); $('cineBar').hidden = false; $('cineText').textContent = ''; $('cineAgain').hidden = true; $('cineBack').textContent = 'スキップ';
     if (c.k === 'descent') { const { GLADE } = await import('./pvlist.js'); world.glade(GLADE, .05); h.glade = true; }
-    const m = await import(c.k === 'shimazu' ? './scene.js' : './pvscene.js'), ctx = { T: troops, SIM, camera, target: controls.target, heightAt, sun: U.uSunDir.value, ids: c.ids };
+    const m = await import(c.k === 'shimazu' ? './scene.js' : './pvscene.js'), ctx = { T: troops, SIM, camera, target: controls.target, heightAt, sun: U.uSunDir.value, ids: c.ids, who: c.who };
     h.e = c.k === 'shimazu' ? m.shimazuScene(ctx) : m.pvStage(c.k, ctx); if (!h.e) throw new Error('役者の隊がいない');
     drawnSeek = seekVersion; troops.update(SIM, 0, 1, marchPosition); troops.fresh = 1; for (const a of h.e.st.cast) a.ex = 0; troops.runPose(renderer, 0, 0); h.e.cut(c.seq[0]); h.e.view(); eng.fresh = 1; h.busy = false; await fade(false);
   } catch (err) { console.warn('場面を飛ばします', err); h.busy = false; endCut(h); }
@@ -2549,7 +2561,7 @@ async function startPV(save) {
     async done() { pv = null; clearLeadShot(); world.glade(null); world.clear(undefined, PRESETS_Q[quality].treeStep); troops.agents.end(); document.body.classList.remove('pv'); eng.pr = undefined; if (quality !== keep.quality) setQuality(keep.quality); slowK = 1; camera.fov = BASE_FOV; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); eng.resize(); await seek(keep.t, false); api.clean(); play.speed = keep.speed; camera.position.copy(keep.pos); controls.target.copy(keep.at); controls.enabled = true; controls.update(); play.autoCam = keep.auto; $('start').hidden = !keep.start; if (keep.start) { play.playing = false; syncPlayButton(); } else setPlaying(keep.playing); eng.fresh = 1; troops.fresh = 1; markMode(); } };
   pv = makePV(api); if (window.__manual) window.__pv = pv; pv.fit(); if (save) pv.ask(); else pv.play();
 }
-$('pvBtn').onclick = () => startPV(false); window.__startPV = startPV;
+window.__startPV = startPV;
 // ───────────────── 音 ─────────────────
 let soundT = 0, soundS = null, gunCue = 0;
 function soundStep(dt) {
@@ -2566,7 +2578,7 @@ function soundStep(dt) {
   if (cine?.e && cine.e.S.length > 6) { const E = cine.e, k = E.i * 10; if (E.i === 6 && E.t >= 2.5 && gunCue !== k) { gunCue = k; const c = camera.position; sound.at('big', c.x + 2, c.z, 1.6); sound.at('gun', c.x + 5, c.z + 3, .9, .10); sound.at('gun', c.x - 6, c.z + 6, .8, .23); } if (E.i !== 6) gunCue = 0; }
 }
 const CUTS_KIND = (E) => E.G?.n?.length === 2 ? 'descent' : E.S.length === 4 ? 'rout' : 'clash';
-function setSound(on, user) { sound.set(on, user); try { localStorage.setItem('sekigahara-sound', on ? '1' : '0'); } catch { /* 保存できない所では、その場限りにする */ } for (const b of document.querySelectorAll('.snd')) { b.textContent = on ? '音：入' : '音：切'; b.setAttribute('aria-pressed', String(on)); } }
+function setSound(on, user) { sound.set(on, user); try { localStorage.setItem('sekigahara-sound', on ? '1' : '0'); } catch { /* 保存できない所では、その場限りにする */ } for (const b of document.querySelectorAll('.snd')) { b.title = on ? '音を消す' : '音を出す'; b.setAttribute('aria-pressed', String(on)); } }
 { let on = true; try { on = localStorage.getItem('sekigahara-sound') !== '0'; } catch { /* 既定のまま */ } setSound(on); for (const b of document.querySelectorAll('.snd')) b.onclick = () => setSound(!sound.on, true); $('sndVol').oninput = (e) => { sound.vol = +e.target.value; }; $('cutsC').onchange = (e) => { ui.cuts = e.target.checked; if (!ui.cuts && hot?.peek) dropPeek(true); };
   for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => sound.wake(), { capture: true, passive: true }); document.addEventListener('visibilitychange', () => sound.hide(document.hidden));
   addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'm' && !e.ctrlKey && !e.metaKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setSound(!sound.on, true); }); troops.agents.snd = (k, x, z, g, d) => sound.at(k, x, z, g, d); }
