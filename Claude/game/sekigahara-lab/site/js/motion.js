@@ -2,6 +2,7 @@
 // 座標は兵を身長1.65として、前 +z、左 +x。角度は度。前傾・左旋回が正。
 import { GRIPFIX } from './gripfix.js';
 import { NIGIRI } from './nigiri.js';
+import { SRC, finger, unpack } from './motionpack.js'; import { bin, checked } from './bin.js';
 const GF = ['wx', 'wy', 'wz', 'we', 'wd', 'wr', 'eo'], GS = [.001, .001, .001, .1, .1, .1, .01];
 export const FPS = 30, NB = 36;
 export const B = { PEL: 0, CHE: 1, HEA: 2, LUA: 3, LFA: 4, LHA: 5, RUA: 6, RFA: 7, RHA: 8, LTH: 9, LSH: 10, LFO: 11, RTH: 12, RSH: 13, RFO: 14, WEP: 15, KAT: 16, PRP: 17, HBO: 18, HNE: 19, HHE: 20, HTA: 21, HFL: 22, HFR: 25, HHL: 28, HHR: 31, SL: 34, SR: 35 };
@@ -591,7 +592,12 @@ function easeGrip(ps, dt, loop, sg = .05) {
   ps.forEach((p, i) => { let a = 0, b = 0, W = 0; for (let j = -r; j <= r; j++) { const w = Math.exp(-((j * dt / sg) ** 2) / 2), g = G[ix(i + j)]; W += w; a += g[0] * w; b += g[1] * w; } p.gl += a / W; p.gr += b / W; p.slid = 1; }); return ps; }
 // ───────── 焼き込み ─────────
 export const KINDS = ['yari', 'teppo', 'yumi', 'nimotsu', 'nob', 'kata'];
-export function bake(raw) { ngRaw = !!raw; const ease = raw ? (k, t, p) => p : comfort;
+// 焼いてある表（data/motion.bin。tools/motion_bake.mjs が書く）を読む。元のファイルの指紋が違う・読めない・node で動かす時は、その場で計算する
+const PACKED = globalThis.__motionBake || typeof document === 'undefined' ? null : await (async () => { let K = null; try {
+  const gz = bin('motion'), src = checked ? null : Promise.all(SRC.map((f) => fetch(new URL('./' + f, import.meta.url)).then((r) => r.text())));
+  K = unpack(await new Response(new Blob([await gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), src && finger(await src)); if (!K) console.warn('data/motion.bin が motion.js と合わないので、動きをその場で計算する。node tools/motion_bake.mjs で焼き直す'); } catch (e) { console.warn('data/motion.bin を読めないので、動きをその場で計算する', e.message); }
+  if (!K && globalThis.__boot) { __boot.note('兵の動きを計算しています（10〜30秒）', 0); await new Promise((r) => setTimeout(r, 60)); } return K; })();
+export function bake(raw) { if (!raw && PACKED) return PACKED; ngRaw = !!raw; const ease = raw ? (k, t, p) => p : comfort;
   const list = []; for (const k of KINDS) { list.push([k + 'Idle', { len: 9, f: (t) => idle(t, 9, k), kata: k === 'kata' }], [k + 'Walk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD[k]), kata: k === 'kata' }], [k + 'Run', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD[k]), kata: k === 'kata' }]); }
   list.push(['yuWalk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD.yu) }], ['yuRun', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD.yu) }]);
   list.push(['ycIdle', { len: 4, f: C.yGuard.at }], ['ycWalk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD.yc) }], ['ycRun', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD.yc) }], ['kcIdle', { len: 4, f: C.kGuard.at, kata: 1 }], ['kcWalk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD.kc), kata: 1 }], ['kcRun', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD.kc), kata: 1 }]);
