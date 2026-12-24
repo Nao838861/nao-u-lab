@@ -429,7 +429,7 @@ export class Engine {
   hada(b) { const r = this.r, p = this.p, a = this.frame % 8 / 8 * Math.PI / 2, k = this.hadaPx * U.uHada2.value.z, c = Math.cos(a) * k, s = Math.sin(a) * k, z0 = p.lightS.u.uHadaP.value.y; // 二方向の組を毎コマ回し、十字の癖を時間方向の積算で消す
     const go = (P, src, x, y, out, clear) => { const u = P.u; u.tE.value = src; u.tE0.value = b.mr.texture[1]; u.tG0.value = b.gb.texture[0]; u.tG1.value = b.gb.texture[1]; u.uDir.value.set(x, y); u.uZ0.value = z0; r.setRenderTarget(out); r.autoClear = false; if (clear) { r.setClearColor(0, 1000); r.clear(true, false, false); } r.render(P.scene, fsCam); r.autoClear = true; };
     go(p.hadaH, b.mr.texture[1], c, s, b.hs, true); /* 前のコマの肌が残らないよう、肌以外の印で消してから書く */ go(p.hadaV, b.hs.texture, -s, c, b.hdr, false); r.setClearColor(0, 0); }
-  setQuality(q) { this.Q = { ...q }; this.makeShadows(); this.resize(); }
+  setQuality(q) { const k = JSON.stringify([q, innerWidth, innerHeight, devicePixelRatio, this.pr]); if (k === this.qKey) { this.shStale = [1, 1, 1, 1]; this.fresh = 1; return; } /* 起動の初めに一度呼んである */ this.Q = { ...q }; this.makeShadows(); this.resize(); this.qKey = k; }
   makeShadows() {
     this.shRT?.forEach((t) => { t.depthTexture.dispose(); t.dispose(); }); const s = this.Q.shadow;
     this.shRT = [0, 1, 2, 3].map(() => { const t = new THREE.WebGLRenderTarget(s, s, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RedFormat, type: THREE.UnsignedByteType, generateMipmaps: false });
@@ -447,7 +447,7 @@ export class Engine {
   }
   freeBufs(b) { if (!b) return; b.gb.depthTexture.dispose(); b.gb.dispose(); if (b.mr) { b.mr.dispose(); b.hs.dispose(); } [b.ao, b.vol, b.smk, b.hdr, ...b.hist, b.dof, b.mb, ...b.mips, ...b.ups].forEach((t) => t.dispose()); }
   resize(w = innerWidth, h = innerHeight) {
-    const Q = this.Q; this.r.setPixelRatio(this.pr ?? Math.min(devicePixelRatio || 1, Q.maxPR)); this.r.setSize(w, h);
+    this.qKey = null; const Q = this.Q; this.r.setPixelRatio(this.pr ?? Math.min(devicePixelRatio || 1, Q.maxPR)); this.r.setSize(w, h);
     const s = this.r.getDrawingBufferSize(new THREE.Vector2()), k = Q.scale; this.freeBufs(this.b); this.b = this.makeBufs(Math.round(s.x * k), Math.round(s.y * k)); this.fresh = 1;
     this.p.ao.define({ SLICES: Q.ao, STEPS: Q.aoSteps }); this.p.vol.define({ STEPS: Q.vol, CLOUDS: Q.clouds }); for (const k of ['light', 'lightS']) this.p[k].define({ TAPS: Q.taps, CONTACT: Q.contact }); this.p.dof.define({ DOFN: Math.max(8, Q.dof) });
   }
@@ -480,10 +480,13 @@ export class Engine {
     if (jitter) { const i = this.frame % 16 + 1, H = (b) => { let f = 1, r = 0, n = i; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - .5; }; P.elements[8] += H(2) * 2 / w; P.elements[9] += H(3) * 2 / h; U.uInvVP.value.multiplyMatrices(P, cam.matrixWorldInverse).invert(); }
   }
   // まだ画面に出ていない物の描画プログラムを、裏で先に翻訳しておく。初めて映った瞬間に1秒ほど止まるのを防ぐ
-  warm() {
-    const r = this.r, keep = r.getRenderTarget(), jobs = [], go = (rt, sc) => { r.setRenderTarget(rt); jobs.push(r.compileAsync(sc, this.camera).catch(() => {})); }; go(this.b.gb, this.scene); go(this.b.hdr, this.fx); go(this.b.hdr, this.late);
-    const swap = []; this.scene.traverse((m) => { const s = m.isMesh && m.material.userData?.shadow; if (s) { swap.push([m, m.material]); m.material = s; } }); go(this.shRT[0], this.scene); for (const [m, x] of swap) m.material = x;
-    for (const k in this.p) go(k === 'final' ? null : this.b.hdr, this.p[k].scene); r.setRenderTarget(keep); return Promise.all(jobs); }
+  // step 1＝画面全体のパス、2＝場面にある物（寄りだけで使う材 material.userData.near は除く）、3＝残り全部。すでに出した物は three が使い回す
+  warm(step = 3, more = []) {
+    const r = this.r, keep = r.getRenderTarget(), jobs = [], go = (rt, sc) => { r.setRenderTarget(rt); jobs.push(r.compileAsync(sc, this.camera).catch(() => {})); };
+    for (const [rt, sc] of more) go(rt, sc); for (const k in this.p) if (step > 2 || !/^(lightS|hada|dof)/.test(k)) go(k === 'final' ? null : this.b.hdr, this.p[k].scene);
+    if (step > 1) { const off = []; if (step < 3) this.scene.traverse((m) => { if (m.material?.userData?.near) { off.push([m, m.material]); m.material = null; } }); go(this.b.gb, this.scene); go(this.b.hdr, this.fx); go(this.b.hdr, this.late); go(this.smokeRT, this.splat);
+      const swap = []; this.scene.traverse((m) => { const s = m.isMesh && m.material?.userData?.shadow; if (s) { swap.push([m, m.material]); m.material = s; } }); go(this.shRT[0], this.scene); for (const [m, x] of [...swap, ...off]) m.material = x; }
+    r.setRenderTarget(keep); return Promise.all(jobs); }
   /** 雲の影の地図。雲も日もゆっくり動くので、1フレームに8分の1ずつ焼く。時刻が飛んだ時だけ全部を焼き直す */
   cloudMap(r) { const c = U.uCloud.value, L = U.uSunDir.value, k = this.cshAt ??= [1e9, 0, 0, 0, 0], all = Math.abs(c.z - k[0]) > 1 || Math.abs(c.x - k[1]) > .004 || Math.abs(L.x - k[2]) + Math.abs(L.y - k[3]) > .02;
     this.cshAt = [c.z, c.x, L.x, L.y, (k[4] + 1) % 8]; this.cshRT.scissor.set(0, all ? 0 : k[4] * 128, 1024, all ? 1024 : 128); this.p.csh.run(r, this.cshRT); }

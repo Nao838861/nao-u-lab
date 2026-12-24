@@ -52,12 +52,11 @@ controls.maxDistance = 16000;
 controls.screenSpacePanning = false;
 controls.zoomToCursor = false; // ホイールは下の自前処理、ピンチだけ MapControls に任せる
 const C = (h) => new THREE.Color(h);
-const eng = new Engine(renderer, scene, camera);
+const eng = new Engine(renderer, scene, camera); eng.setQuality({ ...PRESETS_Q[pickQuality().id] }); eng.warm(1);
 await loadNote('地形を組み立てています', .1);
 const world = makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz, outer: OUTER });
 const terrain = world.terrain, treeObstacles = world.treeObstacles;
-await loadNote('地表と畦・川を読み込んでいます', .3);
-await world.load();
+const worldLoad = world.load(); worldLoad.catch(() => {}); // 絵の展開は、兵を組み立てている間に裏で進む
 
 // ───────────────── 動く部隊のシェーダ ─────────────────
 // 左右の列の前・中・後の足元と歩速を受け取り、各兵と指物を同じ持ち場に置く。
@@ -77,6 +76,7 @@ const signalSite = ll2xz(136.4587, 35.3720);
 await loadNote('兵と馬を組み立てています', .5);
 const sound = makeSound(); let soundBoost = 0;
 const troops = makeTroops({ scene, eng, W: world, UNITS, ll2xz, heightAt, state, SHARED, N: SMOKE_N, CROWD_SAMPLES, C });
+eng.warm(2, troops.warmList());
 const smoke = troops.smoke, addCorpse = troops.addCorpse;
 function buildArmies() {
   VIS = troops.build(SIM, Footsteps);
@@ -2390,12 +2390,16 @@ let quality = 'ultra';
 function setQuality(id, extra = {}) { quality = id; const q = { ...PRESETS_Q[id], ...extra }; eng.setQuality(q); if (troops.agents) troops.agents.max = { light: 350, high: 900, ultra: 1600, insane: 2600 }[id] ?? 1200; troops.hMax = { light: 10, high: 45, ultra: 110, insane: 260 }[id] ?? 45; troops.furMax = { light: 1, high: 3, ultra: 5, insane: 8 }[id] ?? 3; troops.U.uFurK.value = { light: 8, high: 14, ultra: 18, insane: 26 }[id] ?? 14; world.setGrass(q.grass); world.buildTrees(q.treeStep); $('trees').textContent = `樹木 ${world.treeCount.toLocaleString()} 本`; $('q').value = id; lowNote(''); }
 const lowNote = (t) => { $('qnote').textContent = t; };
 function gpuName() { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); }
-function initQuality() {
-  const g = gpuName(), q = new URLSearchParams(location.search).get('q'); let id = 'high';
+function pickQuality() {
+  const g = gpuName(), q = new URLSearchParams(location.search).get('q'); let id = 'high', chosen = false;
   if (/swiftshader|llvmpipe|software/i.test(g) || matchMedia('(pointer: coarse)').matches) id = 'light';
   else if (/RTX|RX\s?(6[7-9]|7|9)\d|Radeon Pro|Apple M\d+ (Pro|Max|Ultra)|Apple M[3-9]/i.test(g)) id = 'ultra';
   let saved; try { saved = localStorage.getItem('sekigahara.max.q'); } catch {}
-  if (PRESETS_Q[saved]) { id = saved; ui.chosen = true; } if (PRESETS_Q[q]) { id = q; ui.chosen = true; }
+  if (PRESETS_Q[saved]) { id = saved; chosen = true; } if (PRESETS_Q[q]) { id = q; chosen = true; }
+  return { id, chosen };
+}
+function initQuality() {
+  const g = gpuName(), P = pickQuality(), id = P.id; if (P.chosen) ui.chosen = true;
   $('q').innerHTML = Object.entries(PRESETS_Q).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
   $('q').onchange = (e) => { ui.chosen = true; try { localStorage.setItem('sekigahara.max.q', e.target.value); } catch {} setQuality(e.target.value); };
   $('gv').onchange = (e) => { eng.view = +e.target.value; eng.fresh = 1; }; $('dofc').onchange = (e) => { ui.dof = e.target.checked; }; $('expo').oninput = (e) => { eng.expBias = 2 ** +e.target.value; };
@@ -2761,6 +2765,7 @@ if (queryOptions) {
   }
 }
 Object.assign(firstOpts, play.opts);
+await loadNote('地表と畦・川を読み込んでいます', .6); await worldLoad;
 await loadNote('森と村を植えています', .7);
 world.buildVillages();
 world.addFires(eng.fx, eng.depthU);
@@ -2794,7 +2799,9 @@ buildMarkers();
   }
   if (q.has('zukan')) { zukan.open(q.get('zukan') || undefined); }
 }
-loadEl.remove(); const warmed = eng.warm();
+eng.warm(2, troops.warmList());
+for (;;) { const P = renderer.info.programs, k = P.filter((p) => p.isReady()).length; if (k === P.length) break; await loadNote(`描画の準備をしています（シェーダー ${k} / ${P.length}）`, .9 + .1 * k / P.length); }
+loadEl.remove(); eng.nearWarm = window.__manual ? eng.warm(3) : new Promise((ok) => setTimeout(() => ok(eng.warm(3)), 200));
 window.__ready = true; window.__snd = sound; if (!window.__manual) setTimeout(() => sound.load(), 700); window.__loop = loop; window.__seek = seek; if (window.__manual) { window.__sim = () => SIM; window.__record = () => { return ReplayPoints.pack(SIM, replayVisual()); }; } window.__g = { eng, world, troops, camera, controls, play, U, PRESETS, heightAt, ll2xz, startTour, stopTour, setPlaying, T3: THREE };
 window.__sim = () => SIM;
 loop();

@@ -20,10 +20,12 @@ const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); retur
 const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (h2(i, j) * (1 - a) + h2(i + 1, j) * a) * (1 - b) + (h2(i, j + 1) * (1 - a) + h2(i + 1, j + 1) * a) * b; };
 const fb = (x, y) => vn(x, y) * .55 + vn(x * 2.1 + 9, y * 2.1 + 4) * .3 + vn(x * 4.3 + 31, y * 4.3 + 17) * .15;
+// 区間ごとの [最小 x, 最大 x, 最小 z, 最大 z] と、計画全体の外接の箱
+const BOX = {}; for (const n in PLANS) if (PLANS[n]) { const S = PLANS[n].map(({ p }) => p.slice(1).map((b, k) => { const a = p[k], r = Math.max(a[2], b[2]) * 1.7 + 1e-6; return [Math.min(a[0], b[0]) - r, Math.max(a[0], b[0]) + r, Math.min(a[1], b[1]) - r, Math.max(a[1], b[1]) + r]; })), F = S.flat(); BOX[n] = { S, x0: Math.min(...F.map((q) => q[0])), x1: Math.max(...F.map((q) => q[1])), z0: Math.min(...F.map((q) => q[2])), z1: Math.max(...F.map((q) => q[3])) }; }
 /** その場所の木がどれだけ払われているか（0 = 森のまま、1 = 草地） */
 export function cleared(name, x, z) {
-  const L = PLANS[name]; if (!L) return 0; let best = 0, w = null;
-  for (const { p, keep } of L) for (let k = 0; k < p.length - 1; k++) {
+  const L = PLANS[name]; if (!L) return 0; const A = BOX[name]; if (x < A.x0 || x > A.x1 || z < A.z0 || z > A.z1) return 0; let best = 0, w = null;
+  for (let i = 0; i < L.length; i++) for (let k = 0, { p, keep } = L[i], S = A.S[i]; k < p.length - 1; k++) { const X = S[k]; if (x < X[0] || x > X[1] || z < X[2] || z > X[3]) continue;
     const [ax, az, ar] = p[k], [bx, bz, br] = p[k + 1], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), r = ar + (br - ar) * t, d = Math.hypot(x - ax - ex * t, z - az - ez * t); if (d > r * 1.7) continue;
     w ??= [fb(x / 95 + 3, z / 95), fb(x / 52 + 40, z / 52 + 11)]; // 縁の揺らぎと、残す木立の塊
     const q = d / (r * (.62 + .76 * w[0])), e = 1 - ss(.80, 1.18, q); best = Math.max(best, e * ss(keep * .55 + .22 - .06, keep * .55 + .22 + .06, w[1])); }
