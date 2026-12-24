@@ -1,0 +1,1 @@
+. ./env.sh; export BASE=i1; for r in 1 0 1 0 1; do export K0=$r; bash run2.sh ../out/tobi2_$SECONDS.txt node tobi.mjs D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/main/w_g1 D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/main/w_i1 4; done; echo 全部済み

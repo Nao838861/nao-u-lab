@@ -1,0 +1,1 @@
+import { load } from './core.mjs'; const L = await load('n2'); for (const id of process.argv.slice(2)) { const k = L.K.face(id); console.log(id, 'es', k.es, 'iq', k.iq, 'ew', k.ew, 'lid', k.lid, 'g', k.g, 'fg', k.fg, 'hr', JSON.stringify(k.hr), 'ue', k.ue, 'red', k.red, 'wf', k.wf, k.wn, k.wm); }

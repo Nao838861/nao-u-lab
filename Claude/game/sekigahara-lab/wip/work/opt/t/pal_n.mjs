@@ -1,0 +1,3 @@
+// 姿勢の表の大きさと、作り直しの回数。node pal_n.mjs <版> <場面,…>
+import { open, serve, launch, scene, SC } from './lib.mjs'; const [d, ix = '1,2,3,5'] = process.argv.slice(2), S = await serve([d]), b = await launch();
+try { const p = await open(b, `http://localhost:${S.P0}/?q=ultra`); for (const i of ix.split(',')) { if (process.uptime() > 85) break; const n = Object.keys(SC)[+i]; await scene(p, n, 20); console.log(n, await p.evaluate(() => { const P = __g.troops.pal; return `今 ${P.n}人 取り置き ${P.cap}人 表 ${P.rt.width}×${P.rt.height}×4枚 ${(P.rt.width * P.rt.height * 64 / 2 ** 20).toFixed(0)}MB`; }), process.uptime().toFixed(0) + 's'); } } finally { await b.close(); S.stop(); }

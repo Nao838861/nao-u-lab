@@ -3,7 +3,7 @@ import json,os,re,numpy as np
 F='D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/face/kiroku/';J=lambda p:json.load(open(p,encoding='utf-8')) if os.path.exists(p) else None
 O=[];
 for d in sorted(os.listdir(F+'sakon')):
-    if not re.match(r'\d\d_',d): continue
+    if not re.match(r'\d\d_',d) or not os.path.isdir(F+'sakon/'+d): continue
     P=F+'sakon/'+d+'/';h=J(P+'hyou.json');s=J(P+'sen.json');f=J(P+'fit.json');e={'kai':d,'hyou':h and h['tab'],'cam':h and h.get('cam'),'sen':s and s.get('sakon',{}).get('lines'),'FIT':f and f.get('sakon',{}).get('F')}
     sp=J(P+'spec.json')
     if sp and 'L' in sp[0]: L=np.array(sp[0]['L']);w=L[:,3:].sum(1);e['hikari']={'gokei':L[:,3:].sum(0).round(3).tolist(),'muki':((L[:,:3]*w[:,None]).sum(0)/w.sum()).round(3).tolist()}

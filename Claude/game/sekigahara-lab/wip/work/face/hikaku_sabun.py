@@ -7,9 +7,9 @@ F='D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/face/';name=sys.argv[1];i=sys.argv[2
 K=2;W,H=480*K,558*K;out=F+f'kiroku/{i}/{name}/';os.makedirs(out,exist_ok=True);J=lambda p:json.load(open(p,encoding='utf-8'))
 def run(a): r=subprocess.run(a,capture_output=True,text=True,encoding='utf-8');return r.stdout+r.stderr
 O=J(F+'fit/fit.json');G=J(F+'fit/guide.json')[i]
-if root in('n3','n6','n7'): print(run(['python',F+'sync3.py',root])) # 測る前に、新しい顔を写しへ入れる
+if root in('n3','n6','n7','n22'): print(run(['python',F+'sync3.py',root])) # 測る前に、新しい顔を写しへ入れる
 print(run(['node',F+'fit/ev.mjs',F+root+'/site/js/kao.js',F+'fit/fit.json',i,out+'sen.json'])[-900:]);E=J(out+'sen.json')[i]
-if root in('n3','n6','n7'):
+if root in('n3','n6','n7','n22'):
     import light3;sp,light=light3.spec(i,O[i]['c1']);json.dump([sp],open(out+'spec.json','w'));print(run(['bash',F+'../kai/gpu.sh','node',F+'hlab.mjs',F+root,'show',out+'3d.jpg',out+'spec.json','1',str(W),str(H)])[-800:])
 else:
     light=dict(la=-14,key=2.9,amb=1.15,ly=1.0,gnd='#8a6a48')

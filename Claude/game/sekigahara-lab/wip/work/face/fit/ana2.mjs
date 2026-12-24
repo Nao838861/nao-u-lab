@@ -1,0 +1,5 @@
+// 肖像の鼻の穴（画素の中心と半径）→ 曲げる前の面の座標 np.json
+import fs from 'node:fs'; import { load } from './core.mjs'; import mk from './back.mjs'; const L = await load('n2'), J = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url))), { back } = mk(L), A = {};
+const Q = { ieyasu: [[168, 245, 12, 5], [214, 243, 9, 5]], ishida: [[250, 297, 11, 5], [297, 291, 8, 5]], fukushima: [[252, 290, 12, 6], [295, 290, 9, 6]], kobayakawa: [[256, 382, 9, 4], [290, 380, 7, 4]] };
+for (const id in Q) { L.K.SC[id] = J('sc.json')[id]; const c = J('fit.json')[id].c1, { p0 } = L.bone(id); A[id] = Q[id].map(([x, y, a, b]) => { const m = back(p0, c, [x, y], 1.47, 1.53), h = back(p0, c, [x + a, y], 1.47, 1.53), g = back(p0, c, [x - a, y], 1.47, 1.53), v = back(p0, c, [x, y + b], 1.47, 1.53), w = back(p0, c, [x, y - b], 1.47, 1.53); return [...m, Math.max(1.5, Math.abs(h[0] - g[0]) / 2), Math.max(1.2, Math.min(3.5, Math.abs(w[1] - v[1]) / 2))].map((e) => +e.toFixed(1)); }); console.log(id, JSON.stringify(A[id])); }
+fs.writeFileSync(new URL('np.json', import.meta.url), JSON.stringify(A));

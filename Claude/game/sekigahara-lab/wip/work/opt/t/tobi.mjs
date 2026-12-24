@@ -1,0 +1,7 @@
+// 時刻を飛ばす時間を二つの版で交互に測る（ABBA）。node tobi.mjs <版A> <版B> [組=4]  jump.mjs と同じ条件（1280×720、light、__manual）。毎回、決まった量の計算（物差し）の時間も測る
+import { serve, launch, open } from './lib.mjs'; const [A, B, K = '4'] = process.argv.slice(2), S = await serve([A, B]), b = await launch();
+const go = (p) => p.evaluate(async () => { const n = window.__realNow, m0 = n(); let x = 1.1; for (let i = 0; i < 4e7; i++) x = Math.sin(x) + 1.1; const mo = Math.round(n() - m0), o = []; for (const t of [8.9, 14.4, 10.2, 15.3, 11.95, 9.45, 13.7]) { const t0 = n(); await window.__seek(Math.round(t * 1800) * 2, false); o.push(Math.round(n() - t0)); } return { o, mo, x }; });
+try { const P = []; for (const i of [0, 1]) P.push(await open(b, `http://localhost:${S.P0 + i}/?q=light`, { fixed: false, w: 1280, h: 720, dt: 1 / 30 })); console.log('起動', process.uptime().toFixed(0) + 's'); const R = [[], []];
+  for (let k = +(process.env.K0 ?? 0); k < +K + 2 && process.uptime() < 80; k++) for (const i of k % 2 ? [1, 0] : [0, 1]) { await P[i].bringToFront(); const r = await go(P[i]); R[i].push(r); console.log([A, B][i].split('/').pop(), '物差し', r.mo, '｜', r.o.join(' '), '｜計', r.o.reduce((a, b) => a + b)); }
+  R.forEach((r, i) => { const s = r.map((x) => x.o.reduce((a, b) => a + b)).sort((a, b) => a - b); console.log([A, B][i].split('/').pop(), '計 最小', s[0], '中央', s[s.length >> 1], '一回の最大', Math.max(...r.flatMap((x) => x.o)), '物差し比（計/物差し）', r.map((x) => (x.o.reduce((a, b) => a + b) / x.mo).toFixed(2)).join(' ')); });
+} finally { await b.close(); S.stop(); }

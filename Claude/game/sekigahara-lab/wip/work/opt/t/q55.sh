@@ -1,0 +1,1 @@
+. ./env.sh; export BASE=i1; until grep -q 全部済み ../out/q54.log; do sleep 2; done; bash run2.sh ../out/uchi2_2.txt node uchi2.mjs v/X1 2 6; bash run2.sh ../out/uchi2_1.txt node uchi2.mjs v/X1 1 6; echo 全部済み

@@ -1,6 +1,6 @@
 import numpy as np,sys
 O='D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/opt/out/taau/'; L=lambda f:np.fromfile(O+f+'.rgb',np.uint8).astype(np.int16)
-for k in "facd":
+for k in "afcd":
     n=L(k+'_n')
     for q in('t75','t67'):
         d=np.abs(L(f'{k}_{q}')-n); g=lambda a:a.reshape(2160,3840,3)[::-1].mean(2)

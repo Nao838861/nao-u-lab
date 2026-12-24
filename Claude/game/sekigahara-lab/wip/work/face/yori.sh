@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/face; . ./env.sh; n=$1; shift; python yori.py $n "$@"; bash ../kai/gpu.sh node hlab.mjs ${R:-n22} show fit/yori_$n.jpg fit/x/yori_$n.json 3 600 697 > fit/x/yori_$n.log 2>&1; tail -2 fit/x/yori_$n.log

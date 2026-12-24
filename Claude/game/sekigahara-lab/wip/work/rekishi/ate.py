@@ -21,7 +21,7 @@ for h in ['da14568302']:
     try: ed(p,old+[SW]+[('play.gameT += dt * sp;','play.gameT = window.__target ?? (play.gameT + dt * sp);',1),('const running = play.playing && !waitingForNext && !SIM.over;','const running = play.playing && (window.__manual || !waitingForNext) && !SIM.over;',1),('while (SIM.t < play.gameT && !waitingForNext &&','while (SIM.t < play.gameT && (window.__manual || !waitingForNext) &&',1),('if (waitingForNext) play.gameT = SIM.t;','if (waitingForNext && !window.__manual) play.gameT = SIM.t;',1),('window.__ready = true;','window.__ready = true;'+G%',play,seek,setPlaying',1)])
     except AssertionError as e: print('未対応',e)
 T=[('let target = sceneClockTarget(elapsed, advance);','let target = window.__target ?? sceneClockTarget(elapsed, advance);',1)]
-for h in ['0779beff8c','70eb6a6cfd']:
+for h in ['0779beff8c','70eb6a6cfd','37d40c6484']:
     p=B/h/'sekigahara/js/main.js'
     if h[0]=='0': old2=old[:2]+[('  if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);\n  updateRetreatGuide();\n  renderer.render(scene, camera);\n','  window.__pre?.(); if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);\n  updateRetreatGuide();\n  window.__pre?.(); scene.userData.sky.position.copy(camera.position); renderer.render(scene, camera);\n',1)]
     else: old2=old

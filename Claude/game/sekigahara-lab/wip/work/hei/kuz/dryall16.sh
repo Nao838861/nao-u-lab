@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/hei; for s in "$@"; do MAX=1600 bash ../kai/gpu.sh node kuz/dry.mjs 36000 40 -2498 -133 $s kuz/log/dry/m$s.json 0 > kuz/log/dry/m$s.txt 2>&1 & [ $(jobs -r | wc -l) -ge 3 ] && wait -n; done; wait; echo 済

@@ -1,0 +1,6 @@
+// node fit/ura.mjs <id> x0 x1 y0 y1  画面の枠に入る頂点：裏(inn)か、位置(mm)、手前の皮膚との前後
+import fs from 'node:fs'; import { load, guide, PIV, D0 } from './core.mjs';
+const [id, ...B] = process.argv.slice(2), [x0, x1, y0, y1] = B.map(Number), L = await load('n2'), c = JSON.parse(fs.readFileSync(new URL('fit.json', import.meta.url)))[id].c1, { p0 } = L.bone(id), r = Math.PI / 180;
+const P = (i) => { const x = p0[i * 3] - PIV[0], y = p0[i * 3 + 1] - PIV[1], z = p0[i * 3 + 2] - PIV[2], cy = Math.cos(c[0] * r), sy = Math.sin(c[0] * r), cp = Math.cos(c[1] * r), sp = Math.sin(c[1] * r), X = x * cy - z * sy, Z0 = x * sy + z * cy, Y = y * cp - Z0 * sp, Z = y * sp + Z0 * cp, cr = Math.cos(c[2] * r), sr = Math.sin(c[2] * r), k = c[3] * D0 / (D0 - Z); return [c[4] + (X * cr + Y * sr) * k, c[5] - (-X * sr + Y * cr) * k, Z * 1000]; };
+const S = L.K.S ?? {}, n = p0.length / 3, inn = L.k?.inn ?? L.K.inn; const o = []; for (let i = 0; i < n; i++) { const [X, Y, Z] = P(i); if (X > x0 && X < x1 && Y > y0 && Y < y1 && Z > 0) o.push([X, Y, Z, inn[i], i, p0[i * 3] * 1000, p0[i * 3 + 1] * 1000 - 1500, p0[i * 3 + 2] * 1000]); }
+o.sort((a, b) => a[0] - b[0]); for (const v of o) console.log(`${v[0].toFixed(0)},${v[1].toFixed(0)} 奥行${v[2].toFixed(1)} 裏${v[3].toFixed(2)} #${v[4]} (${v.slice(5).map((a) => a.toFixed(1)).join()})`);
