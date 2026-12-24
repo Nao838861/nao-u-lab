@@ -1039,7 +1039,7 @@ function buildLabels() {
 function updateUnitLabel(L, u, st) {
   // 分遣時に指揮官が決まる隊も、再生・巻き戻しともにその時点の名で表示する。
   const title = L.V.def.armyLabel || u.name;
-  if (L.title.textContent !== title) {
+  if (L.t0 !== title) { L.t0 = title;
     L.title.textContent = title;
     L.el.setAttribute('aria-label', u.name + 'の解説');
   }
@@ -1050,9 +1050,9 @@ function updateUnitLabel(L, u, st) {
     L.sd.textContent = u.side === 'W' ? '西' : '東';
     L.sd.title = u.side !== u.origSide ? '寝返り' : SIDE[u.side];
   }
-  L.el.classList.toggle('next-lead', nextLead === u.id);
-  L.n.textContent = st === 'gone' ? (u.id === 'shimazu' ? '離脱' : u.id === 'toyohisa' ? '討死' : u.hidden ? '全滅' : '潰走') : Math.round(u.n).toLocaleString();
-  L.bar.style.width = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%';
+  if (L.next !== (nextLead === u.id) || L.nextKey !== key) { L.nextKey = key; L.next = nextLead === u.id; L.el.classList.toggle('next-lead', L.next); }
+  const txt = st === 'gone' ? (u.id === 'shimazu' ? '離脱' : u.id === 'toyohisa' ? '討死' : u.hidden ? '全滅' : '潰走') : Math.round(u.n); if (txt !== L.txt) { L.txt = txt; L.n.textContent = txt.toLocaleString(); }
+  const bw = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%'; if (bw !== L.bw) L.bar.style.width = L.bw = bw;
 }
 const tmp = new THREE.Vector3();
 function updateLabels(a) {
@@ -1160,12 +1160,13 @@ renderer.domElement.addEventListener('pointercancel', () => { draggingMap = fals
 const CLEAR = 0.8, _fw = new THREE.Vector3(), _ray = new THREE.Vector3();
 // 映っている隊が、人と馬の足で付いて行ける時計の上限。遠くは脚が見えないので緩める（troops.js の uLoose と同じ式）
 const _see = new THREE.Matrix4();
+const hyp = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);
 function paceLimit() {
-  const e = _see.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, c = camera.position, sc = troops.U.uScale.value, L = []; let all = 0; troops.loose = play.autoCam && !manualCamera ? 200 : 420;
+  const e = _see.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, c = camera.position, sc = troops.U.uScale.value, L = [], y = c.y - clearance(); let all = 0; troops.loose = play.autoCam && !manualCamera ? 200 : 420;
   for (const g of SIM.cohorts) {
-    if (!g.n || g.routOrigin) continue; const v = Math.hypot(g.x - g.px, g.z - g.pz) / SIM_DT; if (v < .05) continue;
-    const y = c.y - clearance(), w = e[3] * g.x + e[7] * y + e[11] * g.z + e[15]; if (w < 0 || Math.abs(e[0] * g.x + e[4] * y + e[8] * g.z + e[12]) > w || Math.abs(e[1] * g.x + e[5] * y + e[9] * g.z + e[13]) > w * 1.2) continue;
-    const d = Math.hypot(g.x - c.x, y - c.y, g.z - c.z) / troops.loose, h = g.role === 'kiba'; L.push([(h ? 9.6 * sc[4] : 4.1 * sc[0]) * .75 * ui.tempo * Math.max(1, d * d) / v, g.n]); all += g.n;
+    if (!g.n || g.routOrigin) continue; const v = hyp(g.x - g.px, g.z - g.pz) / SIM_DT; if (v < .05) continue;
+    const w = e[3] * g.x + e[7] * y + e[11] * g.z + e[15]; if (w < 0 || Math.abs(e[0] * g.x + e[4] * y + e[8] * g.z + e[12]) > w || Math.abs(e[1] * g.x + e[5] * y + e[9] * g.z + e[13]) > w * 1.2) continue;
+    const d = hyp(g.x - c.x, y - c.y, g.z - c.z) / troops.loose, h = g.role === 'kiba'; L.push([(h ? 9.6 * sc[4] : 4.1 * sc[0]) * .75 * ui.tempo * Math.max(1, d * d) / v, g.n]); all += g.n;
   }
   L.sort((a, b) => a[0] - b[0]); let s = 0; for (const [k, n] of L) if ((s += n) > all * .25) return k; return Infinity;
 }
@@ -2316,7 +2317,7 @@ function nearestGround() {
     _dir.set(x, y, .5).unproject(camera).sub(camera.position).normalize();
     let t = Math.max(.5, h0 * .3); for (let i = 0; i < 40 && t < best; i++) { const d = camera.position.y + _dir.y * t - heightAt(camera.position.x + _dir.x * t, camera.position.z + _dir.z * t); if (d < .15 + t * .01) break; t += Math.max(.4, d * .75); } best = Math.min(best, t); }
   // 谷へ向いた時は地面が遠く、手前の境目が兵より奥へ行ってしまう。近くの隊と大将までの距離でも抑える
-  const c = camera.position, lim = (x, z, r) => { const d = Math.hypot(x - c.x, z - c.z); if (d - r < best * .25) best = Math.min(best, Math.max(2, Math.hypot(d, Math.max(0, c.y - heightAt(x, z) - 6)) - r) * 4); };
+  const c = camera.position, lim = (x, z, r) => { const d = hyp(x - c.x, z - c.z); if (d - r < best * .25) best = Math.min(best, Math.max(2, hyp(d, Math.max(0, c.y - heightAt(x, z) - 6)) - r) * 4); };
   for (const g of SIM?.cohorts ?? []) if (g.n) lim(g.x, g.z, 18); for (const l of troops.leads ?? []) if (l.x) lim(l.x, l.z, 3);
   return best;
 }
@@ -2331,7 +2332,7 @@ function draw(dt, a, rate = 0) {
   troops.fence = world.fence; world.fence.step(SIM.cohorts, play.gameT, dt * slowK, !pv && !cine, camera.position); troops.update(SIM, dt, a, marchPosition); troops.dust(play.playing, 1 - U.uWet.value * .75); troops.agents.look(controls.target); troops.camera = camera; troops.staged = !!pv; troops.runPose(renderer, play.playing || SIM.t <= T_START || SIM.over ? dt * slowK * ui.tempo : 0, rate / ui.tempo); troops.flash(camera);
   const d = camera.position.distanceTo(controls.target), k = camera.matrixWorld.elements.map((v) => v.toFixed(3)).join(); stillFor = k === lastCam && !play.playing ? stillFor + 1 : 0; lastCam = k;
   if (pv) { eng.focus = pv.view.focus; eng.dofK = .30 * pv.view.dof; } else if (cine?.e) { eng.focus = cine.e.focus; eng.dofK = ui.dof ? .30 * cine.e.dof : 0; } else { eng.focus += (d - eng.focus) * Math.min(1, dt * 6); } if (!cine?.e && !pv) eng.dofK = ui.dof && !fps ? (hot?.shot?.dof ?? tour?.dof ?? 1) * (1 - THREE.MathUtils.smoothstep(d, 14, 150)) * (closeTalk ? .40 : .24) : 0; if (!pv && !cine) troops.agents.still = !!closeTalk;
-  eng.onLod = (view, cam) => { world.lod(view, cam, Q.lod); troops.lod(view, cam, Q.lod); };
+  eng.cull = world.cull; eng.onLod = (view, cam) => { world.lod(view, cam, Q.lod); troops.lod(view, cam, Q.lod); };
   if (!pv?.dark) troops.crowd(renderer, camera, (!pv || pv.ending) && !cine && window.__crowd !== 0); const veiled = !cardEl.hidden && cardEl.querySelector('.cine-fig')?.dataset.veil === '1' && !closeTalk; if (!pv?.dark && !veiled) eng.render(dt, nearGround, stillFor > 3); else troops.E.uCam.value.copy(camera.position);
 }
 let paceK = 0; const ui = { dof: true, chosen: false, slow: false, nearRT: true, tempo: 1.35 };

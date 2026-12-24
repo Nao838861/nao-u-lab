@@ -322,7 +322,7 @@ void main(){
 const DOF_FS = POS + `
 uniform sampler2D tCol; uniform vec2 uRes; uniform float uFocus,uAper,uFrame;
 float coc(float d){return clamp((1.-uFocus/max(d,.1))*uAper,-1.,1.)*uRes.y*.014;}
-float zz(vec2 q){float d=textureLod(tDepth,q,0.).r;return d>=1.?20000.:length(worldPos(q,d)-uCam);}
+uniform vec4 uRayK; /* (tan×縦横比, tan, 近×遠, 遠−近) */ uniform float uFarK; float zz(vec2 q){float d=textureLod(tDepth,q,0.).r;vec2 a=(q*2.-1.)*uRayK.xy;return d>=1.?20000.:sqrt(1.+dot(a,a))*uRayK.z/(uFarK-d*uRayK.w);}
 void main(){ vec3 c0=textureLod(tCol,vUv,0.).rgb; float d0=zz(vUv),r0=abs(coc(d0)); vec3 s=c0; float w=1.,rot=ign(gl_FragCoord.xy,uFrame)*6.28; float R=max(r0,uRes.y*.014*min(uAper,1.)*.8); if(uAper<.01){o=vec4(c0,1.);return;}
   for(int i=0;i<DOFN;i++){float r=sqrt((float(i)+.5)/float(DOFN))*R,a=float(i)*2.399963+rot;vec2 q=vUv+vec2(cos(a),sin(a))*r/uRes;float d=zz(q),k=abs(coc(d)); if(d>d0)k=min(k,r0*1.5); float m=smoothstep(r-.7,r+.7,k);vec3 c=textureLod(tCol,q,0.).rgb;m*=1.+min(dot(c,vec3(.33)),6.)*.12;s+=c*m;w+=m;}
   o=vec4(s/w,1.);}`;
@@ -363,7 +363,7 @@ export class Engine {
       vol: new Pass(VOL_FS, { tDepth: T() }, { defines: { STEPS: 40, CLOUDS: 20 } }),
       light: new Pass(LIGHT_FS, { tDepth: T(), tG0: T(), tG1: T(), tG2: T(), tAO: T(), tVol: T(), uVolRes: T(new THREE.Vector2()), uView: T(0), uAOon: T(1) }, { defines: { TAPS: 12, CONTACT: 12 } }),
       taa: new Pass(TAA_FS, { tDepth: T(), tCol: T(), tHist: T(), tG2: T(), uReset: T(1), uAlpha: T(.08) }),
-      dof: new Pass(DOF_FS, { tDepth: T(), tCol: T(), uFocus: T(100), uAper: T(0) }, { defines: { DOFN: 40 } }),
+      dof: new Pass(DOF_FS, { tDepth: T(), tCol: T(), uFocus: T(100), uAper: T(0), uRayK: T(new THREE.Vector4()), uFarK: T(1) }, { defines: { DOFN: 40 } }),
       mb: new Pass(MB_FS, { tDepth: T(), tCol: T(), tG2: T(), uK: T(1) }, { defines: { MBN: 11 } }),
       down: new Pass(DOWN_FS, { tCol: T(), uPx: T(new THREE.Vector2()), uFirst: T(0) }), up: new Pass(UP_FS, { tCol: T(), tHi: T(), uPx: T(new THREE.Vector2()) }),
       expo: new Pass(EXPO_FS, { tCol: T(), tPrev: T(), uK: T(1), uBias: T(1) }),
@@ -402,7 +402,7 @@ export class Engine {
     const RG = 6371, RT = 6431; let h0 = RG + .15, b = h0 * dir.y, L = -b + Math.sqrt(b * b - h0 * h0 + RT * RT), a = [0, 0, 0]; for (let i = 0; i < 24; i++) { const t = (i + .5) / 24 * L, h = Math.hypot(h0 + dir.y * t, Math.sqrt(1 - dir.y * dir.y) * t) - RG, s = L / 24; a[0] += Math.exp(-h / 8) * s; a[1] += Math.exp(-h / 1.2) * s; a[2] += Math.max(0, 1 - Math.abs(h - 25) / 15) * s; }
     const T = (r, o) => Math.exp(-(r * a[0] + .0044 * haze * a[1] + o * a[2])) * 24; U.uSunCol.value.set(T(.0058, .00065), T(.0135, .00188), T(.0331, .000085));
   }
-  fitCascades(cam, d0) {
+  fitCascades(cam, d0) { this.cull?.frame(cam);
     const far = [3.2, 14, 70].map((k) => d0 * k), inv = m4().copy(cam.projectionMatrixInverse), L = U.uSunDir.value, dir = v3(), tan = Math.tan(cam.fov * Math.PI / 360), asp = cam.aspect; cam.getWorldDirection(dir);
     let a = d0 * .55; const S = this.Q.shadow, right = v3().crossVectors(Math.abs(L.y) > .95 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0), L).normalize(), up = v3().crossVectors(L, right);
     for (let c = 0; c < 4; c++) {
@@ -415,7 +415,7 @@ export class Engine {
     }
   }
   renderShadow(c) {
-    const r = this.r, o = this.shCams[c], swap = []; this.onLod('s' + c, o);
+    const r = this.r, o = this.shCams[c], swap = []; if (this.cull) { this.cull.sh = this.cull.on && c < 2 && this.view === 0 && !(this.frame - this.insetAt < 4); this.cull.m = U.uShInfo.value[c].x * 24 + 1; } this.onLod('s' + c, o);
     this.scene.traverseVisible((m) => { if (!m.isMesh) return; const s = m.material.userData.shadow; if (!s || (m.userData.shMax ?? 9) < c) { swap.push([m, null]); return; } swap.push([m, m.material]); m.material = s; });
     for (const [m, x] of swap) if (!x) m.visible = false;
     r.setRenderTarget(this.shRT[c]); r.clear(); r.render(this.scene, o); for (const [m, x] of swap) if (x) m.material = x; else m.visible = true;
@@ -442,7 +442,7 @@ export class Engine {
     // 時間方向の積算
     const h0 = b.hist[b.hi], h1 = b.hist[b.hi ^= 1]; let u = p.taa.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = b.hdr.texture; u.tHist.value = h0.texture; u.tG2.value = b.gb.texture[2]; u.uReset.value = this.fresh; u.uAlpha.value = still ? .045 : .085; p.taa.run(r, h1);
     let src = h1; if (Q.contact && this.blur !== false && dt > 0) { u = p.mb.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.tG2.value = b.gb.texture[2]; u.uK.value = Math.min(1.1, .0105 / Math.max(dt, .004)); p.mb.run(r, b.mb); src = b.mb; }
-    if (Q.dof && this.dofK > .01) { u = p.dof.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.uFocus.value = this.focus; u.uAper.value = this.dofK; p.dof.run(r, b.dof); src = b.dof; }
+    if (Q.dof && this.dofK > .01) { u = p.dof.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.uFocus.value = this.focus; u.uAper.value = this.dofK; { const k = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1); u.uRayK.value.set(k * cam.aspect, k, cam.near * cam.far, cam.far - cam.near); u.uFarK.value = cam.far; } p.dof.run(r, b.dof); src = b.dof; }
     if (this.late.children.some((o) => o.visible)) { this.depthU.value = b.gb.depthTexture; this.volU.value = b.vol.texture; r.autoClear = false; r.setRenderTarget(src); r.render(this.late, cam); r.autoClear = true; } // ピントのぼけの後に重ねる物
     this.post(b, src, dt, null); this.fresh = 0; U.uPVP.value.copy(U.uVP.value); U.uPCam.value.copy(cam.position); cam.updateProjectionMatrix();
   }
@@ -460,7 +460,7 @@ export class Engine {
   }
   /** 小窓用。影と硝煙は本画面のものを使い、2倍の解像度で一度だけ描く。 */
   renderInset(cam, w, h) {
-    this.ib ??= this.makeBufs(w * 2, h * 2); const b = this.ib, keep = U.uPVP.value.clone(), v = this.view; this.view = 0; cam.near = 1; this.setCam(cam, b.w, b.h, false); U.uPVP.value.copy(U.uVP.value);
+    this.insetAt = this.frame; this.ib ??= this.makeBufs(w * 2, h * 2); const b = this.ib, keep = U.uPVP.value.clone(), v = this.view; this.view = 0; cam.near = 1; this.setCam(cam, b.w, b.h, false); U.uPVP.value.copy(U.uVP.value);
     this.onLod('main', cam); this.r.setRenderTarget(b.gb); this.r.clear(); this.r.render(this.scene, cam); this.shade(b, cam);
     this.r.setRenderTarget(null); const pr = this.r.getPixelRatio(); this.r.setViewport(0, 0, w / pr, h / pr); this.post(b, b.hdr, 0, null0); this.r.setViewport(0, 0, innerWidth, innerHeight); this.view = v; U.uPVP.value.copy(keep);
   }
