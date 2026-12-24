@@ -11,7 +11,7 @@ export const SC = {
   開戦: { t: 8.2, js: 'cam(at(-40,14,-90),at(0,0,60))' },
   武将: { t: 10.5, js: '__lead("ishida")' },
 };
-export async function serve(dirs) { const P0 = 8300 + process.pid % 1500, srv = dirs.map((d, i) => spawn('python', [path.join(full(d), 'serve.py'), String(P0 + i)], { stdio: 'ignore' })); for (let i = 0; i < dirs.length; i++) for (let k = 0; ; k++) { if (srv[i].exitCode !== null) throw new Error('サーバーが落ちた ' + dirs[i]); try { await fetch(`http://localhost:${P0 + i}/`); break; } catch (e) { if (k > 60) throw e; await new Promise((r) => setTimeout(r, 250)); } } return { P0, stop: () => srv.forEach((s) => s.kill()) }; }
+export async function serve(dirs) { const P0 = 8300 + process.pid % 1500, srv = dirs.map((d, i) => spawn('python', [OPT + '/t/serve2.py', full(d), OPT + '/' + (process.env.BASE ?? 'f3'), String(P0 + i)], { stdio: 'ignore' })); for (let i = 0; i < dirs.length; i++) for (let k = 0; ; k++) { if (srv[i].exitCode !== null) throw new Error('サーバーが落ちた ' + dirs[i]); try { await fetch(`http://localhost:${P0 + i}/`); break; } catch (e) { if (k > 60) throw e; await new Promise((r) => setTimeout(r, 250)); } } return { P0, stop: () => srv.forEach((s) => s.kill()) }; }
 export const launch = (o = []) => puppeteer.launch({ headless: true, userDataDir: OPT + '/chrome_prof', protocolTimeout: 280000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', ...o] });
 // 乱数を種で固定し、performance.now は __loop ごとに dt だけ進む（fixed）。manual=手で進める
 export async function open(b, url, { fixed = true, manual = true, w = +(process.env.W ?? 3840), h = +(process.env.H ?? 2160), dt = 1 / 60 } = {}) {

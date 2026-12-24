@@ -1,0 +1,1 @@
+[{"n": "kemuri", "t": "8:54:40", "sec": 6, "gap": 1.5, "js": "const g=window.__g;g.play.autoCam=false;const c=[-2558,-299],p=[-2548,-247],h=g.heightAt(...c);g.camera.position.set(p[0],h+24,p[1]);g.controls.target.set(c[0],h+2,c[1]);g.camera.fov=36;g.camera.updateProjectionMatrix();g.camera.lookAt(g.controls.target);g.eng.fresh=1;return 1"}]

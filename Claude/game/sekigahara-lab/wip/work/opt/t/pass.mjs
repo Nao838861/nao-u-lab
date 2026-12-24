@@ -1,0 +1,7 @@
+// 基準のパスごとの GPU 時間（中央値と95%）。W,H で大きさ。node pass.mjs <版> [コマ=60]
+import { open, serve, launch, scene } from './lib.mjs'; import { hook } from './hook.mjs'; const [d = 'f3', M = '60'] = process.argv.slice(2), S = await serve([d]), b = await launch();
+try { const p = await open(b, `http://localhost:${S.P0}/?q=ultra`); await p.evaluate(hook); await scene(p, '乱戦', 40); const all = {}, tot = []; let tri; const n = +M / 12;
+  for (let k = 0; k < n && process.uptime() < 86; k++) { const r = await p.evaluate(() => meas(12)); tri = r.tri; const t = {}; for (const k in r.f) for (const F in r.f[k]) { (all[k] ??= []).push(r.f[k][F]); t[F] = (t[F] ?? 0) + r.f[k][F]; } tot.push(...Object.values(t)); }
+  const q = (a, f) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * f))]; }; const info = await p.evaluate(() => { const e = __g.eng, b = e.b; return { buf: [b.w, b.h], vol: [b.vol.width, b.vol.height], ao: [b.ao.width, b.ao.height], Q: e.Q, dofK: e.dofK, gpu: (() => { const g = e.r.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(x.UNMASKED_RENDERER_WEBGL); })() }; });
+  console.log('RESULT ' + JSON.stringify({ n: tot.length, info, tot: [q(tot, .5), q(tot, .95)], pass: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, [q(v, .5), q(v, .95), v.length, tri[k] / 1e6]])) }));
+} finally { await b.close(); S.stop(); }

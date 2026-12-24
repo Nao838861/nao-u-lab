@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/hada; for a in "skip 0-3" "skip 4-6"; do echo "== $a" >> skip2.log; bash ../kai/gpu.sh node w_d/tests/skip.mjs $a >> skip2.log 2>&1; echo "終 $?" >> skip2.log; done; date >> skip2.log

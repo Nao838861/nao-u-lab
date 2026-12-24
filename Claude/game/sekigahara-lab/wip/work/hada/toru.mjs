@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer');
 const [root, out, spec, q = 'high', W = '640', H = '800'] = process.argv.slice(2), port = 21000 + process.pid % 9000, list = JSON.parse(spec.trim()[0] === '[' ? spec : fs.readFileSync(spec, 'utf8')); fs.mkdirSync(out, { recursive: true });
-const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 1200));
+const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 3500));
 const b = await puppeteer.launch({ headless: true, protocolTimeout: 300000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   const p = await b.newPage(); p.on('console', m => /^HADA/.test(m.text()) && console.log(m.text())); p.on('pageerror', e => console.log('PAGEERR', e.message, e.stack?.slice(0, 400))); p.on('console', m => (m.type() === 'error' || /ERROR/.test(m.text())) && !/404/.test(m.text()) && console.log('CONSOLE', m.text().slice(0, 900)));

@@ -1,0 +1,6 @@
+// WebGL のエラーがどの呼び出しで出るかを調べる。node err.mjs <版> [場面番号]
+import { open, serve, launch, scene, SC } from './lib.mjs'; const [d, ix = '2'] = process.argv.slice(2), S = await serve([d]), b = await launch();
+try { const p = await open(b, `http://localhost:${S.P0}/?q=ultra`); 
+  const w = () => { const gl = __g.eng.r.getContext(), G = window.ERR = {}, P = WebGL2RenderingContext.prototype, ge = P.getError; while (ge.call(gl)); for (const k of Object.getOwnPropertyNames(P)) { const o = Object.getOwnPropertyDescriptor(P, k); if (typeof o.value !== 'function' || k === 'getError') continue; const f = o.value; gl[k] = function (...a) { const r = f.apply(gl, a), e = ge.call(gl); if (e) { const s = `${e} ${k}(${a.slice(0, 5).map((x) => typeof x === 'number' ? x : x?.constructor?.name).join()}) ` + new Error().stack.split('\n').slice(2, 9).map((l) => l.replace(/https?:\/\/[^/]*\//, '').trim().slice(3, 60)).join(' < '); G[s] = (G[s] ?? 0) + 1; } return r; }; } };
+  await p.evaluate(w); await scene(p, Object.keys(SC)[+ix], 6); const r = await p.evaluate(() => ERR); console.log(d, 'エラーの種類', Object.keys(r).length); for (const [k, v] of Object.entries(r).slice(0, 6)) console.log(v, k.slice(0, 600));
+} finally { await b.close(); S.stop(); }

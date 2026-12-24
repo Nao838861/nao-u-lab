@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/hada; export SEC=22; for w in w_m w_c w_m w_c; do echo "== $w" >> msg.log; bash ../kai/gpu.sh node ms_g.mjs $PWD/$w $PWD/$w high >> msg.log 2>&1; done; date >> msg.log

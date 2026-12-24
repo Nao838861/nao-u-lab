@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/hada/$1; cp ../w_m/site/js/{engine,troops}.js site/js/; python ../p310.py ../../kai 2>&1 | tail -3; node --check site/js/engine.js; node --check site/js/troops.js

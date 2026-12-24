@@ -1,0 +1,1 @@
+import { load } from './core.mjs'; const L = await load('n2'); const t = performance.now(); for (let i = 0; i < 10; i++) L.bone('ishida'); console.log((performance.now() - t) / 10, L.n, L.edges.length / 2, L.lid.length, [...L.P.slice(L.lid[0] * 3, L.lid[0] * 3 + 3)], [...L.P.slice(L.lid.at(-1) * 3, L.lid.at(-1) * 3 + 3)]);

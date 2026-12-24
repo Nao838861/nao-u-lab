@@ -1,9 +1,6 @@
 # p224：毎コマ何万回も呼ぶ Math.hypot を平方根の式に替える（V8 の hypot は桁あふれを防ぐ処理で遅い）。名札の文字は変わった時だけ書く
 import sys; sys.path.insert(0,sys.argv[1]); from ed import *
-a=J('agents')
-a.R("{ sin, cos, atan2, hypot, min, max,","{ sin, cos, atan2, sqrt, min, max,")
-i=a.t.index("PI, exp } = Math;")+len("PI, exp } = Math;"); a.t=a.t[:i]+" const hypot = (x, y, z = 0) => sqrt(x * x + y * y + z * z);"+a.t[i:]
-a.save()
+# agents.js は触らない：hypot と sqrt の丸めの違いが兵の位置に積もり、中空の場面で兵の立ち位置が変わる疑いがあるため（out/p224_old_agents.py が元の版）
 t=J('troops')
 t.R("const POSE_GLSL = `","const hyp = (x, y, z = 0) => Math.sqrt(x * x + y * y + z * z);\nconst POSE_GLSL = `")
 t.t=t.t.replace("Math.hypot(","hyp("); t.save()

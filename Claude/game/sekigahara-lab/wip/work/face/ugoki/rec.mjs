@@ -1,0 +1,7 @@
+// node rec.mjs still t,t,… 出力の頭  |  node rec.mjs seg <i> <n> <dir> [fps]
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import fs from 'node:fs';
+const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer'), [mode, a, b, d, fps = 30] = process.argv.slice(2), port = 21000 + process.pid % 9000, srv = spawn('python', ['w/serve.py', String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 900));
+const br = await puppeteer.launch({ headless: true, protocolTimeout: 100000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+try { const p = await br.newPage(); p.on('pageerror', e => console.log('PAGEERR', e.message, e.stack?.slice(0, 400))); await p.goto(`http://localhost:${port}/ugoki.html`); await p.waitForFunction('window.__ready', { timeout: 60000 }); const END = await p.evaluate('END');
+  if (mode === 'still') { let i = 0; console.log('長さ', END.toFixed(1)); for (const t of a.split(',')) fs.writeFileSync(`${b}_${String(i++).padStart(2, '0')}.jpg`, Buffer.from(await p.evaluate(t => frame(t), +t), 'base64')); }
+  else { const N = Math.floor(END * fps), s = Math.floor(N * a / b), e = Math.floor(N * (+a + 1) / b); fs.mkdirSync(d, { recursive: true }); for (let i = s; i < e; i++) fs.writeFileSync(`${d}/${String(i).padStart(5, '0')}.jpg`, Buffer.from(await p.evaluate(t => frame(t), i / fps), 'base64')); console.log('区間', a, s, e); } } catch (e) { console.log('ERR', e.message.slice(0, 500)); } finally { br.process()?.kill(); srv.kill(); process.exit(0); }

@@ -47,12 +47,12 @@ s.R("  // 遠くの乱戦に散らす、仮の一打。","""  // 一場面ぶん
 s.save()
 # ── 本編へのつなぎ
 h=J('main')
-h.R("  ii_wound: { k: 'shimazu', seq: [3, 6, 7] },","""  // 鉄砲を撃つ場面（gunscene.js）。said は、場面の中で先に言い終える台詞の数
+h.R("  ii_wound: { k: 'shimazu', seq: [3, 6, 7], late: true },","""  // 鉄砲を撃つ場面（gunscene.js）。said は、場面の中で先に言い終える台詞の数
   nukegake: { k: 'gun', name: 'senjin', seq: [0], said: 1, left: true },
   sakon: { k: 'gun', name: 'sakon', seq: [0, 1, 2, 3], said: 2 },
   toi_deppo: { k: 'gun', name: 'toi', seq: [0, 1], said: 1 },
   shimazu_shoot: { k: 'gun', name: 'shimazu', seq: [0, 1], said: 1 },
-  ii_wound: { k: 'shimazu', seq: [3, 6, 7] },""")
+  ii_wound: { k: 'shimazu', seq: [3, 6, 7], late: true },""")
 h.R("const m = await import(c.k === 'shimazu' ? './scene.js' : './pvscene.js'), ctx = { T: troops, SIM, camera, target: controls.target, heightAt, sun: U.uSunDir.value, ids: c.ids, who: c.who };","const m = await import(c.k === 'gun' ? './gunscene.js' : c.k === 'shimazu' ? './scene.js' : './pvscene.js'), ctx = { T: troops, SIM, camera, target: controls.target, heightAt, sun: U.uSunDir.value, ids: c.ids, who: c.who, world, sound, U3: U };")
 h.R("h.e = c.k === 'shimazu' ? m.shimazuScene(ctx) : m.pvStage(c.k, ctx);","h.e = c.k === 'gun' ? m.gunScene(c.name, ctx) : c.k === 'shimazu' ? m.shimazuScene(ctx) : m.pvStage(c.k, ctx);")
 h.R("x = cine.seq ? '' :","x = cine.seq ? s.say ?? '' :")

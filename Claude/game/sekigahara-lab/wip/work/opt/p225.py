@@ -7,6 +7,6 @@ t.R("m.visible = false; scene.add(m); LOW[id] =","m.visible = false; m.renderOrd
 t.R("m.visible = false; scene.add(m); NEAR.set(id,","m.visible = false; m.renderOrder = -.9; scene.add(m); NEAR.set(id,").save()
 w=J('world')
 w.R("W.terrain.frustumCulled = false; scene.add(W.terrain);","W.terrain.frustumCulled = false; W.terrain.renderOrder = 1; scene.add(W.terrain);")
-w.R("m = new THREE.Mesh(mergeGeometries(g), base); m.frustumCulled = false;","m = new THREE.Mesh(mergeGeometries(g), base); m.renderOrder = 1; m.frustumCulled = false;")
+w.R("for (const m of outer.meshes(geo, base)) scene.add(m);","for (const m of outer.meshes(geo, base)) { m.renderOrder = 1; scene.add(m); }")
 w.R("m = new THREE.Mesh(g, terrMat(part, grid)); m.frustumCulled = false;","m = new THREE.Mesh(g, terrMat(part, grid)); m.renderOrder = 1; m.frustumCulled = false;")
 w.R("side: THREE.DoubleSide })); m.frustumCulled = false; m.userData.shMax = sh;","side: THREE.DoubleSide })); m.renderOrder = .5; m.frustumCulled = false; m.userData.shMax = sh;").save()

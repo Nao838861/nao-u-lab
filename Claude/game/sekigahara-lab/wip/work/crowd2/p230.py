@@ -10,22 +10,22 @@ t.R("    foot=start+vec2(sin(heading),cos(heading))*runAge*(aFoot>=0.0?1.30:mix(
     "    foot=start+vec2(sin(heading),cos(heading))*runAge*(aFoot>=0.0?1.30:mix(4.2,5.4,seed));\n    gRun=vec4(sin(heading),cos(heading),runAge,aFoot>=0.0?1.30:mix(4.2,5.4,seed));")
 t.R("vec2 aSlot; float aRank,aCohort,aFoot,vExit,gRout=0.;", "vec2 aSlot; float aRank,aCohort,aFoot,vExit,gRout=0.; vec4 gRun=vec4(0);")
 t.R("${W.DEMGLSL} ${W.RELIEFGLSL} ${FENCEGLSL}", "${W.DEMGLSL} ${W.RELIEFGLSL} ${FENCEGLSL} ${OBGLSL}")
-t.R("bool snap=uFresh>.5||s1.x<=0.,hold=false,duel=false;", "bool snap=uFresh>.5||s1.x<=0.,hold=false,duel=false,rear=false; float lag=fract(seed*23.7);")
+t.R("bool snap=uFresh>.5||s1.x<=0.,hold=false,duel=false;", "bool snap=uFresh>.5||s1.x<=0.,hold=false,duel=false,rear=false; vec2 gRear=vec2(0); float lag=fract(seed*23.7);")
 # ── 立つ所の直し（陣幕の内外・川）。一騎打ちの場所は幕から離す
-t.R("        yaw+=a.z*(uCrowd>.5?", "        if(dot(D0.zw,D0.zw)<.2) f+=D0.xy; f=obGoal(f,yaw,st.w>.5,type,seed,act);\n        yaw+=a.z*(uCrowd>.5?")
+t.R("        yaw+=a.z*(uCrowd>.5?", "        if(dot(D0.zw,D0.zw)<.2) f+=D0.xy; if(!(st.x>.3&&dot(D0.zw,D0.zw)>.2)) f=obGoal(f,snap?f:s0.xz,yaw,st.w>.5,type,seed,act);\n        yaw+=a.z*(uCrowd>.5?")
 t.R("+dc*((floor(idx/3.)-1.)*5.1+(h2-.5)*1.4); float pre", "+dc*((floor(idx/3.)-1.)*5.1+(h2-.5)*1.4); c=obOut(c,3.4); float pre")
 # ── 一騎打ちの輪へ入る者・抜ける者は、着くまで隊列の兵と同じ足で歩く
 t.R("            else { clip=DB[du]; ct=8.; hold=true; ex*=1.-smoothstep(P-1.1,P-.1,t); }",
     "            else { clip=DB[du]; ct=8.; hold=true; ex*=1.-smoothstep(P-1.1,P-.1,t); }\n            if(uCrowd>.5&&!snap){ bool on=abs(s2.x-clip)<.4&&s2.z>.1; float Ld=length(f-s0.xz); if(!on&&(Ld>2.*S||(t>t0+.9&&t<t0+8.))){ duel=hold=false; rear=uFresh<.5; near=1.2*S; clip=Ld>2.*S?-1.:set>4.5?${F1(CL.kGuard)}:${F1(CL.yGuard)}; ct=now; } } // 技の途中からは加わらない")
 # ── 控えの列：一人ずつの間合いと、動き出しの遅れ（1.8秒の中の自分の番でだけ歩き出す）
 t.R("f=M+dir*(14.6+(4.5-aSlot.y)*.95+(seed-.5)*1.1)+(D1.z<.5?1.:-1.)*lat*(aSlot.x*1.08+(fract(seed*9.7)-.5)*.5);",
-    "rear=true; f=M+dir*(14.6+(4.5-aSlot.y)*.95+(seed-.5)*(uCrowd>.5?1.9:1.1))+(D1.z<.5?1.:-1.)*lat*(aSlot.x*1.08+(fract(seed*9.7)-.5)*(uCrowd>.5?.9:.5)); if(uCrowd>.5) f=obGoal(f,atan(-dir.x,-dir.y),false,type,seed,1.);")
-t.R("else { f+=dir*17.; yaw=", "else { rear=true; f=obGoal(f+dir*17.,atan(-dir.x,-dir.y),false,type,seed,1.); yaw=")
+    "rear=true; gRear=vec2(1.,atan(-dir.x,-dir.y)); f=M+dir*(14.6+(4.5-aSlot.y)*.95+(seed-.5)*(uCrowd>.5?1.9:1.1))+(D1.z<.5?1.:-1.)*lat*(aSlot.x*1.08+(fract(seed*9.7)-.5)*(uCrowd>.5?.9:.5)); ")
+t.R("else { f+=dir*17.; yaw=", "else { rear=true; gRear=vec2(1.,atan(-dir.x,-dir.y)); f+=dir*17.; yaw=")
 # ── 総崩れ：いた所から、そのままの速さで逃げに移る。隊列の持ち場へは戻らない
 t.R("      bool fnc=uFn.z!=0.&&!snap&&!duel&&!hold;",
-    "      bool run=gRout>0.&&uCrowd>.5&&!snap; if(run){ vec2 h=gRun.xy,e=f-s0.xz; float al=dot(e,h); clip=-1.; near=1.2*S; duel=hold=false; f=gRun.z>0.?s0.xz+(e-h*al)*min(1.,2.5/max(length(e-h*al),.01))+h*clamp(al,gRun.w/1.6,9.):s0.xz; } bool obs=uOb.w>.5&&!snap&&!duel&&!hold; vec4 ob=obs?obAt(s0.xz):vec4(0); if(obs&&ob.z>=100.){ if(run){ vec2 h=normalize(f-s0.xz+1e-4),w=obVia(ob,s0.xz,s0.xz+h*26.)-s0.xz; f=s0.xz+w*min(1.,length(f-s0.xz)/max(length(w),.01)); } else f=obVia(ob,s0.xz,f); }\n      bool fnc=uFn.z!=0.&&!snap&&!duel&&!hold;")
+    "      bool run=gRout>0.&&uCrowd>.5&&!snap; if(rear&&gRear.x!=0.) f=obGoal(f,snap?f:s0.xz,gRear.y,false,type,seed,1.); if(run){ vec2 h=gRun.xy,e=f-s0.xz; float al=dot(e,h); clip=-1.; near=1.2*S; duel=hold=false; f=gRun.z>0.?s0.xz+(e-h*al)*min(1.,2.5/max(length(e-h*al),.01))+h*clamp(al,gRun.w/1.6,9.):s0.xz; } bool obs=uOb.w>.5&&!snap&&!duel&&!hold; vec4 ob=obs?obAt(s0.xz):vec4(0); if(obs&&ob.z>=100.){ if(run){ vec2 h=normalize(f-s0.xz+1e-4),w=obVia(ob,s0.xz,s0.xz+h*26.)-s0.xz; f=s0.xz+w*min(1.,length(f-s0.xz)/max(length(w),.01)); } else f=obVia(ob,s0.xz,f); }\n      bool fnc=uFn.z!=0.&&!snap&&!duel&&!hold;")
 t.R("&&aCohort>=0.&&gRout<=0.&&near>0.&&dt>1e-5", "&&aCohort>=0.&&near>0.&&dt>1e-5")
-t.R("if(fnc&&dt>1e-5) p=fnBlock(p00,p); float v=", "if(dt>1e-5){ if(fnc) p=fnBlock(p00,p); if(obs) p=obBlock(ob,p00,p,horse?2.2:.62); } float v=")
+t.R("if(fnc&&dt>1e-5) p=fnBlock(p00,p); float v=", "if(dt>1e-5){ if(fnc) p=fnBlock(p00,p); if(obs&&(ob.z<50.||ob.z>=100.)) p=obBlock(ob,p00,p,horse?2.2:.62); } float v=")
 t.R("planted=clip>=0.&&s2.z>.35&&L<1.5*S; vec2 u=L>1e-4?d/L:fwd; float al=dot(fwd,u),want=planted||L<(v0<.15*S?.45:.10)*S?0.",
     "planted=clip>=0.&&s2.z>.35&&L<(rear?1.+1.4*lag:1.5)*S; vec2 u=L>1e-4?d/L:fwd; float al=dot(fwd,u),want=planted||L<(v0<(rear?.06:.15)*S?(rear?fract(now/1.8+seed*13.)<.14?.5+1.3*lag:1e4:.45):.10)*S?0.")
 # ── 徒の速さを向きつきで持ち越す。進む向き（体の向きからの角）を、徒では使っていない o1.x の 2 より下に入れる
@@ -62,7 +62,7 @@ t.save()
 
 a = J('agents')
 a.R("G.nearF = !!T.fence && !A.stage && !A.keep && T.fence.near(G.x, G.z, 55);", "G.nearF = !A.stage && !A.keep && !!T.walls?.near(G.x, G.z, 55); G.camp = fight()[g.id * 4 + 3] > .5;")
-a.R("const FE = (G) => G?.nearF ? T.fence : null,", "const FE = (G) => G?.nearF ? T.walls : null, /* 竹矢来・陣幕・幹（obst.js） */ spot = (G, a, h, yaw) => FE(G)?.goal(h[0], h[1], yaw, G.camp, a.type, a.seed, G.v) ?? h,")
+a.R("const FE = (G) => G?.nearF ? T.fence : null,", "const FE = (G) => G?.nearF ? T.walls : null, /* 竹矢来・陣幕・幹（obst.js） */ spot = (G, a, h, yaw) => FE(G)?.goal(h[0], h[1], yaw, G.camp, a.type, a.seed, G.v, a.x || h[0], a.z || h[1]) ?? h,")
 a.R("  function home(G, a) { const h = home0(G, a); if (G.contact || G.brk || G.g.phase === 'contact') return h; const D = duel(), i = G.g.id * 8; if (!D[i + 2] && !D[i + 3]) { h[0] += D[i]; h[1] += D[i + 1]; } return h; }",
     "  function home(G, a) { const h = home0(G, a); if (G.brk) return h; if (G.contact || G.g.phase === 'contact') return spot(G, a, h, G.rank); const D = duel(), i = G.g.id * 8; if (!D[i + 2] && !D[i + 3]) { h[0] += D[i]; h[1] += D[i + 1]; } return spot(G, a, h, G.rank); }")
 a.R("!(G.nearF && T.fence.dist(x, z) < 3.4)", "!(G.nearF && T.walls.dist(x, z) < 3.4)")
