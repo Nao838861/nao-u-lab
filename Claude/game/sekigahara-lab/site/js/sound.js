@@ -80,11 +80,19 @@ export function makeSound() {
     // 静かな時は、笛が短い句をときどき吹く
     if (i === 0 && bar % 4 === 1 && L < 2) { M.mo = []; let p = 2 + floor(Math.random() * 3), at = 0; for (let n = 0; n < 3 + Math.random() * 2; n++) { M.mo.push([s + at, SC[p]]); at += [4, 6, 8, 3][floor(Math.random() * 4)]; p = clamp(p + any([-1, -1, 1, 1, -2, 2]), 0, 5); } } for (const m of M.mo) if (m[0] === s) { const up = m[1] > 6; src(K.flute[up ? 1 : 0], t, .15, { ...mus, rate: pow(2, (up ? m[1] - 7 : m[1]) / 12), wet: .8, pan: .15 }); } }
 
+  // 冒頭の曲：札を読む間は張り詰めた四小節を繰り返し、開戦を選ぶと一打で切って落とす
+  let P = null, pb = null, pq = 0; Z.pre = 0;
+  Z.prelude = (on, hit) => {
+    const D = globalThis.PRELUDE; if (!D || !ctx || !G || ctx.state !== 'running') return; if (!pb) { if (!pq) { pq = 1; const s = atob(D.src.split(',')[1]), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); ctx.decodeAudioData(a.buffer).then((b) => { pb = b; }, () => {}); } return; }
+    const t = ctx.currentTime, node = (at, looped) => { const n = ctx.createGain(), b = ctx.createBufferSource(); n.connect(G.out); b.buffer = pb; b.connect(n); if (looped) { b.loop = true; [b.loopStart, b.loopEnd] = D.loop; } b.start(t, at); return { b, n }; };
+    if (on) { if (!P) { P = node(0, true); P.n.gain.setValueAtTime(.9, t); Z.pre = 1; } return; }
+    if (!P) return; P.n.gain.cancelScheduledValues(t); P.n.gain.setValueAtTime(P.n.gain.value, t); P.n.gain.setTargetAtTime(0, t, hit ? .05 : .35); P.b.stop(t + 2.5); P = null; Z.pre = 0; if (hit) { node(D.hit, false).n.gain.value = 1; Z.hit = t + 3.2; }
+  };
   // 毎コマ：耳の位置、続く音の大きさ、曲の先読み。S = { run, mute, music, melee:[x,z,強さ], hoof:[…], roar, h }
   let quiet = 1; Z.tick = (dt, S) => { if (!G) return; const t = ctx.currentTime, set = (k, v, lp, pan) => { B[k].n.setTargetAtTime(v, t, .25); if (lp) B[k].f.setTargetAtTime(lp, t, .3); if (pan !== undefined) B[k].p.setTargetAtTime(clamp(pan, -.8, .8), t, .2); };
     G.out.gain.setTargetAtTime(Z.on && !S.mute ? Z.vol : 0, t, .12); quiet += ((S.run ? 1 : 0) - quiet) * min(1, dt * 4); if (S.mute) { M.t = 0; return; }
     Object.assign(lis, S.ear); const hi = lis.h; set('wind', .05 + .10 * clamp(hi / 300, 0, 1), 1400); set('din', S.din * .75 * quiet, S.lp, S.pan); set('roar', S.roar * .42 * quiet, S.lp, S.pan * .7); set('murmur', S.murmur * .30 * quiet, min(2600, S.lp)); set('hoof', S.hoof * .9 * quiet, S.hlp, S.hpan);
-    G.mus.gain.setTargetAtTime(S.music * (S.talk ? .62 : 1), t, .4); B.drone.n.setTargetAtTime(.30 + .07 * M.lv, t, .8); B.drone.f.setTargetAtTime(200 + 130 * M.lv, t, .8); Z.want = clamp(S.level, 0, 4);
+    G.mus.gain.setTargetAtTime((Z.pre || t < (Z.hit ?? 0) ? 0 : S.music * (S.talk ? .62 : 1)), t, .4); B.drone.n.setTargetAtTime(.30 + .07 * M.lv, t, .8); B.drone.f.setTargetAtTime(200 + 130 * M.lv, t, .8); Z.want = clamp(S.level, 0, 4);
     if (M.t < t - .2) { M.t = t + .12; } if (ctx.state === 'running') while (M.t < t + .28) { step(M.s++, M.t); M.t += ST; } };
   Z.set = (on, user) => { Z.on = on; if (on && user) Z.wake(); if (G) G.out.gain.setTargetAtTime(on ? Z.vol : 0, ctx.currentTime, .08); }; Z.hide = (h) => { if (ctx) h ? ctx.suspend() : Z.on && ctx.resume(); };
   Z.nodes = () => ({ G, B }); Z.ctx = () => ctx; Z.voices = () => voices; Z.kit = () => K; Z.stepAt = (s, t) => step(s, t); Z.M = M; return Z;

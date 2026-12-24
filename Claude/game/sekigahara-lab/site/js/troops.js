@@ -6,9 +6,12 @@ import { U, gMaterial, Pass, GLSL } from './engine.js';
 import { rand } from './world.js';
 import { makeAgents } from './agents.js';
 import { makeMuzzle } from './muzzle.js';
+import { FENCEGLSL } from './fence.js';
 import { weld } from './weld.js';
+import { furGeo, hairGeo } from './horselod.js';
 import { bake, skin, REST, NB, STRIDE, T_FIRE, T_LOOSE, ZE } from './motion.js';
 import { footman, kiba } from './bodies.js';
+import { WHO, whoOf, traits, lordKit } from './lords.js';
 
 const POSE_GLSL = `
 float wrapA(float a) { return mod(a + PI, 2.0 * PI) - PI; }
@@ -24,7 +27,7 @@ vec4 delayedPose(int id, float seconds) {
   float age=1.0+seconds/\${CROWD_INTERVAL}-crowdPhase;
   int i=int(floor(age));
   vec4 recent=crowdSample(id,i), older=crowdSample(id,i+1);
-  float t=fract(age);
+  float t=clamp(age-float(i),0.0,1.0); // 番号と端数を別々に丸めると、切り替わる瞬間だけ一つ古い足跡を読んでしまう
   return vec4(mix(recent.xy,older.xy,t),recent.z+wrapA(older.z-recent.z)*t,mix(recent.w,older.w,t));
 }
 // 兵一人の足元（ワールド xz）と体の向き。yaw は rotY の角度（前 = (sin, cos)）。act は動きの大きさ（上下動用）
@@ -138,6 +141,7 @@ function crestAtlas(ids) {
 
 // ───────────────── 本体 ─────────────────
 const cyl = (a, b, h, s = 6, open = false) => new THREE.CylinderGeometry(a, b, h, s, 1, open);
+// 大将の動きの位相を決める番号（姿は lords.js の WHO）
 const LORDS = { ii: 0, ishida: 1, ieyasu: 2, honda: 3, kuroda: 4, fukushima: 5, otani: 6, kobayakawa: 7, shimazu: 8, ukita: 9, sakon: 10 };
 const TYPES = ['yari', 'teppo', 'yumi', 'nimotsu', 'kiba', 'bushi', 'nob', 'taisho', 'uma', 'umafan'], IW = 1024, PW = 512;
 const K = bake(), CL = K.id, F1 = (x) => x.toFixed(4);
@@ -171,12 +175,16 @@ vec3 qrot(vec4 q,vec3 v){vec3 t=2.*cross(q.xyz,v);return v+q.w*t+cross(q.xyz,t);
 `;
 const TROOP_VS = `
 in vec3 color; in vec4 a0; in vec3 bn; in float iid;
+#if defined(HERO)||defined(FUR)
+uniform vec4 uFurI[8]; flat out float vfu; // 毛並みを重ねる馬：(番号, 濃さ)
+#endif
+#ifdef FUR
+in vec4 fd; uniform float uFurK; out vec4 vfw;
+#endif
 #ifdef HERO
 in vec3 m0,m1,m2,m3,m4,m5;
-// 武将ごとの顔：老い・肉付き・骨ばり・平たさ ／ 髭 1口 2顎 4頬 ／ 白髪
-const vec4 FACE[16]=vec4[16](vec4(.35,.0,.9,0),vec4(.25,-.1,.35,.1),vec4(.85,.75,.1,.35),vec4(.75,.05,1.,0),vec4(.45,.05,.55,.1),vec4(.4,.35,.5,.5),vec4(.5,-.2,.6,0),vec4(-.25,.05,-.1,.15),vec4(1.1,.0,.8,.1),vec4(.0,.0,.3,.0),vec4(.75,.05,1.1,.1),vec4(.5,.3,.3,.4),vec4(.5,.1,.3,.2),vec4(.5,.1,.3,.2),vec4(.5,.1,.3,.2),vec4(.5,.1,.3,.2)); const int BRD[16]=int[16](1,1,3,7,1,7,0,0,7,1,7,3,1,1,1,1); const float GRY[16]=float[16](0.,0.,.55,.35,0.,0.,0.,0.,.9,0.,.45,.2,0.,0.,0.,0.);
 #endif
-uniform sampler2D tInst,tClan,tP0,tP1,tP2,tQ0,tQ1,tQ2; uniform float uScale[10]; uniform float uAct,uActP,uTime,uPxW; uniform vec3 uCam; uniform vec2 uWind;
+uniform sampler2D tLord; uniform float uKit; uniform sampler2D tInst,tClan,tP0,tP1,tP2,tQ0,tQ1,tQ2; uniform float uScale[10]; uniform float uAct,uActP,uTime,uPxW; uniform vec3 uCam; uniform vec2 uWind;
 out vec3 vc,vn,vl; out vec2 vu; flat out vec4 vk; flat out vec3 vfc,vcc; flat out vec3 vm;
 ${CLIPGLSL}
 vec2 rotY(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x+s*v.y,-s*v.x+c*v.y);}
@@ -205,23 +213,33 @@ vec3 place(vec3 v,vec3 nr,vec4 s1,vec4 s2,float now,float seed,out vec3 n2){ int
   #endif
   if(int(s2.w)==6){ float a=(fract(s2.w)-.5)*.9,c=cos(a),s=sin(a); if(b0<9||(b0>14&&b0<18)){ float u=-a*(b0==0?.35:.70),cu=cos(u),su=sin(u); vec3 e=r-vec3(0,1.60,-.05); r=vec3(0,1.60,-.05)+vec3(e.x,cu*e.y+su*e.z,cu*e.z-su*e.y); n2.yz=vec2(cu*n2.y+su*n2.z,cu*n2.z-su*n2.y); } /* 坂では馬だけが傾き、乗り手は腰から起きる */ r.yz=vec2(c*r.y+s*r.z,c*r.z-s*r.y); n2.yz=vec2(c*n2.y+s*n2.z,c*n2.z-s*n2.y); a=s1.x-2.; c=cos(a); s=sin(a); r.xy=vec2(c*r.x-s*r.y,c*r.y+s*r.x); n2.xy=vec2(c*n2.x-s*n2.y,c*n2.y+s*n2.x); } // 坂と曲がりに合わせて傾く
   return r; }
-uniform float uFlag; const vec3 CAPE[16]=vec3[16](${['#8f2417','#4d5a26','#23201c','#17171a','#28323c','#5e2316','#d9d4c6','#a5121f','#35322c','#4c2358','#6e1a12','#7a2418','#7a2418','#7a2418','#7a2418','#7a2418'].map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; }).join(',')});
+uniform float uFlag;
 void main(){
   int id=int(iid); ivec2 pi=ivec2(id%${PW},id/${PW}); vec4 p0=texelFetch(tP0,pi,0),p1=texelFetch(tP1,pi,0),p2=texelFetch(tP2,pi,0);
   gl_Position=vec4(0,0,-9,1); vCur=vPrv=vec4(1); vc=vn=vl=vec3(0); vu=vec2(0); vk=vec4(0); vfc=vcc=vm=vec3(0); if(p1.x<=0.) return;
   ivec2 ii=ivec2((id*2)%${IW},(id*2)/${IW}); vec4 t0=texelFetch(tInst,ii,0),t1=texelFetch(tInst,ii+ivec2(1,0),0); int clan=int(t1.z)/16,type=int(t1.z)%16; float seed=t1.w;
   vec4 c0=texelFetch(tClan,ivec2(0,clan),0),c1=texelFetch(tClan,ivec2(1,clan),0),c2=texelFetch(tClan,ivec2(2,clan),0);
   float h1=hash1(seed*91.7),h2=hash1(seed*37.3),dist=distance(uCam,p0.xyz); int bi=int(bn.x+.5),kind=int(a0.z+.5); vec3 p=position,n=normal;
-  int vr=int(seed*16.); if(type==7){ if(kind>=10&&kind<=21&&kind-10!=vr) return; if(kind==26&&vr==6) return; }
+  #if defined(HERO)||defined(FUR)
+  vfu=0.; if(bi>=18&&bi<=33) for(int i=0;i<8;i++) if(uFurI[i].x==float(id)) vfu=uFurI[i].y; // 馬の骨に付く面だけ。陣羽織はたてがみと同じ材質の印を持つので、乗り手の物を巻き込まない
+  #endif
+  #ifdef FUR
+  vfw=vec4(0); if(vfu<=0.) return; bool hair=a0.w>.14; float fh=1.;
+  if(hair){ float go=min(p1.z/5.,1.),w=fd.w,s=p1.w*6.283+position.z*2.5; p+=vec3(sin(uTime*1.9+seed*40.+position.z*7.+position.x*9.)*(.018+.03*go)+.012*sin(uTime*5.3+position.z*23.+seed*9.),(.05+.055*sin(s))*go,-(.10+.045*sin(s+1.3))*go)*w; } // たてがみと尾は、風と足並みに遅れてなびく
+  else { fh=(floor(fract(iid)*64.+.5)+1.)/uFurK; float L=fd.w*vfu; p+=n*L*fh*(.92-.42*fh)+fd.xyz*L*1.9*fh*sqrt(fh); }
+  #endif
+  // 大将の人ごとの表：威糸（色, 詰まり）／ 塗り（色, 印 1槍 2兜なし 4羽織なし）／ 袖（色, 遠くの前立）／ 錣の別色 ／ 羽織
+  vec4 l0=vec4(0),l1=l0,l2=l0,l3=l0,l4=l0; if(type==7){ int li=int(-t1.x+.5)-1; l0=texelFetch(tLord,ivec2(0,li),0); l1=texelFetch(tLord,ivec2(1,li),0); l2=texelFetch(tLord,ivec2(2,li),0); l3=texelFetch(tLord,ivec2(3,li),0); l4=texelFetch(tLord,ivec2(4,li),0);
+    int vr=int(l2.w+.5),lf=int(l1.w+.5); bool kit=LOD<2&&uKit>.5; /* 近くと中ほどは lords.js の部品が頭と羽織を受け持つ */ if(kind>=10&&kind<=21&&(kit||kind-10!=vr)) return; if(kind==26&&(kit||vr==6||(lf&2)!=0)) return; if(kind==27&&(kit||(lf&4)!=0)) return; if(bi==15&&kind!=28&&kit&&(lf&1)==0) return; }
   #ifdef HERO
-  if((kind==29&&vr!=0)||(kind==28&&vr==0)) return; { int bd=type==7?BRD[vr]:h2<.30?0:h2<.55?1:h2<.85?3:7; if((kind==2&&(bd&1)==0)||(kind==22&&(bd&2)==0)||(kind==23&&(bd&4)==0)) return;
-    vec4 fw=type==7?FACE[vr]:vec4(max(0.,h1*1.5-.45),(hash1(seed*61.3)-.45)*.9,(hash1(seed*17.9)-.25)*1.1,(hash1(seed*43.7)-.35)*.9); bool alv=p1.x>0.; float fight=type<7&&(p2.z>.5||p2.w>7.)?1.:0.,yell=fight*smoothstep(.45,.80,sin(uAct*(.8+h1)+seed*50.)),bl=fract(uAct/(2.4+2.2*h1)+seed*9.); yell=max(yell,.22*fight+(type==7?.08:0.)); p+=m0*fw.x+m1*fw.y+m2*fw.z+m3*fw.w+m4*yell+m5*(1.-smoothstep(.0,.035,abs(bl-.05)))*(1.-yell); }
+  { int bd=h2<.30?0:h2<.55?1:h2<.85?3:7; if((kind==2&&(bd&1)==0)||(kind==22&&(bd&2)==0)||(kind==23&&(bd&4)==0)) return;
+    vec4 fw=vec4(max(0.,h1*1.5-.45),(hash1(seed*61.3)-.45)*.9,(hash1(seed*17.9)-.25)*1.1,(hash1(seed*43.7)-.35)*.9); bool alv=p1.x>0.; float fight=type<7&&(p2.z>.5||p2.w>7.)?1.:0.,yell=fight*smoothstep(.45,.80,sin(uAct*(.8+h1)+seed*50.)),bl=fract(uAct/(2.4+2.2*h1)+seed*9.); yell=max(yell,.22*fight); if(type==7&&p2.z>.5) yell=.22*max(0.,sin(uAct*9.)*sin(uAct*2.3+1.)); /* 台詞の身振りの間だけ口を動かす */ p+=m0*fw.x+m1*fw.y+m2*fw.z+m3*fw.w+m4*yell+m5*(1.-smoothstep(.0,.035,abs(bl-.05)))*(1.-yell); }
   #endif
   if(type<6&&(kind==5||a0.y>.5)){ float hf=hash1(seed*151.3),near=type==4?.80:type==5?.85:.13,fr=uFlag<.5?0.:uFlag>1.5?1.5:mix(near,type==4||type==5?1.4:.72,smoothstep(90.,340.,dist)),k=smoothstep(0.,.10,fr-hf); if(k<=0.) return; vec3 an=vec3(0,1.35,-.185); p=an+(p-an)*k; }
   if(bi==15&&a0.w>.4){ float k=clamp(uPxW*dist*.62/.018,1.,5.); p.xz*=k; }
   if(a0.x>.5&&bi<9) p.xz*=.985+.05*h2; // 具足の厚みの個体差
   if(kind==3&&a0.y>.5){ bool big=type>=6; float fx=uv.x,g=.55+.45*sin(uTime*.6+t0.x*.1+p0.x*.02),sz=type==6?1.6:type>=7?2.4:.62,t=uTime*(big?3.6:5.6)+seed*50.,w1=sin(t+uv.x*4.5+uv.y*(big?7.:2.6)),w2=sin(t*1.7+uv.x*8.-uv.y*4.),A=(big?(.35+.65*(1.-uv.y)):1.)*fx*g; p.z+=(w1*.20+w2*.07)*A*sz-fx*min(p1.z,3.)*.10*sz; p.x+=fx*fx*.07*sz*g; n=normalize(n+vec3(cos(t+uv.x*4.5+uv.y*3.)*.62*fx*g,-.25*cos(t+uv.y*5.)*fx,0.)*sign(n.z+1e-4)); }
-  else if(kind==3) p+=normal*sin(uTime*3.+position.y*21.+seed*40.+position.x*17.)*.004*(1.+min(p1.z,3.));
+  else if(kind==3||kind==32) p+=normal*sin(uTime*3.+position.y*21.+seed*40.+position.x*17.)*.004*(1.+min(p1.z,3.));
   #ifdef SHADOW
   if(kind==4&&position.y>.85) p-=normal*.042*smoothstep(.85,1.,position.y); // 影は粗い体で落とす。近景の体のくぼみに影の殻が突き出ないよう、少し痩せさせる
   #endif
@@ -229,40 +247,64 @@ void main(){
   #if LOD<2 && !defined(SHADOW)
   { vec4 q0=texelFetch(tQ0,pi,0),q1=texelFetch(tQ1,pi,0),q2=texelFetch(tQ2,pi,0); if(q1.x>0.&&distance(q0.xz,p0.xz)<4.&&abs(q2.x-p2.x)<.5){ vec3 dn; vec3 lq=place(p,n,q1,q2,uActP,seed,dn)*S*bw; vec2 v=rotY(lq.xz,q0.w); PW=vec3(q0.x+v.x,q0.y+lq.y,q0.z+v.y); if(distance(PW,W)>3.)PW=W; } }
   #endif
-  float v=1.+(h1-.5)*.4; vec3 arm=c0.rgb*v; if(c0.a<.5){ arm=mix(arm,h2<.34?vec3(.030,.034,.055):h2<.62?vec3(.075,.030,.020):vec3(.045,.036,.028),.62)*v; } if(type==5||type==4||type==7) arm*=1.25;
-  vc=color; if(a0.x>.5) vc*=arm; else if(kind==27) vc=CAPE[vr];
+  float v=1.+(h1-.5)*.4; vec3 arm=c0.rgb*v; if(c0.a<.5){ arm=mix(arm,h2<.34?vec3(.030,.034,.055):h2<.62?vec3(.075,.030,.020):vec3(.045,.036,.028),.62)*v; } if(type==5||type==4) arm*=1.25; if(type==7) arm=l1.rgb;
+  vc=color; if(a0.x>.5) vc*=arm; else if(kind==27) vc=l4.rgb; else if(kind==32) vc=l2.rgb;
   #ifdef HERO
-  else if(kind==22||kind==23||kind==2) vc=mix(vc,vec3(.42,.40,.37),(type==7?GRY[vr]:smoothstep(.80,1.,h1)*.6)*(.5+.5*hash1(position.x*911.+position.y*377.)));
+  else if(kind==22||kind==23||kind==2) vc=mix(vc,vec3(.42,.40,.37),smoothstep(.80,1.,h1)*.6*(.5+.5*hash1(position.x*911.+position.y*377.)));
   #endif
   else if(kind==6) vc=c1.rgb*.92; else if(kind==7) vc=c2.rgb; else if(kind==1) vc*=mix(vec3(.62,.56,.52),vec3(1.05,1.,.95),h1); else if(kind==2){ if(h2<.45&&LOD>=0) vc=vec3(.482,.254,.125)*mix(vec3(.62,.56,.52),vec3(1.05,1.,.95),h1); } else if(kind==3&&a0.y<.5&&color.r<.1) vc*=mix(vec3(1),vec3(1.7,1.15,.75),h1)*(.7+.9*h2);
-  else if(kind==4&&color.r>.03){ float hc=hash1(seed*53.1); vc=hc>.90?vec3(.36,.33,.28):mix(vec3(.022,.014,.011),vec3(.125,.052,.022),smoothstep(.1,.8,hc)); vc*=mix(1.,.35,smoothstep(.55,.2,position.y)); if(hash1(seed*17.)>.7&&position.y<.34&&position.x>0.) vc=vec3(.42,.39,.34);
-  #ifdef HERO
-  vc*=clamp(color.r/.1046,.3,1.2); if(a0.w>.105&&hash1(seed*23.)>.62) vc=mix(vc,vec3(.60,.56,.49),smoothstep(.030,.018,abs(position.x)+.006*sin(position.y*90.))*smoothstep(1.70,1.76,position.y)*smoothstep(0.,.45,normal.z)); // 額から鼻へ流れる白
+  else if(kind==4&&color.r>.03){ float hc=hash1(seed*53.1); vc=hc>.90?vec3(.36,.33,.28):mix(vec3(.022,.014,.011),vec3(.125,.052,.022),smoothstep(.1,.8,hc)); vc*=mix(1.,.35,smoothstep(.55,.2,position.y)); if(hash1(seed*17.)>.7&&position.x>0.) vc=mix(vc,vec3(.34,.31,.26),smoothstep(.40,.27,position.y+.05*sin(position.z*40.+position.x*31.)));
+  vc*=clamp(color.r/.1046,.3,1.2);
+  #if defined(HERO)||defined(FUR)
+  if(a0.w>.105&&hash1(seed*23.)>.62) vc=mix(vc,vec3(.60,.56,.49),smoothstep(.030,.018,abs(position.x)+.006*sin(position.y*90.))*smoothstep(1.70,1.76,position.y)*smoothstep(0.,.45,normal.z)); // 額から鼻へ流れる白
   #endif
   }
   float ex=p1.y;
   #ifndef SHADOW
   ex*=smoothstep(.55,1.25,distance(uCam,W));
+  #ifdef FUR
+  { vec3 d2; vec3 q=place(p+fd.xyz*.02,n,p1,p2,uAct,seed,d2)*S*bw-lp; q.xz=rotY(q.xz,p0.w); vfw=vec4(q/max(length(q),1e-5)*max(.1,min(1.,fd.w*85.)),fh); } // 向きの長さに毛足の長さを入れて渡す
+  #else
+  { float fq=fract(iid); if(fq>.01){ if(fq<.499) ex=min(ex,fq*2.); else if(ex>.99) ex=-(fq-.5)*2.-.001; } } // 段の替わり目：二つの段を網目で互い違いに重ね、少しずつ入れ替える
   #endif
-  vn=nn; vl=position; vu=uv; vk=vec4(a0.y,a0.w,c2.w,ex); vfc=c1.rgb*(.92+.16*h1); vcc=c2.rgb; vm=vec3(seed,float(type),step(.5,a0.x)); emit(W,PW);
+  #endif
+  vn=nn; vl=position; vu=uv; vk=vec4(a0.y,a0.w,c2.w,ex); vfc=c1.rgb*(.92+.16*h1); vcc=c2.rgb; vm=vec3(seed,float(type),step(.5,a0.x)); if(type==7){ vfc=kind==33?l3.rgb:l0.rgb; vcc=vec3(kind==33?.5:kind==34?0.:l0.w,0.,0.); } emit(W,PW);
 }`;
 const TROOP_FS = `
-#ifdef HERO
-const vec3 LACE[16]=vec3[16](${['#a8281a', '#27566a', '#6b5a24', '#1a1a20', '#7a7f86', '#2f6a55', '#4a6ea0', '#b23a24', '#2c3350', '#5b2f78', '#9c2a1c', '#7a2418', '#7a2418', '#7a2418', '#7a2418', '#7a2418'].map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; }).join(',')});
+#if defined(HERO)||defined(FUR)
+flat in float vfu;
 #endif
 in vec3 vc,vn,vl; in vec2 vu; flat in vec4 vk; flat in vec3 vfc,vcc; flat in vec3 vm; uniform sampler2D tCrest,tGrain; uniform vec2 uCrestN; uniform float uFrame,uPxW; uniform vec3 uCam;
-void main(){ if(vk.w<.999&&vk.w<=ign(gl_FragCoord.xy,uFrame)) discard; vec3 n=normalize(vn); if(!gl_FrontFacing)n=-n; vec3 c=vc; float ro=.88,me=0.,tr=0.;
+#ifdef FUR
+in vec4 vfw; uniform float uFurK;
+vec4 cellR(vec2 c){ uvec2 u=uvec2(ivec2(c)+40000); uint k=u.x*1597334677u^u.y*3812015801u; k=(k^(k>>16))*73244475u; k=(k^(k>>16))*73244475u; k^=k>>16; return vec4(k&255u,(k>>8)&255u,(k>>16)&255u,k>>24)/255.; }
+// 毛一本の法線：流れに直交する輪の上で、毛ごとに少しずつ向きを変える。艶が流れを横切る帯になる
+vec3 hairN(vec3 n,vec3 t,float r,float w){ n=normalize(n-t*dot(n,t)*.92); return normalize(n*cos(r*w)+cross(t,n)*sin(r*w)); }
+#endif
+void main(){ float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if(dq<-vk.w) discard; } else if(vk.w<.999&&vk.w<=dq) discard; vec3 n=normalize(vn); if(!gl_FrontFacing)n=-n; vec3 c=vc; float ro=.88,me=0.,tr=0.;
+  #ifdef FUR
+  float fh=vfw.w,fl=length(vfw.xyz); vec3 ft=vfw.xyz/max(fl,1e-4); vec4 fr;
+  if(vk.y>.14){ // 毛束の板：細い毛を縦に並べる
+    float x=vu.x*24.,v=vu.y,cx=floor(x); fr=cellR(vec2(cx,floor(vu.x))); float w=mix(.52,.15,v*sqrt(v)),q=abs(fract(x)-.5+(fr.x-.5)*.3+.10*sin(v*9.+fr.y*6.)),fx=fwidth(x),a=mix(smoothstep(w,w*.55,q),min(1.,w*1.9),sat(fx*1.2-.35)); float e=fract(vu.x)*2.-1.; a*=smoothstep(1.,.80,abs(e)*(.8+.4*v))*smoothstep(0.,-.12,v-(.62+.38*fr.z)); if(a*vfu<=dq) discard;
+    c*=(.7+1.1*fr.w)*(.65+.6*v); c+=vec3(.010,.006,.003)*fr.y*v; n=hairN(n,ft,fr.x-.5,1.2); ro=.50+.14*fr.y; tr=.35; gbuf(c,n,ro,0.,tr,0.); return; }
+  { vec2 q=vu*vec2(460.,170.); vec2 cc=floor(q); fr=cellR(cc); vec2 f2=fract(q)-.5-(fr.xy-.5)*.45; float fp=max(length(dFdx(q)),length(dFdy(q))),cl=mix(.5,texture(tGrain,vu*5.3).b,fl),len=(.50+.50*fr.z)*(.62+.75*cl),k=fh/len,r=.66*sqrt(max(0.,1.-k)),a=mix(1.-smoothstep(r*.72,r,length(f2)),pow(max(0.,1.-fh/(.55+.55*cl)),.9),smoothstep(.55,1.5,fp)); if(fh>1.5/uFurK&&a<=fract(dq+fh*7.31)) discard; if(vfu<.999&&vfu<=dq) discard; }
+  #endif
+  #if defined(HERO)||defined(FUR)
+  bool lord=vm.y>6.5&&vm.y<7.5; float gl=vk.y;
   #ifdef HERO
-  int vr=int(vm.x*16.); bool lord=vm.y>6.5&&vm.y<7.5; float gl=vk.y; if(vk.x<.5&&gl>.05&&gl<.62&&abs(gl-.5)>.02){
+  if(vfu>0.&&gl>.14&&gl<.16){ if(vfu>dq) discard; gl=0.; } // 毛束に替わる馬の、元のたてがみと尾
+  #endif
+  if(vk.x<.5&&gl>.05&&gl<.62&&abs(gl-.5)>.02){
     if(gl>.55){ // 札と威糸。大将は毛引、士分は素懸、足軽は塗りの板
-      float x=vu.x,y=vu.y,fx=fwidth(x),q=fract(x)-.5,fad=1.-sat(fx*1.5); vec3 lac=lord?LACE[vr]:mix(vfc,vec3(.10,.03,.02),.35); c*=(.80+.24*cos(q*6.283)*fad)*mix(.42,1.,smoothstep(.0,.30,y)); ro=.30; float cov=smoothstep(.02,.08,y)*smoothstep(.84,.76,y),m=0.,sh=1.;
-      if(lord){ m=smoothstep(.47,.38,abs(q))*cov; m=mix(.82*cov,m,fad); sh=(.62+.50*cos(q*3.3))*(.86+.14*sin((y*26.+abs(q)*7.)*3.14)*fad); sh=mix(.86,sh,fad); }
+      float x=vu.x,y=vu.y,fx=fwidth(x),q=fract(x)-.5,fad=1.-sat(fx*1.5); if(lord) c*=.75; vec3 lac=lord?vfc:mix(vfc,vec3(.10,.03,.02),.35); c*=(.80+.24*cos(q*6.283)*fad)*mix(.42,1.,smoothstep(.0,.30,y)); ro=lord?.52:.30; float cov=smoothstep(.02,.08,y)*smoothstep(.84,.76,y),m=0.,sh=1.;
+      if(lord&&vcc.x<.65){ /* 素懸：二筋ずつ間をあけて威す */ float P=mix(9.,4.,vcc.x*1.5),z=abs(abs(fract(x/P)-.5)-.5/P)*P; m=step(.02,vcc.x)*mix(1.6/P*cov,smoothstep(.42,.30,z)*cov,1.-sat(fx*.8)); sh=(.62+.46*cos(min(z,.5)*3.4))*(1.+.34*sin((y*22.+z*6.*sign(fract(x/P)-.5))*3.14159)*fad); }
+      else if(lord){ m=smoothstep(.47,.38,abs(q))*cov; m=mix(.82*cov,m,fad); sh=(.62+.50*cos(q*3.3))*(.86+.14*sin((y*26.+abs(q)*7.)*3.14)*fad); sh=mix(.86,sh,fad); }
       else if(vm.y>3.5){ float z=abs(abs(fract(x/7.)-.5)-.085)*7.; m=smoothstep(.44,.32,z)*cov*(1.-sat(fx*.8)); sh=.75+.3*cos(z*3.); }
-      c=mix(c,lac*sh,m); ro=mix(ro,.82,m); c*=1.+.5*smoothstep(.90,.99,y)*(1.-m); }
+      if(lord) me=.38*(1.-m); c=mix(c,lac*sh,m); ro=mix(ro,.82,m); c*=1.+.5*smoothstep(.90,.99,y)*(1.-m); }
     else if(gl>.42){ ro=.10; }
-    else if(gl>.225){ float g=texture(tGrain,vl.xy*17.+vl.z*9.).g,h=texture(tGrain,vl.xy*3.1+vm.x*5.).b; c*=(.90+.18*g)*(.90+.20*h); c=mix(c,c*vec3(.62,.52,.44),.45*smoothstep(.52,.75,texture(tGrain,vl.xz*2.3+vm.x*3.).b)*(lord?.3:1.)); ro=.50-.10*g; tr=.10; }
+    else if(gl>.225){ float g=texture(tGrain,vl.xy*17.+vl.z*9.).g,h=texture(tGrain,vl.xy*3.1+vm.x*5.).b; c*=(.90+.18*g)*(.90+.20*h); c=mix(c,c*vec3(.62,.52,.44),.45*smoothstep(.52,.75,texture(tGrain,vl.xz*2.3+vm.x*3.).b)*(lord?.3:1.)); ro=(lord?.60:.50)-.10*g; tr=.10; }
     else if(gl<.125){ float g=texture(tGrain,vec2(vu.x*34.,vu.y*3.2)).g,h=texture(tGrain,vl.zy*2.1+vm.x*5.).b,q=texture(tGrain,vec2(vu.x*90.,vu.y*9.)).r,fd=1.-sat(fwidth(vu.x)*60.); c*=(1.+(.20*(g-.5)+.12*(q-.5))*fd)*(.86+.28*h); n=normalize(n+vec3(q-.5,g-.5,g-q)*.06*fd); ro=.46+.16*g; tr=.12;
-      #ifdef HERO
+      #if defined(HERO)||defined(FUR)
       // 連銭（丸いまだら）、腹と脚の泥はね、鞍の前と胸の汗、皮膚の細かな起伏
       float br=smoothstep(.10,.30,dot(c,vec3(.33))),d1=texture(tGrain,vl.zy*1.15+vm.x*3.).b,d2=texture(tGrain,vl.zy*4.3+vl.x*1.7+vm.x).b,d3=texture(tGrain,vl.zy*9.7+vl.x*4.).g,e=.004; float tor=smoothstep(.72,1.,vl.y);
       c*=mix(1.,mix(.62,1.12,smoothstep(.34,.60,d2*.75+d1*.25)),br*tor*smoothstep(1.75,1.35,vl.y)*.8);
@@ -270,18 +312,32 @@ void main(){ if(vk.w<.999&&vk.w<=ign(gl_FragCoord.xy,uFrame)) discard; vec3 n=no
       float swt=smoothstep(.30,.0,length((vl.zy-vec2(.52,1.22))*vec2(.9,1.))-.10+(d1-.5)*.35)*smoothstep(.30,.65,d2+.15); c*=1.-.34*swt; ro=mix(ro,.38,swt*.7);
       vec2 gg=vec2(texture(tGrain,(vl.zy+vec2(e*4.,0.))*2.6).b-texture(tGrain,(vl.zy-vec2(e*4.,0.))*2.6).b,texture(tGrain,(vl.zy+vec2(0.,e*4.))*2.6).b-texture(tGrain,(vl.zy-vec2(0.,e*4.))*2.6).b); n=normalize(n+vec3(0.,gg.y,gg.x)*.55*tor);
       #endif
+      #ifdef FUR
+      { float cl=mix(.5,texture(tGrain,vu*5.3).b,fl); c*=mix(mix(.88,.66,fl),1.07,fh)*(.90+.20*fr.w)*(.88+.24*cl); c=mix(c,c*vec3(1.20,1.14,1.04)+.002,fh*fh*.4); n=hairN(n,ft,fr.x-.5,.62*fl); ro=mix(ro,.50+.14*fr.y,.75); tr=.10+.25*fh*fh; } // 根元は暗く、先は日に焼けて明るい
+      #else
+      c*=1.-.45*vfu;
+      #endif
     } // 毛並み
     else if(gl>.175){ float w=abs(fract(vu.x+.5*floor(vu.y))-.5)+abs(fract(vu.y)-.5); c=mix(c,c*vec3(.45,.22,.16),smoothstep(.36,.30,w)*smoothstep(.10,.16,w)); ro=.7; tr=.2; }
     else { float w=texture(tGrain,vl.xy*vec2(9.,14.)).g; c*=.80+.34*w; vec2 e=vu; if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))&&vl.z<0.){ vec2 t=(vec2(mod(vk.z,uCrestN.x),floor(vk.z/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; c=mix(c,vec3(.62,.57,.46),texture(tCrest,vec2(t.x,1.-t.y)).r); } ro=.86; tr=.25; }
+  } else if(vk.x<.5&&gl>.64&&gl<.86&&abs(gl-.7)>.002){ // 武将の部品（lords.js）。uv はメートル
+    if(gl<.80) c*=.72; float h=texture(tGrain,vl.xy*3.7+vl.z*2.9).b,g=texture(tGrain,vl.xy*13.+vl.z*11.).g;
+    if(gl<.685){ float r=texture(tGrain,vl.zy*5.3+vl.x*7.).r; c*=.66+.62*g; c=mix(c,c*vec3(1.55,.86,.55)+vec3(.012,.004,.001),.75*smoothstep(.44,.66,h*.6+r*.4)); n=normalize(n+vec3(g-.5,r-.5,g-r)*.16); ro=.36+.26*h; me=.30; } // 錆地の鉄
+    else { vec2 q=vu*620.; float fd=1.-sat(max(fwidth(q.x),fwidth(q.y))*.8);
+      if(gl>.80){ float x=vu.x,f=1.-sat(fwidth(x)*1.2),s=texture(tGrain,vec2(x*.37,vl.y*.9)).g,s2=texture(tGrain,vec2(x*1.31,vl.y*1.7+.3)).r; c*=mix(1.,.50+.62*s+.42*s2,f); n=normalize(n+vec3(s2-.5,0.,s-.5)*.42*f); ro=.55+.16*s; me=.85*(1.-smoothstep(.02,.16,c.g)); /* 黒い毛が空を映して灰色に浮かないように */ if(vu.y>1.5) n=normalize(vn); } // 髪と髭
+      else { float tw=sin((q.x+q.y)*3.14159)*sin((q.x-q.y)*1.5708); c*=(1.+.16*tw*fd)*(.80+.36*g)*(.88+.24*h); n=normalize(n+vec3(g-.5,h-.5,0.)*.10); ro=.92; tr=.22;
+        if(gl>.75){ // 金の文様：松と花の丸を互い違いに散らす
+          vec2 e=vu/.036; e.x+=.5*floor(e.y); vec2 i=floor(e),k=fract(e)-.5; float rn=fract(sin(dot(i,vec2(12.9,78.2)))*43758.5),a=atan(k.y,k.x),r=length(k),m; if(rn<.5) m=smoothstep(.03,-.01,r-.26-.10*cos(a*5.+rn*9.))*smoothstep(.02,.05,abs(r-.15)); else { vec2 w=vec2(abs(k.x),k.y); m=0.; for(int j=0;j<3;j++){ float y=k.y-.20+.19*float(j); m=max(m,smoothstep(.03,-.01,length(vec2(k.x*.62-(j==1?.06:-.04),y*1.5))-.13)*smoothstep(-.10,-.06,y)); } m*=.65+.35*step(.5,fract(k.x*13.)); } float mf=1.-sat(max(fwidth(e.x),fwidth(e.y))*1.4); m=mix(.22,m,mf)*(.70+.5*g); c=mix(c,vec3(.25,.17,.065),m*.38); ro=mix(ro,.50,m); me=m*.25; }
+        else if(gl>.725){ vec2 e=vu/.034; e.x+=.5*floor(e.y); vec2 k=fract(e)-.5; float r=length(k),a=atan(k.y,k.x),m=max(smoothstep(.05,-.02,r-.24-.09*cos(a*6.)),smoothstep(.05,.01,abs(abs(k.x)+abs(k.y)-.47))*.8); m=mix(.45,m,1.-sat(max(fwidth(e.x),fwidth(e.y))*1.4)); c=mix(c*.86,c*1.75+vec3(.012),m*.75); ro=mix(.80,.52,m); } } } // 緞子の地紋、布の綾
   } else
   #endif
   if(vk.x>.5){ vec2 q=vu; bool tall=vm.y>5.5; float asp=vm.y>6.5?1.33:tall?1.6:1.37; vec2 e=tall?vec2(q.x,(q.y-(vm.y>6.5?.5:.70))*(vm.y>6.5?1.9:4.33)/1.5*1.04+.5):vec2(q.x,(q.y-.5)*1.45+.5); float m=0.; float k=vk.z; vec2 g=fract(q*1.); if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))){ vec2 t=(vec2(mod(k,uCrestN.x),floor(k/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; m=texture(tCrest,vec2(t.x,1.-t.y)).r; }
     c=mix(vfc,vcc,m); if(tall&&vm.y<6.5){ float s=smoothstep(.008,.0,abs(q.y-.10)-.028)+smoothstep(.008,.0,abs(q.y-.21)-.028); c=mix(c,vcc,s); } float w=texture(tGrain,q*vec2(.5,1.2)+vm.x).g; c*=.86+.24*w; float hem=smoothstep(.0,.03,min(min(q.x,1.-q.x),min(q.y,1.-q.y))); c*=.75+.25*hem; ro=.9; tr=.72; }
-  else if(vk.y>.9){ me=c.r>c.b*2.?.45:.85; ro=.3; } else if(vk.y>.4){ ro=.34;
+  else if(vk.y>.08&&vk.y<.125){ float g=texture(tGrain,vec2(vu.x*34.,vu.y*3.2)).g,h=texture(tGrain,vl.zy*2.1+vm.x*5.).b; c*=(.90+.20*(g-.5)*(1.-sat(fwidth(vu.x)*60.)))*(.86+.28*h); ro=.52+.10*g; tr=.10; } else if(vk.y>.14&&vk.y<.16){ ro=.55; tr=.2; } else if(vk.y>.9){ me=c.r>c.b*2.?.45:.85; ro=.3; if(vk.y<.97){ float g=texture(tGrain,vl.xy*7.+vl.z*5.).g,h=texture(tGrain,vl.xy*2.3+vl.zy*1.9).b; bool au=c.r>c.b*2.; c*=(au?1.05+.45*g:.50+.34*g)*mix(vec3(1),vec3(.70,.58,.46),(au?.4:.6)*smoothstep(.50,.72,h)); me=au?.38:.80; ro=(au?.42:.30)+.26*h; } } /* 金箔：日陰でも金と分かり、日なたで飛ばない */ else if(vk.y>.4){ ro=.34;
   #ifdef HERO
   if(vm.z>.5){ float g=texture(tGrain,vl.xy*6.+vl.z*4.).g,h=texture(tGrain,vl.zy*1.7+vm.x*3.).b; c*=(.86+.22*g)*(.88+.24*h); ro=.26+.14*g; } // 漆塗りの板
   #else
-  if(vm.z>.5){ float y=vl.y*24.,x=vl.x*62.; float d=length(vl); float f=fwidth(y); float s=mix(smoothstep(.12,.3,abs(fract(y)-.5)),.75,sat(f*1.6)); c*=.55+.6*s; float lace=smoothstep(.5,.62,abs(fract(x+floor(y)*.5)-.5)*2.)*(1.-s)*(1.-sat(f*1.6))*(1.-sat(fwidth(x)*1.4)); c=mix(c,mix(vec3(.28,.05,.03),vfc*.55,.5),lace*.8); ro=mix(.34,.75,lace); n=normalize(n+vec3(0,(fract(y)-.5)*.35*(1.-sat(f*1.6)),0)); }
+  if(vm.z>.5&&vk.y>.46){ float y=vl.y*24.,x=vl.x*62.; float d=length(vl); float f=fwidth(y); float s=mix(smoothstep(.12,.3,abs(fract(y)-.5)),.75,sat(f*1.6)); c*=.55+.6*s; float lace=smoothstep(.5,.62,abs(fract(x+floor(y)*.5)-.5)*2.)*(1.-s)*(1.-sat(f*1.6))*(1.-sat(fwidth(x)*1.4)); c=mix(c,mix(vec3(.28,.05,.03),vfc*.55,.5),lace*.8); ro=mix(.34,.75,lace); n=normalize(n+vec3(0,(fract(y)-.5)*.35*(1.-sat(f*1.6)),0)); }
   #endif
   }
   float mud=texture(tGrain,vl.xy*.9+vm.x*7.).b; float low=smoothstep(.55,.0,vl.y)*step(vm.y,3.5+3.); c=mix(c,vec3(.12,.085,.05)*(.6+mud),low*.55*smoothstep(.35,.6,mud+low*.25));
@@ -291,7 +347,7 @@ void main(){ if(vk.w<.999&&vk.w<=ign(gl_FragCoord.xy,uFrame)) discard; vec3 n=no
     else { float H=vm.y>3.5&&vm.y<4.5||vm.y>6.5?vl.y*.80:vl.y,a=texture(tGrain,vl.xy*1.3+vl.z*.7+r1*7.).b,b=texture(tGrain,vl.zy*4.7+vl.x*2.1+r2*5.).g,e=texture(tGrain,vl.xy*13.+vl.z*11.+r1).r;
       c=mix(lu*vec3(1.05,1.,.92),c,1.-.26*K); c*=mix(1.,.80+.62*r1,K*.75); c*=mix(vec3(1),mix(vec3(1.12,1.,.84),vec3(.90,.98,1.07),r2),K*.6);
       if(vk.y<.05){ vec2 q=vec2(atan(vl.x,vl.z)*1.9+vl.y*.8,vl.y*1.6+r1*3.); float h0=texture(tGrain,q*.9).r,hx=texture(tGrain,q*.9+vec2(.035,0.)).r,hy=texture(tGrain,q*.9+vec2(0.,.05)).r; n=normalize(n+vec3(h0-hx,(h0-hy)*.8,hx-h0)*2.1*K); c*=mix(1.,.62+.76*h0,K*.8); ro=.93; }
-      if(vk.y>.48&&vk.y<.9){ float w=smoothstep(.56,.76,e*.55+b*.50); c=mix(c,vec3(.155,.120,.085),.42*K*w); ro=mix(ro,.50+.34*b,K*.8); }
+      if(vk.y>.48&&vk.y<.64){ float w=smoothstep(.56,.76,e*.55+b*.50); c=mix(c,vec3(.155,.120,.085),.42*K*w); ro=mix(ro,.50+.34*b,K*.8); }
       if(vk.y>.9){ ro=mix(ro,.52,K); c*=1.-.25*K*b; }
       if(vk.y>.225&&vk.y<.30) c*=1.-.30*K*smoothstep(.45,.68,a);
       float md=smoothstep(1.05,.12,H+(a-.5)*1.15)*smoothstep(.28,.60,b*.55+a*.40+.42*smoothstep(.55,.0,H)),sp=smoothstep(.66,.76,e*.5+b*.5)*smoothstep(1.75,.5,H); vec3 mc=mix(vec3(.075,.054,.034),vec3(.250,.190,.128),e*.55+r2*.35); float mk=clamp(md*.88+sp*.62,0.,1.)*K; c=mix(c,mc,mk); ro=mix(ro,mix(.46,.92,b),mk); }
@@ -300,18 +356,26 @@ void main(){ if(vk.w<.999&&vk.w<=ign(gl_FragCoord.xy,uFrame)) discard; vec3 n=no
 export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARED, N, CROWD_SAMPLES, C }) {
   const T = { VIS: [] }, ids = UNITS.map((u) => u.id), [crest, rows] = crestAtlas(ids.filter((i) => CREST[i])), crestIds = ids.filter((i) => CREST[i]);
   const tex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
-  const TU = { ...W.TU, ...SHARED, tInst: { value: null }, tClan: { value: null }, tP0: { value: null }, tP1: { value: null }, tQ0: { value: null }, tCrest: { value: crest }, uCrestN: { value: new THREE.Vector2(AT, rows) }, uFlag: { value: 1 }, uHeroGun: { value: new THREE.Vector3(-1, -1, -1) }, uLeadAg: { value: new THREE.Vector4(-1, 0, 0, 0) }, tAgM: { value: null }, tAg: { value: null }, tGrid: { value: null }, uGrid: { value: new THREE.Vector4() }, uScale: { value: new Array(10).fill(1) }, tP2: { value: null }, tQ1: { value: null }, tQ2: { value: null }, tDuel: { value: null }, uAct: { value: 0 }, uActP: { value: 0 }, tClip: { value: tex(K.data, K.width, K.rows) }, uClip: { value: K.info.map((v) => new THREE.Vector4(...v)) }, uRest: { value: REST.map((v) => new THREE.Vector3(...v)) }, uPxW: { value: .001 }, tFight: { value: null }, tLead: { value: null } };
+  const TU = { ...W.TU, ...SHARED, tInst: { value: null }, tClan: { value: null }, tP0: { value: null }, tP1: { value: null }, tQ0: { value: null }, tCrest: { value: crest }, uCrestN: { value: new THREE.Vector2(AT, rows) }, uFlag: { value: 1 }, uHeroGun: { value: new THREE.Vector3(-1, -1, -1) }, uLeadAg: { value: new THREE.Vector4(-1, 0, 0, 0) }, tAgM: { value: null }, tAg: { value: null }, tGrid: { value: null }, uGrid: { value: new THREE.Vector4() }, uScale: { value: new Array(10).fill(1) }, uFurI: { value: Array.from({ length: 8 }, () => new THREE.Vector4(-1, 0, 0, 0)) }, uFurK: { value: 14 }, tP2: { value: null }, tQ1: { value: null }, tQ2: { value: null }, tDuel: { value: null }, uAct: { value: 0 }, uActP: { value: 0 }, tClip: { value: tex(K.data, K.width, K.rows) }, uClip: { value: K.info.map((v) => new THREE.Vector4(...v)) }, uRest: { value: REST.map((v) => new THREE.Vector3(...v)) }, uPxW: { value: .001 }, tFight: { value: null }, tLead: { value: null }, tLord: { value: tex(new Float32Array(5 * 128 * 4), 5, 128) }, uKit: { value: 0 } };
   const mats = [0, 1, 2, 3].map((LOD) => gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD }, side: THREE.DoubleSide, cut: '#define CUT\n' }));
   const LODS = [0, 1, 2, 3], GEO = TYPES.map((t) => LODS.map((l) => t === 'kiba' ? kiba(l) : t === 'taisho' ? kiba(l, true) : t === 'bushi' ? footman('yari', l, true) : footman(t, l, false)));
   T.flag = TU.uFlag; T.tris = GEO.map((g) => g.map((x) => x.attributes.position.count / 3)); T.heroTris = () => HM.map((h) => h && h.m.geometry.index.count / 3);
   const meshes = []; GEO.forEach((ls, t) => ls.forEach((g, l) => { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); weld(q); const m = new THREE.Mesh(q, mats[l]); m.frustumCulled = false; m.userData.shMax = 2; scene.add(m); meshes.push({ m, t, l, buf: {} }); }));
   // 寄り専用の段：近くにいる者だけを一人ずつ選んで差し替える
-  const matH = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, HERO: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), HM = new Array(10).fill(null); T.hMax = 60; T.hero = true;
-  T.loadHero = async (note) => { const [{ loadHeads }, { footmanH, kibaH }] = await Promise.all([import('./heads.js'), import('./hero.js')]), H = await loadHeads(); for (const t of [0, 1, 2, 5, 4, 7, 3, 6]) { const n = TYPES[t], g = n === 'kiba' ? kibaH(H) : n === 'taisho' ? kibaH(H, true) : n === 'bushi' ? footmanH('yari', H, true) : footmanH(n, H), q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); const m = new THREE.Mesh(q, matH); m.frustumCulled = false; m.userData.shMax = -1; scene.add(m); HM[t] = { m, a: new THREE.InstancedBufferAttribute(new Float32Array(400), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; m.visible = false; await note?.(t); } };
+  const matH = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, HERO: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), HM = new Array(10).fill(null), FUR = [], matF = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, FUR: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }); T.hMax = 60; T.furMax = 3;
+  // 画面でいちばん大きい数頭だけに重ねる毛並み：0 殻（外側から内側へ描き、隠れる画素を早く捨てる） 1 たてがみと尾の毛束
+  const makeFur = () => { for (const g of [furGeo(), hairGeo()]) { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); weld(q); const m = new THREE.Mesh(q, matF); m.frustumCulled = false; m.visible = false; m.renderOrder = -1; m.userData.shMax = -1; scene.add(m); FUR.push({ m, a: new THREE.InstancedBufferAttribute(new Float32Array(8 * 64), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }); } T.furTris = () => FUR.map((f) => f.m.geometry.index.count / 3); }; T.hero = true;
+  T.loadHero = async (note) => { const [{ loadHeads }, { footmanH, kibaH, saihai }] = await Promise.all([import('./heads.js'), import('./hero.js')]), H = await loadHeads(); for (const t of [0, 1, 2, 5, 4, 7, 3, 6]) { const n = TYPES[t], g = n === 'kiba' ? kibaH(H) : n === 'taisho' ? kibaH(H, true) : n === 'bushi' ? footmanH('yari', H, true) : footmanH(n, H), q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); const m = new THREE.Mesh(q, matH); m.frustumCulled = false; m.userData.shMax = -1; scene.add(m); HM[t] = { m, a: new THREE.InstancedBufferAttribute(new Float32Array(400), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; m.visible = false; await note?.(t); } makeFur(); await note?.(4);
+    KIT = { H, saihai }; for (const id in WHO) { const q = instanced(lordKit(id, H, false, saihai)), m = new THREE.Mesh(q, mats[1]); m.frustumCulled = false; m.userData.shMax = 2; m.visible = false; scene.add(m); LOW[id] = meshes.length; meshes.push({ m, buf: {} }); } TU.uKit.value = 1; await note?.(8); };
+  // 大将の頭・羽織・持ち物。中ほどの距離の粗い形は全員分を先に作り、寄りの形は映る人の分だけ作って使い回す
+  let KIT = null, tick = 0; const LOW = {}, NEAR = new Map(), KEEP = 5, instanced = (g) => { const q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); return q; };
+  T.prepKit = (id) => { if (!KIT || !WHO[id]) return null; let k = NEAR.get(id); if (!k) { if (NEAR.size >= KEEP) { const [o, q] = [...NEAR].reduce((a, b) => b[1].at < a[1].at ? b : a); if (q.at < tick - 1) { scene.remove(q.m); q.m.geometry.dispose(); NEAR.delete(o); } } const m = new THREE.Mesh(instanced(lordKit(id, KIT.H, true, KIT.saihai)), matH); m.frustumCulled = false; m.userData.shMax = -1; m.visible = false; scene.add(m); NEAR.set(id, k = { m, a: new THREE.InstancedBufferAttribute(new Float32Array(32), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }); } k.at = tick; return k; };
+  T.wear = (l, who = l.own) => { if (!WHO[who]) who = l.own; if (l.who === who) return; l.who = who; TU.tLord.value.image.data.set(traits(who, l.u.def), l.i * 20); TU.tLord.value.needsUpdate = true; };
+  T.kitTris = (id) => { const k = T.prepKit(id); return { near: k.m.geometry.index.count / 3, body: HM[7].m.geometry.index.count / 3, low: meshes[LOW[id]].m.geometry.index.count / 3 }; }; T.lordIds = Object.keys(WHO);
   const pose = new Pass(`
     #define LOD 2
     uniform sampler2D tInst,tFight,tLead,tDuel,tS0,tS1,tS2,footMap,cohortMap,crowdMap; uniform float cohortAlpha,crowdPhase,crowdTime,uAnim,uTime,uAct,uDt,uFresh,uVmax,uScale[10]; uniform int crowdHead,uCount; uniform sampler2D tGrid,tAgM,tAg; uniform vec4 uGrid,uLeadAg; uniform float uRate; uniform vec3 shotSubject; uniform vec3 uCam; uniform vec3 uEye;
-    ${W.DEMGLSL} ${W.RELIEFGLSL}
+    ${W.DEMGLSL} ${W.RELIEFGLSL} ${FENCEGLSL}
     vec2 rotY(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x+s*v.y,-s*v.x+c*v.y);}
     vec2 aSlot; float aRank,aCohort,aFoot,vExit;
     ${POSE_GLSL.replaceAll('${CROWD_SAMPLES}', CROWD_SAMPLES).replaceAll('${CROWD_INTERVAL}', '0.45')}
@@ -366,6 +430,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
         else if((type==0||type==5)&&hs<.16){ clip=hs<.09?${F1(CL.yLean)}:${F1(CL.yMop)}; ct=t4; }
         else if(type==4&&hs>.985){ clip=${F1(CL.hRear)}; ct=t4; }
       }
+      bool fnc=uFn.z!=0.&&!snap&&!duel&&!hold; if(fnc) f=fnVia(s0.xz,f); /* 竹矢来の向こうへは、切れ目か破れ口から */
       float dt=uDt,lean=fract(s2.w)-.5,bank=s1.x-2.; if(snap){ lean=0.; bank=0.; } vec2 p=snap?f:s0.xz,p00=p,d=f-p; float L=length(d); if(L>90.){ p=p00=f; d=vec2(0); L=0.; } float y0=snap?yaw:s0.w,v0=snap?0.:s1.z*S,fr=smoothstep(3.,9.,uRate),rush=mix(1.+uRate,1.8+uRate*smoothstep(5.,22.,L),fr); bool horse=type==4||(type==7&&aCohort<0.);
       // ── 周りの体。格子に書いた前の時刻の位置を読み、重なった分だけ退く ──
       vec2 pu=vec2(0); float room=99.,me=float(id),jam=0.; vec2 fwd=vec2(sin(y0),cos(y0)); bool grid=uGrid.z>.5&&dt>1e-5&&!snap&&!hold&&max(abs(p.x-uGrid.x),abs(p.y-uGrid.y))<105.;
@@ -388,11 +453,11 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
         float ty=yaw; if(v0>mix(.5,2.4,fr)*S&&L>.3) ty=atan(d.x,d.y); y0+=clamp(wrapA(ty-y0),-dt*6.*rush,dt*6.*rush); if(clip>=0.&&(planted||hold)&&duel) y0=y0+clamp(wrapA(yaw-y0),-dt*9.,dt*9.);
       }
       if(horse&&grid) ex=min(ex,s1.y<.02&&jam>.5?0.:clamp(s1.y+(jam>.5?-1.6:.8)*dt,0.,1.)); // どうしても重なる馬は、片方が退く
-      p+=pu; float v=dt>1e-5?length(p-p00)/dt/S:s1.z,sp=snap?0.:mix(s1.z,v,1.-exp(-dt*14.)); if(planted&&length(pu)<.002) sp=min(sp,v+.0);
+      p+=pu; if(fnc&&dt>1e-5) p=fnBlock(p00,p); float v=dt>1e-5?length(p-p00)/dt/S:s1.z,sp=snap?0.:mix(s1.z,v,1.-exp(-dt*14.)); if(planted&&length(pu)<.002) sp=min(sp,v+.0);
       float stride; if(set>5.5&&horse){ vec2 g=hgait(sp); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(g.x); stride=mix(ST[i],ST[i+1],g.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,sp)); float ph=snap?seed*7.:s1.w; ph=fract(ph+min(sp*dt/stride,dt*mix(2.4,1.5,fr)));
       float ready=duel?near:.30*S; if(horse) ready=near; float wt=clip>=0.&&(hold||planted||L<ready)?1.:0.; if(horse&&sp>.35) wt=0.; if(!duel&&!horse&&!planted&&sp>.6) wt=0.; float ws=duel?6.:3.2,w=snap?wt:clamp(s2.z+clamp(wt-s2.z,-dt*ws,dt*ws),0.,1.);
       if(clip<0.){ clip=s2.x; ct=s2.y; }
-      o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y0); o1=vec4(vis>0.?2.+bank:0.,ex,sp,ph); o2=vec4(clip,ct,w,floor(set+.5)+.5+clamp(lean,-.45,.45)); }`, { ...TU, uCount: { value: 0 }, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uRate: { value: 0 }, uDt: { value: 0 }, uFresh: { value: 1 }, uVmax: { value: 8 }, uEye: { value: new THREE.Vector3() } }, { mrt: true }); T.eye = pose.u.uEye.value;
+      o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y0); o1=vec4(vis>0.?2.+bank:0.,ex,sp,ph); o2=vec4(clip,ct,w,floor(set+.5)+.5+clamp(lean,-.45,.45)); }`, { ...TU, uCount: { value: 0 }, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uRate: { value: 0 }, uDt: { value: 0 }, uFresh: { value: 1 }, uVmax: { value: 8 }, uEye: { value: new THREE.Vector3() }, uFn: { value: new THREE.Vector4() }, uFnB: { value: [0, 0] } }, { mrt: true }); T.eye = pose.u.uEye.value;
   // 近くの兵の位置を格子へ書く。左半分は徒歩（0.75m）、右半分は馬（2.4m）
   const gridRT = new THREE.WebGLRenderTarget(640, 320, { type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }), gridGeo = new THREE.BufferGeometry(), gridScene = new THREE.Scene(), gridCam = new THREE.Camera();
   const gridMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { tInst: TU.tInst, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uGrid: TU.uGrid }, vertexShader: `in float gid; uniform highp sampler2D tInst,tS0,tS1,tS2; uniform vec4 uGrid; flat out vec4 o1; const float DBL[${ND}]=float[${ND}](${DUETS.map((d) => F1(CL[d[0] + 'B'])).join(',')});
@@ -421,7 +486,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
         for (const e of [...A, ...B]) push(g.id, ...(e[0] === 4 ? [4, e[1] * 1.45, e[2] * 2.3, ...e.slice(3)] : e)); if (!g.formation || g === g.company.groups.find((q) => q.band === 'honjin')) push(g.id, 6, 0, 0, 0, .001, g.firstFoot ?? -1); }
       if (!u.hidden) total += unit.group ? unit.n0 : u.n; let anchorL = [0, 0];
       if (!u.hidden && (!u.alternateFormation || unit.command)) { const [hu, hv, hw, hd] = hq, W2 = (lx, lz) => { const x = cx - rx * lx + fx * lz, z = cz - rz * lx + fz * lz; return [x, heightAt(x, z), z]; }, cs = [[hu - hw, hv + hd], [hu + hw, hv + hd], [hu + hw, hv - hd], [hu - hw, hv - hd], [hu - hw, hv + hd]]; for (let e = 0; e < 4; e++) { const [a0, b0] = cs[e], [a1, b1] = cs[e + 1], sg = Math.max(1, Math.ceil(Math.hypot(a1 - a0, b1 - b0) / 1.6)); for (let s = 0; s < sg; s++) { if (e === 0 && Math.abs((s + .5) / sg - .5) < .14) continue; const p = (q) => { const t = q / sg, sag = Math.sin(q * 2.1) * .12; return W2(a0 + (a1 - a0) * t + (e % 2 ? sag : 0), b0 + (b1 - b0) * t + (e % 2 ? 0 : sag)); }; jm.push([p(s), p(s + 1), fc]); } } for (const k of [-.5, .5]) { const f = W2(hu + hw * k, hv + hd + 1.5); fires.push([f[0], f[1] + 1.15, f[2]]); }
-        anchorL = [hu, hv]; const q = { u: unit, l: anchorL, i: ln++ }; T.leads.push(q); q.s = L.length / 8; q.t = 7; q.b = u.leaderMark === 'fan' ? 9 : 8; L.push(0, 0, 0, 0, -(q.i + 1), -1, ui * 16 + 7, ((LORDS[u.id] ?? LORDS[u.id.split('_')[0]] ?? 11) + .5) / 16); L.push(-2.4, -2.2, 0, 0, -(q.i + 1), -1, ui * 16 + q.b, rnd()); }
+        anchorL = [hu, hv]; const q = { u: unit, l: anchorL, i: ln++ }; T.leads.push(q); q.own = whoOf(u.id); T.wear(q); q.s = L.length / 8; q.t = 7; q.b = u.leaderMark === 'fan' ? 9 : 8; L.push(0, 0, 0, 0, -(q.i + 1), -1, ui * 16 + 7, ((LORDS[u.id] ?? LORDS[u.id.split('_')[0]] ?? 11) + .5) / 16); L.push(-2.4, -2.2, 0, 0, -(q.i + 1), -1, ui * 16 + q.b, rnd()); }
       VIS.push({ id: u.id, unitId: unit.id, label: !unit.group || unit.command, def: u, mats: { uni: { uRout: { value: new THREE.Vector3() }, uExtent: { value: new THREE.Vector2() }, uVis: { value: 1 }, uLook: { value: new THREE.Vector3() }, uMarch: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } } }, armorCol: ac, vis: u.hidden ? 0 : 1, anchorL }); });
     count = L.length / 8; const h = Math.ceil(count * 2 / IW), D = new Float32Array(IW * h * 4); D.set(L); for (const k of ['tInst', 'tClan', 'tFight', 'tLead', 'tDuel']) TU[k].value?.dispose(); TU.tInst.value = tex(D, IW, h); TU.tClan.value = tex(clan, 3, SIM.units.length); TU.tFight.value = tex(fight, 64, fight.length / 256); TU.tDuel.value = tex(duel, 128, duel.length / 512); TU.tLead.value = tex(lead, 128, 2);
     T.agents?.reset(); P2.forEach((p) => p.dispose()); P2 = [mkPose(Math.ceil(count / PW)), mkPose(Math.ceil(count / PW))]; T.fresh = 3; pose.u.uCount.value = count; gridGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3)); gridGeo.setAttribute('gid', new THREE.BufferAttribute(new Float32Array(count).map((_, i) => i), 1)); TU.uScale.value = TYPES.map((_, i) => i === 6 ? 1 + (S - 1) * .75 : i > 6 ? Math.max(1.3, S * (i === 7 ? 1.05 : 1)) : S);
@@ -463,6 +528,8 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     pairUp(SIM, dt); TU.tFight.value.needsUpdate = true;
     for (const l of T.leads) { const u = l.u, m = u.march, p = marchPosition(m, l.l[0], l.l[1], a), V = T.VIS.find((v) => v.unitId === u.id), r = V.mats.uni.uRout.value, yaw = m.prevLook[1] + (m.look[1] - m.prevLook[1]) * a, x = (p.x ?? p[0]) + r.x * r.z, z = (p.z ?? p[1]) + r.y * r.z, i = l.i * 4, o = lead[i + 512]; const sp = Math.hypot(x - lead[i], z - lead[i + 1]); lead[i] = x; lead[i + 1] = z; lead[i + 2] = yaw; lead[i + 3] = V.vis * (1 - THREE.MathUtils.smoothstep(r.z, 5.5, 7)); lead[512 + i + 1] += (Math.min(1, sp / Math.max(dt, .01) / 3) - lead[512 + i + 1]) * Math.min(1, dt * 4); l.x = x; l.z = z; l.vis = lead[i + 3]; } TU.tLead.value.needsUpdate = true; };
   T.P2 = () => P2[hi]; T.U = TU, T.E = U, T.G = gridRT, T.partsOf = (id) => cohorts[id].parts;
+  // 撃っている組（鉄砲・弓）と、その撃つ先
+  T.firing = () => cohorts.filter((c) => c.g.n > 8 && (c.g.role === 'teppo' || c.g.role === 'yumi') && (fight[c.g.id * 4 + 1] > .3 || (fight[c.g.id * 4] > .3 && pairOf.has(c.g.id)))).map((c) => c.g);
   T.duels = () => [...pairOf].filter(([a, b]) => a < b).map(([a, b]) => { const i = a * 8; return { a: cohorts[a].g, b: cohorts[b].g, x: duel[i], z: duel[i + 1], dx: duel[i + 2], dz: duel[i + 3], k: duel[i + 4], kind: duel[i + 7] }; });
   // 踏み荒らし：兵と馬の足が着いた所を、上から見た一枚の絵に溜めていく。草はそこで倒れ、土がのぞく
   const trRT = new THREE.WebGLRenderTarget(1536, 1536, { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }), trMat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { tS0: { value: null }, tS1: { value: null }, tInst: TU.tInst, uTr: U.uTr },
@@ -484,19 +551,36 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     const o = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(csRT); r.setClearColor(0, 0); r.clear(); r.autoClear = false; r.render(csScene, gridCam); r.autoClear = ac; r.setRenderTarget(o); };
   T.runPose = (r, dt = 0, rate = 0) => { const u = pose.u, step = () => { hi ^= 1; const c = P2[hi], p = P2[hi ^ 1]; u.tS0.value = p.texture[0]; u.tS1.value = p.texture[1]; u.tS2.value = p.texture[2]; if (u.uDt.value > 0 && !u.uFresh.value) drawGrid(r, p); else TU.uGrid.value.z = 0; pose.run(r, c); };
     if (T.fresh) { T.freshId = (T.freshId ?? 0) + 1; u.uFresh.value = 1; u.uDt.value = 0; step(); step(); u.uFresh.value = 0; u.uVmax.value = 9; u.uRate.value = 1; u.uDt.value = .05; for (let i = 0, n = T.warm || 60; i < n; i++) { TU.uAct.value += .05; T.agents.tick(r, .05, 1, P2[hi]); step(); } T.fresh = 0; T.agents.settled(); } // 場面を移した直後は、少し先まで進めて持ち場につかせる
-    TU.uActP.value = TU.uAct.value; TU.uAct.value += dt; T.agents.tick(r, dt, rate, P2[hi]); T.rate = rate; u.uDt.value = dt; u.uVmax.value = 8.2 + rate * 2.6; u.uRate.value = rate; step(); drawTramp(r, P2[hi]); const c = P2[hi], p = P2[hi ^ 1]; for (let i = 0; i < 3; i++) { TU['tP' + i].value = c.texture[i]; TU['tQ' + i].value = p.texture[i]; } };
+    TU.uActP.value = TU.uAct.value; TU.uAct.value += dt; T.agents.tick(r, dt, rate, P2[hi]); T.rate = rate; u.uDt.value = dt; u.uVmax.value = 8.2 + rate * 2.6; u.uRate.value = rate; { const Q = T.fence; if (Q?.on && rate < 6) { u.uFn.value.set(...Q.geo); u.uFnB.value[0] = Q.bits[0]; u.uFnB.value[1] = Q.bits[1]; } else u.uFn.value.set(0, 0, 0, 0); } step(); nearRead(r, P2[hi]); drawTramp(r, P2[hi]); const c = P2[hi], p = P2[hi ^ 1]; for (let i = 0; i < 3; i++) { TU['tP' + i].value = c.texture[i]; TU['tQ' + i].value = p.texture[i]; } };
+  // 群れのまま動く隊（時計が速い時、個別に動かす人数があふれた時）は、一人ずつの居場所を GPU しか知らない。画面の近くに映る隊だけ、描画を止めずに読み戻す
+  const NR = T.near = { want: [], at: new Map(), pend: null, src: null, t: 0 }, nearList = (ids, B, h) => { NR.at.clear(); for (const id of ids) { const c = cohorts[id], L = []; if (!c) continue; for (const p of c.parts) for (let i = p.s; i < p.s + p.n; i++) { const r = NR.rows.get(Math.floor(i / PW)), o = (r * PW + i % PW) * 4; if (r === undefined || !(B[1][o] > 0)) continue; L.push({ id: i, type: p.t, x: B[0][o], z: B[0][o + 2], ex: B[1][o + 1] }); } NR.at.set(id, { list: L }); } };
+  const nearRead = (r, rt) => { const gl = r.getContext(), take = () => { const { buf, f, n, ids, src } = NR.pend; gl.deleteSync(f); const B = buf.map((b) => { const o = new Float32Array(n / 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, o); gl.deleteBuffer(b); return o; }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); NR.pend = null; if (src === cohorts) nearList(ids, B); };
+    if (NR.pend && (globalThis.__manual || gl.clientWaitSync(NR.pend.f, 0, 0) !== gl.TIMEOUT_EXPIRED)) take(); /* 手で一コマずつ進める時は、必ず次のコマで受け取って同じ画にする */ if (!NR.want.length) { if (!NR.pend) NR.at.clear(); return; } if (NR.pend) return;
+    const ids = NR.want, rows = new Map(); for (const id of ids) for (const p of cohorts[id]?.parts ?? []) for (let y = Math.floor(p.s / PW); y <= Math.floor((p.s + p.n - 1) / PW); y++) if (!rows.has(y)) rows.set(y, rows.size); NR.rows = rows; const w = PW * 16, n = rows.size * w, o = r.getRenderTarget(); r.setRenderTarget(rt); const buf = [0, 1].map((i) => { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); for (const [y, k] of rows) gl.readPixels(0, y, PW, 1, gl.RGBA, gl.FLOAT, k * w); return b; }); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); r.setRenderTarget(o); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); NR.pend = { buf, f, n, ids, src: cohorts }; if (NR.cut && globalThis.__manual) take(); NR.cut = false; /* 通常の再生では GPU を待たない。寄った直後の数コマだけ粗い段で始まる */ };
   const fr = new THREE.Frustum(), sp = new THREE.Sphere(), pm = new THREE.Matrix4();
-  const HS = new Set(); T.lod = (view, cam, bias) => { pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, zm = Math.max(.22, Math.tan(cam.fov ? cam.fov * Math.PI / 360 : .344) / .344), zf = sh < 0 ? (T.zoom = Math.min(1, zm)) : T.zoom ?? 1, A = [24 * Math.min(bias, 1.6) / zf, 92 * bias / zf, 480 * bias / zf];
+  const HS = new Set(), HF = new Map(), BIG = [1, 1, 1, 1, 1.3, 1, 1, 1.3], FL = []; /* BIG：馬は人より大きく映るので、その分だけ遠くまで細かい段を使う */ let next = [];
+  const fade = (d, m) => { const k = Math.max(0, Math.min(1, (m - d) / (m * .12))); return Math.round(k * 16); };
+  T.lod = (view, cam, bias) => { pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, zm = Math.max(.22, Math.tan(cam.fov ? cam.fov * Math.PI / 360 : .344) / .344), zf = sh < 0 ? (T.zoom = Math.min(1, zm)) : T.zoom ?? 1, A = [24 * Math.min(bias, 1.6) / zf, 92 * bias / zf, 480 * bias / zf];
     lodCorpses(view, sh, e, A);
-    if (sh < 0) { HS.clear(); for (const h of HM) if (h) h.n = 0; const e0 = cam.position, RH = 20 * Math.min(bias, 1.8) / zf, L = []; if (T.hero) for (const G of T.agents?.mem()?.values() ?? []) for (const a of G.list) { if (a.ex < .5 || a.veil || !HM[a.type]) continue; const d = Math.hypot(a.x - e0.x, a.z - e0.z); if (d > RH) continue; sp.center.set(a.x, heightAt(a.x, a.z) + 1.6, a.z); sp.radius = 3.2; if (fr.intersectsSphere(sp)) L.push([d, a.id, a.type]); } L.sort((a, b) => a[0] - b[0]); for (const [, id, t] of L.slice(0, T.hMax)) { HS.add(id); const h = HM[t]; if (h.n < 400) h.a.array[h.n++] = id; } }
+    const crowd = (id) => NR.at.get(id);
+    if (sh < 0) { tick++; HS.clear(); HF.clear(); FL.length = 0; for (const h of [...HM, ...NEAR.values()]) if (h) h.n = 0; const e0 = cam.position, RH = 20 * Math.min(bias, 1.8) / zf, L = [], own = T.agents?.mem();
+      const see = (a) => { if (a.ex < .5 || a.veil || !HM[a.type]) return; const d = Math.hypot(a.x - e0.x, a.z - e0.z), q = d / BIG[a.type]; if (q > RH) return; sp.center.set(a.x, heightAt(a.x, a.z) + 1.6, a.z); sp.radius = 3.2; if (fr.intersectsSphere(sp)) L.push([q, a.id, a.type, d]); };
+      if (T.hero) { for (const G of own?.values() ?? []) for (const a of G.list) see(a); for (const [id, G] of NR.at) if (!own?.has(id)) for (const a of G.list) see(a); } L.sort((a, b) => a[0] - b[0]);
+      // 作り込んだ馬は人の三倍近い三角形を持つので、枠もその分だけ使う。枠からあふれる所を境にして、なだらかに粗い段へ替える
+      let use = 0, k = 0; for (; k < L.length; k++) { use += L[k][2] === 4 ? 2.6 : 1; if (use > T.hMax) break; } const lim = Math.min(RH, L[k]?.[0] ?? RH); for (let i = 0; i < k; i++) { const [q, id, t, d] = L[i], h = HM[t], w = fade(q, lim); if (!w || h.n >= 400) continue; HS.add(id); if (w < 16) HF.set(id, w); h.a.array[h.n++] = id + (w < 16 ? w / 32 : 0); if (t === 4 && w === 16) FL.push([d, id]); } }
     for (const t of meshes) { const b = t.buf[view] ??= { a: new THREE.InstancedBufferAttribute(new Float32Array(2048), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; b.n = 0; } if (sh === 3 || (sh >= 0 && U.uCs.value.z > 0 && U.uShInfo.value[sh].x > 1)) { /* 一マスが兵より粗い影の絵には、描いても写らない */ for (const t of meshes) t.m.visible = false; return; }
-    const put = (ty, l, s, n) => { const b = meshes[ty * 4 + l].buf[view]; if (b.n + n > b.a.count) { const a = new Float32Array(Math.max(b.a.count * 2, b.n + n)); a.set(b.a.array.subarray(0, b.n)); b.a = new THREE.InstancedBufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage); } const a = b.a.array; for (let i = 0; i < n; i++) a[b.n + i] = s + i; b.n += n; };
-    const putH = (ty, l, s, n) => { if (sh >= 0 || !HS.size) { put(ty, l, s, n); return; } let a = s; for (let i = s; i <= s + n; i++) if (i === s + n || HS.has(i)) { if (i > a) put(ty, l, a, i - a); a = i + 1; } };
+    const put = (ty, l, s, n) => putM(ty * 4 + l, s, n), putM = (mi, s, n) => { const b = meshes[mi].buf[view]; if (b.n + n > b.a.count) { const a = new Float32Array(Math.max(b.a.count * 2, b.n + n)); a.set(b.a.array.subarray(0, b.n)); b.a = new THREE.InstancedBufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage); } const a = b.a.array; for (let i = 0; i < n; i++) a[b.n + i] = s + i; b.n += n; };
+    const putH = (ty, l, s, n) => { if (sh >= 0 || !HS.size) { put(ty, l, s, n); return; } let a = s; for (let i = s; i <= s + n; i++) if (i === s + n || HS.has(i)) { if (i > a) put(ty, l, a, i - a); if (i < s + n && HF.has(i)) put(ty, l, i + .5 + HF.get(i) / 32, 1); a = i + 1; } };
     // 一人ずつ動く隊は、画面に入る者だけを、その人までの距離に合う細かさで描く
-    const own = T.spread !== false && !T.agents?.stage ? T.agents.mem() : null, solo = (G, parts) => { const at = T.at ??= []; for (const a of G.list) at[a.id] = a; for (const p of parts) for (let i = p.s; i < p.s + p.n; i++) { const a = at[i]; if (!a) { put(p.t, 2, i, 1); continue; } if (HS.has(i) && sh < 0) continue; const h = heightAt(a.x, a.z); sp.center.set(a.x, h + 2.4, a.z); sp.radius = 6.5; if (!fr.intersectsSphere(sp)) continue; const d = Math.hypot(a.x - e.x, h + 1.6 - e.y, a.z - e.z); let l = d < A[0] * 1.35 ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (sh === 0) l = Math.max(1, l); else if (sh === 1) l = Math.max(2, l); else if (sh === 2) l = 3; put(p.t, l, i, 1); } for (const a of G.list) at[a.id] = undefined; };
-    let seen = 0; for (const { g, parts } of cohorts) { const sg = T.agents?.stage; if (sg) { if (sg.ids.has(g.id)) { for (const p of parts) if (p.t !== 6) putH(p.t, sh >= 0 ? (sh === 2 ? 3 : 1) : sg.lod?.(g.id) ?? 0, p.s, p.n); continue; } if (Math.hypot(g.x - sg.x, g.z - sg.z) < 260) continue; } if (!g.n || (g.company.unit.status === 'gone' && !g.company.unit.routView && g.company.unit.id !== 'shimazu')) continue; const rv = g.company.unit.routView, x = rv ? g.routOrigin?.x ?? g.x : g.x, z = rv ? g.routOrigin?.z ?? g.z : g.z; sp.center.set(x, heightAt(x, z) + 3, z); sp.radius = rv ? 75 : 46; if (!fr.intersectsSphere(sp)) continue; const d = Math.max(0, sp.center.distanceTo(e) - 14); let l = d < A[0] ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (sh === 0) l = Math.max(1, l); if (sh === 1) l = Math.max(2, l); if (sh === 2) l = 3; const G = own?.get(g.id); if (G && l < 3) solo(G, parts); else for (const p of parts) putH(p.t, l, p.s, p.n); if (sh < 0) seen += g.n; }
-    for (const q of T.leads) { sp.center.set(q.x || 0, heightAt(q.x || 0, q.z || 0) + 6, q.z || 0); sp.radius = 18; if (!fr.intersectsSphere(sp)) continue; const d = sp.center.distanceTo(e); const l = d < 60 * bias / zf ? 0 : d < 300 * bias / zf ? 1 : 2, h7 = HM[7]; if (sh < 0 && T.hero && h7 && d < 34 * Math.min(bias, 1.8) / zf && h7.n < 400) h7.a.array[h7.n++] = q.s; else put(q.t, l, q.s, 1); put(q.b, l, q.s + 1, 1); }
-    for (const h of HM) if (h) { h.m.visible = sh < 0 && h.n > 0; if (sh < 0) { const g = h.m.geometry; g.setAttribute('iid', h.a); g._maxInstanceCount = undefined; g.instanceCount = h.n; h.a.needsUpdate = true; } } T.heroN = HS.size;
+    const own = T.spread !== false && !T.agents?.stage ? T.agents.mem() : null, solo = (G, parts) => { const at = T.at ??= []; for (const a of G.list) at[a.id] = a; for (const p of parts) for (let i = p.s; i < p.s + p.n; i++) { const a = at[i]; if (!a) { put(p.t, 2, i, 1); continue; } const hf = sh < 0 ? HF.get(i) : 0; if (sh < 0 && !hf && HS.has(i)) continue; const h = heightAt(a.x, a.z); sp.center.set(a.x, h + 2.4, a.z); sp.radius = 6.5; if (!fr.intersectsSphere(sp)) continue; const d = Math.hypot(a.x - e.x, h + 1.6 - e.y, a.z - e.z) / (p.t === 4 ? 1.3 : 1); let l = d < A[0] * 1.35 ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (hf) { put(p.t, l, i + .5 + hf / 32, 1); continue; } if (sh < 0 && p.t === 4 && l < 2) { const w = fade(d, l ? A[1] : A[0] * 1.35); if (w < 16) { if (w) put(4, l, i + w / 32, 1); put(4, l + 1, i + (w ? .5 + w / 32 : 0), 1); continue; } } if (sh === 0) l = Math.max(1, l); else if (sh === 1) l = Math.max(2, l); else if (sh === 2) l = 3; put(p.t, l, i, 1); } for (const a of G.list) at[a.id] = undefined; };
+    let seen = 0; if (sh < 0) next = []; for (const { g, parts } of cohorts) { const sg = T.agents?.stage; if (sg) { if (sg.ids.has(g.id)) { for (const p of parts) if (p.t !== 6) putH(p.t, sh >= 0 ? (sh === 2 ? 3 : 1) : sg.lod?.(g.id) ?? 0, p.s, p.n); continue; } if (Math.hypot(g.x - sg.x, g.z - sg.z) < 260) continue; } if (!g.n || (g.company.unit.status === 'gone' && !g.company.unit.routView && g.company.unit.id !== 'shimazu')) continue; const rv = g.company.unit.routView, x = rv ? g.routOrigin?.x ?? g.x : g.x, z = rv ? g.routOrigin?.z ?? g.z : g.z; sp.center.set(x, heightAt(x, z) + 3, z); sp.radius = rv ? 75 : 46; if (!fr.intersectsSphere(sp)) continue; const d = Math.max(0, sp.center.distanceTo(e) - 14); let l = d < A[0] ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (sh === 0) l = Math.max(1, l); if (sh === 1) l = Math.max(2, l); if (sh === 2) l = 3; let G = own?.get(g.id); if (!G && T.spread !== false && !sg) { if (sh < 0 && d < 44 * bias / zf) next.push([d, g.id]); G = crowd(g.id); } if (G && l < 3) solo(G, parts); else for (const p of parts) putH(p.t, l, p.s, p.n); if (sh < 0) seen += g.n; }
+    for (const q of T.leads) { sp.center.set(q.x || 0, heightAt(q.x || 0, q.z || 0) + 6, q.z || 0); sp.radius = 18; if (!fr.intersectsSphere(sp)) continue; const d = sp.center.distanceTo(e); const l = d < 60 * bias / zf ? 0 : d < 300 * bias / zf ? 1 : 2, h7 = HM[7], w = sh < 0 && T.hero && h7 && h7.n < 32 ? fade(d, 38 * Math.min(bias, 1.8) / zf) : 0; if (w) { const k = T.prepKit(q.who), v = q.s + (w < 16 ? w / 32 : 0); h7.a.array[h7.n++] = v; if (k) k.a.array[k.n++] = v; if (w === 16) FL.push([Math.hypot(q.x - e.x, sp.center.y - 3.5 - e.y, q.z - e.z), q.s]); } if (w < 16) { const v = q.s + (w ? .5 + w / 32 : 0); put(q.t, l, v, 1); if (l < 2 && KIT) putM(LOW[q.who], v, 1); } put(q.b, l, q.s + 1, 1); }
+    if (sh < 0) { next.sort((a, b) => a[0] - b[0]); NR.want = next.slice(0, 14).map((x) => x[1]); if (NR.want.length && !NR.at.size && !NR.pend) NR.cut = true;
+      // 毛並み：画面での大きさの順に、上限の頭数まで。遠ざかるにつれて毛を短くし、消える所を見せない
+      const RF = 15 * Math.min(bias, 1.6) / zf; FL.sort((a, b) => a[0] - b[0]); const N = Math.min(T.furMax, 8, FL.length), lim = Math.min(RF, FL[N]?.[0] ?? RF); let m = 0; for (let i = 0; i < 8; i++) { const c = FL[i], k = i < N && FUR.length && T.fur !== false ? 1 - THREE.MathUtils.smoothstep(c[0], lim * .80, lim) : 0; TU.uFurI.value[i].set(k > .02 ? c[1] : -1, k, 0, 0); if (k > .02) m++; } T.furN = m;
+      if (FUR.length) { const K = TU.uFurK.value, [a, b] = FUR; a.n = b.n = 0; for (let s = K - 1; s >= 0; s--) for (let i = 0; i < m; i++) a.a.array[a.n++] = TU.uFurI.value[i].x + s / 64; for (let i = 0; i < m; i++) b.a.array[b.n++] = TU.uFurI.value[i].x; for (const u of FUR) { const g = u.m.geometry; g.setAttribute('iid', u.a); g._maxInstanceCount = undefined; g.instanceCount = u.n; u.a.needsUpdate = true; } } }
+    for (const u of FUR) u.m.visible = sh < 0 && u.n > 0;
+    for (const h of [...HM, ...NEAR.values()]) if (h) { h.m.visible = sh < 0 && h.n > 0; if (sh < 0) { const g = h.m.geometry; g.setAttribute('iid', h.a); g._maxInstanceCount = undefined; g.instanceCount = h.n; h.a.needsUpdate = true; } } T.heroN = HS.size;
     if (sh < 0) T.seen = seen; for (const t of meshes) { const b = t.buf[view], g = t.m.geometry; t.m.visible = b.n > 0; g.setAttribute('iid', b.a); g._maxInstanceCount = undefined; g.instanceCount = b.n; b.a.clearUpdateRanges(); b.a.addUpdateRange(0, b.n); b.a.needsUpdate = true; } };
   // ───── 技の時刻に合わせた火花・閃光・筒先の煙・矢 ─────
   const FN = 9000, quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]; T.uRun = { value: 0 };

@@ -1,3 +1,4 @@
+:root { --brush: "Seki Brush", "Yu Mincho", "Hiragino Mincho ProN", serif; }
 /* 高画質版で足した表示だけ。元の style.css はそのまま */
 html, body { background: #14130f; }
 #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 14px; background: #14130f; color: #ece4d2; }
@@ -23,9 +24,16 @@ html, body { background: #14130f; }
 #fade { position: fixed; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; transition: opacity .28s; } #fade.on { opacity: 1; }
 #hotBar { position: fixed; left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 7; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 0 14px; color: #fff; pointer-events: none; }
 #hotBar[hidden] { display: none; } #hotBar button { pointer-events: auto; min-height: 44px; padding: 10px 16px; font-size: 15px; background: rgba(20,19,15,.62); color: #fff; border: 1px solid rgba(255,255,255,.5); cursor: pointer; }
-#hotBar #hotBack { font-size: 17px; background: #f2ead8; color: #1c1710; border-color: #f2ead8; } #hotBar #hotSlow.on { background: #a02a17; }
+#hotBar #hotNext { opacity: .82; }
+/* いちばん押してほしいボタン：開戦と、合戦の続き */
+#card .card-actions button.go, #hotBar #hotBack { position: relative; min-height: 68px; padding: 10px 40px 12px; border: 1px solid #f0d59a; background: linear-gradient(#b8361f, #842012); color: #fff8e8; font: 400 clamp(26px, 2.1vw, 40px)/1.2 var(--brush); letter-spacing: .08em; text-shadow: 0 2px 6px rgba(0,0,0,.5); box-shadow: 0 0 0 4px rgba(20,12,8,.55), 0 6px 26px rgba(0,0,0,.5); animation: go-glow 2.6s ease-in-out infinite; cursor: pointer; }
+#card .card-actions button.go:hover, #card .card-actions button.go:focus-visible, #hotBar #hotBack:hover, #hotBar #hotBack:focus-visible { background: linear-gradient(#d2452a, #9a2716); border-color: #fff0c8; outline: none; }
+#hotBar #hotBack { min-height: 58px; padding: 8px 32px 10px; font-size: clamp(22px, 1.6vw, 32px); }
+@keyframes go-glow { 50% { box-shadow: 0 0 0 4px rgba(20,12,8,.55), 0 0 34px 6px rgba(255,150,80,.55); } }
+@media (prefers-reduced-motion: reduce) { #card .card-actions button.go, #hotBar #hotBack { animation: none; } }
+@media (max-width: 700px) { #card .card-actions button.go { min-height: 60px; padding: 8px 22px 10px; } }
 #hotName { min-width: 12em; text-align: center; font-size: 15px; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
-.hot #labels, .hot #title, .hot #panel, .hot #panelToggle, .hot #log, .hot #timeline, .hot #credit, .hot #card, .hot #info, .hot #talk, .hot .battle-guide, .hot #dispatch, .hot #start, .hot #retreat-detail, .hot #retreat-road, .hot #summary, .hot #modes, .touring #modes, .bare #modes, .fps #modes, .bare #hotBar, .hot #sub, .touring #sub, .bare #sub, .fps #sub, .cine #labels, .cine #title, .cine #panel, .cine #panelToggle, .cine #log, .cine #timeline, .cine #credit, .cine #card, .cine #info, .cine #talk, .cine .battle-guide, .cine #dispatch, .cine #start, .cine #retreat-detail, .cine #retreat-road, .cine #summary, .cine #modes, .cine #sub { display: none !important; }
+.hot #labels, .hot #title, .hot #panel, .hot #panelToggle, .hot #log, .hot #timeline, .hot #credit, .hot #card, .hot #info, .hot #talk, .hot .battle-guide, .hot #dispatch, .hot #start, .hot #retreat-detail, .hot #retreat-road, .hot #summary, .hot #modes, .touring #modes, .bare #modes, .fps #modes, .bare #hotBar, .hot #sub, .touring #sub, .bare #sub, .fps #sub, .cine #labels, .cine #title, .cine #panel, .cine #panelToggle, .cine #log, .cine #timeline, .cine #credit, .cine:not(.cutin) #card, .cine #info, .cine #talk, .cine .battle-guide, .cine #dispatch, .cine #start, .cine #retreat-detail, .cine #retreat-road, .cine #summary, .cine #modes, .cine #sub { display: none !important; }
 @media (max-width: 700px) { #hotName { order: -1; flex-basis: 100%; } #hotBar button { padding: 10px 12px; } }
 /* 名場面 */
 #cineBar { position: fixed; inset: 0; z-index: 7; pointer-events: none; } #cineBar[hidden] { display: none; }
@@ -43,12 +51,24 @@ html, body { background: #14130f; }
 body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar, body:has(#start:not([hidden])) :is(#modes, #sub, #freeBar) { display: none; }
 .hot #sub, .hot #freeBar, .cine #freeBar, .touring #freeBar, .touring #sub, .bare #freeBar, .fps #freeBar { display: none !important; }
 #card { top: 64px; } #card:not(.cine):not(.wide) { width: min(520px, calc(100vw - 660px)); }
-#start { width: min(880px, 92vw); display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; } #start[hidden] { display: none; }
-#start > button { display: grid; gap: 6px; align-content: center; min-height: 132px; padding: 18px 14px; background: rgba(24,20,15,.86); color: #fff; border: 1px solid #d8c7a4; font-size: 14px; cursor: pointer; margin: 0; } #start > button b { font-size: 25px; letter-spacing: .06em; } #start > button small { font-size: 14px; opacity: .85; } #start > button:hover, #start > #hotStart { background: rgba(160,42,23,.92); }
+#start { width: min(880px, 92vw); display: grid; grid-template-columns: minmax(0, 460px); justify-content: center; gap: 16px; } #start[hidden] { display: none; }
+#start > button { display: grid; gap: 6px; align-content: center; min-height: 132px; padding: 18px 14px; background: rgba(24,20,15,.86); color: #fff; border: 1px solid #d8c7a4; font-size: 14px; cursor: pointer; margin: 0; } #start > button b { font-size: 25px; letter-spacing: .06em; } #start > button small { font-size: 14px; opacity: .85; } #start > button:hover, #start > #startBtn { background: rgba(160,42,23,.92); }
 #start p { grid-column: 1 / -1; background: none; display: flex; gap: 10px; justify-content: center; margin: 0; } #start p button { min-height: 42px; margin: 0; padding: 8px 16px; font-size: 15px; background: rgba(246,241,230,.93); color: #241b11; border: 1px solid #6b5a40; box-shadow: none; }
-.peek #title, .peek #labels, .peek .battle-guide, .peek #log, .peek #credit, .peek #sub, .peek #dispatch, .closetalk #title, .closetalk #labels, .closetalk .battle-guide, .closetalk #card, .closetalk #log, .closetalk #credit, .closetalk #sub { display: none !important; }
+.peek #title, .peek #labels, .peek .battle-guide, .peek #log, .peek #credit, .peek #sub, .peek #dispatch, .closetalk #title, .closetalk #labels, .closetalk .battle-guide, .closetalk #log, .closetalk #credit, .closetalk #sub { display: none !important; }
 @media (max-width: 900px) { #card { top: auto; } #card:not(.cine):not(.wide) { width: calc(100vw - 32px); } #modes button { padding: 6px 12px; font-size: 14px; } }
 @media (max-width: 700px) { #title h1 { font-size: 0; } #modes { left: 6px; right: auto; top: 6px; } #modes button { min-height: 44px; } #sub, #freeBar { top: 58px; left: 6px; right: 6px; justify-content: flex-start; } #start { grid-template-columns: 1fr; gap: 8px; } #start > button { min-height: 74px; padding: 10px; } #start > button b { font-size: 20px; } #start p { display: flex; } }
+#start > #startBtn b { font: 400 clamp(38px, 3.4vw, 58px)/1.15 var(--brush); letter-spacing: .08em; text-shadow: 0 3px 10px rgba(0,0,0,.5); } #start > #startBtn { border-color: #f0d59a; background: linear-gradient(rgba(184,54,31,.94), rgba(122,28,16,.94)); box-shadow: 0 0 0 4px rgba(20,12,8,.5), 0 8px 30px rgba(0,0,0,.45); animation: go-glow 2.6s ease-in-out infinite; } #start > #startBtn small { font-size: 16px; letter-spacing: .1em; }
+#start > #startBtn:hover { background: linear-gradient(#d2452a, #9a2716); } @media (prefers-reduced-motion: reduce) { #start > #startBtn { animation: none; } }
+/* 専用の場面の間も説明を残す。画の邪魔にならない右上へ寄せる */
+@media (min-width: 901px) { .cutin #card { left: auto; right: 26px; top: calc(max(5vh, min(16vh, (100vh - 100vw / 2.39) / 2)) + 18px); transform: none; width: min(400px, 32vw) !important; min-width: 0; background: rgba(18,15,11,.74); color: #f4ecda; } }
+.cutin #card .card-actions { display: none; }
+#sub #mHot { background: #a02a17; border-color: #f0d59a; font-weight: 700; } #sub #mHot:hover { background: #c23a22; } #sub #mHot[hidden] { display: none; }
+@media (min-width: 901px) { .closetalk #card { top: 12px; } .closetalk #card .card-actions button { min-height: 32px; padding: 3px 14px; font-size: 14px; } }
+/* 次にアップになる武将の札 */
+.lbl.next-lead { z-index: 5; outline: 3px solid #ffd27a; box-shadow: 0 0 0 6px rgba(160,42,23,.55), 0 0 26px 6px rgba(255,190,90,.75); animation: lead-pulse 1s ease-in-out infinite; }
+.lbl.next-lead::before { content: ''; position: absolute; left: 50%; top: -24px; margin-left: -11px; border: 11px solid transparent; border-top: 15px solid #ffd27a; border-bottom: 0; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+@keyframes lead-pulse { 50% { outline-color: #fff3cf; box-shadow: 0 0 0 6px rgba(160,42,23,.75), 0 0 40px 12px rgba(255,205,110,.95); } }
+@media (prefers-reduced-motion: reduce) { .lbl.next-lead { animation: none; } }
 /* 予告編 */
 .pv > *:not(#view):not(#pv):not(script) { display: none !important; } body.pv { background: #000; } .pv #view { position: fixed; inset: 0; display: grid; place-items: center; background: #000; } .pv #view canvas { position: static !important; }
 #pv { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; } #pv[hidden] { display: none; } #pvText { grid-area: 1 / 1; }
@@ -67,7 +87,7 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
 #timeline.jumping .tm b { opacity: .45; } #timeline.jumping #seek { cursor: progress; }
 #notice { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 9; width: max-content; max-width: min(620px, 88vw); padding: 14px 26px; background: rgba(16,14,11,.80); color: #f4ecda; font-size: 17px; line-height: 1.7; text-align: center; white-space: pre-line; pointer-events: none; }
 #notice[hidden] { display: none; }
-#mHot.off, #hotNext.off, #hotStart.off { opacity: .45; cursor: default; }
+#mHot.off, #hotNext.off { opacity: .45; cursor: default; }
 @media (max-width: 700px) { #timeline { flex-wrap: wrap; } .jumps { order: 5; flex-basis: 100%; justify-content: center; } .jumps button { min-height: 40px; flex: 1; } }
 /* 台詞：俯瞰では少し大きく、武将の寄りでは主役として大きく見せる */
 @media (min-width: 901px) {

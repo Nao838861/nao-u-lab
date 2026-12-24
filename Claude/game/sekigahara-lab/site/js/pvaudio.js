@@ -1,8 +1,10 @@
 // 予告編の音。音声ファイルは使わず、波形をすべてここで計算する。
-import { KEY, TOTAL, SHOT_AT } from './pvlist.js';
+import { KEY, TOTAL as PV_TOTAL, SHOT_AT } from './pvlist.js';
 export const SR = 48000;
 const { sin, cos, PI, exp, min, max, abs, floor, pow, tanh, sqrt } = Math, TAU = PI * 2;
-export function makeAudio() {
+// P を渡すと、同じ楽器で別の曲を組む（tools/prelude.mjs）。{ total: 秒, mix: [[秒, 大きさ]…], score: (楽器) => {} }
+export function makeAudio(P) {
+  const TOTAL = P?.total ?? PV_TOTAL;
   let seed = 1600; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, R = (a, b) => a + (b - a) * rnd(), nz = () => rnd() * 2 - 1;
   const N = Math.ceil((TOTAL + .5) * SR), L = new Float32Array(N), Rr = new Float32Array(N), W = new Float32Array(N); // W=残響へ送る音
   const bq = (type, f, q) => { const w = TAU * min(f, SR * .45) / SR, a = sin(w) / (2 * q), c = cos(w), n = 1 / (1 + a); let b0, b1, b2; if (type === 'lp') { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; } else if (type === 'hp') { b0 = (1 + c) / 2; b1 = -1 - c; b2 = b0; } else { b0 = a; b1 = 0; b2 = -a; } let z1 = 0, z2 = 0; const A1 = -2 * c * n, A2 = (1 - a) * n; b0 *= n; b1 *= n; b2 *= n; return (x) => { const y = b0 * x + z1; z1 = b1 * x - A1 * y + z2; z2 = b2 * x - A2 * y; return y; }; };
@@ -108,6 +110,8 @@ export function makeAudio() {
   const RIF = [[50, 50, 62, 50, 63, 62, 57, 50, 50, 50, 62, 63, 67, 63, 62, 57], [53, 53, 60, 53, 65, 60, 57, 53, 53, 53, 60, 62, 65, 62, 60, 57], [55, 55, 62, 55, 67, 62, 58, 55, 55, 55, 62, 63, 67, 70, 67, 62], [50, 50, 57, 50, 62, 57, 53, 50, 50, 50, 57, 58, 62, 58, 57, 53], [46, 58, 62, 58, 65, 62, 58, 53, 58, 58, 65, 67, 70, 67, 65, 62], [53, 53, 60, 53, 65, 60, 57, 53, 60, 60, 65, 67, 69, 67, 65, 60], [48, 60, 64, 60, 67, 64, 60, 55, 60, 60, 67, 69, 72, 69, 67, 64], [50, 50, 62, 50, 66, 62, 57, 50, 62, 62, 66, 67, 69, 67, 66, 62]];
   const rif = (i, t, g, tr = 0, from = 0, to = 16) => { for (let q = from; q < to; q++) { const a = g * (q % 4 === 0 ? 1.15 : q % 2 ? .62 : .85), n = RIF[i][q] + tr; shami(t + (q - from) * B / 4 + R(-.004, .004), n, a * 1.8, -.35); shami(t + (q - from) * B / 4 + R(.002, .010), n + 12, a * 1.1, .15); } };
   const S16 = 'XxxxXxxxXxxxXxxx';
+  if (P) P.score({ B, M, TH, CH, S16, R, put, big, boom, taiko, odaiko, pon, ki, drone, strings, brass, choir, koto, shaku, noh, fue, biwa, shami, spic, roar, crash, swell, shout, yo, heart, hooves, sing, pad, chug, row, oh, sm, md, kn, rif, riser });
+  else {
   { // 一：静寂。風と尺八、間を置いた鼓と掛け声だけ。二人の名が出て、初めて低い太鼓が鳴る
     drone(0, 8.8, .05, [26, 38], 1.2); put(boom, .5, .30, 0, .9); biwa(.7, [38, 45, 50, 57], .20);
     shaku(0, [[1.5, 1.5, 69, -2.2], [3.05, .5, 67, -.6], [3.55, 1.7, 69, -.8, -.5], [5.5, .85, 74, -2.5], [6.35, .4, 75, -.5], [6.75, 1.65, 74, -.6, -1]], .17, -.1);
@@ -156,11 +160,12 @@ export function makeAudio() {
     [[0, 1.05, 1], [.3, .85, 1.12], [.6, 1.3, .9]].forEach(([d, g, r]) => { put(odaiko, T0 + d, g, -.1, .55, r); put(odaiko, T0 + d + .008, g * .62, .5, .6, r * 1.05); put(odaiko, T0 + d + .013, g * .62, -.6, .6, r * .96); put(boom, T0 + d, g * .5, 0, .6, 1.1); }); put(boom, T1, 1, 0, 1); shout(T1, .20); crash(T1, .46); biwa(T1, [38, 45, 50, 57, 62], .28); const len = 3.6; for (const [n, g, p] of [[26, .14, 0], [38, .17, .3], [45, .11, .1], [50, .12, -.1], [57, .11, -.3], [62, .12, -.4], [66, .12, .2]]) { strings(T1, len, n + (n > 45 ? 12 : 0), g * .9, p, { n: 7, att: .05, rel: 1.4, br: .9, sw: [1.1, .55] }); brass(T1, len, n, g, -p, { n: 3, br: 1.1, rel: 1.1, sw: [1.1, .4] }); } for (const n of [62, 66, 69, 74]) choir(T1, len, n, .085, (n % 4) * .3 - .4, [1.1, .5]);
     // 題字の上で、主題の頭が高らかに一度だけ
     l = 0; for (const [d, w, n] of [[0, .6, 74], [.6, .9, 81], [1.5, .3, 79], [1.8, 1.9, 81]]) { strings(T1 + d, w, n, .15, -.4, { n: 9, br: 1.1, from: l, rel: 1.3 }); brass(T1 + d, w, n - 12, .19, .2, { n: 5, br: 1.15, rel: .9 }); l = n; } put(odaiko, T0 + 2.4, .75, 0, .6, .95); put(odaiko, T0 + 3.6, .55, 0, .7, .88); [62, 69, 74, 78, 81, 86].forEach((n, k) => koto(T0 + 3.6 + k * .09, n, .13, k * .16 - .4, 2.4)); }
+  }
 
   // ── 残響（8本の遅延線）とまとめ
   { const D = [1687, 1931, 2377, 2833, 3271, 3767, 4391, 4973].map((d) => new Float32Array(d)), ix = new Int32Array(8), lz = new Float64Array(8), o = new Float64Array(8), hp = bq('hp', 90, .7), g = .872; for (let i = 0; i < N; i++) { const x = hp(W[i]) * .30; let s = 0; for (let k = 0; k < 8; k++) { const v = D[k][ix[k]]; lz[k] += (v - lz[k]) * .42; o[k] = lz[k]; s += o[k]; } s *= .25; for (let k = 0; k < 8; k++) { D[k][ix[k]] = x + (o[k] - s) * g; if (++ix[k] >= D[k].length) ix[k] = 0; } L[i] += (o[0] - o[2] + o[4] - o[6]) * .55; Rr[i] += (o[1] - o[3] + o[5] - o[7]) * .55; } }
   { // 強弱は残し、突き出た山だけを先読みで抑える
-    const a = bq('hp', 32, .7), b = bq('hp', 32, .7), la = bq('lp', 130, .6), lb = bq('lp', 130, .6), pa = bq('bp', 2100, .6), pb = bq('bp', 2100, .6), mix = [[0, 1.05], [K.ishida.T, .95], [K.card1.T, .9], [K.clash.T - .1, .85], [K.clash.T, .74], [K.pull.T, .84], [K.pull.T + 4.8, .74], [K.hush.T, .95], [K.betray.T - .1, .9], [K.betray.T, .80], [K.rout.T, .84], [K.yoshihiro.T, .95], [K.gap2.T, 1.05], [K.fall.T, 1.1], [K.dusk.T, 1.2], [K.end.T, 1.2]], gainAt = (t) => { let k = 0; while (k < mix.length - 2 && t >= mix[k + 1][0]) k++; const [a, u] = mix[k], [b, w] = mix[k + 1]; return u + (w - u) * min(1, max(0, (t - a) / (b - a))); }, fo = (TOTAL - .5) * SR, look = 240, C = .84; let env = 0, g = 1; for (let i = 0; i < N; i++) { const G = gainAt(i / SR), x = a(L[i]), y = b(Rr[i]); L[i] = (x - .78 * la(x) + .8 * pa(x)) * G; Rr[i] = (y - .78 * lb(y) + .8 * pb(y)) * G; } // 低音を引き、旋律の帯域を足す
+    const a = bq('hp', 32, .7), b = bq('hp', 32, .7), la = bq('lp', 130, .6), lb = bq('lp', 130, .6), pa = bq('bp', 2100, .6), pb = bq('bp', 2100, .6), mix = P?.mix ?? [[0, 1.05], [K.ishida.T, .95], [K.card1.T, .9], [K.clash.T - .1, .85], [K.clash.T, .74], [K.pull.T, .84], [K.pull.T + 4.8, .74], [K.hush.T, .95], [K.betray.T - .1, .9], [K.betray.T, .80], [K.rout.T, .84], [K.yoshihiro.T, .95], [K.gap2.T, 1.05], [K.fall.T, 1.1], [K.dusk.T, 1.2], [K.end.T, 1.2]], gainAt = (t) => { let k = 0; while (k < mix.length - 2 && t >= mix[k + 1][0]) k++; const [a, u] = mix[k], [b, w] = mix[k + 1]; return u + (w - u) * min(1, max(0, (t - a) / (b - a))); }, fo = (TOTAL - .5) * SR, look = 240, C = .84; let env = 0, g = 1; for (let i = 0; i < N; i++) { const G = gainAt(i / SR), x = a(L[i]), y = b(Rr[i]); L[i] = (x - .78 * la(x) + .8 * pa(x)) * G; Rr[i] = (y - .78 * lb(y) + .8 * pb(y)) * G; } // 低音を引き、旋律の帯域を足す
     for (let i = 0; i < N; i++) { const j = min(N - 1, i + look), p = max(abs(L[j]), abs(Rr[j])); env = p > env ? p : env * .99988; const w = env > C ? C / env : 1; g += (w - g) * (w < g ? .02 : .0004); const f = i > fo ? max(0, 1 - (i - fo) / (SR * .5)) : 1; L[i] = tanh(L[i] * g * 1.3) * f; Rr[i] = tanh(Rr[i] * g * 1.3) * f; } }
   return { L, R: Rr, sr: SR };
 }

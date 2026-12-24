@@ -1528,8 +1528,8 @@ const EVENTS = {
     body: '南宮山を下りた毛利勢が徳川の陣に食い込んだ。家康は本陣をその場に留め、後ろの備を迎撃に出す。' },
   ieyasu_reserve: { title: '家康本陣は戦わない', tag: '通説', who: ['ieyasu', 'fukushima', 'kuroda'], focus: ['ieyasu'],
     body: '家康直属の3万は、ほとんど動かない。血を流しているのは福島・黒田ら豊臣恩顧の大名たちだ。徳川の兵は温存し、彼らに手柄を立てさせて、天下取りの味方に縛りつける。' },
-  ishida_isolated: { title: '孤立する笹尾山', tag: '通説', who: ['ishida'], focus: ['ishida'], shot: 'sasao', slow: true,
-    body: '小西・宇喜多の両隊が退いた。その陣の前で戦っていた東軍が向きを変え、笹尾山の麓に残る三成の馬印へ進んでいく。' },
+  ishida_isolated: { title: '東軍、三成の陣へ殺到', tag: '通説', who: ['ishida'], focus: ['ishida'], shot: 'sasao', slow: true,
+    body: '小西も宇喜多も崩れ、西軍で踏みとどまるのは笹尾山の三成だけになった。目の前の敵がいなくなった東軍の諸隊が一斉に向きを変え、三成の陣へ殺到する。' },
   sakon_last: { title: '島左近の最期', tag: '逸話', who: ['sakon'], focus: ['ishida'],
     body: '島左近の姿が、戦場から消えた。最後に打って出て討ち死にしたのか、落ち延びたのか、見届けた者はいない。遺体は見つからず、のちに各地に「左近の墓」が生まれる。' },
   breakout_ieyasu: { title: '家康本陣の目の前を', tag: '通説', who: ['shimazu', 'ieyasu'], focus: ['shimazu', 'ieyasu'], slow: true,
@@ -1672,6 +1672,10 @@ function makeBrain(opts = DEFAULT_OPTS) {
   const attack = (S, id, target) => setOrder(S, id, { type: 'attack', target });
   const U = (S, id) => S.byId[id];
   const parts = u => u.parts ?? [u];
+  // 隊どうしの最も近い組の間（m）と、斬り合いに入った組が3つ以上あるか
+  const squads = (u) => parts(u).flatMap((p) => p.cohorts).filter((c) => c.n);
+  const gap = (u, v) => { let m = Infinity; const B = squads(v); for (const a of squads(u)) for (const b of B) m = Math.min(m, Math.hypot(a.x - b.x, a.z - b.z)); return m; };
+  const touching = (u) => squads(u).filter((c) => c.phase === 'contact').length >= 3;
   const faction = u => u.group ?? u;
   const contact = (u, v) => parts(u).some(p => !isBroken(p) &&
     p.contacts.some(c => faction(c) === v && !isBroken(c)));
@@ -1705,21 +1709,22 @@ function makeBrain(opts = DEFAULT_OPTS) {
   at(H(7, 30), 'shimazu_stance', (S) => {
     if (O.shimazu === 'history') { setOrder(S, 'shimazu', { type: 'aloof' }); setOrder(S, 'toyohisa', { type: 'aloof' }); }
   });
-  // 開戦
-  at(H(8, 0), 'open', (S) => {
-    if (O.open === 'history') { attack(S, 'ii', 'ukita'); attack(S, 'tadayoshi', 'ukita'); S.emit('nukegake'); }
-    else { attack(S, 'fukushima', 'ukita'); S.emit('fukushima_first'); }
-  });
-  at(H(8, 6), 'fukushima', (S) => {
-    attack(S, 'fukushima', 'ukita');
-    if (O.open === 'history') S.emit('fukushima_clash');
-    else { attack(S, 'ii', 'ukita'); attack(S, 'tadayoshi', 'ukita'); }
-  });
+  // 開戦。井伊と忠吉は霧に紛れて先に動き、福島の脇を抜けたところで札を出し、8時ごろ実際にぶつかる。
+  // 札と衝突の映像は時刻で決めず、隊の距離と接触に合わせる（まだ離れているのに衝突の映像が出ないように）
+  if (O.open === 'history') {
+    at(H(7, 50), 'ii_slip', (S) => { attack(S, 'ii', 'ukita'); attack(S, 'tadayoshi', 'ukita'); });
+    when('open', (S) => S.fired.has('rule:ii_slip') && (gap(U(S, 'ii'), U(S, 'ukita')) < 150 || S.t >= H(8, 4)), (S) => S.emit('nukegake'));
+    when('fukushima', (S) => S.fired.has('rule:open') && (touching(U(S, 'ii')) || S.t >= H(8, 6)), (S) => attack(S, 'fukushima', 'ukita'));
+    when('fukushima_clash', (S) => S.fired.has('rule:fukushima') && (touching(U(S, 'fukushima')) || S.t >= H(8, 15)), (S) => S.emit('fukushima_clash'));
+  } else {
+    at(H(8, 0), 'open', (S) => { attack(S, 'fukushima', 'ukita'); S.emit('fukushima_first'); });
+    at(H(8, 6), 'fukushima', (S) => { attack(S, 'ii', 'ukita'); attack(S, 'tadayoshi', 'ukita'); });
+  }
   at(H(8, 12), 'ishida_attack', (S) => {
     attack(S, 'kuroda', 'sakon'); attack(S, 'takenaka', 'sakon'); attack(S, 'hosokawa', 'gamo');
     attack(S, 'kato', 'ishida'); attack(S, 'tanaka', 'ishida'); attack(S, 'kanamori', 'gamo');
-    S.emit('ishida_attack');
   });
+  when('ishida_clash', (S) => S.fired.has('rule:ishida_attack') && (touching(U(S, 'kuroda')) || S.t >= H(8, 30)), (S) => S.emit('ishida_attack'));
   at(H(8, 18), 'otani_front', (S) => {
     attack(S, 'todo', 'otani2'); attack(S, 'kyogoku', 'otani2'); attack(S, 'terazawa', 'ukita');
     attack(S, 'tsutsui', 'konishi'); attack(S, 'oda', 'konishi'); attack(S, 'furuta', 'konishi'); attack(S, 'ikoma', 'konishi');
@@ -1738,7 +1743,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
     const start = S.flags.sasaoAdvance;
     if (!southOpen(S) || !start) return false;
     const u = U(S, start.id);
-    return !isBroken(u) && u.order.target === 'ishida' && Math.hypot(u.x - start.x, u.z - start.z) >= 100;
+    return !isBroken(u) && u.order.target === 'ishida' && Math.hypot(u.x - start.x, u.z - start.z) >= 15; // 向きを変えて動き出したら、すぐに伝える
   }, S => {
     S.emit('ishida_isolated', { column: S.flags.sasaoAdvance.id });
   });
@@ -2430,7 +2435,7 @@ const LINES = {
   mori_descend: [['mori', '吉川が道を開けた！　全軍、山を下りよ！　家康の背後を突け！']],
   shimazu_envoy: [
     ['ishida_envoy', '笹尾山の味方が押されております。島津勢からも援軍を！'],
-    ['toyohisa', '馬から下りもせず、伯父上の兵を出せと申すか。お引き取りあれ！'],
+    ['toyohisa', '無礼な！　馬上から口上を述べるとは何事か。早々に立ち去れ！'],
   ],
   mitsunari_visit: [
     ['ishida', '義弘殿、黒田勢が笹尾山に迫っております。島津の兵を、少しでもお貸しくだされ。', 'shimazu'],

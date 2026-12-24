@@ -95,7 +95,7 @@ const STANDARD_SPEED = 60;
 const play = { opts: { ...DEFAULT_OPTS }, speed: STANDARD_SPEED, playing: false, gameT: T_START, seeking: false, autoCam: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 const replayCache=ReplayPoints.cache();
-const replayFiles=[{"t": 27900, "path": "data/replay/27900-013c0f0ea3ea.js"}, {"t": 28800, "path": "data/replay/28800-f0aa21ccd319.js"}, {"t": 29700, "path": "data/replay/29700-17542c3afb9e.js"}, {"t": 30600, "path": "data/replay/30600-1b604af9c5fd.js"}, {"t": 31500, "path": "data/replay/31500-6e8bf54c60f5.js"}, {"t": 32400, "path": "data/replay/32400-6905ea218218.js"}, {"t": 33300, "path": "data/replay/33300-0ee291dbf579.js"}, {"t": 34200, "path": "data/replay/34200-c5588cd741b4.js"}, {"t": 35100, "path": "data/replay/35100-0d1aad9e6358.js"}, {"t": 36000, "path": "data/replay/36000-1655a1f23c6c.js"}, {"t": 36900, "path": "data/replay/36900-2e5fe317d2a2.js"}, {"t": 37800, "path": "data/replay/37800-e8de12cd8741.js"}, {"t": 38700, "path": "data/replay/38700-45ca9a24a0e8.js"}, {"t": 39600, "path": "data/replay/39600-d581a3a03368.js"}, {"t": 40500, "path": "data/replay/40500-5441c3671317.js"}, {"t": 41400, "path": "data/replay/41400-2b4091551600.js"}, {"t": 42300, "path": "data/replay/42300-b071db69d59a.js"}, {"t": 43200, "path": "data/replay/43200-7e15719e7b3a.js"}, {"t": 44100, "path": "data/replay/44100-b7f262e74720.js"}, {"t": 45000, "path": "data/replay/45000-4391d4a3cd38.js"}, {"t": 45900, "path": "data/replay/45900-b0fa56a6e790.js"}, {"t": 46800, "path": "data/replay/46800-b08c6617edd5.js"}, {"t": 47700, "path": "data/replay/47700-128aeba9101a.js"}, {"t": 48600, "path": "data/replay/48600-d44d1aa2f138.js"}, {"t": 49500, "path": "data/replay/49500-b46b34e9a215.js"}, {"t": 50400, "path": "data/replay/50400-3750a81ac474.js"}, {"t": 51300, "path": "data/replay/51300-44bcedc50e79.js"}, {"t": 52200, "path": "data/replay/52200-65016a152f4e.js"}, {"t": 53100, "path": "data/replay/53100-23f2626b21a5.js"}, {"t": 54000, "path": "data/replay/54000-65f80dc7c00c.js"}, {"t": 54900, "path": "data/replay/54900-cf69f9fb0943.js"}, {"t": 55800, "path": "data/replay/55800-8dd10dcaf686.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
+const replayFiles=[{"t": 27900, "path": "data/replay/27900-542e98d51068.js"}, {"t": 28800, "path": "data/replay/28800-d0d1f38a5261.js"}, {"t": 29700, "path": "data/replay/29700-044618be570e.js"}, {"t": 30600, "path": "data/replay/30600-3a114ed08bfb.js"}, {"t": 31500, "path": "data/replay/31500-3ead437edea8.js"}, {"t": 32400, "path": "data/replay/32400-2660b6efb03b.js"}, {"t": 33300, "path": "data/replay/33300-7cb57cf376fe.js"}, {"t": 34200, "path": "data/replay/34200-a42a6e6ccbfd.js"}, {"t": 35100, "path": "data/replay/35100-3c1c0aed45d4.js"}, {"t": 36000, "path": "data/replay/36000-8496655317cb.js"}, {"t": 36900, "path": "data/replay/36900-09a5a0205501.js"}, {"t": 37800, "path": "data/replay/37800-7fcc6dc2313a.js"}, {"t": 38700, "path": "data/replay/38700-25f889113e54.js"}, {"t": 39600, "path": "data/replay/39600-0d842b02a5ab.js"}, {"t": 40500, "path": "data/replay/40500-b4f8d0ade1bd.js"}, {"t": 41400, "path": "data/replay/41400-78b18572ca40.js"}, {"t": 42300, "path": "data/replay/42300-f1cb55ce4488.js"}, {"t": 43200, "path": "data/replay/43200-ab863411844f.js"}, {"t": 44100, "path": "data/replay/44100-6061870095d6.js"}, {"t": 45000, "path": "data/replay/45000-43567bddca24.js"}, {"t": 45900, "path": "data/replay/45900-b0ab22e7d18a.js"}, {"t": 46800, "path": "data/replay/46800-0f7f9da06ef5.js"}, {"t": 47700, "path": "data/replay/47700-5e59b9610dde.js"}, {"t": 48600, "path": "data/replay/48600-7a3b5a16f30e.js"}, {"t": 49500, "path": "data/replay/49500-86af7929499a.js"}, {"t": 50400, "path": "data/replay/50400-8b1c3d14455d.js"}, {"t": 51300, "path": "data/replay/51300-c42a177ecf67.js"}, {"t": 52200, "path": "data/replay/52200-d3aeea98ab6c.js"}, {"t": 53100, "path": "data/replay/53100-ff8ef4c32651.js"}, {"t": 54000, "path": "data/replay/54000-1d241e731cbf.js"}, {"t": 54900, "path": "data/replay/54900-9bd68fb487d4.js"}, {"t": 55800, "path": "data/replay/55800-44eb356f67cb.js"}, {"t": 56700, "path": "data/replay/56700-bdf599cebb19.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
 function initialMarch(u) {
   const groups = u.originalCohorts;
   const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
@@ -103,6 +103,7 @@ function initialMarch(u) {
   return createMarch(u, width, depth);
 }
 function newSim() {
+  world?.fence?.reset(Object.keys(DEFAULT_OPTS).every((k) => play.opts[k] === DEFAULT_OPTS[k]));
   replayCache.configure(play.opts);
   SIM = prepare(createSim(scenarioUnits(UNITS,play.opts), ll2xz, PARAMS, HALF));
   SIM.footwork=Footsteps.field(SIM.cohorts);
@@ -275,11 +276,20 @@ function updateCrowdHistory(a,rate,reset) {
   tex.needsUpdate=true;
 }
 function shortTurn(angle) { return angle-2*Math.PI*Math.round(angle/(2*Math.PI)); }
-let lastSpreadTime=0;
+let lastSpreadTime=0, spreadGoal=new Float32Array(0), spreadMoving=false;
+// 列のほどけ具合は、時計が遅い時も毎コマ少しずつ変える。戦況の刻みで段をつけると、兵がまとめて後ろへ跳ぶ
+function easeSpread() {
+  const dt=SHARED.crowdTime.value-lastSpreadTime; lastSpreadTime=SHARED.crowdTime.value;
+  const tex=SHARED.cohortMap.value; if (!spreadMoving || dt<=0 || !tex) return;
+  const data=tex.image.data, step=Math.min(dt,0.1)*0.22; spreadMoving=false;
+  for (let id=0;id<spreadGoal.length;id++) { const goal=spreadGoal[id], i=id*12+8, now=data[i]; if (goal<0 || now<0 || now===goal) continue; data[i]=now+Math.max(-step*2,Math.min(step*.36,goal-now)); spreadMoving=true; }
+  if (spreadMoving) tex.needsUpdate=true;
+}
 function updateCohortMap(a, rate) {
   SHARED.cohortAlpha.value=a;
   const reset=uploadedSim!==SIM || uploadedSeek!==seekVersion;
   updateCrowdHistory(a,rate,reset);
+  if (reset) lastSpreadTime=SHARED.crowdTime.value; else easeSpread();
   if (uploadedSim===SIM && uploadedTick===SIM.t && uploadedSeek===seekVersion) return;
   const h=Math.ceil(SIM.cohorts.length/64);
   let tex=SHARED.cohortMap.value;
@@ -289,8 +299,7 @@ function updateCohortMap(a, rate) {
     SHARED.cohortMap.value=tex;
   }
   const data=tex.image.data;
-  const blend=1-Math.exp(-Math.max(0,SHARED.crowdTime.value-lastSpreadTime)/0.8);
-  lastSpreadTime=SHARED.crowdTime.value;
+  if (spreadGoal.length!==SIM.cohorts.length) spreadGoal=new Float32Array(SIM.cohorts.length).fill(-1);
   let deployed=false;
   for(const g of SIM.cohorts) {
     const i=g.id*12, u=g.company.unit;
@@ -307,10 +316,11 @@ function updateCohortMap(a, rate) {
     const engaged=g.phase==='contact' || g.phase==='fall';
     const spread=u.routView?1:followsRoadColumn(u)?(engaged?0.60:0.22):(engaged?1:0.35);
     const previous=data[i+8];
-    data[i+8]=reset || previous<0 || Math.abs(spread-previous)<0.01 ? spread : previous+(spread-previous)*blend;
+    data[i+8]=reset || previous<0 || Math.abs(spread-previous)<0.004 ? spread : previous;
+    spreadGoal[g.id]=spread; if (data[i+8]!==spread) spreadMoving=true;
     data[i+9]=g.cohesion;data[i+10]=g.rankYaw;
     if (quietSamples[g.id]===CROWD_SAMPLES && !u.routView && g.phase!=='contact' &&
-        g.x===g.px && g.z===g.pz && g.rankYaw===g.prevRankYaw) data[i+8]=-1;
+        g.x===g.px && g.z===g.pz && g.rankYaw===g.prevRankYaw) { data[i+8]=-1; spreadGoal[g.id]=-1; }
     data[i+11]=0;
     if (g.routOrigin && u.routView) {
       data[i]=g.routOrigin.x; data[i+1]=g.routOrigin.z;
@@ -436,6 +446,7 @@ const retreatMessages = new Set(['breakout', 'breakout_ieyasu', 'pursuit', 'sute
 let highlightLeft = 0;
 const pendingCards = [];
 const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
+const openingCards = ['intro', 'intro_night']; // 自動で出すのはこの2枚だけ。残りは履歴から読める
 let openingSkipped = false; // 冒頭の説明を一度でも飛ばしたら、残りも出さない（履歴からは読める）
 function evInfo(e) {
   if (e.id === 'west_win' && e.withdrawal) return EVENTS.west_win_withdrawal;
@@ -485,7 +496,7 @@ function onEvent(e) {
   addHistoryEntry(info,e);
   if (pv) return;
   if (e.id === 'intro') openingSkipped = false;
-  if (play.seeking || (openingSkipped && openingOrder.includes(e.id))) return;
+  if (play.seeking || (openingOrder.includes(e.id) && (openingSkipped || !openingCards.includes(e.id)))) return;
   const highlight = highlightEvents.has(e.id);
   if (highlight) {
     highlightLeft = 3;
@@ -526,9 +537,9 @@ talkEl.id = 'talk';
 document.body.appendChild(talkEl);
 const talks = [];
 const TALK_TIME_SCALE = 1.3;
-function clearTalks() { talks.length = 0; talkEl.replaceChildren(); }
+function clearTalks() { fly?.path?.lead && (fly.path.stop(), fly = null); nextLead = null; cutWait = null; talks.length = 0; talkEl.replaceChildren(); }
 // 台詞の長さに応じて一人ずつ出し、前の台詞も次の台詞が終わるまで読めるように残す。
-function queueTalk(info, e) {
+function queueTalk(info, e, seen = false) {
   const lines = LINES[e.id];
   if (!lines?.length) return 0;
   const unitOf = (who) => (CARD_FACES[who] ? PERSON_UNIT[who] ?? who : null);
@@ -536,6 +547,9 @@ function queueTalk(info, e) {
   const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   const scale = info.talkTimeScale ?? TALK_TIME_SCALE;
   let t = info.map === 'hidetada' ? Number(cardEl.querySelector('[data-cine]').dataset.end) * 1000 + 1600 : 900; // 冒頭の地図は、見終えてから話し出す
+  const units = lines.map(([who, , visiting], i) => { let u = visiting ?? e.speakerUnit ?? named[i]; for (let k = 1; !u && k < lines.length; k++) u = named[i - k] ?? named[i + k]; return u ?? fallback; });
+  const leads = play.autoCam && !cardEl.classList.contains('cine') && !e.place && e.speakerGroup == null && !cameraScene?.keep && !pv, able = units.map((u) => leads && canLead(u));
+  if (able[0]) t = seen ? DIVE * 1000 + 250 : readFirst(info); // 説明を読む間に、どこの誰の話かを見せる
   const items = lines.map(([who, say, visiting], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
     let unit = visiting ?? e.speakerUnit ?? named[i];
@@ -558,14 +572,29 @@ function queueTalk(info, e) {
     el.hidden = true;
     talkEl.appendChild(el);
     const dur = Math.max(800, Math.max(3840, say.length * 192) * scale - (info.lineTrimMs ?? 0));
-    const it = { el, unit, pointer, bubble: el.querySelector('.tb'), t0: t, t1: t + dur };
+    const hop = i && able[i] && units[i - 1] !== unit ? hopBetween(units[i - 1], unit) : 0; if (hop > 0) t += hop * 1000;
+    if (CARD_FACES[who]) setTimeout(() => troops.prepKit(who), 60 + i * 60); // 寄りの形は、台詞の前に用意しておく
+    const it = { el, who, unit, pointer, bubble: el.querySelector('.tb'), t0: t, t1: t + dur, lead: able[i], hop };
     t += dur + 350 * scale;
     return it;
   });
-  const start = performance.now();
+  nextLead = able[0] ? units[0] : null; const start = performance.now();
   const fadeAt = start + items.at(-1).t1 + 1800 * scale;
   talks.push({ event: e, items, start, fadeAt, end: fadeAt + 1200 });
   return fadeAt + 1200 - start;
+}
+// ───── アップの前に、場所を見せる ─────
+const DIVE = 2.8; let nextLead = null, cutWait = null;
+const readFirst = (info) => THREE.MathUtils.clamp(info.body.replace(/<[^>]*>/g, '').length * 75, 4500, 9000) + DIVE * 600;
+function canLead(id) { const l = id && leadOf(id); return !!(l && l.x && l.vis > .5 && SIM.byId[id] && !followingRetreat()); }
+// 二人の陣が離れていれば、舞い上がって渡る秒数。近ければ 0（その場で切り返す）
+function hopBetween(a, b) { const p = leadOf(a), q = leadOf(b); if (!p || !q) return 0; const D = Math.hypot(p.x - q.x, p.z - q.z); return D < 260 ? 0 : THREE.MathUtils.clamp(3.6 + D / 1500, 3.8, 5.6); }
+// 次の話し手の時刻に合わせて、降り始める・渡り始める
+function approachLead(talk, now) {
+  if (!play.autoCam || manualCamera || draggingMap || movementKeys.size || hot || cine || pv || cameraScene?.event !== talk.event) { if (nextLead && !talk.items.some((q) => q.lead && !q.shown)) nextLead = null; return; }
+  const it = talk.items.find((q) => !q.shown); if (!it) return; if (!it.lead || it.dive) return; const i = talk.items.indexOf(it), prev = talk.items[i - 1], span = i ? it.hop : DIVE; if (!(span > 0)) return;
+  if (i && now > (prev.t1 + it.t0 - span * 1000) / 2 - 900) nextLead = it.unit;
+  const left = (it.t0 - now) / 1000; if (left > span || left <= .05) return; if (i && prev) prev.left = true; it.dive = true; leadShot(it.unit, talk, Math.max(.9, left), it.who);
 }
 // 話し手を映す。近くで渡り合っている相手（同じやり取りの別の話し手）がいれば一緒に収める。
 // 備えに分かれた軍勢は、戦っている備え（なければ相手に近い先陣の二つ）だけを映して、ぶつかり合いを見せる
@@ -668,7 +697,7 @@ function placeGuardCall(it, anchor, x, y, w, h, limits) {
   return { x, y };
 }
 function updateTalk(alpha) {
-  const time = performance.now();
+  const time = performance.now(); if (cutWait && time >= cutWait.at && !cine && !hot && !pv) cutWait.go();
   while (talks.length && time > talks[0].end) {
     const finished = talks.shift();
     for (const it of finished.items) it.el.remove();
@@ -701,7 +730,7 @@ function updateTalk(alpha) {
       ((play.playing || SIM.over) && time >= activeScene.readyAt))) activeScene.finish();
   const talk = talks[0];
   if (!talk) return;
-  const now = time - talk.start, placed = [];
+  const now = time - talk.start, placed = []; approachLead(talk, now);
   // 吹き出しを置ける範囲：左の出来事一覧・右のパネル・上のカード・下の再生バーを避ける
   const box = (id) => { const el = document.getElementById(id); if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); return r.width > 0 ? r : null; };
   const lg = box('log'), pn = box('panel'), cd = cardUp() ? box('card') : null, tl = box('timeline');
@@ -715,7 +744,7 @@ function updateTalk(alpha) {
     const it = its[i], next = its[i + 1];
     const end = next ? next.t1 : talk.fadeAt - talk.start;
     const signal = cameraScene?.shot === 'signal' && cameraScene.event === talk.event;
-    if (now < it.t0 || ((signal || cameraScene?.shot === 'ridge' || closeTalk === talk) && next && now >= next.t0)) { // 寄りでは一人ずつ
+    if (now < it.t0 || ((signal || cameraScene?.shot === 'ridge' || closeTalk === talk || next?.lead) && next && now >= next.t0) || it.left) { // 寄りでは一人ずつ
       it.el.hidden = true; continue;
     }
     if (!it.shown) {
@@ -727,10 +756,12 @@ function updateTalk(alpha) {
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
         retakeCamera();
-        if (signal && !manualCamera && !draggingMap && !movementKeys.size) {
+        if (it.dive && (fly?.lead || fly?.path?.lead)) {
+          // もう降りてきている
+        } else if (signal && !it.lead && !manualCamera && !draggingMap && !movementKeys.size) {
           if (it.unit === 'kobayakawa') focusMountain(['kobayakawa', 'wakisaka']);
           if (it.unit === 'mori') focusMountain(EVENTS.bento.focus);
-        } else if (!manualCamera && leadShot(it.unit, talk)) {
+        } else if (!manualCamera && leadShot(it.unit, talk, 0, it.who)) {
           // 話す武将の前へ、地上の目線で切り返す
         } else if (!cameraScene.shot && !EVENTS[talk.event.id]?.cam && talk.event.id !== 'shimazu_alone') {
           // 複数の陣が関わる会話は、話者が替わっても相手の陣を画面に残す。
@@ -797,7 +828,7 @@ function updateTalk(alpha) {
 }
 function showCard(info, e, totals = null, fromHistory = false, seen = false) {
   if (!fromHistory && (mode !== 'drama' || hot || cine)) { if (totals && !hot && !cine) showSummary(totals); return; } // 自由視点と激戦では解説で止めない
-  if (!fromHistory && !seen && wantCut(e)) { cutIn(CUTS[e.id], info, e, totals); return; }
+  const cut = !fromHistory && !seen && wantCut(e);
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
@@ -805,7 +836,7 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
   cardEl.style.setProperty('--rev', 0); cardEl.style.setProperty('--n', info.title.length);
   cardEl.innerHTML = `<div class="meta"><time>${hhmm(e.t)}　${koku(e.t)}</time>${branch}</div>
     <h2>${info.title}</h2>${info.cine ? `<div class="cine-wrap">${cardMaps(info.map)}<p class="cine-copy">${info.body.replace(/\d+/g, '<i>$&</i>')}</p></div>` : info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
-    <div class="card-actions"><span role="status"></span>${opening ? `<div class="steps" aria-hidden="true">${openingOrder.map((_, i) => `<i${i <= openingOrder.indexOf(e.id) ? ' class="on"' : ''}></i>`).join('')}</div><button type="button" class="skip" data-skip>説明を飛ばす</button>` : ''}<button type="button" data-next>次に進む</button></div>`;
+    <div class="card-actions"><span role="status"></span>${opening ? `<button type="button" data-next>次へ</button><button type="button" class="go" data-skip>関ヶ原、開戦へ</button>` : '<button type="button" data-next>次に進む</button>'}</div>`;
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.classList.toggle('cine', !!info.cine);
   runCardAnim(cardEl);
@@ -814,22 +845,29 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
   if (cineFig) {
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
-    nextBtn.hidden = opening; // 冒頭の札で途中に押せるのは「説明を飛ばす」だけ
+    nextBtn.hidden = opening; // 冒頭の札で途中に押せるのは「関ヶ原、開戦へ」だけ
   }
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   cameraScene = { event: e, shot: info.shot };
   if (play.autoCam) retakeCamera(); // ドラマでは演出を優先する。視点を動かされたくない人は自由視点で見る
   if (play.autoCam && !manualCamera) focusEvent(info, e);
-  const talkTime = queueTalk(info, e);
+  if (cut) { // 先に説明と場所を見せ、札を出したまま専用の場面へ入る
+    activeScene = { info, eventTime: e.t, finish() {}, readyAt: Infinity, paceUntil: Infinity, closingShot: 0, retreatLead: 0 };
+    nextLead = info.focus?.[0] ?? null; const go = () => { cutWait = null; nextLead = null; cutIn(CUTS[e.id], info, e, totals); };
+    cutWait = { at: performance.now() + THREE.MathUtils.clamp(info.body.length * 40, 3200, 5200), go }; nextBtn.onclick = go; return;
+  }
+  const shown = seen && CUTS[e.id]?.k === 'shimazu'; // 撃たれる所はもう見せたので、同じ場面を重ねない
+  const talkTime = shown ? 0 : queueTalk(info, e, seen);
   const finish = () => {
+    if (opening && e.id === openingCards.at(-1) && !openingSkipped) { skipOpening(); return; } // 最後の一枚を見終えたら、そのまま開戦へ
     closeCard();
     if (totals) showSummary(totals);
     const next = pendingCards.shift();
     if (next) showCard(next.info, next.e, next.totals);
   };
   // 戦場では、台詞とその余韻が終わればクリックを待たず次の出来事へ進む。
-  const readTime = talkTime || Math.max(9000, info.body.length * 110);
+  const readTime = shown ? 3600 : talkTime || Math.max(9000, info.body.length * 110);
   const now = performance.now();
   const readUntil = now + readTime;
   const closingShot = e.id === 'bento' ? 2.2 : e.id === 'ukita_flee' ? 1.8 : 0;
@@ -837,13 +875,13 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
     paceUntil: Math.max(readUntil, cineFig ? now + Number(cineFig.dataset.end) * 1000 + 2500 : 0),
     closingShot };
   activeScene = scene;
-  scene.retreatLead = retreatMessages.has(e.id) ? 3 : 0;
+  scene.retreatLead = retreatMessages.has(e.id) && !shown ? 3 : 0;
   // 履歴から開き直すときも、動き出す時刻にだけ減速を合わせる。
   if (e.t === SIM.t && highlightEvents.has(e.id)) highlightLeft = 3;
   if (cineFig) cineFig.addEventListener('cine-end', () => {
     nextBtn.textContent = '次へ';
-    nextBtn.className = 'next';
-    nextBtn.hidden = false;
+    nextBtn.className = opening ? 'skip' : 'next';
+    nextBtn.hidden = opening && e.id === openingCards.at(-1);
     scene.readyAt = performance.now() + 2500;
     scene.paceUntil = Math.max(readUntil, scene.readyAt);
   }, { once: true });
@@ -856,7 +894,7 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
 }
 // 冒頭の説明をまとめて飛ばし、朝霧の盆地から本編を始める
 function skipOpening() {
-  openingSkipped = true;
+  openingSkipped = true; sound.prelude(false, true);
   clearTalks();
   const rest = pendingCards.filter(({ e }) => !openingOrder.includes(e.id));
   pendingCards.length = 0; pendingCards.push(...rest);
@@ -866,14 +904,14 @@ function skipOpening() {
   play.gameT = SIM.t;
   if (!activeScene && play.autoCam && !manualCamera) PRESETS.east();
 }
-// 札の操作：Enter で先へ、Esc で飛ばす・閉じる。画面いっぱいの札では Space も Enter と同じ
+// 札の操作：Enter で先へ、Esc で閉じる。冒頭の札ではどちらも開戦へ。画面いっぱいの札では Space も Enter と同じ
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !cardEl.getClientRects().length || cardEl.hidden || $('zukan')?.hidden === false) return;
   const on = e.target.closest?.('button, a, input, select, textarea, summary'), full = cardEl.classList.contains('cine');
   if (e.key !== 'Escape' && (on || !(e.key === 'Enter' || (full && e.code === 'Space')))) return;
   const skip = cardEl.querySelector('[data-skip]'), next = cardEl.querySelector('[data-next]');
   e.preventDefault(); e.stopImmediatePropagation();
-  (e.key === 'Escape' && skip ? skip : next.hidden ? skip : next).click();
+  (skip ?? next).click();
 }, true);
 function closeCard() {
   activeScene = null;
@@ -1008,6 +1046,7 @@ function updateUnitLabel(L, u, st) {
     L.sd.textContent = u.side === 'W' ? '西' : '東';
     L.sd.title = u.side !== u.origSide ? '寝返り' : SIDE[u.side];
   }
+  L.el.classList.toggle('next-lead', nextLead === u.id);
   L.n.textContent = st === 'gone' ? (u.id === 'shimazu' ? '離脱' : u.id === 'toyohisa' ? '討死' : u.hidden ? '全滅' : '潰走') : Math.round(u.n).toLocaleString();
   L.bar.style.width = (Math.max(0, u.n / u.n0) * 100).toFixed(0) + '%';
 }
@@ -1086,7 +1125,7 @@ function retakeCamera() { manualCamera = false; if (!draggingMap && !movementKey
 function takeCameraControl() {
   if (cine || pv) return; if (hot?.peek) dropPeek(false); if (hot) hot.auto = false; if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } // 激戦区でも、触った時点で自由に動かせる
   lastTouch = performance.now(); manualCamera = true; // 台詞の途中でも、触った時点で操作を渡す
-  fly = null;
+  fly?.path?.stop?.(); fly = null;
 }
 const movementKeys = new Set();
 let draggingMap = false;
@@ -1254,7 +1293,10 @@ renderer.domElement.addEventListener('dblclick', (e) => {
   offset.setLength(Math.max(4, d * .4)); const p = offset.add(hit); p.y = Math.max(p.y, heightAt(p.x, p.z) + 1.7);
   flyCam(p, hit, 0.65);
 });
-function flyCam(p1, t1, dur = 2.2, arc = null) { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0, dur, arc }; }
+function flyCam(p1, t1, dur = 2.2, arc = null) {
+  fly?.path?.stop?.(); const a = camera.position.distanceTo(controls.target), b = p1.distanceTo(t1);
+  if (!arc && !pv && !cine && Math.max(a, b) > 160 && Math.max(a, b) / Math.max(1, Math.min(a, b)) > 5) { const z = zoomPath(camera.position.clone(), controls.target.clone(), p1, t1), f0 = camera.fov; fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0, dur: Math.max(dur, 2.6), arc: null, path: { step(k) { z(k, camera.position, controls.target); if (f0 !== BASE_FOV && !hot && !fovBack) { camera.fov = THREE.MathUtils.lerp(f0, BASE_FOV, sm(k)); camera.updateProjectionMatrix(); } } } }; return; }
+  fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0, dur, arc }; }
 function presetFrom(lon, lat, eyeH, lookLon, lookLat) {
   const [x, z] = ll2xz(lon, lat), [lx, lz] = ll2xz(lookLon, lookLat);
   flyCam(new THREE.Vector3(x, heightAt(x, z) + eyeH, z), new THREE.Vector3(lx, heightAt(lx, lz), lz));
@@ -1275,8 +1317,11 @@ const PRESETS = {
 // ───────── 話す武将への切り返し ─────────
 function leadOf(id) { return troops.leads.find((l) => l.u.id === id) ?? troops.leads.find((l) => l.u.id.startsWith(id + '_hq')); }
 let leadSide = 1;
-function leadShot(id, talk) {
-  const l = leadOf(id); if (!l || !l.x || !(l.vis > .5) || followingRetreat() || draggingMap || movementKeys.size) return false; leadSide = -leadSide;
+// who＝話している人。よその陣を訪ねている大将はその姿に替え、使者や家臣の台詞では、聞いている大将を身振りなしで映す
+function undress() { for (const l of troops.leads) troops.wear(l); }
+function dress(l, talk) { const w = talk.leadWho; undress(); if (w && !SUPPORTING_SPEAKERS[w]) troops.wear(l, w); }
+function leadShot(id, talk, dive = 0, who = null) {
+  const l = leadOf(id); if (!l || !l.x || !(l.vis > .5) || followingRetreat() || draggingMap || movementKeys.size) return false; leadSide = -leadSide; talk.leadWho = who; if (dive <= 0) dress(l, talk);
   if (pv) return leadPv(l, id, talk);
   const y0 = l.u.march.look[1], S = state.scale, sun = U.uSunDir.value, sl = Math.hypot(sun.x, sun.z) || 1, trees = world.treeObstacles.filter((t) => Math.abs(t.x - l.x) < 24 && Math.abs(t.z - l.z) < 24), at = new THREE.Vector3(l.x + Math.sin(y0) * .3, heightAt(l.x, l.z) + 2.40 * S, l.z + Math.cos(y0) * .3), seed = [...id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7) + leadN++ * 5; let best = null;
   // 正面すぎず横すぎない角度、日が横から当たる側、木と陣幕に遮られない所を選ぶ
@@ -1287,11 +1332,30 @@ function leadShot(id, talk) {
     c += Math.max(0, heightAt(X, Z) + 1 - at.y) * 3; if (!best || c < best.c) best = { c, X, Z, D, y, sd }; }
   // 寄り方は人と場面で変える：まっすぐ寄る／横へ回り込む／低くから見上げて寄る
   const { D, y, sd } = best, kind = seed % 3, end = kind === 0 ? [y, D * .74] : kind === 1 ? [y - sd * .30, D * .86] : [y + sd * .10, D * .78], h0 = kind === 2 ? -1.05 * S : -.12 * S, h1 = kind === 2 ? -.45 * S : -.06 * S, P = (w, d, h) => { const x = l.x + Math.sin(w) * d, z = l.z + Math.cos(w) * d; return new THREE.Vector3(x, Math.max(heightAt(x, z) + 1.15, at.y + h), z); }, p0 = P(y, D, h0), p1 = P(...end, h1), look = (w, k) => at.clone().add(new THREE.Vector3(Math.cos(w), 0, -Math.sin(w)).multiplyScalar(-sd * k * S)), f = kind === 1 ? 33 : 30; // 顔の向く側に余白をとる
+  if (dive > 0) { diveTo(l, id, talk, p0, look(y, .30), p1, look(end[0], .24), f, at, dive); return true; }
   SHARED.shotSubject.value.set(l.x, l.z, 1.95); world.veil.value.set(at.x, at.y, at.z, 1); // 1.95 は本編の寄りの印（旗持ちと馬印も払う）
   for (const q of talks) if (q !== talk && q.lead) { q.end = 0; for (const o of q.items) o.el.hidden = true; } // 前の寄りの台詞は、切り返した所で下げる
   document.body.classList.add('closetalk'); troops.fresh = 1; closeTalk = talk; talk.lead = id; const t0 = look(y, .30), t1 = look(end[0], .24); camera.position.copy(p0); controls.target.copy(t0); camera.lookAt(t0); eng.fresh = 1; eng.focus = p0.distanceTo(at); if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
-  const said = (talk.items ?? []).filter((q) => q.unit === id).map((q) => q.el?.textContent ?? '').join(''); troops.agents.actor = { l, seq: /かか|進め|討て|撃て|放て|攻め|続け|押し|突|行け|駆け|退け|守れ|下知|！/.test(said) ? ['hSai', 'hTalk'] : ['hTalk', 'hTalk'] };
-  flyCam(p1, t1, 9); fly.lead = { l, x: l.x, z: l.z, y: heightAt(l.x, l.z) }; leadCam = { l, x: l.x, z: l.z, y: heightAt(l.x, l.z), w: l.u.march.look[1] }; return true;
+  settleLead(l, id, talk, p1, t1); return true;
+}
+// 寄りの間の仕草と、ゆっくりした動き
+function settleLead(l, id, talk, p1, t1) {
+  const said = (talk.items ?? []).filter((q) => talk.leadWho ? q.who === talk.leadWho : q.unit === id).map((q) => q.el?.textContent ?? '').join(''); troops.agents.actor = SUPPORTING_SPEAKERS[talk.leadWho] ? null : { l, seq: /かか|進め|討て|撃て|放て|攻め|続け|押し|突|行け|駆け|退け|守れ|下知|！/.test(said) ? ['hSai', 'hTalk'] : ['hTalk', 'hTalk'] };
+  flyCam(p1, t1, 9); fly.lead = { l, x: l.x, z: l.z, y: heightAt(l.x, l.z) }; leadCam = { l, x: l.x, z: l.z, y: heightAt(l.x, l.z), w: l.u.march.look[1] };
+}
+// 遠近は掛け算でそろえて動かす。遠くでは大きく、近くでは静かに寄るので、位置関係を見失わない。rise は途中で舞い上がる高さ
+function zoomPath(p0, t0, p1, t1, rise = 0) {
+  const pol = (p, t) => { const v = new THREE.Vector3().subVectors(p, t), L = Math.max(.5, v.length()); return { L, l: Math.log(L), a: Math.atan2(v.x, v.z), e: Math.asin(THREE.MathUtils.clamp(v.y / L, -1, 1)) }; }, A = pol(p0, t0), B = pol(p1, t1), da = shortTurn(B.a - A.a), top = rise ? Math.log(rise) : 0, back = B.L > A.L, c = new THREE.Vector3(), up = .62;
+  return (k, p, t) => { let l, e, w; if (rise) { const u = sm(k / .46), d = sm((k - .44) / .56); l = A.l + (top - A.l) * u + (B.l - top) * d; e = A.e + (up - A.e) * u + (B.e - up) * d; w = sm((k - .10) / .66); } else { const s = sm(k); l = A.l + (B.l - A.l) * s; e = A.e + (B.e - A.e) * (back ? Math.min(1, s * 1.6) : s ** 1.7); w = back ? sm((k - .22) / .78) : sm(k * 1.3); }
+    const a = A.a + da * sm(k), L = Math.exp(l); c.lerpVectors(t0, t1, w); t.copy(c); p.set(c.x + Math.sin(a) * Math.cos(e) * L, c.y + Math.sin(e) * L, c.z + Math.cos(a) * Math.cos(e) * L); const g = heightAt(p.x, p.z) + Math.min(1.15 + L * .03, 9); if (p.y < g) p.y = g; return L; };
+}
+function diveTo(l, id, talk, p0, t0, p1, t1, f, at, dur) {
+  const from = camera.position.clone(), aim = controls.target.clone(), far = Math.hypot(from.x - l.x, from.z - l.z), rise = closeTalk || camera.position.distanceTo(aim) < 120 ? THREE.MathUtils.clamp(far * .95, 260, 2600) : 0, ox = l.x, oz = l.z, fov = camera.fov; if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); } nextLead = id; dress(l, talk);
+  const step = zoomPath(from, aim, p0, t0, rise); let near = false;
+  fly = { p0: from, t0: aim, p1: p0, t1: t0, k: 0, dur, path: { lead: true, step(k) { const L = step(k, camera.position, controls.target), dx = (l.x - ox) * k, dz = (l.z - oz) * k; camera.position.x += dx; camera.position.z += dz; controls.target.x += dx; controls.target.z += dz; camera.fov = THREE.MathUtils.lerp(fov, f, sm(k)); camera.updateProjectionMatrix(); eng.focus = L;
+    if (!near && L < 90 && k > .4) { near = true; document.body.classList.add('closetalk'); for (const q of talks) if (q !== talk && q.lead) { q.end = 0; for (const o of q.items) o.el.hidden = true; } } if (near) { SHARED.shotSubject.value.set(l.x, l.z, 1.95); world.veil.value.set(l.x, controls.target.y, l.z, 1); } },
+    done() { const d = new THREE.Vector3(l.x - ox, 0, l.z - oz); nextLead = null; document.body.classList.add('closetalk'); closeTalk = talk; talk.lead = id; SHARED.shotSubject.value.set(l.x, l.z, 1.95); world.veil.value.set(l.x, at.y, l.z, 1); settleLead(l, id, talk, p1.add(d), t1.add(d)); },
+    stop() { nextLead = null; if (closeTalk) return; clearLeadShot(); document.body.classList.remove('closetalk'); if (!hot && !cine && !fps && !pv) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } } } };
 }
 // 予告編の人物紹介は、決まった構図のまま撮る
 function leadPv(l, id, talk) {
@@ -1307,8 +1371,11 @@ function followLead() { const c = leadCam; if (!c || !closeTalk) { U.uFill.value
   // 武将が向きを変えたら、顔の側に残るようにゆっくり回り込む
   if (c.w != null) { const now = performance.now(), dt = Math.min(.05, (now - (c.at ?? now)) / 1000 || (window.__manual ? 1 / 60 : 0)); c.at = now; const e = Math.atan2(Math.sin(l.u.march.look[1] - c.w), Math.cos(l.u.march.look[1] - c.w)), v = (c.v ?? 0) + (Math.max(-.9, Math.min(.9, e * 1.3)) - (c.v ?? 0)) * Math.min(1, dt * 2.5), k = v * dt; c.v = v; if (Math.abs(k) > 1e-5) { c.w += k; const s = Math.sin(k), q = Math.cos(k); for (const p of fly?.lead ? [fly.p0, fly.p1, fly.t0, fly.t1, camera.position, controls.target] : [camera.position, controls.target]) { const x = p.x - l.x, z = p.z - l.z; p.x = l.x + x * q + z * s; p.z = l.z - x * s + z * q; } camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 1.1); } }
   { const D = U.uSunDir.value, vx = camera.position.x - l.x, vz = camera.position.z - l.z, b = -(vx * D.x + vz * D.z) / (Math.hypot(vx, vz) * Math.hypot(D.x, D.z) || 1); U.uFill.value.set(l.x, g + 2.1 * state.scale, l.z, .34 + .34 * Math.max(0, b)); } U.uFillAt.value.copy(camera.position); U.uFillAt.value.y += 2.2; }
-function clearLeadShot() { closeTalk = null; leadCam = null; troops.agents.actor = null; U.uFill.value.w = 0; SHARED.shotSubject.value.z = 0; world.veil.value.w = 0; }
-function endLeadShot(talk) { clearLeadShot(); document.body.classList.remove('closetalk'); if (!hot && !cine && !fps) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } if (!hot && !cine && play.autoCam && !manualCamera) { eng.fresh = 1; fly = null; const e = talk.event; if (cameraScene?.event === e) focusEvent(evInfo(e), e); if (!fly && talk.lead) focusUnits([talk.lead]); if (fly) { camera.position.copy(fly.p1).lerp(fly.t1, .22); controls.target.copy(fly.t1); fly.p0.copy(camera.position); fly.t0.copy(fly.t1); } else { camera.position.y += 260; camera.position.z += 260; controls.update(); } } }
+function clearLeadShot() { undress(); closeTalk = null; leadCam = null; troops.agents.actor = null; U.uFill.value.w = 0; SHARED.shotSubject.value.z = 0; world.veil.value.w = 0; }
+function endLeadShot(talk) {
+  clearLeadShot(); document.body.classList.remove('closetalk'); if (hot || cine || fps) return; if (!play.autoCam || manualCamera) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); return; }
+  fly = null; const e = talk.event; if (cameraScene?.event === e && activeScene) focusEvent(evInfo(e), e); if (!fly && talk.lead) focusUnits([talk.lead], 700); if (!fly) { camera.fov = BASE_FOV; camera.updateProjectionMatrix(); camera.position.y += 260; camera.position.z += 260; controls.update(); }
+}
 const BASE_FOV = camera.fov;
 // 隊の中の一組（または本陣）を基準に、前後・高さ・左右で近づく
 function closeOn(id, back, look, hq) { const u = SIM.byId[id], l = hq && troops.leads.find((q) => q.u === u), g = l ? { x: l.x, z: l.z, yaw: u.march.look[1] } : (u.cohorts ?? u.parts.flatMap((p) => p.cohorts)).filter((c) => c.n).sort((a, b) => (b.phase === 'contact') - (a.phase === 'contact'))[0]; if (!g) return; const f = [Math.sin(g.yaw), Math.cos(g.yaw)], at = ([a, h, b]) => { const x = g.x + f[0] * a + f[1] * b, z = g.z + f[1] * a - f[0] * b; return new THREE.Vector3(x, heightAt(x, z) + h, z); }; flyCam(at(back), at(look)); }
@@ -1453,7 +1520,7 @@ function updateSouthernShot() {
   }
 }
 // 大谷・宇喜多の戦線が消えた後、出来事の合間は笹尾山へ迫る東軍を少し引いて映し続ける。
-let sasaoWatch = false;
+let sasaoWatch = false, impactVeil = false;
 function sasaoWatchFrame() {
   const hq = SIM.byId.ishida;
   const camp = new Set(['ishida', 'sakon', 'gamo']);
@@ -1609,7 +1676,7 @@ function focusEvent(info, e) {
     flyCam(position, target, 2.8);
   } else if (info.cam && PRESETS[info.cam]) PRESETS[info.cam]();
   else if (e.id === 'otani_push') frameOtaniFront();
-  else if (info.focus) focusUnits(info.focus);
+  else if (info.focus) { const who = LINES[e.id]?.[0]?.[0], u = who && (PERSON_UNIT[who] ?? who), lead = !cardEl.hidden && u && canLead(u); focusUnits(lead && !info.focus.includes(u) ? [...info.focus, u] : info.focus, lead ? 1050 : 600, .56); }
 }
 
 function updateDescentShot() {
@@ -1769,7 +1836,7 @@ function showImpact(event, age) {
   const step = 9 + Math.min(age,0.85)*2.4;
   const px=x+Math.sin(yaw)*step+Math.cos(yaw)*5, pz=z+Math.cos(yaw)*step-Math.sin(yaw)*5;
   root.position.set(px,heightAt(px,pz),pz);
-  SHARED.shotSubject.value.set(px,pz,2.8*scale);
+  SHARED.shotSubject.value.set(px,pz,2.8*scale); world.veil.value.set(px,heightAt(px,pz)+2,pz,1); impactVeil = true; // 手前の木は、この間だけ除く
   horse.rotation.z = hitHorse ? 1.18*fall : -0.12*Math.sin(strike*Math.PI);
   horse.rotation.x = -0.22*Math.sin(strike*Math.PI) + (hitHorse ? 0.38*fall : 0);
   horse.scale.y = hitHorse ? 1-0.32*fall : 1;
@@ -1789,6 +1856,7 @@ function showImpact(event, age) {
 }
 function updateRetreatCamera(dt, a) {
   if (impactActor) { impactActor.root.visible = false; SHARED.shotSubject.value.z = 0; }
+  if (impactVeil && !(activeScene?.retreatLead > 0 && cameraScene?.event?.impact)) { impactVeil = false; if (!closeTalk) world.veil.value.w = 0; }
   if (!followingRetreat() || manualCamera) { trackingRetreat = false; detailView.hidden = true; detailTop = 0; return; }
   const cue = cameraScene?.event;
   if (activeScene?.retreatLead > 0 && (cue.impact || cue.rearGroup != null)) {
@@ -1923,7 +1991,7 @@ function bindUI() {
   $('autoCam').onchange = (e) => { play.autoCam = e.target.checked; manualCamera = false; if (!play.autoCam) fly = null; };
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { takeCameraControl(); PRESETS[b.dataset.view](); }));
   $('playBtn').onclick = togglePlay;
-  $('startBtn').onclick = () => setMode('drama', true); $('mDrama').onclick = () => setMode('drama', true); $('mFree').onclick = $('freeStart').onclick = () => setMode('free', true); $('mHot').onclick = () => setMode('hot'); markMode();
+  $('startBtn').onclick = () => setMode('drama', true); $('mDrama').onclick = () => setMode('drama', true); $('mFree').onclick = () => setMode('free', true); $('mHot').onclick = () => setMode('hot'); markMode();
   $('zukanBtn').onclick = $('zukanStart').onclick = () => zukan.open();
   $('speed').onchange = (e) => { for (const opt of e.target.options) opt.removeAttribute('label'); play.speed = +e.target.value; };
   $('seek').oninput = (e) => { $('clock').textContent = hhmm(+e.target.value); };
@@ -2008,15 +2076,15 @@ function sceneClockTarget(elapsed, advance) {
   if (forecast.through < horizon) forecast.advanceTo(horizon);
   if (!activeScene) return requested;
   const talk = talks[0];
-  if (talk && !talk.items[0].shown && (activeScene.info.shot === 'descent' ||
-      ['nukegake','fukushima_first','kobaya_west'].includes(talk.event.id))) return Math.min(requested, SIM.t);
-  // 同時刻の札（冒頭の二枚など）は同じ戦況で順に読む。
-  if (pendingCards.length && !campReplyReleasesClock()) return Math.min(requested, SIM.t);
+  if (openingOrder.includes(activeScene.info === EVENTS.intro || activeScene.info === EVENTS.intro_night ? 'intro' : '') && !openingSkipped) return Math.min(requested, SIM.t); // 開戦前の説明だけは、時を止めて読む
   const next = forecast.log.find(e => {
-    if (e.t <= activeScene.eventTime) return false;
+    if (e.t <= activeScene.eventTime || pendingCards.some((q) => q.e.id === e.id && q.e.t === e.t)) return false;
     const info = evInfo(e);
     return info && !info.brief;
   });
+  // 号令を待つ間・次の札が控えている間・専用の場面へ入る前も、ゆっくり動かし続ける。止まった兵を見せない
+  if (cutWait || (talk && !talk.items[0].shown && (activeScene.info.shot === 'descent' || ['nukegake','fukushima_first','kobaya_west'].includes(talk.event.id))) ||
+      (pendingCards.length && !campReplyReleasesClock())) return Math.min(requested, from + elapsed * (talk && !talk.items[0].shown && !pendingCards.length ? 1 : 6), next ? Math.max(SIM.t, next.t - SIM_DT) : Infinity);
   if (!next) return Math.min(requested, Math.max(SIM.t, forecast.through));
   // 台詞の途中で次の命令の直前に着き、そのまま止まるのを防ぐ。
   // 残りの合戦時間を、最後の台詞の余韻・カメラ移動まで含めた上映時間に配る。
@@ -2159,6 +2227,8 @@ function loop() {
   updateRetreatCamera(dt, a);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / fly.dur);
+    if (fly.path) { const f = fly; f.path.step(f.k); if (f.k >= 1 && fly === f) { fly = null; f.path.done?.(); } }
+    else {
     const e = fly.k < 0.5 ? 2 * fly.k * fly.k : 1 - Math.pow(-2 * fly.k + 2, 2) / 2;
     camera.position.lerpVectors(fly.p0, fly.p1, e);
     if (fly.arc) {
@@ -2168,6 +2238,7 @@ function loop() {
         .lerp(fly.t1, THREE.MathUtils.smoothstep(e, 0.64, 1));
     } else controls.target.lerpVectors(fly.t0, fly.t1, e);
     if (fly.k >= 1) fly = null;
+    }
   }
   if (!fps || fly) controls.update();
   stepFps(dt);
@@ -2213,7 +2284,7 @@ function draw(dt, a, rate = 0) {
   world.clearing.value = pv ? pv.view.clear : cine ? cine.e?.clear ?? 6 : hot ? 7 : closeTalk ? 5 : 0; const Q = eng.Q; world.update(camera.position, heightAt(camera.position.x, camera.position.z), eng.fire ?? 0);
   camera.updateMatrixWorld(); camera.updateProjectionMatrix(); nearGround = nearestGround();
   troops.U.uPxW.value = 2 * Math.tan(camera.fov * Math.PI / 360) / eng.b.h;
-  troops.update(SIM, dt, a, marchPosition); troops.dust(play.playing, 1 - U.uWet.value * .75); troops.agents.look(controls.target); troops.runPose(renderer, play.playing || SIM.t <= T_START || SIM.over ? dt * slowK * ui.tempo : 0, rate / ui.tempo); troops.flash(camera);
+  troops.fence = world.fence; world.fence.step(SIM.cohorts, play.gameT, dt * slowK, !pv && !cine); troops.update(SIM, dt, a, marchPosition); troops.dust(play.playing, 1 - U.uWet.value * .75); troops.agents.look(controls.target); troops.runPose(renderer, play.playing || SIM.t <= T_START || SIM.over ? dt * slowK * ui.tempo : 0, rate / ui.tempo); troops.flash(camera);
   const d = camera.position.distanceTo(controls.target), k = camera.matrixWorld.elements.map((v) => v.toFixed(3)).join(); stillFor = k === lastCam && !play.playing ? stillFor + 1 : 0; lastCam = k;
   if (pv) { eng.focus = pv.view.focus; eng.dofK = .30 * pv.view.dof; } else if (cine?.e) { eng.focus = cine.e.focus; eng.dofK = ui.dof ? .30 * cine.e.dof : 0; } else { eng.focus += (d - eng.focus) * Math.min(1, dt * 6); } if (!cine?.e && !pv) eng.dofK = ui.dof && !fps ? (hot?.shot?.dof ?? tour?.dof ?? 1) * (1 - THREE.MathUtils.smoothstep(d, 14, 150)) * (closeTalk ? .40 : .24) : 0; if (!pv && !cine) troops.agents.still = !!closeTalk;
   eng.onLod = (view, cam) => { world.lod(view, cam, Q.lod); troops.lod(view, cam, Q.lod); };
@@ -2221,7 +2292,7 @@ function draw(dt, a, rate = 0) {
 }
 let paceK = 0; const ui = { dof: true, chosen: false, slow: false, nearRT: true, tempo: 1.35 };
 let quality = 'ultra';
-function setQuality(id, extra = {}) { quality = id; const q = { ...PRESETS_Q[id], ...extra }; eng.setQuality(q); if (troops.agents) troops.agents.max = { light: 350, high: 900, ultra: 1600, insane: 2600 }[id] ?? 1200; troops.hMax = { light: 10, high: 45, ultra: 110, insane: 260 }[id] ?? 45; world.setGrass(q.grass); world.buildTrees(q.treeStep); $('trees').textContent = `樹木 ${world.treeCount.toLocaleString()} 本`; $('q').value = id; lowNote(''); }
+function setQuality(id, extra = {}) { quality = id; const q = { ...PRESETS_Q[id], ...extra }; eng.setQuality(q); if (troops.agents) troops.agents.max = { light: 350, high: 900, ultra: 1600, insane: 2600 }[id] ?? 1200; troops.hMax = { light: 10, high: 45, ultra: 110, insane: 260 }[id] ?? 45; troops.furMax = { light: 1, high: 3, ultra: 5, insane: 8 }[id] ?? 3; troops.U.uFurK.value = { light: 8, high: 14, ultra: 18, insane: 26 }[id] ?? 14; world.setGrass(q.grass); world.buildTrees(q.treeStep); $('trees').textContent = `樹木 ${world.treeCount.toLocaleString()} 本`; $('q').value = id; lowNote(''); }
 const lowNote = (t) => { $('qnote').textContent = t; };
 function gpuName() { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return String(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); }
 function initQuality() {
@@ -2234,13 +2305,13 @@ function initQuality() {
   $('q').onchange = (e) => { ui.chosen = true; try { localStorage.setItem('sekigahara.max.q', e.target.value); } catch {} setQuality(e.target.value); };
   $('gv').onchange = (e) => { eng.view = +e.target.value; eng.fresh = 1; }; $('dofc').onchange = (e) => { ui.dof = e.target.checked; }; $('expo').oninput = (e) => { eng.expBias = 2 ** +e.target.value; };
   $('gpu').textContent = g.replace(/^ANGLE \((.*)\)$/, '$1').split(',').slice(0, 2).join(' ').slice(0, 60);
-  $('tourBtn').onclick = $('tourStart').onclick = () => { $('start').hidden = true; startTour(); };
+  $('tourBtn').onclick = () => { $('start').hidden = true; startTour(); };
   addEventListener('keydown', (e) => { if (editingControl(e.target)) return; if (e.code === 'KeyH') document.body.classList.toggle('bare'); if (e.code === 'KeyG') startTour(); if (e.code === 'KeyB' && !e.repeat) toggleSlow(); if (e.code === 'Escape' && tour) stopTour(); });
   renderer.domElement.addEventListener('pointerdown', () => { if (tour) stopTour(); }); $('bareBtn').onclick = () => document.body.classList.add('bare'); $('bareOff').onclick = () => { document.body.classList.remove('bare'); stopTour(); };
-  $('slowBtn').onclick = $('hotSlow').onclick = toggleSlow; $('hotStart').onclick = () => setMode('hot'); $('hotNext').onclick = goHot; $('hotBack').onclick = leaveHot; $('cineBtn').onclick = $('cineStart').onclick = startCine; $('cineBack').onclick = leaveCine; $('cineAgain').onclick = () => cine?.e && playCine(cine); if (window.__manual !== undefined) window.__cine = () => cine, window.__hot = () => hot, window.__lead = (id) => leadShot(id, { event: {} }); addEventListener('keydown', (e) => { if (e.code === 'Escape' && cine) leaveCine(); if (e.code === 'Escape' && hot && !fps && !e.defaultPrevented) leaveHot(); }, true); $('aiC').onchange = (e) => { troops.agents.on = e.target.checked; }; $('tempo').onchange = (e) => { ui.tempo = +e.target.value; }; $('flagQ').onchange = (e) => { troops.flag.value = +e.target.value; }; $('nearRT').onchange = (e) => { ui.nearRT = e.target.checked; }; $('mbc').onchange = (e) => { eng.blur = e.target.checked; };
+  $('slowBtn').onclick = toggleSlow; $('hotNext').onclick = goHot; $('hotBack').onclick = () => { mode = 'drama'; leaveHot(); }; $('cineBtn').onclick = startCine; $('cineBack').onclick = leaveCine; $('cineAgain').onclick = () => cine?.e && playCine(cine); if (window.__manual !== undefined) window.__cine = () => cine, window.__hot = () => hot, window.__lead = (id) => leadShot(id, { event: {} }); addEventListener('keydown', (e) => { if (e.code === 'Escape' && cine) leaveCine(); if (e.code === 'Escape' && hot && !fps && !e.defaultPrevented) leaveHot(); }, true); $('aiC').onchange = (e) => { troops.agents.on = e.target.checked; }; $('tempo').onchange = (e) => { ui.tempo = +e.target.value; }; $('flagQ').onchange = (e) => { troops.flag.value = +e.target.value; }; $('nearRT').onchange = (e) => { ui.nearRT = e.target.checked; }; $('mbc').onchange = (e) => { eng.blur = e.target.checked; };
   setQuality(id);
 }
-function toggleSlow() { ui.slow = !ui.slow; $('slowBtn').classList.toggle('on', ui.slow); $('hotSlow').classList.toggle('on', ui.slow); document.body.classList.toggle('slow', ui.slow); }
+function toggleSlow() { ui.slow = !ui.slow; $('slowBtn').classList.toggle('on', ui.slow); document.body.classList.toggle('slow', ui.slow); }
 function showStats(fps) {
   const b = eng.b; $('fps').textContent = `${Math.round(fps)} fps ／ 内部 ${b.w}×${b.h}`; $('tri').textContent = `三角形 ${(eng.tris / 1e6).toFixed(1)}M ／ 画面内の兵 ${(troops.seen || 0).toLocaleString()} ／ 個別AI ${(troops.agents?.count || 0).toLocaleString()}人`;
 }
@@ -2274,10 +2345,11 @@ function setMode(m, start) {
   if (hot) leaveHot(); else if (start && ($('start').hidden === false || was !== m)) setPlaying(true); markMode();
 }
 // ───────────────── 激戦区：寄り・引き・望遠・俯瞰を切り替え、次の激戦へは空を渡っていく ─────────────────
+const HOT_T0 = 8.1; // これより前は、近くで見る戦いがまだない
 const HOT_T = 9.6; // 開戦前に押したときに進める時刻。時刻を戻すことはしない
 const say = (text, ms = 4200) => { const n = $('notice'); n.textContent = text; n.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { n.hidden = true; }, ms); };
 const fightLeft = () => play.gameT < HOT_T * 3600 || troops.duels().some((d) => d.k >= 4);
-let hotCheck = 0; function markHot(dt) { if ((hotCheck -= dt) > 0) return; hotCheck = 1; const off = !fightLeft(); if (off === markHot.off) return; markHot.off = off; for (const id of ['mHot', 'hotNext', 'hotStart']) { $(id).classList.toggle('off', off); $(id).setAttribute('aria-disabled', off); } }
+let hotCheck = 0; function markHot(dt) { if ((hotCheck -= dt) > 0) return; hotCheck = 1; const off = !fightLeft(); const early = play.gameT < HOT_T0 * 3600, key = off + '/' + early; if (key === markHot.key) return; markHot.key = key; for (const id of ['mHot', 'hotNext']) { $(id).classList.toggle('off', off); $(id).setAttribute('aria-disabled', off); } $('mHot').hidden = off || play.gameT < HOT_T0 * 3600; }
 const fade = (on) => new Promise((ok) => { $('fade').classList.toggle('on', on); setTimeout(ok, window.__manual ? 0 : on ? 320 : 60); });
 const setFov = (f) => { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }, hAt = (x, z, h) => new THREE.Vector3(x, heightAt(x, z) + h, z), sm = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * k * (k * (k * 6 - 15) + 10); };
 // 接敵している組が多く集まり、カメラを置く隙間のある所を選ぶ。直前に見た所は避ける
@@ -2285,6 +2357,15 @@ function hotSpot(seen, who) {
   troops.update(SIM, 0, 1, marchPosition); const D = troops.duels().filter((d) => d.k >= 4), on = SIM.cohorts.filter((c) => c.n); let best = null;
   for (const d of D) { if (who && !(who.test(d.a.company.unit.id) && who.test(d.b.company.unit.id))) continue; let heat = 0; for (const e of D) heat += Math.max(0, 1 - Math.hypot(e.x - d.x, e.z - d.z) / 70); const far = seen.reduce((m, q) => Math.min(m, Math.hypot(q.x - d.x, q.z - d.z)), 1e9);
     for (const sg of [1, -1]) { const x = d.x + d.dz * 10 * sg, z = d.z - d.dx * 10 * sg; let m = 1e9; for (const c of on) if (c !== d.a && c !== d.b) m = Math.min(m, Math.hypot(c.x - x, c.z - z)); const sc = Math.min(heat, 7) * 2.2 + Math.min(m, 22) * .55 + d.kind * 3 + d.k * .3 - (far < 160 ? 40 * (1 - far / 160) : 0) + Math.random() * 2; if (!best || sc > best.sc) best = { sc, d, x, z, sg }; } }
+  return best;
+}
+// 鉄砲と弓が、間を空けて撃ち合っている所を選ぶ
+function shootSpot(seen) {
+  troops.update(SIM, 0, 1, marchPosition); const F = troops.firing(), on = SIM.cohorts.filter((c) => c.n), foeSide = (g) => (g.company.unit.group ?? g.company.unit).side; let best = null;
+  for (const g of F) { if (g.role !== 'teppo') continue; let foe = null, fd = 1e9, bows = 0, guns = 0, back = 0; for (const q of on) { const d = Math.hypot(q.x - g.x, q.z - g.z); if (foeSide(q) !== foeSide(g)) { if (d < fd) { fd = d; foe = q; } } } if (!foe || fd > 130) continue; const dx = (foe.x - g.x) / fd, dz = (foe.z - g.z) / fd;
+    for (const q of F) { const d = Math.hypot(q.x - g.x, q.z - g.z); if (d < 75) q.role === 'yumi' ? bows += 1 - d / 90 : guns += 1 - d / 90; }
+    const far = seen.reduce((m, q) => Math.min(m, Math.hypot(q.x - g.x, q.z - g.z)), 1e9), tree = world.treeObstacles.filter((t) => Math.hypot(t.x - g.x, t.z - g.z) < 40).length, wet = world.waterAt && world.waterAt(g.x + dx * fd / 2, g.z + dz * fd / 2) < 2 ? 4 : 0;
+    const sc = Math.min(4, guns) * 1.6 + Math.min(4, bows) * 2.2 - Math.abs(fd - 42) * .05 - tree * .5 - wet - (far < 160 ? 12 : 0) + Math.random(); if (!best || sc > best.sc) best = { sc, sg: 1, d: { a: g, b: foe, x: g.x + dx * Math.min(16, fd * .35), z: g.z + dz * Math.min(16, fd * .35), dx: -dx, dz: -dz, k: 6, kind: 1, gap: fd } }; }
   return best;
 }
 function hotName(d) { const n = (g) => { const u = g.company.unit; return (u.name ?? u.def?.name ?? '').replace(/隊$/, ''); }; $('hotName').textContent = `${hhmm(play.gameT)}　${n(d.a)}隊 と ${n(d.b)}隊`; $('peekName').textContent = `${n(d.a)}隊 と ${n(d.b)}隊`; }
@@ -2321,7 +2402,7 @@ function orbit(c, p, { w = .03, dolly = 0, h = null, follow = null, hy = 1.55 })
 const track = (p0, p1, c0, c1, len) => { const p = p0.clone(), c = c0.clone(); return (dt, t) => { const k = sm(.5 + (t / len - .5) * .94) * .4 + t / len * .6; p.lerpVectors(p0, p1, k); c.lerpVectors(c0, c1, k); p.y = Math.max(p.y, heightAt(p.x, p.z) + .8); return [p, c]; }; };
 // カメラと狙いの間をふさぐ木と竹矢来の重さ
 function blockers(C) {
-  const trees = world.treeObstacles.filter((t) => Math.abs(t.x - C.x) < 90 && Math.abs(t.z - C.z) < 90), pal = (world.palisade ?? []).filter((t) => Math.abs(t[0] - C.x) < 130 && Math.abs(t[1] - C.z) < 130);
+  const trees = world.treeObstacles.filter((t) => Math.abs(t.x - C.x) < 90 && Math.abs(t.z - C.z) < 90), pal = (world.palisade ?? []).filter((t) => !t[3] && Math.abs(t[0] - C.x) < 130 && Math.abs(t[1] - C.z) < 130);
   return (p, c, k = .3) => { const dx = c.x - p.x, dz = c.z - p.z, R = Math.hypot(dx, dz) || 1; let s = 0; for (const t of trees) { const ex = t.x - p.x, ez = t.z - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R * .72 && q < t.r + 1 + a * k && t.top > p.y + (c.y - p.y) * a / R - a * .16) s += 5; } let n = 0; for (const t of pal) { const ex = t[0] - p.x, ez = t[1] - p.z, a = (ex * dx + ez * dz) / R, q = Math.abs(ex * dz - ez * dx) / R; if (a > -1 && a < R - 3 && q < 1.5 + a * k * .7 && t[2] + 3.6 > p.y + (c.y - p.y) * a / R - a * .16) n++; } return s + Math.min(9, n * 1.5); };
 }
 function hotCut(h) {
@@ -2351,23 +2432,29 @@ function hotCut(h) {
     wide: () => bestOf(16, () => { const w = Math.atan2(d.dx, d.dz) + R2(-.9, .9) + (Math.random() < .5 ? Math.PI : 0), R = R2(75, 110), p = hAt(C.x + Math.sin(w) * R, C.z + Math.cos(w) * R, R2(20, 36)), c = hAt(C.x, C.z, 2), len = R2(6.5, 8.5); return { s: Math.min(12, front(p, c)), fov: R2(26, 34), len, step: orbit(c, p, { w: sg() * .022, dolly: -2.2 }) }; }),
     // 駆ける騎馬と並んで走る
     ride: () => { if (!riders.length) return null; return bestOf(24, () => { const a = riders[Math.floor(Math.random() * riders.length)], s = sg(), y = a.yaw, p = hAt(a.x + Math.sin(y) * 4.5 + Math.cos(y) * 9 * s, a.z + Math.cos(y) * 4.5 - Math.sin(y) * 9 * s, 2.2), c = hAt(a.x, a.z, 2.7); let vy = y; const q = hAt(p.x + Math.sin(y) * 14, p.z + Math.cos(y) * 14, 2.2), qc = hAt(c.x + Math.sin(y) * 14, c.z + Math.cos(y) * 14, 2.7); return { s: cost(p, c, 1.8) * .6 + cost(q, qc, 1.8) * .4 - Math.min(3, a.sv * .3), fov: 40, len: 5, r: a, step: (dt) => { vy += Math.atan2(Math.sin(a.yaw - vy), Math.cos(a.yaw - vy)) * (1 - Math.exp(-dt * 1.4)); const X = a.x + Math.sin(vy) * 4.5 + Math.cos(vy) * 9 * s, Z = a.z + Math.cos(vy) * 4.5 - Math.sin(vy) * 9 * s, e = 1 - Math.exp(-dt * 5); p.x += (X - p.x) * e; p.z += (Z - p.z) * e; p.y += (heightAt(p.x, p.z) + 2.2 - p.y) * e; c.x += (a.x - c.x) * e * 1.4; c.z += (a.z - c.z) * e * 1.4; c.y += (heightAt(a.x, a.z) + 2.7 - c.y) * e; return [p, c]; } }; }); },
+    // 撃ち合い：鉄砲の列の斜め後ろから。筒先の火と、煙の向こうの敵を一枚に
+    volley: () => { const N = guns.filter((a) => a.st === 'aim'), P = N.length ? N : guns; if (!P.length) return null; return bestOf(60, () => { const a = P[Math.floor(Math.random() * P.length)], y = a.yaw, s = sg(), f = [Math.sin(y), Math.cos(y)], r = [Math.cos(y) * s, -Math.sin(y) * s], o = R2(4.5, 9), b = R2(-6.5, -3), p = hAt(a.x + r[0] * o + f[0] * b, a.z + r[1] * o + f[1] * b, R2(2.5, 3.4)), c = hAt(a.x - r[0] * 3 + f[0] * 9, a.z - r[1] * 3 + f[1] * 9, 1.8); let n = 0; for (const q of guns) if (Math.hypot(q.x - a.x, q.z - a.z) < 11) n++; return { s: cost(p, c, 2, false) - Math.min(12, n) * .5, fov: 42, len: 5.6, step: track(p, p.clone().add(new THREE.Vector3(-r[0] * 2.2, .15, -r[1] * 2.2)), c, c.clone().add(new THREE.Vector3(-r[0] * 1.2, 0, -r[1] * 1.2)), 5.6) }; }); },
+    // 弓衆の前の低い所から見上げる。放たれた矢が頭の上を越えていく
+    bows: () => { const N = L.filter((a) => a.type === 2 && (a.st === 'aim' || a.st === 'load' || a.st === 'adv') && near(a, 95)); if (!N.length) return null; return bestOf(60, () => { const a = N[Math.floor(Math.random() * N.length)], y = a.yaw, s = sg(), f = [Math.sin(y), Math.cos(y)], r = [Math.cos(y) * s, -Math.sin(y) * s], o = R2(4.5, 8), b = R2(4, 8), p = hAt(a.x + r[0] * o + f[0] * b, a.z + r[1] * o + f[1] * b, R2(1.3, 1.8)), c = hAt(a.x - r[0] * 1.5 + f[0] * .5, a.z - r[1] * 1.5 + f[1] * .5, 3.1); let n = 0; for (const q of N) if (Math.hypot(q.x - a.x, q.z - a.z) < 10) n++; return { s: cost(p, c, 2, false) - Math.min(10, n) * .5, fov: 44, len: 5.2, step: track(p, p.clone().add(new THREE.Vector3(f[0] * 1.6, .1, f[1] * 1.6)), c, c.clone().add(new THREE.Vector3(0, .5, 0)), 5.2) }; }); },
+    // 両軍の間を横から。左右から火と矢が行き交う
+    exchange: () => bestOf(40, () => { const s = sg(), R = R2(44, 62), u = R2(-8, 8), m = Math.min(26, (d.gap ?? 40) * .5), cx = d.a.x - d.dx * m, cz = d.a.z - d.dz * m, p = hAt(cx + V[0] * s * R + d.dx * u, cz + V[1] * s * R + d.dz * u, R2(7, 13)), c = hAt(cx, cz, 5.5), len = 6.4; return { s: cost(p, c, 2, false), fov: 38, len, step: track(p, p.clone().add(new THREE.Vector3(-V[0] * s * 5, 0, -V[1] * s * 5)), c, c.clone().add(new THREE.Vector3(d.dx * 2, 0, d.dz * 2)), len) }; }),
     // 鉄砲足軽の肩ごし
     // 列の脇から、火蓋を切る横顔と、流れる煙の向こうの敵を
     guns: () => { if (!guns.length) return null; return bestOf(40, () => { const a = guns[Math.floor(Math.random() * guns.length)], y = a.yaw, s = sg(), f = [Math.sin(y), Math.cos(y)], r = [Math.cos(y) * s, -Math.sin(y) * s], o = R2(5.5, 8), b = R2(-1.5, 2.5), p = hAt(a.x + r[0] * o + f[0] * b, a.z + r[1] * o + f[1] * b, R2(2.0, 2.7)), c = hAt(a.x - r[0] * 3 + f[0] * 3.5, a.z - r[1] * 3 + f[1] * 3.5, 1.9); let n = 0; for (const q of guns) if (Math.hypot(q.x - a.x, q.z - a.z) < 9) n++; return { s: cost(p, c, 2.2, false) - Math.min(8, n) * .4, fov: 38, len: R2(6, 7.5), step: track(p, p.clone().add(new THREE.Vector3(f[0] * 1.8, .1, f[1] * 1.8)), c, c.clone().add(new THREE.Vector3(f[0] * 1.2, 0, f[1] * 1.2)), 7) }; }); },
   };
-  const w = { close: 3.2, medium: 2.2, tele: 1.3, truck: 1.4, crane: 1.2, wide: 1.1, ride: 2.4, guns: 1.4 }, last = h.kinds[0], big = ['wide', 'crane', 'truck'], order = Object.keys(mk).filter((k) => h.force ? k === h.force : k !== last && !(big.includes(k) && big.includes(last))).map((k) => [Math.random() ** (1 / (w[k] * (h.kinds.slice(0, 3).includes(k) && k !== 'close' ? .25 : 1))), k]).sort((a, b) => b[0] - a[0]);
-  for (const [, k] of order) { const s = mk[k](); if (!s || s.s > 13) continue; h.shot = { ...s, kind: k, t: 0 }; if (h.peek) h.shot.len = Math.min(5.2, h.shot.len); h.kinds.unshift(k); h.kinds.length = Math.min(4, h.kinds.length); h.shots++; if (s.a) { h.last = s.a; hotName({ a: s.a.G.g, b: s.a.mate.G.g }); } setFov(s.fov); eng.fresh = 1; const [p, c] = s.step(0, 0); eng.focus = p.distanceTo(c); if (['close', 'medium', 'truck', 'crane', 'guns', 'ride'].includes(k)) { setLens(p, c); troops.agents.clearLens(); } return true; }
+  const plan = h.plan?.shift(), w = { volley: 0, bows: 0, exchange: 0, close: 3.2, medium: 2.2, tele: 1.3, truck: 1.4, crane: 1.2, wide: 1.1, ride: 2.4, guns: 1.4 }, last = h.kinds[0], big = ['wide', 'crane', 'truck'], order = plan && mk[plan] ? [[1, plan], [0, 'guns'], [0, 'truck']] : Object.keys(mk).filter((k) => h.force ? k === h.force : w[k] > 0 && k !== last && !(big.includes(k) && big.includes(last))).map((k) => [Math.random() ** (1 / (w[k] * (h.kinds.slice(0, 3).includes(k) && k !== 'close' ? .25 : 1))), k]).sort((a, b) => b[0] - a[0]);
+  for (const [, k] of order) { const s = mk[k](); if (!s || s.s > 13) continue; h.shot = { ...s, kind: k, t: 0 }; if (h.peek && !h.plan) h.shot.len = Math.min(5.2, h.shot.len); h.kinds.unshift(k); h.kinds.length = Math.min(4, h.kinds.length); h.shots++; if (s.a) { h.last = s.a; hotName({ a: s.a.G.g, b: s.a.mate.G.g }); } setFov(s.fov); eng.fresh = 1; const [p, c] = s.step(0, 0); eng.focus = p.distanceTo(c); if (['close', 'medium', 'truck', 'crane', 'guns', 'ride'].includes(k)) { setLens(p, c); troops.agents.clearLens(); } return true; }
   return false;
 }
 function setLens(p, c) { troops.agents.lens = { x: p.x, z: p.z, tx: c.x, tz: c.z, hw: Math.tan(camera.fov * Math.PI / 360) * camera.aspect }; }
 // 低く寄っている間は、カメラと狙う相手のあいだを兵が通り過ぎても立ち止まらないようにする
-function updateLens() { const A = troops.agents; if (pv || cine || closeTalk) { A.lens = null; return; } const p = camera.position, c = controls.target, d = Math.hypot(p.x - c.x, p.z - c.z), k = hot?.shot?.kind; if (k === 'guns' || k === 'wide' || k === 'tele' || hot?.fly || fps || d < 4 || d > 34 || p.y - heightAt(p.x, p.z) > 8) { A.lens = null; return; } setLens(p, c); }
+function updateLens() { const A = troops.agents; if (pv || cine || closeTalk) { A.lens = null; return; } const p = camera.position, c = controls.target, d = Math.hypot(p.x - c.x, p.z - c.z), k = hot?.shot?.kind; if (k === 'guns' || k === 'volley' || k === 'bows' || k === 'exchange' || k === 'wide' || k === 'tele' || hot?.fly || fps || d < 4 || d > 34 || p.y - heightAt(p.x, p.z) > 8) { A.lens = null; return; } setLens(p, c); }
 function lensBlocked() { const p = camera.position, e = camera.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, fx = -e[8] / l, fz = -e[10] / l; if (p.y - heightAt(p.x, p.z) > 4.4) return false; for (const a of troops.agents.all()) { if (a.ex < .5 || Math.abs(a.x - p.x) > 6 || Math.abs(a.z - p.z) > 6) continue; const H = a.type === 4; for (const u of H ? [-1.4, 0, 1.4] : [0]) { const x = a.x + Math.sin(a.yaw) * u - p.x, z = a.z + Math.cos(a.yaw) * u - p.z, f = x * fx + z * fz, r = Math.abs(x * fz - z * fx); if (f > -.3 && f < (H ? 3.8 : 2) && r < f * .75 + (H ? .6 : .2)) return true; } } return false; }
 function hotStep(dt) {
   const h = hot; if (h.busy || !h.auto || fps) return; if (h.fly) { glideStep(h, dt); return; } const s = h.shot; if (!s) { if (!hotCut(h)) h.auto = h.auto; return; }
   // 馬や兵がレンズのすぐ前に居座ったら、早めに次の画へ移る
   if (s.kind !== 'wide' && s.kind !== 'crane') { s.blk = lensBlocked() || (s.r && !(s.r.sv > 2.2)) ? (s.blk ?? 0) + dt : Math.max(0, (s.blk ?? 0) - dt * .5); if (s.blk > .35 && s.t > .5) { s.len = Math.min(s.len, s.t - .001); s.blk = -1.5; } }
-  s.t += dt; if (s.t > s.len) { if (h.shots >= 6) { goHot(); return; } if (hotCut(h)) return; s.len += 1.5; }
+  s.t += dt; if (s.t > s.len) { if (h.shots >= 4) { leaveHot(); return; } /* 寄り道は四カットで切り上げて、合戦へ戻る。「もう少し見る」を押せば次の激戦へ */ if (hotCut(h)) return; s.len += 1.5; }
   const q = dt * (.35 + .65 * slowK), [p, c] = s.step(q, s.t), t = troops.now(), j = camera.fov / 40; camera.position.copy(p); camera.position.y += (Math.sin(t * 1.9) + .5 * Math.sin(t * 3.3)) * .006 * j; camera.position.x += Math.sin(t * 1.3) * .006 * j; if (controls.target !== c) controls.target.copy(c); camera.lookAt(controls.target); camera.updateMatrixWorld();
 }
 // 空へ引いて、今の時刻のままシミュレーションへ戻る
@@ -2377,27 +2464,26 @@ function leaveHot(quick) {
 }
 // ───────────────── 合間の寄り ─────────────────
 // 会話も出来事もない間は、俯瞰から近くの激戦へ舞い降りて数カット見せ、また空へ戻る。次の出来事が近い時と、見る人が操作している時は入らない
-let idleT = 0, peekT = 30, fovBack = false; const peekSeen = [];
+let idleT = 0, peekT = 30, fovBack = false, shootShown = null; const peekSeen = [];
 const nextEventIn = () => { let best = 1e9; for (const e of forecast?.log ?? []) if (e.t > play.gameT && e.t - play.gameT < best) { const i = evInfo(e); if (i && !i.brief) best = e.t - play.gameT; } return best; };
 function peekStep(dt) {
   if (fovBack && !hot && !closeTalk && !cine && !pv) { const d = BASE_FOV - camera.fov; setFov(Math.abs(d) < .05 ? BASE_FOV : camera.fov + d * Math.min(1, dt * 1.6)); if (camera.fov === BASE_FOV) fovBack = false; }
-  if (hot?.peek) { const h = hot, s = h.shot; h.age += dt; if (h.age > 30 || (h.shots >= 2 && s && s.t + dt >= s.len)) { const { pos, at } = h; dropPeek(false); flyCam(pos, at, 3.4); } return; }
+  if (hot?.peek) { const h = hot, s = h.shot; h.age += dt; if (h.age > (h.plan ? 40 : 30) || (h.shots >= (h.want ?? 2) && s && s.t + dt >= s.len)) { const { pos, at } = h; dropPeek(false); flyCam(pos, at, 3.4); } return; }
   peekT += dt; const calm = mode === 'drama' && ui.cuts !== false && play.autoCam && play.playing && !play.seeking && !manualCamera && !draggingMap && !movementKeys.size && !hot && !cine && !pv && !fps && !tour && !fly && !closeTalk && !talks.length && !pendingCards.length && !activeScene && cardEl.hidden && $('start').hidden && !ui.slow && !SIM.over && !document.hidden && !followingRetreat() && !trackingRetreat && clearance() > 90 && innerWidth > 0;
-  idleT = calm ? idleT + dt : Math.min(0, idleT + dt); if (idleT < 2.6 || peekT < 36) return; if (nextEventIn() < 55) { idleT = 0; return; }
-  const b = hotSpot(peekSeen); if (!b) { idleT = -5; return; } peekSeen.unshift({ x: b.d.x, z: b.d.z }); peekSeen.length = Math.min(peekSeen.length, 6);
-  const h = hot = { peek: true, seen: [], last: null, shots: 0, kinds: [], age: 0, pos: camera.position.clone(), at: controls.target.clone(), d: b.d, c: { x: b.d.x, z: b.d.z }, auto: true, busy: false }; play.autoCam = false; hotName(b.d); document.body.classList.add('peek'); glide(h, b); h.fly.dur = THREE.MathUtils.clamp(4.2 + h.fly.D / 700 + clearance() / 1100, 4.8, 7.2);
+  idleT = calm ? idleT + dt : Math.min(0, idleT + dt); // 開戦直後の撃ち合い（8時36分〜9時30分）は、一度は必ず見せる。間を置かず、降りる先も撃ち合っている所にする
+  const T1 = play.gameT / 3600, shoot = T1 > 8.6 && T1 < 9.5 && shootShown !== seekVersion; if (idleT < (shoot ? 1.2 : 2.6) || peekT < (shoot ? 8 : 36)) return; if (nextEventIn() < (shoot ? 40 : 55)) { idleT = 0; return; }
+  const S0 = shoot ? shootSpot(peekSeen) : null, b = S0 ?? hotSpot(peekSeen); if (S0) shootShown = seekVersion; if (!b) { idleT = -5; return; } peekSeen.unshift({ x: b.d.x, z: b.d.z }); peekSeen.length = Math.min(peekSeen.length, 6);
+  const h = hot = { peek: true, seen: [], last: null, shots: 0, kinds: [], age: 0, pos: camera.position.clone(), at: controls.target.clone(), d: b.d, c: { x: b.d.x, z: b.d.z }, auto: true, busy: false }; if (S0) { h.plan = ['volley', 'bows', 'exchange']; h.want = 3; } play.autoCam = false; hotName(b.d); document.body.classList.add('peek'); glide(h, b); h.fly.dur = THREE.MathUtils.clamp(4.2 + h.fly.D / 700 + clearance() / 1100, 4.8, 7.2);
 }
 // 切り上げる。back なら元の俯瞰へ戻し、そうでなければ今の位置に残す
 function dropPeek(back) { const h = hot; if (!h?.peek) return; hot = null; peekT = 0; idleT = 0; document.body.classList.remove('peek'); play.autoCam = mode === 'drama'; camera.up.set(0, 1, 0); if (back) { camera.position.copy(h.pos); controls.target.copy(h.at); setFov(BASE_FOV); camera.lookAt(controls.target); eng.fresh = 1; troops.fresh = 1; } else fovBack = true; }
 // ───────────────── 要の出来事に差し込む場面 ─────────────────
 // 予告編で作り込んだ舞台を、その出来事の札が開く直前に短く見せる。戦況の計算はその間止まり、終われば元の画へ戻る
+// 同じ場面は一度しか使わない。大谷・三成の崩れと石田隊への攻めは、実際の場所を見せてから本人へ寄る
 const CUTS = {
   fukushima_clash: { k: 'clash', seq: [0, 1, 2] },
-  ishida_attack: { k: 'clash', seq: [0, 2], ids: [['kuroda', 'yari', 9], ['gamo', 'yari', 10], ['hosokawa', 'kiba', 4]] },
   kobaya_betray: { k: 'descent', seq: [0, 1] }, kobaya_early: { k: 'descent', seq: [0, 1] },
-  yoshitsugu: { k: 'rout', seq: [0, 1, 2, 3] },
   ukita_flee: { k: 'rout', seq: [0, 2, 3], ids: [['fukushima', 'yari', 8], ['kobayakawa', 'kiba', 4], ['ukita_front', 'yari', 7], ['ukita', 'yari', 3]] },
-  mitsunari_flee: { k: 'rout', seq: [0, 3], ids: [['kuroda', 'yari', 8], ['hosokawa', 'kiba', 4], ['ishida', 'yari', 7], ['ishida', 'yari', 9]] },
   ii_wound: { k: 'shimazu', seq: [3, 6, 7] },
 };
 const wantCut = (e) => !!CUTS[e.id] && ui.cuts !== false && play.autoCam && play.playing && !fps && !tour && !play.seeking && !document.hidden;
@@ -2405,7 +2491,7 @@ async function cutIn(c, info, e, totals) {
   activeScene = { info, eventTime: e.t, finish() {}, readyAt: Infinity, paceUntil: Infinity, closingShot: 0, retreatLead: 0 };
   const h = cine = { auto: true, pos: camera.position.clone(), at: controls.target.clone(), fov: camera.fov, busy: true, e: null, seq: c.seq, n: 0 }, over = new Promise((r) => { h.over = r; });
   try {
-    await fade(true); if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); } fly = null; controls.enabled = false; document.body.classList.add('cine'); $('cineBar').hidden = false; $('cineText').textContent = ''; $('cineAgain').hidden = true; $('cineBack').textContent = 'スキップ';
+    await fade(true); if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); } fly = null; controls.enabled = false; document.body.classList.add('cine', 'cutin'); $('cineBar').hidden = false; $('cineText').textContent = ''; $('cineAgain').hidden = true; $('cineBack').textContent = 'スキップ';
     if (c.k === 'descent') { const { GLADE } = await import('./pvlist.js'); world.glade(GLADE, .05); h.glade = true; }
     const m = await import(c.k === 'shimazu' ? './scene.js' : './pvscene.js'), ctx = { T: troops, SIM, camera, target: controls.target, heightAt, sun: U.uSunDir.value, ids: c.ids };
     h.e = c.k === 'shimazu' ? m.shimazuScene(ctx) : m.pvStage(c.k, ctx); if (!h.e) throw new Error('役者の隊がいない');
@@ -2414,7 +2500,7 @@ async function cutIn(c, info, e, totals) {
   await over; if (activeScene?.readyAt === Infinity && activeScene.eventTime === e.t) activeScene = null; if (!activeScene) showCard(info, e, totals, false, true);
 }
 async function endCut(h) {
-  if (cine !== h || h.busy) return; h.busy = true; await fade(true); h.e?.end?.(); troops.agents.end(); if (h.glade) world.glade(null); troops.extraDust = null; troops.muzzle.set(null); document.body.classList.remove('cine'); $('cineBar').hidden = true; $('cineBack').textContent = '← 戻る'; cine = null; controls.enabled = true; slowK = 1;
+  if (cine !== h || h.busy) return; h.busy = true; await fade(true); h.e?.end?.(); troops.agents.end(); if (h.glade) world.glade(null); troops.extraDust = null; troops.muzzle.set(null); document.body.classList.remove('cine', 'cutin'); $('cineBar').hidden = true; $('cineBack').textContent = '← 戻る'; cine = null; controls.enabled = true; slowK = 1;
   camera.position.copy(h.pos); controls.target.copy(h.at); camera.fov = BASE_FOV; camera.updateProjectionMatrix(); controls.update(); eng.fresh = 1; troops.fresh = 1; h.over(); await fade(false);
 }
 // ───────────────── 名場面：島津の捨て奸 ─────────────────
@@ -2426,7 +2512,7 @@ async function startCine() {
   h.e = shimazuScene({ T: troops, SIM, camera, target: controls.target, heightAt }); await playCine(h);
 }
 async function playCine(h) { h.busy = true; h.e.done = false; $('cineAgain').hidden = true; drawnSeek = seekVersion; troops.update(SIM, 0, 1, marchPosition); troops.fresh = 1; for (const a of h.e.st.cast) a.ex = 0; troops.runPose(renderer, 0, 0); h.e.cut(0); h.e.view(); eng.fresh = 1; setPlaying(true); h.busy = false; cineCaption(); await fade(false); }
-function cineCaption() { const e = cine.e, s = e.S[e.i], x = (s.text2 && e.t > s.len * .52 ? s.text2 : s.text) ?? ''; if (cine.cap !== x) { cine.cap = x; $('cineText').innerHTML = x; } }
+function cineCaption() { const e = cine.e, s = e.S[e.i], x = cine.seq ? '' : (s.text2 && e.t > s.len * .52 ? s.text2 : s.text) ?? ''; /* 合戦の途中に差し込む時は、上の説明があるので字を重ねない */ if (cine.cap !== x) { cine.cap = x; $('cineText').innerHTML = x; } }
 function cineStep(dt) {
   const h = cine, e = h.e; if (h.busy || !e) return; const i = e.i; if (h.seq && e.t + dt >= (e.S[e.i].len)) { if (++h.n >= h.seq.length) { endCut(h); return; } e.cut(h.seq[h.n]); e.view(); } else e.step(dt); if (e.fresh || e.i !== i) { e.fresh = false; eng.fresh = 1; } cineCaption(); const s = e.S[e.i]; $('fade').classList.toggle('on', !!(s.black && e.t > s.len - .5) || (e.done)); if (e.done) { $('cineAgain').hidden = false; h.cap = null; }
 }
@@ -2463,7 +2549,7 @@ async function startPV(save) {
     async done() { pv = null; clearLeadShot(); world.glade(null); world.clear(undefined, PRESETS_Q[quality].treeStep); troops.agents.end(); document.body.classList.remove('pv'); eng.pr = undefined; if (quality !== keep.quality) setQuality(keep.quality); slowK = 1; camera.fov = BASE_FOV; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); eng.resize(); await seek(keep.t, false); api.clean(); play.speed = keep.speed; camera.position.copy(keep.pos); controls.target.copy(keep.at); controls.enabled = true; controls.update(); play.autoCam = keep.auto; $('start').hidden = !keep.start; if (keep.start) { play.playing = false; syncPlayButton(); } else setPlaying(keep.playing); eng.fresh = 1; troops.fresh = 1; markMode(); } };
   pv = makePV(api); if (window.__manual) window.__pv = pv; pv.fit(); if (save) pv.ask(); else pv.play();
 }
-$('pvStart').onclick = $('pvBtn').onclick = () => startPV(false); $('pvSaveStart').onclick = () => startPV(true);
+$('pvBtn').onclick = () => startPV(false); window.__startPV = startPV;
 // ───────────────── 音 ─────────────────
 let soundT = 0, soundS = null, gunCue = 0;
 function soundStep(dt) {
@@ -2476,7 +2562,7 @@ function soundStep(dt) {
     const T = play.gameT / 3600, over = SIM.over || T > 14.6, f = Math.min(1, fights / 150); let level = fights ? 1 + 1.5 * f + .9 * Math.min(1, din) : 0; if (hot) level += .7; if (talk || !$('card').hidden) level -= .5; level += 1.4 * soundBoost; if (cine?.e) level = cine.e.S.length > 6 ? (cine.e.i >= 7 ? 3 : 2) : 4; if (T > 14.4 && T < 15.4 && !cine) level = Math.max(level, 2.2); if (!play.playing && !cine) level = 0;
     soundS = { ear: { x: c.x, z: c.z, h, rx, rz }, run: play.playing || !!cine, mute: pvOn, music: .62, talk, din: Math.min(1, din), roar: Math.min(1, roar), murmur: Math.min(1, mur), hoof: Math.min(1, hoof), pan: din ? pan / Math.max(din, .3) : 0, hpan: hoof ? hp / Math.max(hoof, .3) : 0, lp: Math.max(420, 9000 / (1 + Math.min(near, 900) / 45)), hlp: 2600, level };
   }
-  soundS.mute = pvOn; soundS.talk = talk; sound.tick(dt, soundS);
+  soundS.mute = pvOn; soundS.talk = talk; sound.prelude(!!activeScene && !cardEl.hidden && !!cardEl.querySelector('.go') && !hot && !cine && !pvOn); sound.tick(dt, soundS);
   if (cine?.e && cine.e.S.length > 6) { const E = cine.e, k = E.i * 10; if (E.i === 6 && E.t >= 2.5 && gunCue !== k) { gunCue = k; const c = camera.position; sound.at('big', c.x + 2, c.z, 1.6); sound.at('gun', c.x + 5, c.z + 3, .9, .10); sound.at('gun', c.x - 6, c.z + 6, .8, .23); } if (E.i !== 6) gunCue = 0; }
 }
 const CUTS_KIND = (E) => E.G?.n?.length === 2 ? 'descent' : E.S.length === 4 ? 'rout' : 'clash';

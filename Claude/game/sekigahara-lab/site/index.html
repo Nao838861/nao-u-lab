@@ -15,13 +15,13 @@
 <div id="caption" hidden></div>
 <div id="fpsHint" hidden></div>
 <div id="fade"></div>
-<div id="modes" role="group" aria-label="見かた"><button id="mDrama" type="button">ドラマ</button><button id="mHot" type="button">激戦</button><button id="mFree" type="button">自由視点</button></div>
+<div id="modes" role="group" aria-label="見かた"><button id="mDrama" type="button">自動で見る</button><button id="mFree" type="button">自由視点</button></div>
 <div id="pv" hidden><canvas id="pvText"></canvas><div id="pvTop"><button id="pvBack" type="button">← 戻る</button><button id="pvSave" type="button">動画で保存</button></div><div id="pvBox" hidden></div></div>
-<div id="sub"><button class="snd" type="button">音：入</button><button id="pvBtn" type="button">予告編</button><button id="cineBtn" type="button">名場面　島津の捨て奸</button></div>
+<div id="sub"><button id="mHot" type="button">この戦いを近くで見る</button><button class="snd" type="button">音：入</button><button id="pvBtn" type="button">予告編</button><button id="cineBtn" type="button">名場面　島津の捨て奸</button></div>
 <div id="freeBar"><button class="snd" type="button">音：入</button><button data-view="overview">全景</button><button data-view="ishida">笹尾山（三成）</button><button data-view="ieyasu">桃配山（家康）</button><button data-view="matsuo">松尾山（小早川）</button><button id="landBtn" type="button">降り立つ (F)</button><button id="fpsBtn" type="button">歩く (V)</button></div>
 <div id="cineBar" hidden><i></i><p id="cineText"></p><button id="cineBack" type="button">← 戻る</button><button id="cineAgain" type="button" hidden>もう一度見る</button></div>
 <div id="peekName" aria-hidden="true"></div>
-<div id="hotBar" hidden><button id="hotBack" type="button">← 戻る</button><span id="hotName"></span><button id="hotNext" type="button">別の激戦へ</button><button id="hotSlow" type="button">スロー</button><button class="snd" type="button">音：入</button></div>
+<div id="hotBar" hidden><span id="hotName"></span><button id="hotNext" type="button">もう少し見る</button><button id="hotBack" type="button">合戦の続きを見る</button></div>
 <button id="bareOff" type="button">表示を戻す</button>
 <div id="labels"></div>
 <span id="front-guide" class="battle-guide" hidden></span>
@@ -55,7 +55,7 @@
     <label>明るさ <input id="expo" type="range" min="-1.5" max="1.5" step="0.05" value="0"></label>
     <label class="chk"><input id="aiC" type="checkbox" checked> 近くの兵を一人ずつ動かす</label>
     <label class="chk">背中の旗 <select id="flagQ"><option value="1">寄ると減る（標準）</option><option value="2">全員に付ける</option><option value="0">なし（袖印・笠印だけ）</option></select></label>
-    <label class="chk"><input id="cutsC" type="checkbox" checked> ドラマの合間に、地上の合戦と名場面を差し込む</label>
+    <label class="chk"><input id="cutsC" type="checkbox" checked> 合戦の合間に、地上の戦いと名場面を差し込む</label>
     <label class="chk"><input id="nearRT" type="checkbox" checked> 地上に近い時は人の速さに合わせる</label>
     <label class="chk">近景の動きの速さ <select id="tempo"><option value="1">ゆったり</option><option value="1.35" selected>標準</option><option value="1.7">速い</option></select></label>
     <label class="chk"><input id="mbc" type="checkbox" checked> 動きぼけ</label>
@@ -83,7 +83,7 @@
 <ol id="log"></ol>
 <output id="dispatch" role="status" hidden></output>
 <output id="notice" role="status" hidden></output>
-<div id="start"><button id="startBtn"><b>ドラマで見る</b><small>出来事を追って、朝から夕方まで</small></button><button id="hotStart" type="button"><b>激戦を見る</b><small>戦いのただ中を、映画のように</small></button><button id="freeStart" type="button"><b>自由に見る</b><small>好きな場所へ飛び、歩く</small></button><p><button id="pvStart" type="button">予告編を見る（1分43秒・音あり）</button><button id="pvSaveStart" type="button">予告編を動画で保存</button><button id="cineStart" type="button">名場面　島津の捨て奸</button><button id="zukanStart" class="zk-open">武将図鑑</button><button id="tourStart" type="button" hidden></button></p></div>
+<div id="start"><button id="startBtn"><b>いざ、合戦へ</b><small>天下分け目の一日が、幕を開ける</small></button><p><button id="zukanStart" class="zk-open">武将図鑑</button></p></div>
 <nav id="timeline">
   <button id="playBtn">▶</button>
   <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
@@ -119,9 +119,11 @@
 </script>
 <script src="data/dem.js"></script>
 <script src="data/ground.js"></script>
+<script src="data/trees.js"></script>
 <script src="data/ground_detail.js"></script>
 <script src="data/card_relief.js"></script>
 <script src="data/geo.js"></script>
+<script src="data/prelude.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",

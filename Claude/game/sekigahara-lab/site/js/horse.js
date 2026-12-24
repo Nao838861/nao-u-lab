@@ -35,7 +35,7 @@ function tassel(ps, [x, y, z], L, r, color, b) { ps.push(P(new THREE.SphereGeome
 // 縄：点ごとに骨を変えられる。[x, y, z, 骨1, 骨2, 重み]
 function rope(ps, pts, r, color, n = 6, o = {}) { const N = pts.length - 1, key = new Map(), g = skinMesh(n, N, (u, v) => { const i = Math.round(v * N), q = pts[i], a = pts[max(0, i - 1)], b = pts[min(N, i + 1)], far = hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) > .7, T = far ? [0, 1, 0] : sub(b, a), l = hypot(...T) || 1, t = T.map((c) => c / l), s0 = abs(t[1]) > .9 ? [1, 0, 0] : [0, 1, 0], X = cross(t, s0), m = hypot(...X), x = X.map((c) => c / m), y = cross(t, x), A = u * 2 * PI; return [0, 1, 2].map((k) => q[k] + (x[k] * cos(A) + y[k] * sin(A)) * r); }); const w = []; for (let j = 0; j <= N; j++) for (let i = 0; i <= n; i++) w.push(pts[j].slice(3)); const ix = g.index.array; let k = 0; ps.push(P(g, color, 0, 0, 0, () => w[ix[k++]], o)); }
 
-function leg(ps, hind, s) {
+export function legDef(hind, s) {
   const k = hind ? (s > 0 ? 28 : 31) : (s > 0 ? 22 : 25), x = s * (hind ? .16 : .15), z = hind ? -.70 : .60, C = (X, y) => y > .85 ? [B.HBO, k, st(1.22, .98, y)] : y > .40 ? [k, k + 1, st(.65, .52, y)] : [k + 1, k + 2, st(.17, .11, y)];
   // [y, z, 横, 前後, 内へ寄せる]
   const R = hind ? [[1.30, z + .06, .076, .215, .74], [1.18, z + .055, .106, .235, .84], [1.05, z + .04, .112, .218, .95], [.93, z + .012, .102, .176, 1], [.82, z - .032, .078, .128, 1], [.72, z - .084, .057, .090, 1], [.655, z - .120, .049, .074, 1], [.61, z - .142, .051, .078, 1], [.565, z - .144, .050, .070, 1], [.51, z - .126, .041, .054, 1], [.42, z - .108, .034, .045, 1], [.31, z - .085, .033, .044, 1], [.22, z - .068, .037, .049, 1], [.175, z - .058, .044, .055, 1], [.135, z - .045, .038, .047, 1], [.10, z - .025, .037, .045, 1]]
@@ -43,6 +43,10 @@ function leg(ps, hind, s) {
   // 後脚：飛節の踵骨・内外の果・下腿の筋・腱の溝。前脚：腕節の丸みと裏の副手根骨・前腕の伸筋と屈筋・肘
   const M = hind ? [[.16, .640, z - .218, .026, .034], [.16, .685, z - .165, .035, -.010], [.20, .60, z - .13, .026, .013], [.12, .585, z - .125, .024, .009], [.25, 1.02, z + .03, .11, .022], [.22, .86, z + .055, .06, .014], [.21, .84, z - .085, .05, .012], [.19, .77, z - .045, .035, -.010], [.185, .40, z - .125, .05, -.006], [.16, .185, z - .105, .026, .010]]
     : [[.15, .590, z + .078, .030, .013], [.15, .612, z - .055, .022, .018], [.195, .59, z + .03, .024, .008], [.15, .505, z + .055, .022, -.007], [.22, .94, z + .065, .065, .020], [.21, .90, z - .055, .06, .016], [.225, .88, z + .005, .030, -.012], [.19, 1.06, z - .125, .05, .018], [.182, .38, z - .012, .05, -.006], [.15, .195, z - .048, .024, .010]];
+  return { R, M, k, x, z, C }; }
+function leg(ps, hind, s) {
+  const k = hind ? (s > 0 ? 28 : 31) : (s > 0 ? 22 : 25), x = s * (hind ? .16 : .15), z = hind ? -.70 : .60, C = (X, y) => y > .85 ? [B.HBO, k, st(1.22, .98, y)] : y > .40 ? [k, k + 1, st(.65, .52, y)] : [k + 1, k + 2, st(.17, .11, y)];
+  const { R, M } = legDef(hind, s);
   ps.push(P(skinMesh(30, 72, (u, v) => { const [y, cz, rx, rz, iq] = cat(R, v * (R.length - 1)), a = u * 2 * PI, sn = sin(a), cs = cos(a), low = st(.52, .44, y) * st(.17, .24, y), T = 1 - low * (.20 * abs(sn) ** 3 + .14 * exp(-(((abs(a - PI) - .75) / .28) ** 2))); let X = x * iq + sn * rx * T, Z = cz + cs * rz * T; const d = bump(M, X, y, Z); return [X + sn * d, y, Z + cs * d]; }, (u, v) => [u * .4, v * 1.2]), '#5b3a24', 0, 0, 0, C, { t: 4, gl: .10, keepUV: true, col: (X, y, Z) => { const q = bump(M.filter((m) => m[4] < 0).map((m) => [m[0], m[1], m[2], m[3], 26 * -m[4]]), X, y, Z), c = 1 - .10 * st(.70, .60, y) * st(.50, .57, y); return shade(max(.16, (.30 + .62 * st(.28, .95, y)) * c * (1 - .5 * min(1, q)) * (1 - .30 * st(.95, 1.12, y) * st(z + .12, z - .06, Z) * (hind ? 0 : 1)))); } }));
   // 蹴爪の毛、蹄、馬沓（藁の沓）
   const F = k + 2, fz = z + (hind ? -.035 : .012), hz = z + (hind ? -.010 : .040); for (let i = 0; i < 12; i++) { const a = PI + (i - 5.5) * .17, X = x + sin(a) * .037, Z = fz + cos(a) * .043; ps.push(P(skinMesh(1, 4, (u, v) => [X + (u - .5) * .016 * (1 - v) + sin(a) * .012 * v, .165 - .085 * v, Z + cos(a) * .028 * v]), HAIR, 0, 0, 0, F)); }
@@ -103,3 +107,4 @@ export function horseH(ps, lord) {
   for (const sd of [1, -1]) ps.push(P(skinMesh(3, 16, (u, v) => { const z = -.36 + .58 * v, a = 1.15, t = z < -.14 ? 6 + (z + .38) / .24 : z < .10 ? 7 + (z + .14) / .24 : 8 + (z - .10) / .23, q = trunk(sd * .74, t), e = [sd * sin(a) * (.165 - .012 * sin(PI * v)), 1.500 + .062 * cos(a) + .035 * (2 * v - 1) ** 2, z]; return [e[0] + (q[0] - e[0]) * u + sd * .010 * sin(PI * u), e[1] + (q[1] - e[1]) * u, z]; }, null, false), LAQ, 0, 0, 0, HB, { gl: .5 }));
   snout(ps, n0);
 }
+export { snout, ear, NK, shade, rope, cat, bump, hollow, TRUNK, HEAD };
