@@ -9,15 +9,15 @@ export const SECTIONS = [
   { t: 7.9, items: [
     { d: .6, card: '', key: 'open' },
     { d: 7.8, k: 'rise', id: 'ukita', key: 'rise', side: -70, fly: [38, 140, 13], foe: 'fukushima', clear: .98, fov: 40, rate: 1, sub: '慶長五年九月十五日　関ヶ原', subAt: 4.0, fadeIn: .8 },
-    { d: 2.4, k: 'lead', id: 'ishida', key: 'ishida', film: 1, air: .0042, rut: .7, name: '石田三成', place: '西軍　笹尾山' },
+    { d: 2.4, k: 'lead', id: 'ishida', key: 'ishida', film: [1, .35, .35], air: .0010, rut: .7, name: '石田三成', place: '西軍　笹尾山' },
     { d: 2.4, k: 'lead', id: 'ieyasu', key: 'ieyasu', name: '徳川家康', place: '東軍　桃配山', out: .2 },
   ] },
   { t: 9.6, hot: true, at: [-2891, -157], bag: 2, warm: 130, who: /^(ukita|fukushima)/, items: [ // 開戦。激突・騎馬・槍の一突きは pvscene.js の舞台、空撮と斬り合いからの引きは実際の戦況
     { d: 1.2, card: '天下を分ける、一日。', key: 'card1' },
-    { d: 2.4, k: 'stage', set: 'clash', i: 0, key: 'clash', film: 1, air: .0009, rut: .35 },
+    { d: 2.4, k: 'stage', set: 'clash', i: 0, key: 'clash', film: [1, .35, .35], air: .0003, rut: .35 },
     { d: 2.4, k: 'cam', key: 'smoke', az: 1.9, over: [330, 88], end: [390, 108], fov: 23, rate: 24 },
     { d: 1.2, k: 'stage', set: 'clash', i: 1, key: 'kiba' },
-    { d: 2.4, k: 'stage', set: 'clash', i: 2, key: 'spear', film: 1, air: .0011, rut: .85 },
+    { d: 2.4, k: 'stage', set: 'clash', i: 2, key: 'spear', film: [1, .35, .35], air: .0003, rut: .85 },
     { d: 7.2, k: 'pull', key: 'pull', fov: 40, out: .3 },
   ] },
   { t: 12.05, glade: true, items: [
@@ -29,10 +29,10 @@ export const SECTIONS = [
     { d: 2.1, k: 'stage', set: 'descent', i: 0, key: 'down' },
     { d: 1.5, k: 'stage', set: 'descent', i: 1, key: 'down2' },
     { d: 2.4, k: 'lead', id: 'otani', key: 'otani', name: '大谷吉継', place: '西軍　山中村' },
-    { d: 2.4, k: 'stage', set: 'rout', i: 0, key: 'rout', film: 1, air: .0010, rut: .5 },
-    { d: 1.2, k: 'stage', set: 'rout', i: 1, key: 'fell', film: 1, air: .0011, rut: .8 },
-    { d: 1.2, k: 'stage', set: 'rout', i: 2, key: 'flag', film: 1, air: .0011, rut: .8 },
-    { d: 2.4, k: 'stage', set: 'rout', i: 3, key: 'broken', film: 1, air: .0006, rut: .8, sub: '西軍、総崩れ', subAt: .3, subX: .5, subY: .80, subBig: 74 },
+    { d: 2.4, k: 'stage', set: 'rout', i: 0, key: 'rout', film: [1, .35, .35], air: .0003, rut: .5 },
+    { d: 1.2, k: 'stage', set: 'rout', i: 1, key: 'fell', film: [1, .35, .35], air: .0003, rut: .8 },
+    { d: 1.2, k: 'stage', set: 'rout', i: 2, key: 'flag', film: [1, .35, .35], air: .0003, rut: .8 },
+    { d: 2.4, k: 'stage', set: 'rout', i: 3, key: 'broken', film: [1, .35, .35], air: .0002, rut: .8, sub: '西軍、総崩れ', subAt: .3, subX: .5, subY: .80, subBig: 74 },
     { d: 2.4, k: 'lead', id: 'shimazu', key: 'yoshihiro', name: '島津義弘', place: '西軍　敵中に残る', out: .3 },
   ] },
   { t: 15.2, cine: true, items: [

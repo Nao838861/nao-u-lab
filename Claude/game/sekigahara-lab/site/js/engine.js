@@ -267,7 +267,7 @@ float contact(vec3 P,vec3 L,float rnd,float dist){
 void main(){
   float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,min(d,.999999)),V=normalize(uCam-P); vec3 c;
   float z=1./max(1e-7,1.-d);
-  if(d>=1.){ vec3 dir=-V; float mu=dot(dir,uSunDir); c=skyCol(dir); c+=uSunCol*(.0016/(1.0006-min(mu,1.)+.004)*.12+smoothstep(.99994,.99997,mu)*60.); if(uFilm.x>0.){ float bw=sat((c.b-c.r)/max(c.b,1e-4)*1.8); c=mix(c,max(mix(vec3(dot(c,vec3(.24,.68,.08))),c,1.55),0.)*vec3(.78,.92,1.12),bw*uFilm.x); } /* 実写寄せでも空の青は残す。霞と色調で抜ける分を先に足しておく */
+  if(d>=1.){ vec3 dir=-V; float mu=dot(dir,uSunDir); c=skyCol(dir); c+=uSunCol*(.0016/(1.0006-min(mu,1.)+.004)*.12+smoothstep(.99994,.99997,mu)*60.);
   } else {
     vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); float ro=max(b.w,.04),me=a.a,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
     bool water=me>.99; if(water)me=0.;
@@ -332,10 +332,10 @@ void main(){ vec2 p=1./uRes,q=vUv-.5; vec3 c=textureLod(tCol,vUv,0.).rgb;
   vec3 n=textureLod(tCol,vUv+vec2(0,p.y),0.).rgb,s=textureLod(tCol,vUv-vec2(0,p.y),0.).rgb,e=textureLod(tCol,vUv+vec2(p.x,0),0.).rgb,w=textureLod(tCol,vUv-vec2(p.x,0),0.).rgb;
   vec3 lo=min(c,min(min(n,s),min(e,w))),hi=max(c,max(max(n,s),max(e,w))); c=clamp(c+(c*4.-n-s-e-w)*uSharp*.25,lo*.85,hi*1.12);
   c=mix(c,textureLod(tBloom,vUv,0.).rgb/6.,uBloomK); float ex=uRaw>.5?1.:textureLod(tExp,vec2(.5),0.).r; c*=ex*1.75*(1.-dot(q,q)*.42);
-  if(uFilm.x>0.){ // フィルムの色調：緑はくすんだ枯れ色へ、空の青は鉛色へ寄せ、影の底を少し浮かせ、強い光の縁を赤くにじませる
-    float K=uFilm.x; vec3 bl=textureLod(tBloom,vUv,0.).rgb/6.*ex*1.75; vec3 f=c; float gx=max(0.,f.g-max(f.r,f.b)*.94),bx=max(0.,f.b-max(f.r,f.g)*.96); f+=vec3(.42,-.30,-.04)*gx*1.5+vec3(.30,.16,-.62)*bx*mix(.30,.22,smoothstep(.30,.95,dot(f,vec3(.24,.68,.08))));
-    float l=dot(f,vec3(.24,.68,.08)); f=mix(vec3(l),f,.80); f*=mix(vec3(.93,1.0,1.045),vec3(1.05,1.0,.925),smoothstep(.02,.62,l)); f+=max(bl-.55,0.)*vec3(.12,.052,.016); f*=mix(vec3(1.),vec3(1.06,1.,.86),(1.-sat(bx*9.))*smoothstep(.10,.55,l)*(1.-smoothstep(.75,1.8,l)*.6)); f=f*.965+vec3(.0050,.0056,.0060);
-    c=mix(c,f,K); }
+  if(uFilm.x>0.){ // 映画の色調：色相と鮮やかさは保ち、日なたと日かげの明暗と色温度の差で見せる。暗い鎧がつぶれないよう底だけ持ち上げる
+    vec3 bl=textureLod(tBloom,vUv,0.).rgb/6.*ex*1.75,f=c; float l=dot(f,vec3(.24,.68,.08));
+    f+=vec3(.16,-.07,-.05)*max(0.,f.g-max(f.r,f.b)*.94); f=max(mix(vec3(l),f,1.10),0.);
+    f*=mix(vec3(.90,.98,1.10),vec3(1.05,1.,.94),smoothstep(.03,.50,l)); f*=pow(max(l,1e-3)/.20,.09)*(1.+.55*exp(-l*16.)); f+=max(bl-.6,0.)*vec3(.10,.050,.020); c=mix(c,f,uFilm.x); }
   c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.10); c=.18*pow(max(c,0.)/.18,vec3(mix(1.13,1.09,uFilm.x))); c*=mix(vec3(1),vec3(1.045,1.,.94),uWarm); c=aces(c); c=pow(c,vec3(1./2.2)); c+=(ign(gl_FragCoord.xy,uFrame)-.5)/255.*2.5;
   if(uFilm.x>0.){ vec2 g=floor(gl_FragCoord.xy*1080./uRes.y*1.0); float t=mod(uFrame,61.),a=hash12(g+t*17.13),b=hash12(g*1.7+t*31.7+9.),l=dot(c,vec3(.3,.6,.1)); c+=(a+b-1.)*.022*uFilm.x*(.35+.65*smoothstep(.0,.25,l)*smoothstep(1.,.55,l)); } /* 粒子 */ o=vec4(c,1.); }`;
 

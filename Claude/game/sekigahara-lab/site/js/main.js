@@ -358,7 +358,7 @@ function jumpEvent(d) {
 async function seek(t, interactive = true) {
   if (hot?.peek) dropPeek(true);
   const version = ++seekVersion;
-  openingSkips = 0;
+  openingSkipped = false;
   cameraScene = null;
   manualCamera = false;
   trackingRetreat = false;
@@ -426,7 +426,8 @@ async function seek(t, interactive = true) {
 }
 
 // ───────────────── イベント表示 ─────────────────
-const cardEl = document.getElementById('card'), logEl = document.getElementById('log');
+const cardEl = document.getElementById('card'), cardUp = () => !cardEl.hidden && !cardEl.classList.contains('cine'), cardBox = () => cardUp() ? cardEl.getBoundingClientRect() : new DOMRect(), // 画面いっぱいの札は、構図の計算では無いものとして扱う
+  logEl = document.getElementById('log');
 let activeScene = null;
 // 勝敗を動かす場面の出だしだけ、標準再生を実時間3秒間、4分の3の速さにする。
 const highlightEvents = new Set(['kobaya_betray', 'kobaya_early', 'shimazu_shoot', 'konishi_flee', 'ukita_flee']);
@@ -435,7 +436,7 @@ const retreatMessages = new Set(['breakout', 'breakout_ieyasu', 'pursuit', 'sute
 let highlightLeft = 0;
 const pendingCards = [];
 const openingOrder = ['intro', 'intro_night', 'fuwa', 'hidetada', 'otsu'];
-let openingSkips = 0;
+let openingSkipped = false; // 冒頭の説明を一度でも飛ばしたら、残りも出さない（履歴からは読める）
 function evInfo(e) {
   if (e.id === 'west_win' && e.withdrawal) return EVENTS.west_win_withdrawal;
   if (e.id === 'ieyasu_withdraw' && e.fallBackMeters) {
@@ -483,7 +484,8 @@ function onEvent(e) {
   SIM.cardHistory.push([SIM.log.length-1,info]);
   addHistoryEntry(info,e);
   if (pv) return;
-  if (play.seeking || (e.id === 'otsu' && openingSkips === 4)) return;
+  if (e.id === 'intro') openingSkipped = false;
+  if (play.seeking || (openingSkipped && openingOrder.includes(e.id))) return;
   const highlight = highlightEvents.has(e.id);
   if (highlight) {
     highlightLeft = 3;
@@ -533,7 +535,7 @@ function queueTalk(info, e) {
   const named = lines.map(([who]) => unitOf(who));
   const fallback = (info.who ?? []).map(unitOf).find(Boolean) ?? info.focus?.[0];
   const scale = info.talkTimeScale ?? TALK_TIME_SCALE;
-  let t = 900;
+  let t = info.map === 'hidetada' ? Number(cardEl.querySelector('[data-cine]').dataset.end) * 1000 + 1600 : 900; // 冒頭の地図は、見終えてから話し出す
   const items = lines.map(([who, say, visiting], i) => {
     // 独立した部隊のない使者や家臣は、やり取りの相手のそばで話す。
     let unit = visiting ?? e.speakerUnit ?? named[i];
@@ -702,7 +704,7 @@ function updateTalk(alpha) {
   const now = time - talk.start, placed = [];
   // 吹き出しを置ける範囲：左の出来事一覧・右のパネル・上のカード・下の再生バーを避ける
   const box = (id) => { const el = document.getElementById(id); if (!el || el.hidden) return null; const r = el.getBoundingClientRect(); return r.width > 0 ? r : null; };
-  const lg = box('log'), pn = box('panel'), cd = box('card'), tl = box('timeline');
+  const lg = box('log'), pn = box('panel'), cd = cardUp() ? box('card') : null, tl = box('timeline');
   const left = lg?.right ?? 0, right = pn?.left ?? innerWidth;
   const top = cd && innerWidth > 900 ? cd.bottom + 6 : detailTop + 6;
   const bottom = cd && innerWidth <= 900 ? cd.top - 6 : (tl?.top ?? innerHeight) - 16;
@@ -724,6 +726,7 @@ function updateTalk(alpha) {
       }
       // 話し始めにカメラを話し手へ寄せる（自分でカメラを動かしている間は寄せない）
       if (!place && play.autoCam && !followingRetreat() && cameraScene?.event === talk.event && SIM.byId[it.unit]) {
+        retakeCamera();
         if (signal && !manualCamera && !draggingMap && !movementKeys.size) {
           if (it.unit === 'kobayakawa') focusMountain(['kobayakawa', 'wakisaka']);
           if (it.unit === 'mori') focusMountain(EVENTS.bento.focus);
@@ -798,23 +801,25 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
   const extra = e.id === 'shimazu_escape' && e.n !== undefined ? `<p class="num">戦場を離れた島津勢：約${e.n}人</p>` : '';
   // 札は「もしも」「異説」の分岐だけに出す。史実・通説・逸話の区別は図鑑の側に任せる
   const branch = info.tag === 'もしも' || info.tag === '異説' ? `<i class="tag tag-${info.tag}">${info.tag}</i>` : '';
+  const opening = !fromHistory && openingOrder.includes(e.id);
+  cardEl.style.setProperty('--rev', 0); cardEl.style.setProperty('--n', info.title.length);
   cardEl.innerHTML = `<div class="meta"><time>${hhmm(e.t)}　${koku(e.t)}</time>${branch}</div>
-    <h2>${info.title}</h2>${info.cine ? `<div class="cine-wrap">${cardMaps(info.map)}<p class="cine-copy">${info.body}</p></div>` : info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
-    <div class="card-actions"><span role="status"></span><button type="button">次に進む</button></div>`;
+    <h2>${info.title}</h2>${info.cine ? `<div class="cine-wrap">${cardMaps(info.map)}<p class="cine-copy">${info.body.replace(/\d+/g, '<i>$&</i>')}</p></div>` : info.map ? `<div class="withmap">${cardMaps(info.map)}<div class="map-copy"><p>${info.body}</p>${extra}</div></div>` : `<p>${info.body}</p>${extra}`}
+    <div class="card-actions"><span role="status"></span>${opening ? `<div class="steps" aria-hidden="true">${openingOrder.map((_, i) => `<i${i <= openingOrder.indexOf(e.id) ? ' class="on"' : ''}></i>`).join('')}</div><button type="button" class="skip" data-skip>説明を飛ばす</button>` : ''}<button type="button" data-next>次に進む</button></div>`;
   cardEl.classList.toggle('wide', !!info.map);
   cardEl.classList.toggle('cine', !!info.cine);
-  cardEl.classList.toggle('opening-map', openingOrder.includes(e.id));
   runCardAnim(cardEl);
   // 動く地図の間は控えめな「スキップ」。終わったら押したくなる「次へ」に変える
-  const nextBtn = cardEl.querySelector('.card-actions button'), cineFig = cardEl.querySelector('[data-cine]');
+  const nextBtn = cardEl.querySelector('[data-next]'), cineFig = cardEl.querySelector('[data-cine]');
   if (cineFig) {
     nextBtn.textContent = 'スキップ';
     nextBtn.className = 'skip';
+    nextBtn.hidden = opening; // 冒頭の札で途中に押せるのは「説明を飛ばす」だけ
   }
   cardEl.hidden = false;
   cardEl.scrollTop = 0;
   cameraScene = { event: e, shot: info.shot };
-  if (performance.now() - lastTouch > 25000 && !draggingMap && !movementKeys.size) manualCamera = false; // 操作中と直後は視点を奪わない
+  if (play.autoCam) retakeCamera(); // ドラマでは演出を優先する。視点を動かされたくない人は自由視点で見る
   if (play.autoCam && !manualCamera) focusEvent(info, e);
   const talkTime = queueTalk(info, e);
   const finish = () => {
@@ -838,25 +843,38 @@ function showCard(info, e, totals = null, fromHistory = false, seen = false) {
   if (cineFig) cineFig.addEventListener('cine-end', () => {
     nextBtn.textContent = '次へ';
     nextBtn.className = 'next';
+    nextBtn.hidden = false;
     scene.readyAt = performance.now() + 2500;
     scene.paceUntil = Math.max(readUntil, scene.readyAt);
   }, { once: true });
+  if (opening) cardEl.querySelector('[data-skip]').onclick = skipOpening;
   nextBtn.onclick = () => {
-    if (!fromHistory && cardEl.classList.contains('opening-map') && nextBtn.classList.contains('skip')) {
-      if (e.id === 'intro') openingSkips = 0;
-      openingSkips = openingOrder[openingSkips] === e.id ? openingSkips + 1 : 0;
-      clearTalks();
-      finish();
-      // 空白の時間だけ通常のシミュレーションで送る。出来事の時刻・戦況・履歴は通常再生と共通。
-      while (!activeScene && !SIM.over) simStep();
-      play.gameT = SIM.t;
-      return;
-    }
     // 解説はすぐに閉じる。発話中なら最後のフェードで updateTalk が次の場面へ送る。
     cardEl.hidden = true;
     if (!talks.length) finish();
   };
 }
+// 冒頭の説明をまとめて飛ばし、朝霧の盆地から本編を始める
+function skipOpening() {
+  openingSkipped = true;
+  clearTalks();
+  const rest = pendingCards.filter(({ e }) => !openingOrder.includes(e.id));
+  pendingCards.length = 0; pendingCards.push(...rest);
+  activeScene ? activeScene.finish() : closeCard();
+  // 説明だけの時間は通常のシミュレーションで送る。出来事の時刻・戦況・履歴は通常再生と共通。
+  while (!activeScene && !SIM.over && !SIM.log.some((e) => e.id === openingOrder.at(-1))) simStep();
+  play.gameT = SIM.t;
+  if (!activeScene && play.autoCam && !manualCamera) PRESETS.east();
+}
+// 札の操作：Enter で先へ、Esc で飛ばす・閉じる。画面いっぱいの札では Space も Enter と同じ
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !cardEl.getClientRects().length || cardEl.hidden || $('zukan')?.hidden === false) return;
+  const on = e.target.closest?.('button, a, input, select, textarea, summary'), full = cardEl.classList.contains('cine');
+  if (e.key !== 'Escape' && (on || !(e.key === 'Enter' || (full && e.code === 'Space')))) return;
+  const skip = cardEl.querySelector('[data-skip]'), next = cardEl.querySelector('[data-next]');
+  e.preventDefault(); e.stopImmediatePropagation();
+  (e.key === 'Escape' && skip ? skip : next.hidden ? skip : next).click();
+}, true);
 function closeCard() {
   activeScene = null;
   cardEl.hidden = true;
@@ -1063,6 +1081,8 @@ let fly = null, hot = null, cine = null, pv = null, mode = 'drama', closeTalk = 
 // カードを閉じても場面は続く。次の出来事かシークで視点を引き渡す。
 let cameraScene = null;
 let manualCamera = false, lastTouch = -1e9;
+// ドラマの出来事と台詞は、操作の途中でもカメラを取り戻す
+function retakeCamera() { manualCamera = false; if (!draggingMap && !movementKeys.size) return; movementKeys.clear(); if (draggingMap) { draggingMap = false; controls.enabled = false; controls.enabled = true; } }
 function takeCameraControl() {
   if (cine || pv) return; if (hot?.peek) dropPeek(false); if (hot) hot.auto = false; if (closeTalk) { clearLeadShot(); document.body.classList.remove('closetalk'); camera.fov = BASE_FOV; camera.updateProjectionMatrix(); } // 激戦区でも、触った時点で自由に動かせる
   lastTouch = performance.now(); manualCamera = true; // 台詞の途中でも、触った時点で操作を渡す
@@ -1314,8 +1334,8 @@ function fieldFrame(eye) {
   function fit(minDistance, frameY = 0.52, margin = 35, labelPadding = 0) {
     const c = bounds.getCenter(new THREE.Vector3()), size = bounds.getSize(projected);
     const left = logEl.getBoundingClientRect().right, rightEdge = $('panel').getBoundingClientRect().left || innerWidth;
-    const card = cardEl.getBoundingClientRect(), above = innerWidth > 900 ? card.bottom : detailTop;
-    const below = innerWidth <= 900 && !cardEl.hidden ? card.top : $('timeline').getBoundingClientRect().top;
+    const card = cardBox(), above = innerWidth > 900 ? card.bottom : detailTop;
+    const below = innerWidth <= 900 && cardUp() ? card.top : $('timeline').getBoundingClientRect().top;
     const width = Math.max(80, rightEdge - left - 2 * labelPadding) / innerHeight;
     const height = Math.max(80, below - above) / innerHeight;
     const cx = (left + rightEdge - innerWidth) / innerHeight;
@@ -1515,11 +1535,11 @@ function frameBattleLine(from, to, weight = 0.5) {
   const right = new THREE.Vector3(eye.z, 0, -eye.x).normalize();
   const up = new THREE.Vector3().crossVectors(eye, right);
 
-  const card = cardEl.getBoundingClientRect();
+  const card = cardBox();
   const left = $('log').getBoundingClientRect().right;
   const rightEdge = $('panel').getBoundingClientRect().left || innerWidth;
   const top = innerWidth > 900 ? card.bottom : 0;
-  const bottom = innerWidth > 900 || cardEl.hidden ? $('timeline').getBoundingClientRect().top : card.top;
+  const bottom = innerWidth > 900 || !cardUp() ? $('timeline').getBoundingClientRect().top : card.top;
   const width = Math.max(180, rightEdge - left), height = Math.max(180, bottom - top);
   const span = Math.max(450, Math.hypot(to.x - from.x, to.z - from.z));
   const d = Math.max(span * 1.39 * innerHeight / height, span * 1.32 * innerHeight / width);
@@ -1655,7 +1675,7 @@ function updateRetreatDetail(talk, unit, a) {
   const widthCSS = log.width || Math.min(200, $('panel').getBoundingClientRect().left - 16);
   const top = (log.width ? log.bottom : $('title').getBoundingClientRect().bottom) + 8;
   const bottom = top + widthCSS * detailCanvas.height / detailCanvas.width;
-  const limit = !log.width && !cardEl.hidden ? cardEl.getBoundingClientRect().top : $('timeline').getBoundingClientRect().top;
+  const limit = !log.width && cardUp() ? cardBox().top : $('timeline').getBoundingClientRect().top;
   if (widthCSS < 90 || bottom + (log.width ? 8 : 145) > limit) {
     detailView.hidden = true;
     return;
@@ -2197,7 +2217,7 @@ function draw(dt, a, rate = 0) {
   const d = camera.position.distanceTo(controls.target), k = camera.matrixWorld.elements.map((v) => v.toFixed(3)).join(); stillFor = k === lastCam && !play.playing ? stillFor + 1 : 0; lastCam = k;
   if (pv) { eng.focus = pv.view.focus; eng.dofK = .30 * pv.view.dof; } else if (cine?.e) { eng.focus = cine.e.focus; eng.dofK = ui.dof ? .30 * cine.e.dof : 0; } else { eng.focus += (d - eng.focus) * Math.min(1, dt * 6); } if (!cine?.e && !pv) eng.dofK = ui.dof && !fps ? (hot?.shot?.dof ?? tour?.dof ?? 1) * (1 - THREE.MathUtils.smoothstep(d, 14, 150)) * (closeTalk ? .40 : .24) : 0; if (!pv && !cine) troops.agents.still = !!closeTalk;
   eng.onLod = (view, cam) => { world.lod(view, cam, Q.lod); troops.lod(view, cam, Q.lod); };
-  if (!pv?.dark) troops.crowd(renderer, camera, !pv && !cine && window.__crowd !== 0); if (!pv?.dark) eng.render(dt, nearGround, stillFor > 3); else troops.E.uCam.value.copy(camera.position);
+  if (!pv?.dark) troops.crowd(renderer, camera, !pv && !cine && window.__crowd !== 0); const veiled = !cardEl.hidden && cardEl.querySelector('.cine-fig')?.dataset.veil === '1' && !closeTalk; if (!pv?.dark && !veiled) eng.render(dt, nearGround, stillFor > 3); else troops.E.uCam.value.copy(camera.position);
 }
 let paceK = 0; const ui = { dof: true, chosen: false, slow: false, nearRT: true, tempo: 1.35 };
 let quality = 'ultra';
@@ -2380,7 +2400,7 @@ const CUTS = {
   mitsunari_flee: { k: 'rout', seq: [0, 3], ids: [['kuroda', 'yari', 8], ['hosokawa', 'kiba', 4], ['ishida', 'yari', 7], ['ishida', 'yari', 9]] },
   ii_wound: { k: 'shimazu', seq: [3, 6, 7] },
 };
-const wantCut = (e) => !!CUTS[e.id] && ui.cuts !== false && play.autoCam && play.playing && !manualCamera && !fps && !tour && !play.seeking && !document.hidden;
+const wantCut = (e) => !!CUTS[e.id] && ui.cuts !== false && play.autoCam && play.playing && !fps && !tour && !play.seeking && !document.hidden;
 async function cutIn(c, info, e, totals) {
   activeScene = { info, eventTime: e.t, finish() {}, readyAt: Infinity, paceUntil: Infinity, closingShot: 0, retreatLead: 0 };
   const h = cine = { auto: true, pos: camera.position.clone(), at: controls.target.clone(), fov: camera.fov, busy: true, e: null, seq: c.seq, n: 0 }, over = new Promise((r) => { h.over = r; });

@@ -69,3 +69,20 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
 #notice[hidden] { display: none; }
 #mHot.off, #hotNext.off, #hotStart.off { opacity: .45; cursor: default; }
 @media (max-width: 700px) { #timeline { flex-wrap: wrap; } .jumps { order: 5; flex-basis: 100%; justify-content: center; } .jumps button { min-height: 40px; flex: 1; } }
+/* 台詞：俯瞰では少し大きく、武将の寄りでは主役として大きく見せる */
+@media (min-width: 901px) {
+  #talk .talk { max-width: min(480px, calc(100vw - 16px)); gap: 8px; }
+  #talk .talk img, #talk .talk > i { width: 112px; height: 140px; }
+  #talk .tb { font-size: 19px; padding: 7px 15px 9px; }
+  #talk .tb b { font-size: 18px; }
+  .closetalk #talk .talk { max-width: min(clamp(600px, 46vw, 860px), calc(100vw - 32px)); gap: 13px; }
+  .closetalk #talk .talk img, .closetalk #talk .talk > i { width: clamp(136px, 10.4vw, 200px); height: clamp(170px, 13vw, 250px); border-width: 3px; border-bottom-width: 6px; }
+  .closetalk #talk .tb { font-size: clamp(24px, 1.75vw, 34px); line-height: 1.55; padding: 12px 24px 15px; border-width: 3px; border-radius: 20px; }
+  .closetalk #talk .tb b { font-size: clamp(21px, 1.45vw, 28px); }
+  .closetalk #talk .tb::after { left: -15px; bottom: 30px; border-width: 10px 13px 10px 0; }
+}
+@media (max-width: 900px) {
+  .closetalk #talk .talk { max-width: min(420px, 92vw); gap: 6px; }
+  .closetalk #talk .talk img, .closetalk #talk .talk > i { width: 68px; height: 85px; }
+  .closetalk #talk .tb, .closetalk #talk .tb b { font-size: 15px; }
+}
