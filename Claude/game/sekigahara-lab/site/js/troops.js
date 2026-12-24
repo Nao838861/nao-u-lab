@@ -185,7 +185,7 @@ in vec4 fd; uniform float uFurK; out vec4 vfw;
 in vec3 m0,m1,m2,m3,m4,m5;
 #endif
 uniform sampler2D tLord; uniform float uKit; uniform sampler2D tInst,tClan,tP0,tP1,tP2,tQ0,tQ1,tQ2; uniform float uScale[10]; uniform float uAct,uActP,uTime,uPxW; uniform vec3 uCam; uniform vec2 uWind;
-out vec3 vc,vn,vl; out vec2 vu; flat out vec4 vk; flat out vec3 vfc,vcc; flat out vec3 vm;
+out vec3 vc,vn,vl,vwp; out vec2 vu; flat out vec4 vk; flat out vec3 vfc,vcc; flat out vec3 vm;
 ${CLIPGLSL}
 vec2 rotY(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x+s*v.y,-s*v.x+c*v.y);}
 float hash1(float n){return fract(sin(n)*43758.5453);}
@@ -237,7 +237,7 @@ void main(){
   #endif
   if(type<6&&(kind==5||a0.y>.5)){ float hf=hash1(seed*151.3),near=type==4?.80:type==5?.85:.13,fr=uFlag<.5?0.:uFlag>1.5?1.5:mix(near,type==4||type==5?1.4:.72,smoothstep(90.,340.,dist)),k=smoothstep(0.,.10,fr-hf); if(k<=0.) return; vec3 an=vec3(0,1.35,-.185); p=an+(p-an)*k; }
   if(bi==15&&a0.w>.4){ float k=clamp(uPxW*dist*.62/.018,1.,5.); p.xz*=k; }
-  if(a0.x>.5&&bi<9) p.xz*=.985+.05*h2; // 具足の厚みの個体差
+  if(a0.x>.5&&bi<9&&type!=7) p.xz*=.985+.05*h2; // 具足の厚みの個体差
   if(kind==3&&a0.y>.5){ bool big=type>=6; float fx=uv.x,g=.55+.45*sin(uTime*.6+t0.x*.1+p0.x*.02),sz=type==6?1.6:type>=7?2.4:.62,t=uTime*(big?3.6:5.6)+seed*50.,w1=sin(t+uv.x*4.5+uv.y*(big?7.:2.6)),w2=sin(t*1.7+uv.x*8.-uv.y*4.),A=(big?(.35+.65*(1.-uv.y)):1.)*fx*g; p.z+=(w1*.20+w2*.07)*A*sz-fx*min(p1.z,3.)*.10*sz; p.x+=fx*fx*.07*sz*g; n=normalize(n+vec3(cos(t+uv.x*4.5+uv.y*3.)*.62*fx*g,-.25*cos(t+uv.y*5.)*fx,0.)*sign(n.z+1e-4)); }
   else if(kind==3||kind==32) p+=normal*sin(uTime*3.+position.y*21.+seed*40.+position.x*17.)*.004*(1.+min(p1.z,3.));
   #ifdef SHADOW
@@ -248,7 +248,7 @@ void main(){
   { vec4 q0=texelFetch(tQ0,pi,0),q1=texelFetch(tQ1,pi,0),q2=texelFetch(tQ2,pi,0); if(q1.x>0.&&distance(q0.xz,p0.xz)<4.&&abs(q2.x-p2.x)<.5){ vec3 dn; vec3 lq=place(p,n,q1,q2,uActP,seed,dn)*S*bw; vec2 v=rotY(lq.xz,q0.w); PW=vec3(q0.x+v.x,q0.y+lq.y,q0.z+v.y); if(distance(PW,W)>3.)PW=W; } }
   #endif
   float v=1.+(h1-.5)*.4; vec3 arm=c0.rgb*v; if(c0.a<.5){ arm=mix(arm,h2<.34?vec3(.030,.034,.055):h2<.62?vec3(.075,.030,.020):vec3(.045,.036,.028),.62)*v; } if(type==5||type==4) arm*=1.25; if(type==7) arm=l1.rgb;
-  vc=color; if(a0.x>.5) vc*=arm; else if(kind==27) vc=l4.rgb; else if(kind==32) vc=l2.rgb;
+  vc=color; if(a0.x>.5) vc*=arm; else if(kind==27) vc=l4.rgb; else if(kind==32||kind==36) vc=l2.rgb; else if(kind==35) vc*=l0.rgb; else if(kind==37) vc*=l3.rgb;
   #ifdef HERO
   else if(kind==22||kind==23||kind==2) vc=mix(vc,vec3(.42,.40,.37),smoothstep(.80,1.,h1)*.6*(.5+.5*hash1(position.x*911.+position.y*377.)));
   #endif
@@ -268,20 +268,26 @@ void main(){
   { float fq=fract(iid); if(fq>.01){ if(fq<.499) ex=min(ex,fq*2.); else if(ex>.99) ex=-(fq-.5)*2.-.001; } } // 段の替わり目：二つの段を網目で互い違いに重ね、少しずつ入れ替える
   #endif
   #endif
-  vn=nn; vl=position; vu=uv; vk=vec4(a0.y,a0.w,c2.w,ex); vfc=c1.rgb*(.92+.16*h1); vcc=c2.rgb; vm=vec3(seed,float(type),step(.5,a0.x)); if(type==7){ vfc=kind==33?l3.rgb:l0.rgb; vcc=vec3(kind==33?.5:kind==34?0.:l0.w,0.,0.); } emit(W,PW);
+  vn=nn; vl=position; vu=uv; vk=vec4(a0.y,a0.w,c2.w,ex); vfc=c1.rgb*(.92+.16*h1); vcc=c2.rgb; vm=vec3(seed,float(type),step(.5,a0.x)); if(type==7){ vfc=kind==33?l3.rgb:l0.rgb; vcc=vec3(kind==33?.5:kind==34?0.:l0.w,0.,0.); } 
+  #if defined(HERO)||defined(FUR)
+  vwp=W-uCam;
+  #endif
+  emit(W,PW);
 }`;
 const TROOP_FS = `
 #if defined(HERO)||defined(FUR)
 flat in float vfu;
 #endif
-in vec3 vc,vn,vl; in vec2 vu; flat in vec4 vk; flat in vec3 vfc,vcc; flat in vec3 vm; uniform sampler2D tCrest,tGrain; uniform vec2 uCrestN; uniform float uFrame,uPxW; uniform vec3 uCam;
+in vec3 vc,vn,vl,vwp; in vec2 vu; flat in vec4 vk; flat in vec3 vfc,vcc; flat in vec3 vm; uniform sampler2D tCrest,tGrain; uniform vec2 uCrestN; uniform float uFrame,uPxW; uniform vec3 uCam;
 #ifdef FUR
 in vec4 vfw; uniform float uFurK;
 vec4 cellR(vec2 c){ uvec2 u=uvec2(ivec2(c)+40000); uint k=u.x*1597334677u^u.y*3812015801u; k=(k^(k>>16))*73244475u; k=(k^(k>>16))*73244475u; k^=k>>16; return vec4(k&255u,(k>>8)&255u,(k>>16)&255u,k>>24)/255.; }
 // 毛一本の法線：流れに直交する輪の上で、毛ごとに少しずつ向きを変える。艶が流れを横切る帯になる
 vec3 hairN(vec3 n,vec3 t,float r,float w){ n=normalize(n-t*dot(n,t)*.92); return normalize(n*cos(r*w)+cross(t,n)*sin(r*w)); }
 #endif
-void main(){ float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if(dq<-vk.w) discard; } else if(vk.w<.999&&vk.w<=dq) discard; vec3 n=normalize(vn); if(!gl_FrontFacing)n=-n; vec3 c=vc; float ro=.88,me=0.,tr=0.;
+// 高さ（m）の変わり方から法線を傾ける
+vec3 bumpN(vec3 n,float h){ vec3 a=dFdx(vwp),b=dFdy(vwp),r1=cross(b,n),r2=cross(n,a); float d=dot(a,r1); if(abs(d)<1e-13) return n; return normalize(abs(d)*n-sign(d)*(dFdx(h)*r1+dFdy(h)*r2)); }
+void main(){ float cls=0.; float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if(dq<-vk.w) discard; } else if(vk.w<.999&&vk.w<=dq) discard; vec3 n=normalize(vn); if(!gl_FrontFacing)n=-n; vec3 c=vc; float ro=.88,me=0.,tr=0.;
   #ifdef FUR
   float fh=vfw.w,fl=length(vfw.xyz); vec3 ft=vfw.xyz/max(fl,1e-4); vec4 fr;
   if(vk.y>.14){ // 毛束の板：細い毛を縦に並べる
@@ -302,7 +308,7 @@ void main(){ float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if(dq<-vk.w) dis
       else if(vm.y>3.5){ float z=abs(abs(fract(x/7.)-.5)-.085)*7.; m=smoothstep(.44,.32,z)*cov*(1.-sat(fx*.8)); sh=.75+.3*cos(z*3.); }
       if(lord) me=.38*(1.-m); c=mix(c,lac*sh,m); ro=mix(ro,.82,m); c*=1.+.5*smoothstep(.90,.99,y)*(1.-m); }
     else if(gl>.42){ ro=.10; }
-    else if(gl>.225){ float g=texture(tGrain,vl.xy*17.+vl.z*9.).g,h=texture(tGrain,vl.xy*3.1+vm.x*5.).b; c*=(.90+.18*g)*(.90+.20*h); c=mix(c,c*vec3(.62,.52,.44),.45*smoothstep(.52,.75,texture(tGrain,vl.xz*2.3+vm.x*3.).b)*(lord?.3:1.)); ro=(lord?.60:.50)-.10*g; tr=.10; }
+    else if(gl>.225){ cls=2.; float g=texture(tGrain,vl.xy*17.+vl.z*9.).g,h=texture(tGrain,vl.xy*3.1+vm.x*5.).b; c*=(.90+.18*g)*(.90+.20*h); c=mix(c,c*vec3(.62,.52,.44),.45*smoothstep(.52,.75,texture(tGrain,vl.xz*2.3+vm.x*3.).b)*(lord?.3:1.)); ro=(lord?.60:.50)-.10*g; { float po=texture(tGrain,vl.xy*41.+vl.z*37.).r,wr=texture(tGrain,vec2(vl.x*9.,vl.y*31.)+vl.z*7.).g,oil=smoothstep(.055,.0,abs(vl.x))*smoothstep(1.50,1.54,vl.y); n=bumpN(n,(po*.00034+wr*.00046+h*.0012)*(1.-sat(length(dFdx(vwp))/.0030))); ro=mix(ro+.05,.40,oil*.7)+.10*(po-.5); c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.86); c*=mix(vec3(.97,1.,1.02),vec3(1.10,.94,.92),smoothstep(.40,.75,h))*(.93+.14*wr); } }
     else if(gl<.125){ float g=texture(tGrain,vec2(vu.x*34.,vu.y*3.2)).g,h=texture(tGrain,vl.zy*2.1+vm.x*5.).b,q=texture(tGrain,vec2(vu.x*90.,vu.y*9.)).r,fd=1.-sat(fwidth(vu.x)*60.); c*=(1.+(.20*(g-.5)+.12*(q-.5))*fd)*(.86+.28*h); n=normalize(n+vec3(q-.5,g-.5,g-q)*.06*fd); ro=.46+.16*g; tr=.12;
       #if defined(HERO)||defined(FUR)
       // 連銭（丸いまだら）、腹と脚の泥はね、鞍の前と胸の汗、皮膚の細かな起伏
@@ -320,12 +326,29 @@ void main(){ float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if(dq<-vk.w) dis
     } // 毛並み
     else if(gl>.175){ float w=abs(fract(vu.x+.5*floor(vu.y))-.5)+abs(fract(vu.y)-.5); c=mix(c,c*vec3(.45,.22,.16),smoothstep(.36,.30,w)*smoothstep(.10,.16,w)); ro=.7; tr=.2; }
     else { float w=texture(tGrain,vl.xy*vec2(9.,14.)).g; c*=.80+.34*w; vec2 e=vu; if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))&&vl.z<0.){ vec2 t=(vec2(mod(vk.z,uCrestN.x),floor(vk.z/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; c=mix(c,vec3(.62,.57,.46),texture(tCrest,vec2(t.x,1.-t.y)).r); } ro=.86; tr=.25; }
+  } else if(vk.x<.5&&gl>1.05){ // 寄りの具足（yoroi.js）
+    float px=max(length(dFdx(vwp)),length(dFdy(vwp))),g=texture(tGrain,vl.xy*6.3+vl.z*4.7).g,b1=texture(tGrain,vl.zy*1.9+vl.x*1.3).b,f1=texture(tGrain,vl.xy*23.+vl.z*19.).r,dust=smoothstep(.10,.95,n.y)*smoothstep(.30,.70,b1*.6+g*.4); vec3 dc=vec3(.20,.165,.115);
+    if(gl<1.15){ // 絹の組紐：糸の束が山形に交わる。一本ずつ染めと色あせが違う
+      float x=fract(vu.x)-.5,id=floor(vu.x),fd=1.-sat(px/.0017-.15),s=abs(sin(3.14159*(vu.y*2.1+abs(x)*1.7))),r=fract(sin(id*12.9898)*43758.5453); float lu=dot(c,vec3(.3,.6,.1));
+      c=mix(c,vec3(lu)*vec3(1.22,1.04,.80)+.004,.14+.22*smoothstep(.45,.75,b1)); c*=(.78+.36*r)*mix(.86,.46+.70*s,fd)*(.88+.24*g); c=mix(c,dc*.8,.20*dust); n=bumpN(n,(s*.00050+f1*.00022)*fd); ro=.80; tr=.10; cls=4.; }
+    else if(gl<1.25){ // 籠手：家地の布に鎖を編み付ける。肘の下は格子に透かす
+      vec2 q=vu/.0066; float fd=1.-sat(px/.0030-.1),R=0.,H=0.; for(int k=0;k<2;k++){ vec2 p=(fract(q+.5*float(k))-.5)*vec2(1.,1.14); float d=abs(length(p)-.35); R=max(R,smoothstep(.15,.08,d)); H=max(H,sqrt(max(0.,1.-d*d/.0225))); }
+      vec2 w=abs(fract(vu/vec2(.034,.038))-.5); float win=smoothstep(.27,.24,max(w.x,w.y))*smoothstep(.27,.33,vu.y+(b1-.5)*.05),m=mix(.58,R,fd)*(1.-win*.96); float wv=sin(vu.x*5200.)*sin(vu.y*5200.);
+      vec3 cl=c*(.75+.5*g)*(1.+.12*wv*(1.-sat(px/.0006))); cl=mix(cl,dc*.6,.25*smoothstep(.5,.8,b1)); vec3 fe=mix(vec3(.150,.143,.135),vec3(.10,.056,.034),smoothstep(.52,.74,f1*.5+b1*.5))*(.45+.75*mix(.6,H,fd)); c=mix(cl*mix(.55,1.,win),fe,m); me=.80*m; ro=mix(.90,.40+.2*f1,m); n=bumpN(n,(H*.0012*(1.-win)+g*.0006)*fd); cls=m>.4?0.:4.; }
+    else if(gl<1.35){ // 札：一枚ごとの山と、重なりの溝。裾の漆は擦れて下地が出る
+      float x=fract(vu.x),y=vu.y,fd=1.-sat(px/.0036-.1),fl=sqrt(max(0.,1.-pow(abs(x*2.-1.),2.6))),gr=smoothstep(.0,.17,min(x,1.-x)); c*=1.15*(.86+.28*g)*mix(.80,mix(.30,1.,gr),fd)*mix(.30,1.,smoothstep(.02,.34,y)); float w=smoothstep(.90,1.,y+.05*f1)*smoothstep(.42,.62,f1*.5+b1*.5); c=mix(c,vec3(.115,.060,.032),w*.75); c=mix(c,dc*.7,.30*dust+.22*(1.-gr)*fd*smoothstep(.4,.7,b1)); ro=.46+.16*g+.2*w; n=bumpN(n,(fl*.0013+f1*.00003)*fd); cls=3.; tr=(1.-w)*(1.-.75*dust)*mix(.35,.75,fd)*(.75+.5*(g-.5)); }
+    else if(gl<1.45){ // 漆の板：刷毛の大きなうねり、細かな擦り傷、古い断文、埃
+      float k=abs(texture(tGrain,vl.xy*.71+vl.z*.53).r+texture(tGrain,vl.zy*1.63+vl.x*.4).g-1.),cr=smoothstep(.020,.004,k)*smoothstep(.50,.66,b1)*(1.-sat(px/.0014)),sc=smoothstep(.70,.78,texture(tGrain,vec2(vl.x*2.1+vl.z*1.7+vl.y*.4,vl.y*37.)).r)*smoothstep(.5,.7,g);
+      c*=(.86+.28*b1); c=mix(c,c*.35,cr*.8); c=mix(c,c*1.5+.006,sc*.35); c=mix(c,dc*.75,.34*dust); ro=.44+.14*g+.14*sc; n=bumpN(n,(sin(vl.x*61.+2.3*sin(vl.y*37.))+sin(vl.y*83.+vl.z*41.+1.7*sin(vl.x*29.)))*.00016+(f1*.000012-cr*.00022)*(1.-sat(px/.002))); cls=3.; tr=clamp(1.-.80*dust-.45*sc-.35*smoothstep(.55,.75,g),.05,1.); }
+    else { // 金の金具：箔を押した継ぎ目、窪みの古び
+      bool au=c.r>c.b*2.; vec2 lf=vec2(vl.x+vl.z*.7,vl.y+vl.z*.2)/.023,fr=fract(lf); float r=fract(sin(dot(floor(lf),vec2(12.9,78.2)))*43758.5),sm=smoothstep(.05,.0,min(min(fr.x,1.-fr.x),min(fr.y,1.-fr.y)))*(1.-sat(px/.0012)),sl=texture(tGrain,vl.xy*.83+vl.z*.6).b,pa=smoothstep(.54,.74,sl*.7+g*.3);
+      c=au?mix(vec3(.80,.50,.155),vec3(.84,.57,.20),r)*(.90+.12*r):c*1.6; c=mix(c,c*vec3(.50,.36,.26),pa*.55); c*=1.-.22*sm; me=.88; ro=.32+.08*f1+.22*pa; n=bumpN(n,(sl*.00050+f1*.000012)*(1.-sat(px/.004))+r*.00004); }
   } else if(vk.x<.5&&gl>.64&&gl<.86&&abs(gl-.7)>.002){ // 武将の部品（lords.js）。uv はメートル
     if(gl<.80) c*=.72; float h=texture(tGrain,vl.xy*3.7+vl.z*2.9).b,g=texture(tGrain,vl.xy*13.+vl.z*11.).g;
     if(gl<.685){ float r=texture(tGrain,vl.zy*5.3+vl.x*7.).r; c*=.66+.62*g; c=mix(c,c*vec3(1.55,.86,.55)+vec3(.012,.004,.001),.75*smoothstep(.44,.66,h*.6+r*.4)); n=normalize(n+vec3(g-.5,r-.5,g-r)*.16); ro=.36+.26*h; me=.30; } // 錆地の鉄
     else { vec2 q=vu*620.; float fd=1.-sat(max(fwidth(q.x),fwidth(q.y))*.8);
       if(gl>.80){ float x=vu.x,f=1.-sat(fwidth(x)*1.2),s=texture(tGrain,vec2(x*.37,vl.y*.9)).g,s2=texture(tGrain,vec2(x*1.31,vl.y*1.7+.3)).r; c*=mix(1.,.50+.62*s+.42*s2,f); n=normalize(n+vec3(s2-.5,0.,s-.5)*.42*f); ro=.55+.16*s; me=.85*(1.-smoothstep(.02,.16,c.g)); /* 黒い毛が空を映して灰色に浮かないように */ if(vu.y>1.5) n=normalize(vn); } // 髪と髭
-      else { float tw=sin((q.x+q.y)*3.14159)*sin((q.x-q.y)*1.5708); c*=(1.+.16*tw*fd)*(.80+.36*g)*(.88+.24*h); n=normalize(n+vec3(g-.5,h-.5,0.)*.10); ro=.92; tr=.22;
+      else { float tw=sin((q.x+q.y)*3.14159)*sin((q.x-q.y)*1.5708); c*=(1.+.16*tw*fd)*(.80+.36*g)*(.88+.24*h); n=normalize(n+vec3(g-.5,h-.5,0.)*.10); ro=.90; tr=.16; cls=4.; { float px=length(dFdx(vwp)),fo=sin(vl.x*31.+vl.y*9.+2.*sin(vl.y*13.+vl.z*7.))+.6*sin(vl.y*41.-vl.x*23.+2.4*sin(vl.x*17.)),cr=texture(tGrain,vl.xy*1.35+vl.z*.9).b+.5*texture(tGrain,vl.xy*2.9+vl.z*2.3).r; n=bumpN(n,fo*.0016+cr*.0011*(1.-sat(px/.006))); c*=.90+.10*cr; }
         if(gl>.75){ // 金の文様：松と花の丸を互い違いに散らす
           vec2 e=vu/.036; e.x+=.5*floor(e.y); vec2 i=floor(e),k=fract(e)-.5; float rn=fract(sin(dot(i,vec2(12.9,78.2)))*43758.5),a=atan(k.y,k.x),r=length(k),m; if(rn<.5) m=smoothstep(.03,-.01,r-.26-.10*cos(a*5.+rn*9.))*smoothstep(.02,.05,abs(r-.15)); else { vec2 w=vec2(abs(k.x),k.y); m=0.; for(int j=0;j<3;j++){ float y=k.y-.20+.19*float(j); m=max(m,smoothstep(.03,-.01,length(vec2(k.x*.62-(j==1?.06:-.04),y*1.5))-.13)*smoothstep(-.10,-.06,y)); } m*=.65+.35*step(.5,fract(k.x*13.)); } float mf=1.-sat(max(fwidth(e.x),fwidth(e.y))*1.4); m=mix(.22,m,mf)*(.70+.5*g); c=mix(c,vec3(.25,.17,.065),m*.38); ro=mix(ro,.50,m); me=m*.25; }
         else if(gl>.725){ vec2 e=vu/.034; e.x+=.5*floor(e.y); vec2 k=fract(e)-.5; float r=length(k),a=atan(k.y,k.x),m=max(smoothstep(.05,-.02,r-.24-.09*cos(a*6.)),smoothstep(.05,.01,abs(abs(k.x)+abs(k.y)-.47))*.8); m=mix(.45,m,1.-sat(max(fwidth(e.x),fwidth(e.y))*1.4)); c=mix(c*.86,c*1.75+vec3(.012),m*.75); ro=mix(.80,.52,m); } } } // 緞子の地紋、布の綾
@@ -333,7 +356,7 @@ void main(){ float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if(dq<-vk.w) dis
   #endif
   if(vk.x>.5){ vec2 q=vu; bool tall=vm.y>5.5; float asp=vm.y>6.5?1.33:tall?1.6:1.37; vec2 e=tall?vec2(q.x,(q.y-(vm.y>6.5?.5:.70))*(vm.y>6.5?1.9:4.33)/1.5*1.04+.5):vec2(q.x,(q.y-.5)*1.45+.5); float m=0.; float k=vk.z; vec2 g=fract(q*1.); if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))){ vec2 t=(vec2(mod(k,uCrestN.x),floor(k/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; m=texture(tCrest,vec2(t.x,1.-t.y)).r; }
     c=mix(vfc,vcc,m); if(tall&&vm.y<6.5){ float s=smoothstep(.008,.0,abs(q.y-.10)-.028)+smoothstep(.008,.0,abs(q.y-.21)-.028); c=mix(c,vcc,s); } float w=texture(tGrain,q*vec2(.5,1.2)+vm.x).g; c*=.86+.24*w; float hem=smoothstep(.0,.03,min(min(q.x,1.-q.x),min(q.y,1.-q.y))); c*=.75+.25*hem; ro=.9; tr=.72; }
-  else if(vk.y>.08&&vk.y<.125){ float g=texture(tGrain,vec2(vu.x*34.,vu.y*3.2)).g,h=texture(tGrain,vl.zy*2.1+vm.x*5.).b; c*=(.90+.20*(g-.5)*(1.-sat(fwidth(vu.x)*60.)))*(.86+.28*h); ro=.52+.10*g; tr=.10; } else if(vk.y>.14&&vk.y<.16){ ro=.55; tr=.2; } else if(vk.y>.9){ me=c.r>c.b*2.?.45:.85; ro=.3; if(vk.y<.97){ float g=texture(tGrain,vl.xy*7.+vl.z*5.).g,h=texture(tGrain,vl.xy*2.3+vl.zy*1.9).b; bool au=c.r>c.b*2.; c*=(au?1.05+.45*g:.50+.34*g)*mix(vec3(1),vec3(.70,.58,.46),(au?.4:.6)*smoothstep(.50,.72,h)); me=au?.38:.80; ro=(au?.42:.30)+.26*h; } } /* 金箔：日陰でも金と分かり、日なたで飛ばない */ else if(vk.y>.4){ ro=.34;
+  else if(vk.y>.08&&vk.y<.125){ float g=texture(tGrain,vec2(vu.x*34.,vu.y*3.2)).g,h=texture(tGrain,vl.zy*2.1+vm.x*5.).b; c*=(.90+.20*(g-.5)*(1.-sat(fwidth(vu.x)*60.)))*(.86+.28*h); ro=.52+.10*g; tr=.10; } else if(vk.y>.14&&vk.y<.16){ ro=.55; tr=.2; } else if(vk.y>1.05){} else if(vk.y>.9){ me=c.r>c.b*2.?.45:.85; ro=.3; if(vk.y<.97){ float g=texture(tGrain,vl.xy*7.+vl.z*5.).g,h=texture(tGrain,vl.xy*2.3+vl.zy*1.9).b; bool au=c.r>c.b*2.; c*=(au?1.05+.45*g:.50+.34*g)*mix(vec3(1),vec3(.70,.58,.46),(au?.4:.6)*smoothstep(.50,.72,h)); me=au?.38:.80; ro=(au?.42:.30)+.26*h; } } /* 金箔：日陰でも金と分かり、日なたで飛ばない */ else if(vk.y>.4){ ro=.34;
   #ifdef HERO
   if(vm.z>.5){ float g=texture(tGrain,vl.xy*6.+vl.z*4.).g,h=texture(tGrain,vl.zy*1.7+vm.x*3.).b; c*=(.86+.22*g)*(.88+.24*h); ro=.26+.14*g; } // 漆塗りの板
   #else
@@ -348,11 +371,11 @@ void main(){ float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if(dq<-vk.w) dis
       c=mix(lu*vec3(1.05,1.,.92),c,1.-.26*K); c*=mix(1.,.80+.62*r1,K*.75); c*=mix(vec3(1),mix(vec3(1.12,1.,.84),vec3(.90,.98,1.07),r2),K*.6);
       if(vk.y<.05){ vec2 q=vec2(atan(vl.x,vl.z)*1.9+vl.y*.8,vl.y*1.6+r1*3.); float h0=texture(tGrain,q*.9).r,hx=texture(tGrain,q*.9+vec2(.035,0.)).r,hy=texture(tGrain,q*.9+vec2(0.,.05)).r; n=normalize(n+vec3(h0-hx,(h0-hy)*.8,hx-h0)*2.1*K); c*=mix(1.,.62+.76*h0,K*.8); ro=.93; }
       if(vk.y>.48&&vk.y<.64){ float w=smoothstep(.56,.76,e*.55+b*.50); c=mix(c,vec3(.155,.120,.085),.42*K*w); ro=mix(ro,.50+.34*b,K*.8); }
-      if(vk.y>.9){ ro=mix(ro,.52,K); c*=1.-.25*K*b; }
+      if(vk.y>.9&&vk.y<1.05){ ro=mix(ro,.52,K); c*=1.-.25*K*b; }
       if(vk.y>.225&&vk.y<.30) c*=1.-.30*K*smoothstep(.45,.68,a);
       float md=smoothstep(1.05,.12,H+(a-.5)*1.15)*smoothstep(.28,.60,b*.55+a*.40+.42*smoothstep(.55,.0,H)),sp=smoothstep(.66,.76,e*.5+b*.5)*smoothstep(1.75,.5,H); vec3 mc=mix(vec3(.075,.054,.034),vec3(.250,.190,.128),e*.55+r2*.35); float mk=clamp(md*.88+sp*.62,0.,1.)*K; c=mix(c,mc,mk); ro=mix(ro,mix(.46,.92,b),mk); }
   }
-  gbuf(c,n,ro,me,tr,0.); }`;
+  gbuf(c,n,min(ro,.99)+2.*cls,me,tr,0.); }`;
 export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARED, N, CROWD_SAMPLES, C }) {
   const T = { VIS: [] }, ids = UNITS.map((u) => u.id), [crest, rows] = crestAtlas(ids.filter((i) => CREST[i])), crestIds = ids.filter((i) => CREST[i]);
   const tex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };

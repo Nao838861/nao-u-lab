@@ -256,6 +256,8 @@ uniform sampler2D tCs,uTerr; uniform vec4 uCs,uTerrInfo;
 float crowdShade(vec3 P){ if(uCs.z<=0.) return 0.; vec2 q=(P.xz-uCs.xy)/uCs.z; float m=max(abs(q.x),abs(q.y)); if(m>.5) return 0.; vec3 s; int c=shCascade(P,s); float w=(c<0?1.:smoothstep(.45,1.,uShInfo[c].x))*smoothstep(.5,.46,m); if(w<=0.) return 0.;
   float g=textureLod(uTerr,P.xz/uTerrInfo.xy+.5,0.).r; return textureLod(tCs,q+.5,0.).r*w*smoothstep(2.4,.7,P.y-g); }
 uniform sampler2D tG0,tG1,tG2,tAO,tVol; uniform vec2 uRes,uVolRes; uniform float uFrame,uTime,uWet; uniform mat4 uVP; uniform vec4 uFire[12],uFill; uniform vec3 uFillAt; uniform int uView; uniform float uAOon;
+// 映り込み：空・地平の山と人の帯・日の当たる地面。粗いほど境をぼかす
+vec3 envAt(vec3 R,float ro){ vec3 up=skyAmb(vec3(0,1,0)),s=skyCol(normalize(vec3(R.x,max(R.y,0.)+.02,R.z))),gr=(uSunCol*max(uSunDir.y,0.)*.24+up*1.1)*vec3(.150,.128,.062),hz=(up*.55+uSunCol*.02)*vec3(.30,.31,.24); s=mix(s,skyAmb(normalize(R+vec3(0,.15,0)))*1.25,smoothstep(.15,.75,ro)); float w=.05+.75*ro; vec3 low=mix(hz,gr,smoothstep(.02,-.14-ro*.4,R.y)); return mix(low,s,smoothstep(.10-w,.10+w,R.y)); }
 vec4 upVol(vec2 uv,float z){ // 奥行きの近い画素だけから霧を引き伸ばす
   vec2 f=uv*uVolRes-.5,i=floor(f);f-=i;vec4 s=vec4(0);float w=0.;
   for(int k=0;k<4;k++){vec2 g=vec2(k&1,k>>1),q=(i+g+.5)/uVolRes;float zz=1./max(1e-7,1.-textureLod(tDepth,q,0.).r);float a=((k&1)==1?f.x:1.-f.x)*((k>>1)==1?f.y:1.-f.y)/(.02+abs(zz-z)/z)+1e-5;s+=textureLod(tVol,q,0.)*a;w+=a;}
@@ -271,17 +273,22 @@ void main(){
   float z=1./max(1e-7,1.-d);
   if(d>=1.){ vec3 dir=-V; float mu=dot(dir,uSunDir); c=skyCol(dir); c+=uSunCol*(.0016/(1.0006-min(mu,1.)+.004)*.12+smoothstep(.99994,.99997,mu)*60.);
   } else {
-    vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); bool leaf=b.w>1.5; /* 木の葉（trees.js が粗さに 2 を足して渡す） */ float ro=max(leaf?b.w-2.:b.w,.04),me=a.a,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
-    bool water=me>.99; if(water)me=0.;
+    vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); int cls=int(b.w*.5); bool leaf=cls==1,skin=cls==2,uru=cls==3,silk=cls==4; /* 粗さに 2 刻みで種類を足して渡す：1 木の葉 2 肌 3 漆 4 絹と布 */ float ro=max(b.w-2.*float(cls),.04),me=a.a,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
+    bool water=me>.99&&cls==0; if(water)me=0.; float coat=uru?tr:0.; if(uru) tr=0.;
     float ao=mix(1.,textureLod(tAO,vUv,0.).r,uAOon); vec3 L=uSunDir,H=normalize(V+L); float nl=dot(N,L),nv=max(dot(N,V),.02);
     float sh=nl>0.||tr>0.?shadowPCSS(P,N,L,rnd,TAPS):0.; if(leaf&&sh<1.) sh=mix(.50*exp(-max(shGap,0.)*.42),1.,sh); /* 樹冠の内側へ漏れる光 */ float cT=1.; if(sh>.01){ sh*=cloudShadow(P,L); if(dist<900.) cT=contact(P+N*dist*.0008,L,rnd,dist); sh*=leaf?mix(1.,cT,.35):cT; }
     if(leaf) ao=mix(ao,1.,.40); float cs=water?0.:crowdShade(P); sh*=1.-.82*cs; ao*=1.-.34*cs; vec3 F0=mix(vec3(water?.02:.04),alb,me),dif=alb*(1.-me);
     float al=ro*ro,nh=sat(dot(N,H)),D=al*al/(PI*pow(nh*nh*(al*al-1.)+1.,2.)+1e-6),k=al*.5,G=1./(4.*(nv*(1.-k)+k)*(max(nl,0.)*(1.-k)+k)+1e-4); vec3 F=F0+(1.-F0)*pow(1.-sat(dot(H,V)),5.);
     float wrap=mix(max(nl,0.),sat((nl+.45)/1.45),tr*.7);
-    float su=1.-.12*uFilm.y; c=dif/PI*uSunCol*sh*wrap*su; c+=min(D*G,30.)*F*uSunCol*sh*max(nl,0.)*su*(leaf?.3:1.);
+    float su=1.-.12*uFilm.y; vec3 fc=vec3(0);
+    if(skin){ /* 肌：赤い光ほど奥まで回り込む。明暗の境と影の縁が赤くにじむ。脂の艶は二枚重ね */ vec3 w3=vec3(.27,.14,.09),q=clamp((nl+w3)/(1.+w3),0.,1.); float s0=nl>-.05?sh:0.; vec3 s3=mix(vec3(max(s0,sh)),pow(vec3(max(max(s0,sh),1e-3)),vec3(.76,.95,1.)),.85); c=dif/PI*uSunCol*q*q*(1.+w3)*s3*su; float a2=al*.42,D2=a2*a2/(PI*pow(nh*nh*(a2*a2-1.)+1.,2.)+1e-6); c+=(min(D*G,30.)*.72+min(D2*G,30.)*.20)*F*.8*uSunCol*sh*max(nl,0.)*su; }
+    else { c=dif/PI*uSunCol*sh*wrap*su; c+=min(D*G,30.)*F*uSunCol*sh*max(nl,0.)*su*(leaf?.3:1.); }
+    if(coat>0.){ float a2=.030,D2=a2*a2/(PI*pow(nh*nh*(a2*a2-1.)+1.,2.)+1e-6); float Fh=.045+.955*pow(1.-sat(dot(H,V)),5.); c+=min(D2*G,90.)*Fh*uSunCol*sh*max(nl,0.)*su*coat; fc=vec3((.045+.955*pow(1.-nv,5.))*coat); c*=1.-fc; } // 漆：色の層の上に、よく磨いた透明な層
+    if(silk){ vec3 sheen=(dif*1.6+.012)*pow(1.-nv,2.6); c+=sheen*(uSunCol*sh*sat(nl*.7+.3)*.32); }
     c+=dif*tr*uSunCol*sh*(leaf?(pow(sat(dot(-V,L)),4.)*.62+.20*sat(-nl))*vec3(1.12,1.06,.62):(pow(sat(dot(-V,L)),5.)*.55+.12*sat(-nl))*vec3(1.15,1.05,.55));
     vec3 am=skyAmb(N)*1.4; am=mix(am,mix(vec3(dot(am,vec3(.25,.6,.15))),am,.60)*1.42,uFilm.y); vec3 aoc=mix(vec3(ao),1.-(1.-ao)*(1.-alb*.7),.6); c+=dif*am*aoc;
-    vec3 R=reflect(-V,N); R.y=abs(R.y)+.01; vec3 env=skyCol(normalize(R))*(water?.6:1.); vec3 eb=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.); if(leaf) eb*=.35; c+=env*eb*mix(ao*ao,1.,water?.8:0.)*(1.-ro*.75);
+    vec3 R=reflect(-V,N),env; if(water){ R.y=abs(R.y)+.01; env=skyCol(normalize(R))*.6; }
+    else { env=envAt(R,ro); if(coat>0.) c+=envAt(R,.12)*fc*mix(ao,1.,.25); } vec3 eb=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.); if(leaf) eb*=.35; c+=env*eb*mix(ao*ao,1.,water?.8:0.)*(1.-ro*.75);
     for(int i=0;i<12;i++){ if(uFire[i].w<=0.)break; vec3 q=uFire[i].xyz-P; float r2=dot(q,q); if(r2<900.) c+=dif*vec3(1.,.42,.12)*uFire[i].w*(.3+.7*sat(dot(N,normalize(q))))/(1.+r2*.35)*smoothstep(900.,300.,r2); }
     if(uFill.w>0.){ vec3 q=normalize(uFillAt-P); float k=smoothstep(5.2,1.8,length(P-uFill.xyz)),w=sat((dot(N,q)+.35)/1.35); vec3 fl=mix(vec3(dot(uSunCol,vec3(.3,.6,.1))),uSunCol,.45)*uFill.w*k; c+=dif/PI*fl*w*w*(.45+.55*ao)+fl*F0*.05*pow(sat(dot(N,normalize(q+V))),24.)*(1.-ro); } // 寄りの武将に当てる柔らかい補助光
     c+=alb*e.w;
