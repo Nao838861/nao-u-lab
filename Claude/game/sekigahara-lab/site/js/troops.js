@@ -158,7 +158,7 @@ uniform sampler2D tClip; uniform vec4 uClip[${K.info.length}]; uniform vec3 uRes
 const float LOCO[24]=float[24](${[0, 1, 2].flatMap((m) => SETS.map((k) => CL[k + ['Idle', 'Walk', 'Run'][m]])).map(F1).join(',')}); const float UPW=${F1(CL.yuWalk)},UPR=${F1(CL.yuRun)}; const float HL[5]=float[5](${['hIdle', 'hWalk', 'hTrot', 'hCant', 'hRun'].map((k) => F1(CL[k])).join(',')});
 ${GAITGLSL}
 void samp(float clip,float t,int b,out vec4 q,out vec3 p){ vec4 c=uClip[int(clip+.5)]; float f=t/c.z; f=(c.w>.5?fract(f):clamp(f,0.,1.))*c.y; int i=min(int(f),int(c.y)-1),r=int(c.x)+i;
-  #if LOD<2
+  #if LOD<3 && !defined(SHADOW)
   float u=f-float(i); vec4 a=texelFetch(tClip,ivec2(b*2,r),0),d=texelFetch(tClip,ivec2(b*2,r+1),0); q=mix(a,d,u); p=mix(texelFetch(tClip,ivec2(b*2+1,r),0).xyz,texelFetch(tClip,ivec2(b*2+1,r+1),0).xyz,u);
   #else
   q=texelFetch(tClip,ivec2(b*2,r),0); p=texelFetch(tClip,ivec2(b*2+1,r),0).xyz;

@@ -2160,8 +2160,15 @@ function renderMarkers(box, S2) {
 // ───────────────── ループ ─────────────────
 const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
-function loop() {
-  const elapsed = Math.min(1, window.__dt ?? clock.getDelta());
+// 一コマの進み。画面の更新時刻から取り、短い揺れはならす。ならした分の差は owed に貯めて少しずつ返すので、時計は遅れも進みもしない
+let rafAt = 0, frameAvg = 0, owed = 0;
+function frameTime(ts) {
+  const raw = rafAt && ts > rafAt ? (ts - rafAt) / 1000 : 0; if (ts > 0) rafAt = ts; clock.getDelta();
+  if (!raw || raw > .2 || !frameAvg) { frameAvg = Math.min(raw || 1 / 60, .05); owed = 0; return raw || 1 / 60; } // 止まっていた後は、そのまま受ける
+  frameAvg += (raw - frameAvg) * .10; const out = Math.max(raw * .25, frameAvg + owed * .12); owed += raw - out; return out;
+}
+function loop(ts) {
+  const elapsed = Math.min(1, window.__dt ?? frameTime(ts));
   const dt = Math.min(0.1, elapsed);
   if (pv) slowK = pv.view.slow; else if (cine?.e) slowK = cine.e.slow; else slowK += ((ui.slow ? .22 : 1) - slowK) * Math.min(1, dt * 6);
   SHARED.uTime.value += dt * slowK;
@@ -2465,7 +2472,7 @@ function hotStep(dt) {
   const h = hot; if (h.busy || !h.auto || fps) return; if (h.fly) { glideStep(h, dt); return; } const s = h.shot; if (!s) { if (!hotCut(h)) h.auto = h.auto; return; }
   // 馬や兵がレンズのすぐ前に居座ったら、早めに次の画へ移る
   if (s.kind !== 'wide' && s.kind !== 'crane') { s.blk = lensBlocked() || (s.r && !(s.r.sv > 2.2)) ? (s.blk ?? 0) + dt : Math.max(0, (s.blk ?? 0) - dt * .5); if (s.blk > .35 && s.t > .5) { s.len = Math.min(s.len, s.t - .001); s.blk = -1.5; } }
-  s.t += dt; if (s.t > s.len) { if (h.shots >= 4) { leaveHot(); return; } /* 寄り道は四カットで切り上げて、合戦へ戻る。「もう少し見る」を押せば次の激戦へ */ if (hotCut(h)) return; s.len += 1.5; }
+  s.t += dt; if (s.t > s.len) { if (h.shots >= 4) { leaveHot(); return; } /* 寄り道は四カットで切り上げて、合戦へ戻る。「他の激戦区を見る」を押せば次の激戦へ */ if (hotCut(h)) return; s.len += 1.5; }
   const q = dt * (.35 + .65 * slowK), [p, c] = s.step(q, s.t), t = troops.now(), j = camera.fov / 40; camera.position.copy(p); camera.position.y += (Math.sin(t * 1.9) + .5 * Math.sin(t * 3.3)) * .006 * j; camera.position.x += Math.sin(t * 1.3) * .006 * j; if (controls.target !== c) controls.target.copy(c); camera.lookAt(controls.target); camera.updateMatrixWorld();
 }
 // 空へ引いて、今の時刻のままシミュレーションへ戻る
