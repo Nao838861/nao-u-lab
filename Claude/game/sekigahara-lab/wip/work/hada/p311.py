@@ -18,11 +18,17 @@ t.R("KIT = { H, saihai };", "TU.tHada.value = await new THREE.TextureLoader().lo
 SK = open(D + '/p311_skin.glsl', encoding='utf-8').read()
 A, B = SK.split('//----\n')
 t.R("        // 艶：額・鼻筋・顎の先は皮脂", A + "        // 艶：額・鼻筋・顎の先は皮脂")
-t.R('h*.0012*(1.-.30*uHada2.x)', 'h*.0012*(1.-(lord?.78:.30)*uHada2.x)') # 武将は図の凹凸があるので、一様な粒を弱める
+t.R('h*.0012*(1.-.30*uHada2.x)', 'h*.0012*(1.-(lord?1.:.30)*uHada2.x)') # 武将は図の凹凸があるので、一様な粒を弱める
 t.R("float oil=max(max(nose*.95,brow*.75),chin*.45)*(.55+.9*g)", "float oil=max(max(max(nose*.95,brow*.75),chin*.45),cheek*.5*hC)*(.55+.9*g)*hV.w")
 t.R("float pd=(hd?.35+.65*max(nose,cheek)+.2*brow:.35)*(1.-lip)", "float pd=(hd?.35+.65*max(nose,cheek)+.2*brow:.35)*(1.-lip)*hV.z")
+t.R('hh+=(texture(tGrain,pq*vec2(.021,.034)).r-.5)*.00010', 'hh+=(texture(tGrain,pq*vec2(.021,.034)).r-.5)*.00010*hV.z')
 t.R("red*.6); k*=", "red*.6*(1.-hC)); k*="); t.R("eyeb*.55); k*=", "eyeb*.55*(1.-hC)); k*="); t.R("jaw*.42); k*=", "jaw*.42*(1.-hC)); k*="); t.R("tan1*.6); k*=", "tan1*.6*(1.-hC)); k*="); t.R("vec3(.97,1.,1.02),lo); k*=lord", "vec3(.97,1.,1.02),mix(lo,.5,hC)); k*=lord")
 t.R("c*=mix(vec3(1.),k,uHada.w);", "c*=mix(vec3(1.),k,uHada.w);\n" + B)
+# 目：武将は視線が人ごとに違うので、角膜のふくらみ（正面向きの円）を外す。上まぶたの影は幅を広げて境を出さない
+t.R("n=bumpN(n,uHada2.y*.0019*", "float ly=vm.y>6.5&&vm.y<7.5?1.:0.; n=bumpN(n,(1.-ly)*uHada2.y*.0019*")
+t.R("float up=smoothstep(-.0005,.0062,q.y); c*=mix(vec3(1.),vec3(.52,.46,.46),up*uHada2.y);", "float up=mix(smoothstep(-.0005,.0062,q.y),smoothstep(-.007,.013,q.y)*.6,ly); c*=mix(vec3(1.),vec3(.52,.46,.46),up*uHada2.y);".replace('SHIRO', 'vec3(.74,.60,.42)'))
+t.R("vec3(1.,.80,.76),smoothstep(.0065,.0125,abs(q.x))*uHada2.y", "vec3(1.,.80,.76),smoothstep(.0065,.0125,abs(q.x))*uHada2.y*(1.-.6*ly)")
+t.R("c*=mix(1.,.72,uHada2.y); ro=mix(.10", "c*=mix(1.,mix(.72,.86,ly),uHada2.y); ro=mix(.10")
 # 泥はねを武将の顔に散らさない（逆光で見えていた茶色い斑点）
 t.R("float mk=clamp(md*.88+sp*.62,0.,1.)*K;", "float mk=clamp(md*.88+sp*.62,0.,1.)*K; if(vk.y>.225&&vk.y<.42&&vm.y>6.5&&vm.y<7.5&&vl.y>1.40) mk=0.;")
 t.save()

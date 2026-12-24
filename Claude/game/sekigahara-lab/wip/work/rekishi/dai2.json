@@ -1,0 +1,288 @@
+{
+"cut": [
+[
+0,
+"0dfbd24a91",
+"Day 1",
+"11-28 15:05"
+],
+[
+285,
+"e1a788abb8",
+"Day 1",
+"11-28 17:10"
+],
+[
+480,
+"70eb6a6cfd",
+"Day 9",
+"12-06 12:19"
+],
+[
+675,
+"3f837c7414",
+"Day 26",
+"12-23 23:09"
+],
+[
+1125,
+"0dfbd24a91",
+"Day 1",
+"11-28 15:05"
+],
+[
+1320,
+"3f837c7414",
+"Day 26",
+"12-23 23:09"
+],
+[
+1530,
+"1fc4bcd790",
+"Day 27",
+"12-24 17:19"
+]
+],
+"midashi": [
+[
+120,
+240,
+"0 / 5",
+"Ground",
+"One texture"
+],
+[
+240,
+435,
+"1 / 5",
+"Ground",
+"Detail texture"
+],
+[
+435,
+630,
+"2 / 5",
+"Ground",
+"Distance-field banks and ridges"
+],
+[
+630,
+840,
+"3 / 5",
+"Light",
+"Deferred shading, shadow maps"
+],
+[
+840,
+1080,
+"4 / 5",
+"Soldiers",
+"Same unit, closer"
+],
+[
+1080,
+1275,
+"4 / 5",
+"Soldiers",
+"Box soldiers"
+],
+[
+1275,
+1485,
+"4 / 5",
+"Soldiers",
+"Skinned bodies and armor"
+],
+[
+1485,
+1800,
+"5 / 5",
+"Soldiers",
+"Rebuilt armor"
+]
+],
+"fuda": [
+[
+135,
+285,
+"field",
+null,
+"1 texture",
+"4020 × 2571 px"
+],
+[
+285,
+435,
+"field",
+"線",
+"+ 1024² detail",
+"tiled, close range"
+],
+[
+480,
+630,
+"river",
+"線",
+"distance field",
+"±12 m from the bank"
+],
+[
+675,
+840,
+"shadow",
+"線",
+"4 × 4096² shadows",
+"PCSS, 12 taps"
+],
+[
+1180,
+1320,
+"soldier",
+null,
+"126 tris",
+"per soldier"
+],
+[
+1320,
+1485,
+"soldier",
+[
+126,
+64070
+],
+null,
+"close-up mesh"
+],
+[
+1530,
+1775,
+"soldier",
+[
+64070,
+69298
+],
+null,
+"close-up mesh"
+]
+],
+"jimaku": [
+[
+0.4,
+3.7,
+"最初の版は、\nこうだった",
+"This was the first version."
+],
+[
+4.2,
+7.7,
+"地面は、\n1枚の絵を貼っただけ",
+"The ground was one flat texture."
+],
+[
+8.1,
+14.1,
+"まず地面。秋の田畑と、\n近くの土の模様を描き足した",
+"First, the ground:\nautumn fields and close-up soil detail."
+],
+[
+14.6,
+20.6,
+"川は曲線の岸に、\n田の畦は細い線に描き直した",
+"Rivers got curved banks,\nand field ridges became thin lines."
+],
+[
+21.1,
+27.6,
+"次は光。影と、空気のかすみを\n計算して描くようにした",
+"Next, light:\nshadows and haze are now computed."
+],
+[
+28.4,
+35.4,
+"次は兵。\n同じ隊へ降りて、近くで見る",
+"Next, the soldiers.\nWe move down to the same unit."
+],
+[
+36.1,
+42.1,
+"最初の兵は、\n箱を組み合わせた形だった",
+"The first soldiers were made of boxes."
+],
+[
+42.6,
+49.1,
+"体と具足を形から作り直し、\n骨で動くようにした",
+"Body and armor were rebuilt\nand driven by a skeleton."
+],
+[
+49.6,
+55.4,
+"さらに、\n足軽の具足を作り直した",
+"Then the foot soldiers' armor\nwas rebuilt again."
+],
+[
+56.0,
+59.6,
+"最初の版から、27日目",
+"Day 27."
+],
+[
+60.4,
+64.6,
+"5つの段の、仕様の一覧",
+"All five steps, with their specs."
+]
+],
+"sheet": [
+[
+"Day 1  15:05",
+"4020 × 2571 ground texture, Lambert, 2-color sky, no shadows",
+"0dfbd24a91"
+],
+[
+"",
+"170,168 soldiers × 126 tris, 147,166 trees × 34–36 tris",
+""
+],
+[
+"Day 1  17:10",
+"+ 1024² detail texture, autumn fields, road moved to the valley",
+"e1a788abb8"
+],
+[
+"Day 9  12:19",
+"River: signed distance ±12 m. Ridges: signed distance ±8 m",
+"70eb6a6cfd"
+],
+[
+"",
+"138 tris per soldier, 156,036 trees, still no shadows",
+""
+],
+[
+"Day 26  23:09",
+"Deferred. 4 cascades × 4096², PCSS 12 taps, GTAO, TAA",
+"3f837c7414"
+],
+[
+"",
+"Volumetrics 44 steps at 1/2 resolution. 458,545 trees",
+""
+],
+[
+"",
+"Soldier: 64,070 tris close-up, 6,404 tris at LOD0",
+""
+],
+[
+"Day 27  17:19",
+"Soldier: 69,298 tris close-up. 983,097 trees",
+"1fc4bcd790"
+],
+[
+"Not in git",
+"Versions between Day 9 and Day 26",
+""
+]
+]
+}

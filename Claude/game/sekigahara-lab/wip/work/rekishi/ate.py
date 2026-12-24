@@ -31,3 +31,16 @@ for d in sorted(B.glob('*/sekigahara-lab')):
     p=d/'site/js/main.js'
     try: ed(p,T+[('  draw(dt, a, renderRate);\n','  window.__pre?.(); draw(dt, a, renderRate);\n',1)])
     except AssertionError as e: print('未対応',e)
+# 最初の2版は家康の陣の位置が後の版と84m違う。同じ兵を比べるため、写しの座標だけを後の版（陣跡標柱の位置）に合わせる
+import re
+for h in ['0dfbd24a91','c59916d284','e1a788abb8']:
+    p=B/h/'sekigahara/js/units.js';o=p.with_suffix('.js.orig')
+    if not o.exists(): shutil.copy(p,o)
+    s,n=re.subn(r"(id: 'ieyasu'.*?)lon: [\d.]+, lat: [\d.]+",r"\g<1>lon: 136.488411, lat: 35.365395",o.read_text(encoding='utf8'),count=1);print(h,'家康の陣',n);p.write_text(s,encoding='utf8',newline='')
+# 公開用に1枚へ束ねた版（d905961df7）は index.html の中に本体がある
+p=B/'d905961df7/sekigahara/index.html';o=p.with_suffix('.html.orig')
+if not o.exists(): shutil.copy(p,o)
+s=o.read_text(encoding='utf8')
+for a,b in [old[0][:2],old[1][:2],('  if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);\n  updateRetreatGuide();','  window.__pre?.(); if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);\n  updateRetreatGuide();'),T[0][:2],('window.__ready = true;','window.__ready = true;'+G%',play,seek,setPlaying')]:
+    print('d905',s.count(a),a[:40].strip());s=s.replace(a,b)
+p.write_text(s,encoding='utf8',newline='')

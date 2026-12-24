@@ -1,0 +1,8 @@
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import path from 'node:path';
+const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer'), root = process.argv[2], port = 21000 + process.pid % 9000;
+const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 1500));
+const b = await puppeteer.launch({ headless: true, protocolTimeout: 90000, args: ['--use-angle=d3d11'] });
+try { const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await p.goto(`http://localhost:${port}/hikari.html?game`); await p.waitForFunction('window.__ready', { timeout: 60000 });
+  console.log(await p.evaluate(async () => { const { loadHeads } = await import('./js/heads.js'), { saihai } = await import('./js/hero.js'), H = await loadHeads(), g = LD.lordKit('sakon', H, true, saihai), P = g.attributes.position, A = g.attributes.a0, N = g.attributes, o = {}, kinds = {}; const L = {};
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i), x = P.getX(i), z = P.getZ(i), b0 = N.bn.getX(i), b1 = N.bn.getY(i); if (!(b0 === 2 && b1 === 1)) continue; const yk = (Math.floor(y / .01) * .01).toFixed(2), a = Math.round(Math.atan2(x, z) / (Math.PI / 6)); if (y > 1.46) continue; const r = Math.hypot(x, z); (L[yk] ??= {})[a] = [r.toFixed(3), N.color.getX(i).toFixed(3), N.color.getY(i).toFixed(3), N.color.getZ(i).toFixed(3), A.getX(i), A.getY(i), A.getZ(i).toFixed(2), A.getW(i).toFixed(3)].join(','); }
+    return JSON.stringify(Object.keys(N)) + '\n' + Object.keys(L).sort().map((k) => k + ' ' + [0, 1, 2, 3, 6].map((a) => a + ':' + (L[k][a] ?? '-')).join('  ')).join('\n'); })); } finally { await b.close(); srv.kill(); }

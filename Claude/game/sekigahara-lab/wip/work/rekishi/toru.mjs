@@ -25,6 +25,6 @@ try {
   }, s, warm); console.log('warm', sec(), JSON.stringify(info));
   // 区間の途中から撮る時も、区間の頭から同じコマ数だけ進めて、兵の歩みの続きを合わせる
   for (let f = seg; f < f0; f += 40) await p.evaluate((C) => { for (const c of C) window.__one(c); }, Array.from({ length: Math.min(40, f0 - f) }, (_, i) => at(f + i)));
-  for (let f = f0; f < f1; f += step) { const c = at(f); await p.evaluate((c, n) => { for (let i = 0; i < n; i++) window.__one(c); }, c, step > 1 ? 6 : 1); await p.screenshot({ path: `${out}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 }); }
+  for (let f = f0; f < f1; f += step) { const c = at(f); await p.evaluate((c, n) => { for (let i = 0; i < n; i++) window.__one(c); }, c, +opt('rep', step > 1 ? 6 : 1)); await p.screenshot({ path: `${out}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 }); }
   console.log('done', sec(), JSON.stringify(await p.evaluate(() => ({ t: window.__sim?.().t, tri: window.__g.renderer?.info?.render ?? window.__g.eng?.r?.info?.render, hero: window.__g.troops?.agents?.count }))));
 } finally { await b.close(); srv.kill(); }

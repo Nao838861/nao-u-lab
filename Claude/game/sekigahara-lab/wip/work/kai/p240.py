@@ -27,5 +27,6 @@ async function startKai(id) {
 window.__kaisetsu = startKai;
 { let seen = false; try { seen = localStorage.getItem('sekigahara.battleCleared') === '1'; } catch { /* 記録が無ければ小さい方 */ } const b = document.createElement('button'); b.id = 'kaiStart'; b.type = 'button'; b.textContent = 'CG技術解説'; if (seen) b.style.cssText = 'min-height:58px;padding:10px 30px;font-size:22px;font-weight:700;background:linear-gradient(#3b2c1c,#1d150d);color:#ffe9bd;border-color:#f0d59a'; b.onclick = () => startKai(); $('start').querySelector('p')?.append(b); }""")
 m.R("  if (q.has('zukan'))", "  if (q.has('kaisetsu')) setTimeout(() => startKai(q.get('kaisetsu') || undefined), 0);\n  if (q.has('zukan'))")
+m.R("window.__dt ?? frameTime(ts)", "window.__dt ?? kai?.dt ?? frameTime(ts)")
 m.save()
 h = F('site/index.html'); h.R('描画の見どころ (G)', 'CG技術解説 (G)'); h.save()

@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/hada; (bash hcb.sh "honda ii todo ishida ieyasu"; bash hcb.sh "fukushima kobayakawa gamo shimazu toyohisa") & (bash hcb.sh "konishi ukita yoshiharu wakisaka ogawa"; bash hcb.sh "mori kikkawa kuroda") & wait; PYTHONUTF8=1 python hj.py >/dev/null; bash atn.sh; echo 完
