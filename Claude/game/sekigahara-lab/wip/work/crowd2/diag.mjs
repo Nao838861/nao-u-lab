@@ -1,0 +1,3 @@
+import { up } from './base.mjs'; const { p, close } = await up(process.argv[2]);
+try { console.log(JSON.stringify(await p.evaluate(async () => { const g = window.__g, o = {}; g.eng.render = () => g.troops.E.uCam.value.copy(g.camera.position); document.getElementById('start').hidden = true;
+ for (let t = 11; t < 14.6; t += .25) { await window.__seek(t * 3600, false); const s = window.__sim(), m = {}; for (const u of s.units) { const r = u.cohorts.filter((c) => c.n > 0 && c.phase === 'rout').length; if (u.routView || r || (u.status === 'rout')) m[u.id] = [u.status, u.routView ? 1 : 0, r, u.cohorts.filter((c) => c.n > 0).length, Math.round(u.x), Math.round(u.z)]; } o[t] = m; } return o; }))); } finally { await close(); }

@@ -1,0 +1,2 @@
+[{"name":"row","figs":[{"t":0,"l":"H","dx":-1.2,"unit":"fukushima"},{"t":1,"l":"H","dx":-0.4,"clip":"teppo","ct":5.4,"unit":"fukushima"},{"t":2,"l":"H","dx":0.4,"unit":"fukushima"},{"t":5,"l":"H","dx":1.2,"unit":"fukushima"}],"D":9,"fov":16},
+{"name":"rowb","figs":[{"t":0,"l":"H","dx":-1.2,"unit":"fukushima"},{"t":1,"l":"H","dx":-0.4,"unit":"fukushima"},{"t":2,"l":"H","dx":0.4,"unit":"fukushima"},{"t":5,"l":"H","dx":1.2,"unit":"fukushima"}],"yaw":150,"D":9,"fov":16}]

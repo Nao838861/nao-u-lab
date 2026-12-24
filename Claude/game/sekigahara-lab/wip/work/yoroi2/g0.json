@@ -1,0 +1,6 @@
+[{"name":"g_rf","js":"window.BASE=window.BASE0;g.world.setGrass?.(0)","figs":[{"t":1,"l":"H","clip":"teppo","ct":6.3,"unit":"fukushima"}],"yaw":-40,"pitch":4,"D":3,"at":[-0.05,1.32,0.15],"fov":16},
+{"name":"g_lf","figs":[{"t":1,"l":"H","clip":"teppo","ct":6.3,"unit":"fukushima"}],"yaw":40,"pitch":4,"D":3,"at":[-0.05,1.32,0.15],"fov":16},
+{"name":"g_r","figs":[{"t":1,"l":"H","clip":"teppo","ct":6.3,"unit":"fukushima"}],"yaw":-90,"sun":60,"pitch":4,"D":3,"at":[-0.05,1.32,0.15],"fov":16},
+{"name":"g_l","figs":[{"t":1,"l":"H","clip":"teppo","ct":6.3,"unit":"fukushima"}],"yaw":90,"pitch":4,"D":3,"at":[-0.05,1.32,0.15],"fov":16},
+{"name":"g_b","figs":[{"t":1,"l":"H","clip":"teppo","ct":6.3,"unit":"fukushima"}],"yaw":180,"sun":200,"pitch":10,"D":3,"at":[-0.05,1.32,0.0],"fov":18},
+{"name":"g_top","figs":[{"t":1,"l":"H","clip":"teppo","ct":6.3,"unit":"fukushima"}],"yaw":-120,"sun":100,"pitch":38,"D":3,"at":[-0.05,1.32,0.15],"fov":15}]

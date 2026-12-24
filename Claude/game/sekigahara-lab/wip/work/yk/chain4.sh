@@ -1,0 +1,2 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/yk; export PYTHONUTF8=1; YY=$PWD; YY=D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/yk
+for k in 1 2 3 4 5 6; do n=$(ls vid2 | wc -l); [ $n -ge 300 ] && break; [ $n -gt 0 ] && [ $n -ne 100 ] && n=$((n-1)); bash ../kai/gpu.sh node t/vid.mjs $YY/w1 vid2 44476 10 high 1 $n 300 > log_w.txt 2>&1; echo "w $n→$(ls vid2 | wc -l) $? $(date +%T)" >> chain.txt; done; echo END2 >> chain.txt

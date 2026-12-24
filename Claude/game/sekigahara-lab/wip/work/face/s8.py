@@ -1,0 +1,11 @@
+from ed2 import F
+k=F()
+k.R("export function buildFace(H, id, T) {","/** 骨格だけ（面 R と曲げ方 W）。中ほどの距離の兜や髪はこれだけで合わせられる */\nexport function boneOf(H, id, T) {")
+k.R("if (!K.nb) {","return { k, K, W, dist, p0, R: T.surfaceOf(p0, K.S.ix), g: null }; }\n/** 寄りの顔：骨格に、細かい面・皺・色を足す */\nexport function buildFace(H, id, T, bone) {\n  const { k, K, W, dist, p0, R } = bone, sq = max(0, k.eo - .05), o = [0, 0, 0]; if (!K.nb) {")
+k.R("const R = T.surfaceOf(p0, K.S.ix), N0 =","const N0 =")
+k.save()
+l=F('w3/site/js/lords.js')
+l.R("import { buildFace,","import { boneOf, buildFace,")
+l.R("if (!hd) C.set(id, hd = buildFace(H, id, FACE)); const R","if (!hd) C.set(id, hd = boneOf(H, id, FACE)); if (hi) hd = buildFace(H, id, FACE, hd); const R")
+l.R("if (!hd.g.includes(g)) g.dispose()","g.dispose()")
+l.save()

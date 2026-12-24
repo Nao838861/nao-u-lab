@@ -1,0 +1,6 @@
+const THREE={Vector4:class{constructor(...a){this.a=a}}};export const HADA_D = [.444, .0987, .0595], HADA_R = 6;
+export function hadaKernel(n) {
+  const h = n >> 1, off = Array.from({ length: h + 1 }, (_, i) => HADA_R * (i / h) ** 2), M = (a, d) => { let s = 0; const K = 600, top = 40 * d; for (let i = 0; i < K; i++) { const u = (i + .5) / K, r = top * u * u, w = top * 2 * u / K; s += (Math.exp(-r / d) + Math.exp(-r / d / 3)) / (4 * d) * (2 / Math.PI) * Math.asin(Math.min(1, a / r)) * w; } return s; };
+  const cum = off.map((o, i) => HADA_D.map((d) => M(i < h ? (o + off[i + 1]) / 2 : HADA_R * 1.12, d))), tot = cum[h], K = [new THREE.Vector4(...[0, 1, 2].map((c) => cum[0][c] / tot[c]), 0)];
+  for (let i = 1; i <= h; i++) for (const s of [-1, 1]) K.push(new THREE.Vector4(...[0, 1, 2].map((c) => (cum[i][c] - cum[i - 1][c]) / 2 / tot[c]), off[i] * s)); return K; }
+for(const n of [11,17])console.log(n,hadaKernel(n).filter((k,i)=>i==0||i%2==0).map(k=>[k.a[3],...k.a.slice(0,3)].map(x=>+x.toFixed(4)).join(' ')).join('\n'));

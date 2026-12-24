@@ -1,0 +1,1 @@
+[{"name": "noonS", "js": "document.getElementById('mFree').click();window.cam([600, 420, 2900],[300, 150, 4600],40); return 0", "steps": 2, "draw": 20, "t": "12:30"}, {"name": "1545", "js": "document.getElementById('mFree').click();window.cam([2393,2516,4399],[16,443,3514],38); return 0", "steps": 2, "draw": 20}]

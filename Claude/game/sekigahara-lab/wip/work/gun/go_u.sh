@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/gun; rm -rf w_u/site/js w_u/tests; cp -r ../main/w_int/site/js w_u/site/js; cp -r ../main/w_int/tests w_u/tests; cd w_u; python ../p250.py D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/kai || exit 1; for f in motion agents troops muzzle sound main gunscene; do node --input-type=module --check < site/js/$f.js || exit 1; done

@@ -1,0 +1,4 @@
+// 60倍の普通の再生で、先手が備えに着くまでの間合い（速く流れる間も置いていかれないか）
+const g=window.__g; document.getElementById('start').hidden=true; g.eng.render=()=>g.troops.E.uCam.value.copy(g.camera.position); await window.__seek(12*3600+15*60,false); g.setPlaying(true); g.play.speed=60; g.play.autoCam=false; g.controls.maxDistance=1e5;
+const s0=window.__sim, o=[]; let last=0; for(let i=0;i<1500;i++){ g.camera.position.set(-3300,2500,400); g.controls.target.set(-3317,120,159); window.__loop(); const S=window.__sim(); if(S.t-last>=30){ last=S.t; const K=S.byId.kobayakawa.cohorts.filter(c=>c.n&&c.calc?.seat?.lane!==undefined&&!c.calc.seat.wave).map(c=>{const a=(c.x+3317)*-.9703+(c.z-159)*.2421;return (c.x+3317)*.2421+(c.z-159)*.9703+a*a/360}).sort((a,b)=>a-b); o.push([new Date(S.t*1000).toISOString().slice(11,19),i,S.show?.shift|0,K[0]|0,K[K.length>>1]|0].join(' ')); } if(S.t>12.42*3600) break; }
+return o.join('\n');

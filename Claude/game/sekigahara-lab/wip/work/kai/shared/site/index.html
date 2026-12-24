@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>関ヶ原 1600 極</title>
+<meta name="claude:search" content="関ヶ原の戦いを実際の地形で再生する3D合戦シミュレーションの高画質版。17万人の兵、森、朝霧、硝煙をGPUで描き、時刻を進めながら視点を動かして見る。武将図鑑、もしもの分岐、描画の内訳表示、見どころを巡る鑑賞モードがある。">
+<link rel="stylesheet" href="card_font.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="max.css">
+</head>
+<body>
+<div id="view"></div>
+<div id="loading"><b>関ヶ原 1600 極</b><p>データを読み込んでいます</p><span><i></i></span></div>
+<div id="caption" hidden></div>
+<div id="fpsHint" hidden></div>
+<div id="fade"></div>
+<div id="modes" role="group" aria-label="見かた"><button id="mDrama" type="button">合戦の行方を追う</button><button id="mFree" type="button">自由視点</button></div>
+<div id="pv" hidden><canvas id="pvText"></canvas><div id="pvTop"><button id="pvBack" type="button">← 戻る</button><button id="pvSave" type="button">動画で保存</button></div><div id="pvBox" hidden></div></div>
+<div id="sub"><button id="mHot" type="button">激戦区を見る</button><button class="snd" type="button" aria-label="音" aria-pressed="true" title="音を消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="M3 9.2h4L12.4 4.6v14.8L7 14.8H3z"/><path class="wave" d="M15.4 9a4.3 4.3 0 0 1 0 6M18 6.4a8 8 0 0 1 0 11.2"/><path class="mute" d="M15.6 9.4l5.2 5.2M20.8 9.4l-5.2 5.2"/></svg></button></div>
+<div id="freeBar"><button class="snd" type="button" aria-label="音" aria-pressed="true" title="音を消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="M3 9.2h4L12.4 4.6v14.8L7 14.8H3z"/><path class="wave" d="M15.4 9a4.3 4.3 0 0 1 0 6M18 6.4a8 8 0 0 1 0 11.2"/><path class="mute" d="M15.6 9.4l5.2 5.2M20.8 9.4l-5.2 5.2"/></svg></button><button data-view="overview">全景</button><button data-view="ishida">笹尾山（三成）</button><button data-view="ieyasu">桃配山（家康）</button><button data-view="matsuo">松尾山（小早川）</button><button id="landBtn" type="button">降り立つ (F)</button><button id="fpsBtn" type="button">歩く (V)</button></div>
+<div id="cineBar" hidden><i></i><p id="cineText"></p><button id="cineBack" type="button">← 戻る</button><button id="cineAgain" type="button" hidden>もう一度見る</button></div>
+<div id="peekName" aria-hidden="true"></div>
+<div id="hotBar" hidden><span id="hotName"></span><button id="hotNext" type="button">他の激戦区を見る</button><button id="hotBack" type="button">合戦の続きを見る</button></div>
+<button id="bareOff" type="button">表示を戻す</button>
+<div id="labels"></div>
+<span id="front-guide" class="battle-guide" hidden></span>
+<span id="exit-guide" class="battle-guide" hidden></span>
+<span id="retreat-road" hidden>伊勢街道へ</span>
+
+<header id="title">
+  <h1>関ヶ原 <small>慶長5年9月15日（1600年10月21日）</small></h1>
+</header>
+
+<button id="panelToggle" type="button" aria-expanded="false" aria-controls="panel">設定</button>
+<aside id="panel" aria-label="表示と合戦の設定">
+  <button id="zukanBtn" class="zk-open">武将図鑑 <small>顔・能力・逸話</small></button>
+  <section>
+    <label>兵の大きさ <span id="scaleV">1.6倍</span>
+      <input id="scale" type="range" min="1" max="4" step="0.2" value="1.6">
+    </label>
+    <label hidden style="display:none">天候
+      <select id="fog"><option value="auto" selected>史実どおり（朝霧が晴れる）</option><option value="clear">晴れ</option><option value="haze">薄霞</option><option value="mist">霧</option></select>
+    </label>
+    <label hidden style="display:none"><input id="autoCam" type="checkbox" checked></label>
+    <label hidden style="display:none">名札
+      <select id="labelsSel"><option value="all">すべて</option><option value="major">主要のみ</option><option value="none">なし</option></select>
+    </label>
+  </section>
+  <section><h3>音</h3><label>音量 <input id="sndVol" type="range" min="0" max="1.4" step="0.05" value="0.8"></label><div class="btns"><button class="snd" type="button" aria-label="音" aria-pressed="true" title="音を消す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="M3 9.2h4L12.4 4.6v14.8L7 14.8H3z"/><path class="wave" d="M15.4 9a4.3 4.3 0 0 1 0 6M18 6.4a8 8 0 0 1 0 11.2"/><path class="mute" d="M15.6 9.4l5.2 5.2M20.8 9.4l-5.2 5.2"/></svg></button></div></section>
+  <section class="gfx"><h3>描画</h3>
+    <label>品質 <select id="q"></select></label><p id="qnote"></p>
+    <details class="more"><summary>詳しい設定</summary>
+    <label>描画の内訳 <select id="gv"><option value="0">完成画</option><option value="1">色（アルベド）</option><option value="2">法線</option><option value="3">環境遮蔽</option><option value="4">影の4段</option><option value="5">霧・硝煙・雲だけ</option><option value="6">粗さ・金属・透過</option><option value="7">動きベクトル</option></select></label>
+    <label>明るさ <input id="expo" type="range" min="-1.5" max="1.5" step="0.05" value="0"></label>
+    <label class="chk"><input id="aiC" type="checkbox" checked> 近くの兵を一人ずつ動かす</label>
+    <label class="chk">背中の旗 <select id="flagQ"><option value="1">寄ると減る（標準）</option><option value="2">全員に付ける</option><option value="0">なし（袖印・笠印だけ）</option></select></label>
+    <label class="chk"><input id="cutsC" type="checkbox" checked> 合戦の合間に、地上の戦いと名場面を差し込む</label>
+    <label class="chk"><input id="nearRT" type="checkbox" checked> 地上に近い時は人の速さに合わせる</label>
+    <label class="chk">近景の動きの速さ <select id="tempo"><option value="1">ゆったり</option><option value="1.35" selected>標準</option><option value="1.7">速い</option></select></label>
+    <label class="chk"><input id="mbc" type="checkbox" checked> 動きぼけ</label>
+    <label class="chk"><input id="dofc" type="checkbox" checked> 近景で背景をぼかす</label>
+    </details>
+    <div class="btns"><button id="slowBtn" type="button">スロー (B)</button><button id="tourBtn" type="button">CG技術解説 (G)</button><button id="bareBtn" type="button">表示を消す (H)</button></div>
+  </section>
+  <section class="stats"><div id="count"></div><div id="trees"></div><div id="tri"></div><div id="fps"></div><div id="gpu"></div></section>
+  <section class="legend">
+    <span class="lg"><i class="sd W">西</i>西軍</span><span class="lg"><i class="sd E">東</i>東軍</span><span class="lg"><i class="sd E turn">東</i>寝返り</span>
+  </section>
+  <details id="variantToggle">
+    <summary aria-controls="variants">異説・もしも<span class="variant-switch" aria-hidden="true"></span></summary>
+    <section id="variants">
+      <div id="ifs"></div>
+      <button id="ifRun" type="button">この条件で最初から</button>
+    </section>
+  </details>
+</aside>
+
+<article id="info" hidden></article>
+<aside id="officer-preview" role="tooltip" hidden></aside>
+<article id="card" hidden></article>
+<article id="summary" hidden></article>
+<ol id="log"></ol>
+<output id="dispatch" role="status" hidden></output>
+<output id="notice" role="status" hidden></output>
+<div id="start"><button id="startBtn"><b>いざ、合戦へ</b><small>天下分け目の一日が、幕を開ける</small></button><p><button id="zukanStart" class="zk-open">武将図鑑</button></p></div>
+<nav id="timeline">
+  <button id="playBtn">▶</button>
+  <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
+  <div class="jumps" role="group" aria-label="時刻を飛ばす"><button id="prevEv" type="button" title="前の出来事へ" aria-label="前の出来事へ">⏮</button><button id="back10" type="button" title="10分戻す">−10分</button><button id="fwd10" type="button" title="10分進める">＋10分</button><button id="nextEv" type="button" title="次の出来事へ" aria-label="次の出来事へ">⏭</button></div>
+  <div class="track"><div id="marks"></div><input id="seek" type="range" step="60"></div>
+  <select id="speed" aria-label="再生速度"><option value="1">実時間（1秒＝1秒）</option><option value="2">1秒＝2秒</option><option value="15">1秒＝15秒</option><option value="60" selected>等速（1秒＝1分）</option><option value="180">3倍速（1秒＝3分）</option><option value="480">8倍速（1秒＝8分）</option></select>
+</nav>
+
+<footer id="credit">地形：国土地理院 標高タイル（DEM10B）を加工（地図の外は鏡写しの仮の山並み） ／ 布陣・兵数・推移：通説に基づく簡易モデル ／ 武将名にカーソルで能力、クリックで解説 ／ 右上の「武将図鑑」で全武将の逸話</footer>
+
+<script>
+(() => {
+  const toggle = document.getElementById('panelToggle');
+  const panel = document.getElementById('panel');
+  const compact = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 600px)');
+  function setOpen(open, returnFocus = false) {
+    document.body.classList.toggle('panel-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '閉じる' : '設定';
+    if (returnFocus) toggle.focus();
+  }
+  toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('click', e => {
+    if (toggle.getAttribute('aria-expanded') !== 'true') return;
+    const action = e.target.closest('#zukanBtn, #ifRun, #tourBtn, #bareBtn, #landBtn, #fpsBtn, #slowBtn');
+    if (action || (!panel.contains(e.target) && !toggle.contains(e.target))) setOpen(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') setOpen(false, true);
+  });
+  compact.addEventListener('change', () => setOpen(false));
+})();
+</script>
+<script src="data/dem.js"></script>
+<script src="data/ground.js"></script>
+<script src="data/trees.js"></script>
+<script src="data/ground_detail.js"></script>
+<script src="data/card_relief.js"></script>
+<script src="data/geo.js"></script>
+<script src="data/prelude.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script src="js/battle.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

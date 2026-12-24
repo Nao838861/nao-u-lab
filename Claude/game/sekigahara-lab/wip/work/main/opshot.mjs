@@ -1,0 +1,12 @@
+// 冒頭の札を、札の時計で指定した秒ごとに撮る。node opshot.mjs <根> <出力> <秒,秒,…>
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs';
+const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer');
+const root = path.resolve(process.argv[2]), out = path.resolve(process.argv[3]), T = process.argv[4].split(',').map(Number), port = 8800 + process.pid % 900; fs.mkdirSync(out, { recursive: true });
+const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 1000));
+const b = await puppeteer.launch({ headless: true, protocolTimeout: 110000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+try { const p = await b.newPage(); p.on('pageerror', e => console.log('PAGEERR', e.message)); p.on('console', m => m.type() === 'error' && console.log('ERR', m.text().slice(0, 200))); await p.setViewport({ width: 1280, height: 720 });
+  await p.evaluateOnNewDocument(() => { window.__manual = 1; window.__dt = 1 / 30; const raf = requestAnimationFrame.bind(window); window.__vt = 1000; performance.now = () => window.__vt; window.requestAnimationFrame = (f) => raf(() => f(performance.now())); });
+  await p.goto(`http://localhost:${port}/?q=high`, { timeout: 100000 }); await p.waitForFunction('window.__ready === true', { timeout: 100000 }); const t0 = Date.now();
+  await p.evaluate(async () => { try { await window.__g.troops.loadHero?.(); } catch (e) { console.error('hero ' + e.message); } document.querySelector('#startBtn').click(); });
+  for (const t of T) { const r = await p.evaluate(async (t) => { const el = () => document.querySelector('#card .cine-fig'); let n = 0; const w = () => { const f = el(); return f?.t0 ? (performance.now() - f.t0) / 1000 : -1; }; while (w() < t && n++ < 900) { const s = w(); window.__vt += s > 0 && t - s > 1.6 && s < 6 ? 100 : 33.4; window.__loop(); await new Promise(r => requestAnimationFrame(r)); if (!el() || document.getElementById('card').hidden) { if (n > 60) break; } } return [w().toFixed(2), document.getElementById('card').hidden, window.__g.troops.agents.all().length, window.__g.camera.position.toArray().map(v => +v.toFixed(1)), window.__g.camera.fov]; }, t); await p.screenshot({ path: path.join(out, String(t).padStart(5, '0') + '.jpg'), type: 'jpeg', quality: 88 }); console.log(t, JSON.stringify(r), ((Date.now() - t0) / 1000).toFixed(0) + 's'); }
+} finally { await b.close(); srv.kill(); }

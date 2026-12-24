@@ -1,0 +1,14 @@
+// 今の範囲の中が変わっていないかを、頁の中の値で比べる。node chk.mjs <root> <out.json>
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import path from 'node:path'; import fs from 'node:fs';
+const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer');
+const [root, out, q = 'high'] = process.argv.slice(2), port = 8800 + process.pid % 900;
+const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 1200));
+const b = await puppeteer.launch({ headless: true, protocolTimeout: 90000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
+try { const p = await b.newPage(); p.on('pageerror', e => console.log('PAGEERR', e.message)); await p.setViewport({ width: 960, height: 540 }); await p.evaluateOnNewDocument(() => { window.__manual = 1; });
+  await p.goto(`http://localhost:${port}/?q=${q}`, { timeout: 100000 }); await p.waitForFunction('window.__ready === true', { timeout: 100000 });
+  const r = await p.evaluate(async () => { const g = window.__g, W = g.world, gl = g.eng.r.getContext(), pr = g.eng.r.properties, h = (a) => { let x = 2166136261; const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); for (let i = 0; i < u.length; i++) x = Math.imul(x ^ u[i], 16777619) >>> 0; return x; }, o = {};
+    const base = !window.OUTER, off = base ? 0 : 1024; for (const k of ['tMap', 'tMask', 'tLevee', 'tWater']) { const t = W.TU[k].value, G = pr.get(t).__webglTexture, f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, G, 0); const w = 4020, H = 2571, a = new Uint8Array(w * H * 4); gl.readPixels(0, off, w, H, gl.RGBA, gl.UNSIGNED_BYTE, a); const e = gl.getError(); if (k === 'tWater') for (let i = 0; i < a.length; i += 4) a[i + 1] = a[i + 2] = a[i]; o[k] = [h(a), a[40000], e, t.image.width, t.image.height]; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+    const D = W.treeData, n = W.innerTrees ?? W.treeCount; o.trees = [n, h(D.subarray(0, n * 8))]; o.all = W.treeCount; const V = new Float64Array(400000); let s = 7; const rn = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < V.length; i++) V[i] = g.heightAt((rn() - .5) * window.DEM_META.meters_x, (rn() - .5) * window.DEM_META.meters_y); o.height = h(V);
+    const P = W.terrain.geometry.attributes.position.array; o.mesh = h(P); const N = W.terrain.geometry.attributes.normal.array; o.normal = h(N.subarray(0, 670 * 427 * 3)); o.info = JSON.stringify(g.eng.r.info.memory); o.heap = performance.memory.usedJSHeapSize / 1e6 | 0; return o; });
+  console.log(JSON.stringify(r)); fs.writeFileSync(out, JSON.stringify(r));
+} finally { await b.close(); srv.kill(); }

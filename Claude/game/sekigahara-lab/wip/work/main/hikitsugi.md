@@ -1,0 +1,43 @@
+# 引き継ぎ（2026-12-24、利用上限で停止）
+- 本体は commit e1a8540b2b まで push 済み。統合版 main/w_int と同じ中身（CLAUDE.md と tests/gaku_trace.mjs は本体だけ）。
+- 差分をまとめて当てる道具: main/togo.sh <新しい写しの名前> <差分の絶対パス…>。p150 と p230 は初版どうしで衝突なし。
+- p180・p190 を入れた後に bake_replay（15分間隔）と fence_bake を焼き直し、main.js の replayFiles を更新する。p180 の前に p171。
+- オープニングの対峙の画（main/opk/003.6.jpg）の下端の境目が消えたか未確認。
+- 担当の途中の差分は、完成か途中かを確かめてから使う。
+
+## 停止した時の差分
+- 13:42 basho/p260.py 6217
+- 13:57 crowd2/p230.py 11279
+- 14:00 end/p150.py 52599
+- 14:02 face/p210.py 24815
+- 13:53 gun/p250.py 11924
+- 14:03 hada/p310.py 15489
+- 13:38 kai/p240.py 4885
+- 13:59 kai/vol/reel.js 52626
+- 14:02 kai/vol/v00.js 41742
+- 14:00 kai/vol/v01.js 107656
+- 14:04 kai/vol/v02.js 112402
+- 14:03 kai/vol/v03.js 79046
+- 13:50 kai/vol/v04.js 76164
+- 14:04 kai/vol/v05.js 86081
+- 14:03 kai/vol/v06.js 77976
+- 13:58 kai/vol/v07.js 79542
+- 14:00 kai/vol/v08.js 79443
+- 14:02 kai/vol/v09.js 110520
+- 13:56 main/p160.py 9645
+- 13:07 main/p178.py 9694
+- 13:22 main/p179.py 2449
+- 13:29 main/p179b.py 1441
+- 13:42 opt/p220.py 8059
+- 13:46 opt/p221.py 7599
+- 13:47 opt/p222.py 951
+- 13:49 opt/p223.py 3618
+- 13:53 opt/p224.py 2220
+- 13:56 opt/p225.py 1462
+- 13:47 opt/p230.py 460
+- 13:47 opt/p231.py 426
+- 13:51 se/p142.py 5942
+- 13:48 se/p143.py 5004
+- 13:54 uk/p190.py 14570
+- 13:35 yk/p171.py 1350
+- 13:35 yk/p180.py 9928

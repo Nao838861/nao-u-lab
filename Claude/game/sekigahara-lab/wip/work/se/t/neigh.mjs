@@ -1,0 +1,3 @@
+// K.neigh / K.scream を合成して書き出す（ブラウザ無し。AudioBuffer だけ真似る）
+import fs from 'node:fs'; globalThis.AudioBuffer = class { constructor(o) { Object.assign(this, o); this.c = Array.from({ length: o.numberOfChannels }, () => new Float32Array(o.length)); } getChannelData(i) { return this.c[i]; } copyToChannel(d, i) { this.c[i].set(d); } get duration() { return this.length / this.sampleRate; } };
+const [js, out] = process.argv.slice(2); let s = fs.readFileSync(js, 'utf8'); const i = s.indexOf('return K;'); console.log(s.slice(0, 1500).split('\n').filter((l) => /import|bakeAll|export/.test(l)).join('\n').slice(0, 1200)); console.log(i);

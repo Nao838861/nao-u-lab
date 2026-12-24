@@ -1,0 +1,3 @@
+# 差分の当て先を文字列で探すので、どの PC でも改行を LF に揃える
+* text=auto eol=lf
+*.bat text eol=crlf

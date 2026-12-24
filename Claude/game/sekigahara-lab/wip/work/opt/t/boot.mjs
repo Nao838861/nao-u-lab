@@ -1,0 +1,3 @@
+import { open, serve, launch } from './lib.mjs'; const t0=Date.now(), T=(s)=>console.log(((Date.now()-t0)/1000).toFixed(1), s);
+const d=process.argv[2]; const S = await serve([d]); T('serve'); const b = await launch(); T('launch');
+try { const pr = open(b, `http://localhost:${S.P0}/?q=ultra`); for(let k=0;k<17;k++){ await new Promise(r=>setTimeout(r,5000)); const pg=(await b.pages()).at(-1); const r=await Promise.race([pg.evaluate(()=>[window.__ready, document.getElementById('loadtext')?.textContent ?? document.body.innerText.slice(0,80)]).catch(e=>e.message.slice(0,80)), new Promise(r=>setTimeout(()=>r('応答なし'),3000))]); T(JSON.stringify(r)); if(r[0]===true) break; } await pr; T('ready'); } finally { await b.close(); S.stop(); }

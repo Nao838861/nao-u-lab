@@ -1,0 +1,993 @@
+[
+ {
+  "key": "gems3-crowd",
+  "title": "Animated Crowd Rendering",
+  "who": "Bryan Dudash（NVIDIA）",
+  "year": 2007,
+  "where": "GPU Gems 3, Chapter 2",
+  "url": "https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-2-animated-crowd-rendering",
+  "point": "全アニメーション・全フレームのボーン行列を1枚のテクスチャに詰め、頂点シェーダーの texture fetch で引くインスタンス描画。LOD は CPU で距離から選ぶ。9,547体を約34fps（1280×1024、160 draw）と報告。",
+  "same": "骨格アニメーションをテクスチャに焼き、頂点シェーダーで引く。インスタンス描画と段の選択。",
+  "diff": "あちらは行列（骨ごとに float4×4、うち1つは詰め物）で、1体につき1フレームを選ぶだけ。本作は四元数+位置で持ち、コマ間と複数モーションを混ぜた結果を1人1テクセルの姿勢パスに確定させてから、影と本描画が読む。",
+  "ok": true,
+  "volumes": [
+   1,
+   8
+  ],
+  "note": ""
+ },
+ {
+  "key": "gems3-grid",
+  "title": "Real-Time Rigid Body Simulation on GPUs",
+  "who": "Takahiro Harada（東京大学）",
+  "year": 2007,
+  "where": "GPU Gems 3, Chapter 29",
+  "url": "https://developer.nvidia.com/gpugems/gpugems3/part-v-physics-simulation/chapter-29-real-time-rigid-body-simulation-gpus",
+  "point": "粒子を1点として描き、位置に対応する格子のテクセルへ番号を書く（頂点シェーダーによる scatter）。深度・ステンシル・カラーマスクで1セル最大4個。近傍は 3×3×3 セルを読む。",
+  "same": "点描画で格子へ書き込み、周囲のセルだけを読んで押し合う。compute を使わない。",
+  "diff": "本作は2次元。1セル1人だけ（溢れた者は見えない）。人用と馬用の 320×320 を2枚並べた 640×320。剛体ではなく位置のずらしだけ。",
+  "ok": true,
+  "volumes": [
+   1,
+   9
+  ],
+  "note": ""
+ },
+ {
+  "key": "pcss",
+  "title": "Percentage-Closer Soft Shadows",
+  "who": "Randima Fernando（NVIDIA）",
+  "year": 2005,
+  "where": "SIGGRAPH 2005 Sketches",
+  "url": "https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf",
+  "point": "blocker search → 半影幅の見積もり w=(dR−dB)·wLight/dB → その幅で PCF、の三段。報告値は探索36+PCF 64 サンプル。",
+  "same": "三段の構成（遮蔽探索→半影幅→可変カーネル PCF）。",
+  "diff": "本作は太陽（平行光）なので dB で割らず、遮蔽物までの距離×係数（.015）を半影幅にする。探索は6点、PCF は 4/8/12/20点（画質別）。黄金角のディスクを画素ごとに回し、ノイズは TAA に任せる。幅は1.1〜16テクセルで頭打ち。",
+  "ok": true,
+  "volumes": [
+   5
+  ],
+  "note": ""
+ },
+ {
+  "key": "ms-shadow",
+  "title": "Common Techniques to Improve Shadow Depth Maps",
+  "who": "Microsoft（DirectX 技術記事）",
+  "year": null,
+  "where": "Microsoft Learn / Win32",
+  "url": "https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps",
+  "point": "平行光の投影範囲をテクセルの大きさ単位に floor で丸め、カメラ移動時の影の縁のちらつきを消す。投影の大きさを毎フレーム一定にする方が安定する、とも述べる。",
+  "same": "投影の原点をテクセル単位に丸める。",
+  "diff": "あちらは最小・最大の角を丸める。本作は範囲を球で囲み、球の中心を光の right/up 軸で丸める。さらに半径を2の1/6乗刻みに量子化し、地面までの距離で段の範囲が変わる時のちらつきも段階的にする。",
+  "ok": true,
+  "volumes": [
+   5
+  ],
+  "note": "ページに発表年の記載なし。"
+ },
+ {
+  "key": "mjp-shadow",
+  "title": "A Sampling of Shadow Techniques",
+  "who": "Matt Pettineo",
+  "year": 2013,
+  "where": "個人ブログ（The Danger Zone）",
+  "url": "https://therealmjp.github.io/posts/shadow-maps",
+  "point": "カスケードの安定化を解説。視錐の区間を球で囲んで回転で大きさが変わらないようにし、平行移動はテクセル単位に丸める。Valient の ShaderX6 の記事を最初の提案として挙げる。代償は実効解像度の低下。",
+  "same": "球で囲む+テクセルスナップ、の組み合わせそのもの。",
+  "diff": "本作は段の範囲を groundDist（地面までの距離）に比例させて動かすため、区間が固定という前提は外れる。半径の量子化（2^(1/6)刻み）で、変わる瞬間を減らしている。段3 は戦場全体の固定範囲。",
+  "ok": true,
+  "volumes": [
+   5
+  ],
+  "note": "Valient の原典（ShaderX6, 2008）は書籍で本文を確認できない。引用する時はこの記事を経由した形で書く。"
+ },
+ {
+  "key": "valient-csm",
+  "title": "Stable Rendering of Cascaded Shadow Maps",
+  "who": "Michal Valient",
+  "year": 2008,
+  "where": "ShaderX6",
+  "url": "",
+  "point": "（本文未読）球で囲む安定化の初出とされる。",
+  "same": "—",
+  "diff": "—",
+  "ok": false,
+  "volumes": [
+   5
+  ],
+  "note": "書籍のため公開の本体が無い。題も資料により「Stable Cascaded Shadow Maps」と揺れる。題を断定せず「Valient, ShaderX6」とし、mjp-shadow を出典にするのが安全。"
+ },
+ {
+  "key": "hbao",
+  "title": "Image-Space Horizon-Based Ambient Occlusion",
+  "who": "Louis Bavoil, Miguel Sainz, Rouslan Dimitrov（NVIDIA）",
+  "year": 2008,
+  "where": "SIGGRAPH 2008 Talks（スライド）",
+  "url": "https://developer.download.nvidia.cn/presentations/2008/SIGGRAPH/HBAO_SIG08b.pdf",
+  "point": "深度を高さ場とみなし、方向ごとに地平線角 h を行進で探し、AO=sin h − sin t（t は接平面の角）。角度バイアス、サンプルごとの減衰 W(r)=1−r²、画素ごとの回転と揺らし、ハーフレゾ+深度を見るぼかし。",
+  "same": "画面上で方向ごとに行進し最大の遮蔽を採る。角度バイアス（本作は .09 を引く）、距離の減衰、画素ごとの乱数、ハーフレゾ。",
+  "diff": "本作は地平線角を接平面との差で測らず、サンプル方向と法線の内積（=法線側から見た仰角の sin）の最大を採り、h(2−h) と 2.3 乗で濃さを整える経験式。ぼかしのパスは無く TAA に任せる。減衰は 1−.8·l/R の一次。",
+  "ok": true,
+  "volumes": [
+   5
+  ],
+  "note": "スライドの表紙に載る著者は Bavoil と Sainz。Dimitrov は SIGGRAPH の講演記録による。"
+ },
+ {
+  "key": "gtao",
+  "title": "Practical Realtime Strategies for Accurate Indirect Occlusion",
+  "who": "Jorge Jimenez, Xian-Chun Wu, Angelo Pesce, Adrian Jarabo",
+  "year": 2016,
+  "where": "Activision Technical Memo ATVI-TR-16-01（SIGGRAPH 2016 で発表）",
+  "url": "https://www.iryoku.com/downloads/Practical-Realtime-Strategies-for-Accurate-Indirect-Occlusion.pdf",
+  "point": "視線を含むスライスごとに両側の地平線角を探し、内側の積分を余弦重みで解析的に解く。1画素1方向を 4×4 の空間と6フレームで均す。多重反射は AO の3次式（係数はアルベドの一次式：a=2.0404ρ−.3324、b=−4.7951ρ+.6417、c=2.7552ρ+.6903）。鏡面は bent normal と円錐の GTSO。",
+  "same": "スライス×両側の探索、時間方向に均す考え、AO をアルベドで明るくする多重反射の近似という発想。",
+  "diff": "本作は GTAO ではない。スライスを法線の射影面に取らず、解析積分も無い。多重反射も論文の3次式ではなく 1−(1−ao)(1−.7ρ) を6割混ぜる独自の式。鏡面は ao² で、GTSO ではない。",
+  "ok": true,
+  "volumes": [
+   5,
+   3
+  ],
+  "note": "engine.js 1行目の「GTAO」は誤り。"
+ },
+ {
+  "key": "wronski-fog",
+  "title": "Volumetric Fog: Unified Compute Shader-Based Solution to Atmospheric Scattering",
+  "who": "Bartłomiej Wroński（Ubisoft Montreal）",
+  "year": 2014,
+  "where": "SIGGRAPH 2014, Advances in Real-Time Rendering",
+  "url": "https://www.advances.realtimerendering.com/s2014/wronski/bwronski_volumetric_fog_siggraph2014.pdf",
+  "point": "視錐に沿った 160×90×64（または128）のボリュームへ密度と照明を書き、奥へ積算して引く。深さは指数分布、到達は50〜128m、約1.1ms。従来の2Dレイマーチの弱点として低解像度時の深度の段差を挙げる。",
+  "same": "密度と照明を分けて考え、Henyey–Greenstein と影を掛けながら前から後ろへ積算する。",
+  "diff": "本作は froxel を持たず、画素ごとに直接レイマーチする（WebGL2 に compute が無い）。到達は 15km。そのため深度の段差が出るので4点の深度考慮アップサンプルが要り、透明物には別に透過率を渡す必要がある。",
+  "ok": true,
+  "volumes": [
+   6
+  ],
+  "note": ""
+ },
+ {
+  "key": "hillaire15",
+  "title": "Physically Based and Unified Volumetric Rendering in Frostbite",
+  "who": "Sébastien Hillaire（EA/Frostbite）",
+  "year": 2015,
+  "where": "SIGGRAPH 2015, Advances in Real-Time Rendering",
+  "url": "https://www.slideshare.net/DICEStudio/physically-based-and-unified-volumetric-rendering-in-frostbite",
+  "point": "1区間の散乱を (S−S·e^(−σt·D))/σt と解析的に積分し、刻みの粗さによるエネルギーの狂いを防ぐ。既定は 8×8 画素のタイル×64段。時間方向は5%の指数平均。",
+  "same": "積分の形が同じ。本作の L += T·S·(1−e^(−σ·ds)); T *= e^(−σ·ds) は、S を「σt で割り済みの散乱（アルベド×光）」と読めば同じ式。",
+  "diff": "froxel ではなく視線ごとの直接マーチ。霧の専用の時間方向の再利用は無く、最終画の TAA に任せる。σ は無彩色のスカラー（色はアルベド側だけ）。",
+  "ok": true,
+  "volumes": [
+   6
+  ],
+  "note": "公式ページ https://www.ea.com/news/physically-based-unified-volumetric-rendering-in-frostbite 。式は 2020 年の同氏のスライド（hillaire20-slides）にも載る。"
+ },
+ {
+  "key": "schneider15",
+  "title": "The Real-time Volumetric Cloudscapes of Horizon: Zero Dawn",
+  "who": "Andrew Schneider, Nathan Vos（Guerrilla Games）",
+  "year": 2015,
+  "where": "SIGGRAPH 2015, Advances in Real-Time Rendering",
+  "url": "https://www.advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf",
+  "point": "128³（Perlin–Worley+Worley）と 32³（Worley）の3Dノイズ、カール、天候マップ。視線64〜128、光方向は円錐状に6点。照明は Beer × Henyey–Greenstein × powder（浅い所を暗くする項）。1/16 画素ずつ更新し再投影、約2ms。",
+  "same": "高さの山形×ノイズから雲量を引いて形を作り、縁を細かいノイズで削る。太陽側へ数点の光のマーチ、Beer と powder と HG。",
+  "diff": "本作は 64³ のノイズ1枚を 7,800／2,700／620m の3つの大きさで引く。天候マップもカールも無い。光は4点で一直線上（円錐に散らさない）。powder は太陽側の光学的深さではなく、その点の密度から 1−.6·e^(−7·密度) として掛ける別の式。粗い刻みと細かい刻みの切り替えと専用の再投影は無い。",
+  "ok": true,
+  "volumes": [
+   6
+  ],
+  "note": "式はスライド63〜64枚目の図で確認：Beer は E=e^(−d)、powder は E=1−e^(−2d)、二つの積が Beer's-Powder。視線が光の向きに近い時だけ見える効果なので、向きで弱めるべきだとも述べる。本作の powder は向きを見ない。"
+ },
+ {
+  "key": "hillaire20-slides",
+  "title": "A Scalable and Production Ready Sky and Atmosphere Rendering Technique（講演スライド）",
+  "who": "Sébastien Hillaire（Epic Games）",
+  "year": 2020,
+  "where": "SIGGRAPH 2020, Physically Based Shading in Theory and Practice",
+  "url": "https://blog.selfshadow.com/publications/s2020-shading-course/hillaire/s2020_pbs_hillaire_slides.pdf",
+  "point": "空の輝度を緯度経度の Sky-View LUT に置き、緯度を非線形に割り当てて地平線の細部を守る。多重散乱は2次元 LUT（高度×太陽の向き）。雲は複数オクターブの単散乱（Wrenninge）で多重散乱を近似し、積分は区間ごとの解析式。",
+  "same": "方位×仰角の低解像度 LUT（本作 256×192）に空を置き、仰角を平方根で割り付けて地平線へ解像度を寄せる。オゾンも入れる。雲の Beer 二項は「オクターブ2つ」の発想と同じ。",
+  "diff": "本作は透過率 LUT と多重散乱 LUT と空気遠近のボリュームを持たない。視線20×太陽7ステップを直接積分し、多重散乱は経験的な加算。太陽の向きか霞が変わった時だけ焼き直す。",
+  "ok": true,
+  "volumes": [
+   5,
+   6
+  ],
+  "note": "論文（EGSR 2020、CGF 39(4)、https://diglib.eg.org/handle/10.1111/cgf14050 ）は PDF が 403 で本文未読。LUT の解像度や係数表を論文から引用しないこと。"
+ },
+ {
+  "key": "salvi16",
+  "title": "An Excursion in Temporal Supersampling",
+  "who": "Marco Salvi（NVIDIA）",
+  "year": 2016,
+  "where": "GDC 2016",
+  "url": "https://developer.download.nvidia.com/gameworks/events/GDC2016/msalvi_temporal_supersampling.pdf",
+  "point": "近傍の1次・2次モーメントから平均μと標準偏差σを求め、μ±γσ の AABB で履歴をクリップする variance clipping。γ=1 を推奨。残るちらつきと、広い窓への拡張も扱う。",
+  "same": "3×3 の平均・分散から箱を作り、履歴を箱の中心へ向けてクリップする。",
+  "diff": "本作は γ=1.25 とやや緩く、YCoCg で行う。動きベクトルは最長ではなく、最も手前の画素のものを採る（Karis の方式）。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": ""
+ },
+ {
+  "key": "karis14",
+  "title": "High Quality Temporal Supersampling",
+  "who": "Brian Karis（Epic Games）",
+  "year": 2014,
+  "where": "SIGGRAPH 2014, Advances in Real-Time Rendering",
+  "url": "https://de45xmedrsdbp.cloudfront.net/Resources/files/TemporalAA_small-59732822.pdf",
+  "point": "Halton(2,3) の揺らし、指数移動平均、トーンマップの重みを掛けて平均、手前の速度を採る dilation、YCoCg の箱への clip、ちらつき対策。SSAO や SSR のノイズも TAA が消す、と述べる。",
+  "same": "Halton(2,3)、最前面の動きベクトル、YCoCg、clamp ではなく clip、トーンマップ領域での混合、ノイズの始末を TAA に任せる設計。",
+  "diff": "本作は箱を min/max ではなく分散から作る（Salvi）。トーンマップは輝度ではなく最大成分で割る c/(1+max(r,g,b))。揺らしは16点（資料の図は8点）。ちらつき専用の対策は無い。",
+  "ok": true,
+  "volumes": [
+   7,
+   5
+  ],
+  "note": ""
+ },
+ {
+  "key": "lengyel-fur",
+  "title": "Real-Time Fur over Arbitrary Surfaces",
+  "who": "Jerome Lengyel, Emil Praun, Adam Finkelstein, Hugues Hoppe",
+  "year": 2001,
+  "where": "ACM Symposium on Interactive 3D Graphics 2001",
+  "url": "https://www.hhoppe.com/fur.pdf",
+  "point": "毛の体積テクスチャを同心の半透明シェル（既定16層）として重ね、輪郭には面に垂直な fin を立てる。lapped textures で任意の面に貼り、毛の流れはシェルのずらしで表す。",
+  "same": "殻を法線方向に重ねて毛を作り（本作は14層）、流れの向きへずらす。輪郭の弱さを別の形で補う。",
+  "diff": "本作は lapped texture を使わず手続きの毛。半透明の重ね順を避けて抜き（deferred の G-buffer に書く）にする。輪郭は fin ではなく、たてがみ・尾・蹴爪の毛束の板で補う。寄りの最大3頭だけ。",
+  "ok": true,
+  "volumes": [
+   1,
+   2
+  ],
+  "note": ""
+ },
+ {
+  "key": "sheen-charlie",
+  "title": "Production Friendly Microfacet Sheen BRDF",
+  "who": "Alejandro Conty Estevez, Christopher Kulla（Sony Pictures Imageworks）",
+  "year": 2017,
+  "where": "SIGGRAPH 2017 コース「Physically Based Shading in Theory and Practice」",
+  "url": "https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_sheen.pdf",
+  "point": "布の逆光の艶のためのマイクロファセット分布（通称 Charlie）。D=(2+1/r)·sin^(1/r)θ/2π。影の項の近似と、下地をアルベドで縮める層の重ね方を示す。",
+  "same": "浅い角度で布の縁が光る、という狙い。",
+  "diff": "本作の silk は NDF を持たない。(拡散色×1.6+.012)·(1−N·V)^2.6 を日なたに足すだけの rim の近似で、Charlie でも Ashikhmin でもない。下地を縮めないのでエネルギーは保存しない。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": "「sheen」と書くのはよいが、Charlie sheen と書かないこと。"
+ },
+ {
+  "key": "filament",
+  "title": "Physically Based Rendering in Filament",
+  "who": "Romain Guy, Mathias Agopian（Google）",
+  "year": null,
+  "where": "Filament 公式ドキュメント",
+  "url": "https://google.github.io/filament/main/filament.html",
+  "point": "clear coat は GGX+Kelemen の可視項+Schlick（F0=.04）で、下地を (1−Fc) で弱めて足す。cloth は Ashikhmin のベルベット分布と Charlie を紹介する。",
+  "same": "漆の層：GGX の鋭い2枚目のローブ、固定の F0（本作 .045）、下地を (1−Fc) 倍してから足す。",
+  "diff": "本作の可視項は Kelemen ではなく下地の粗さで計算した Smith の値を使い回す。層の下で F0 を変える補正は無い。減衰は N·V のフレネルを1回だけ。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": ""
+ },
+ {
+  "key": "karis13",
+  "title": "Real Shading in Unreal Engine 4",
+  "who": "Brian Karis（Epic Games）",
+  "year": 2013,
+  "where": "SIGGRAPH 2013 コース「Physically Based Shading in Theory and Practice」",
+  "url": "https://neil3d.github.io/reading/assets/slides/s2013_pbs_epic_slides.pdf",
+  "point": "GGX、Schlick を Smith に合わせた可視項、Schlick のフレネル。環境光の鏡面は split-sum（事前フィルターした環境×BRDF の LUT）。",
+  "same": "GGX+Schlick 近似の可視項+Schlick のフレネル、α=roughness²。",
+  "diff": "可視項の k は α/2（点光源向けの粗さの付け替えはしない）。split-sum も環境マップも LUT も無く、解析的な空・地平・地面の色を粗さでぼかして1点で引く。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": ""
+ },
+ {
+  "key": "aces-hill",
+  "title": "ACES.hlsl（BakingLab）",
+  "who": "Stephen Hill（実装。BakingLab は Matt Pettineo と David Neubelt）",
+  "year": null,
+  "where": "GitHub: TheRealMJP/BakingLab（MIT）",
+  "url": "https://github.com/TheRealMJP/BakingLab/blob/master/BakingLab/ACES.hlsl",
+  "point": "sRGB→AP1（RRT の彩度込み）の行列、RRT+ODT の有理式の当てはめ、AP1→sRGB の行列、の三段の近似。",
+  "same": "本作の aces() は、2つの行列も有理式の定数もこれと同じ。",
+  "diff": "本作はこの前に、露出、色調の補正、.18 を支点にしたコントラスト、色温度を掛ける。出力の符号化は sRGB の区分式ではなく 1/2.2 乗。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": "「ACES」とだけ書くなら、本来の RRT+ODT ではなく近似の当てはめであることを添える。"
+ },
+ {
+  "key": "aces-narkowicz",
+  "title": "ACES Filmic Tone Mapping Curve",
+  "who": "Krzysztof Narkowicz",
+  "year": 2016,
+  "where": "個人ブログ",
+  "url": "https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/",
+  "point": "1本の有理式（2.51, .03, 2.43, .59, .14）による ACES の近似。チャンネルごとに掛けるので明るい色が濃くなりすぎる、と自ら断る。より現実的な物として Hill の版を案内する。",
+  "same": "（使っていない）",
+  "diff": "本作は Narkowicz の1本の曲線ではなく、Hill の行列付きの近似。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": "出典として Narkowicz を挙げないこと。比較としてだけ使える。"
+ },
+ {
+  "key": "mikkelsen10",
+  "title": "Bump Mapping Unparametrized Surfaces on the GPU",
+  "who": "Morten S. Mikkelsen（Naughty Dog）",
+  "year": 2010,
+  "where": "Journal of Graphics, GPU, and Game Tools 15(1)（公開版の草稿）",
+  "url": "https://www.slideshare.net/hodgman/bump-mapping-unparametrized-surfaces-on-the-gpu",
+  "point": "接空間も UV も使わず、位置と高さの ddx/ddy から表面勾配を作って法線から引く。微分が 2×2 画素の差分なので、拡大すると平らな面が見えるという弱点も書く。",
+  "same": "位置と高さの画面微分から法線を傾ける。UV の接空間が要らない。",
+  "diff": "式の骨格は同じ（|det|·N−sign(det)·(dh/dx·r1+dh/dy·r2)）。本作は、画素フットプリントで高さの振幅を減衰させて高周波の破綻を抑える。頂点で動く兵は、動いた後のワールド座標の微分を使う。武将・兵（bumpN）、地形、木の幹の3か所。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": "設計書のリンク（docs.unrealengine.com の PDF）は 403 で読めなかった。"
+ },
+ {
+  "key": "ign",
+  "title": "Interleaved Gradient Noise: A Different Kind of Low Discrepancy Sequence",
+  "who": "demofox",
+  "year": 2022,
+  "where": "The blog at the bottom of the sea",
+  "url": "https://blog.demofox.org/2022/01/01/interleaved-gradient-noise-a-different-kind-of-low-discrepancy-sequence/",
+  "point": "Jimenez が2014年に示した IGN の解説。任意の 3×3 画素が 0〜1 をほぼ均等に覆うため、3×3 近傍で履歴を絞る TAA と相性がよい。フレームごとに座標を 5.588238 ずつずらし、64 で折り返す。",
+  "same": "本作の ign() と、定数も時間のずらし（5.588238×(frame mod 64)）も同じ。影・AO・霧・LOD のディザ・被写界深度・動きぼけの乱数に使う。",
+  "diff": "最終段の階調のディザにも同じ関数を使う。blue noise のテクスチャは持たない。",
+  "ok": true,
+  "volumes": [
+   7,
+   5,
+   6
+  ],
+  "note": "初出は Jimenez, SIGGRAPH 2014（jimenez14）。設計書や字幕で「blue noise」と書かないこと。"
+ },
+ {
+  "key": "jimenez14",
+  "title": "Next Generation Post Processing in Call of Duty: Advanced Warfare",
+  "who": "Jorge Jimenez（Activision Blizzard）",
+  "year": 2014,
+  "where": "SIGGRAPH 2014, Advances in Real-Time Rendering",
+  "url": "https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/",
+  "point": "段階的な縮小・拡大で作るブルーム、scatter-as-you-gather の被写界深度と動きぼけ、IGN と螺旋の8点による影のフィルターなど（公式ページの要旨による）。",
+  "same": "閾値の無い段階的な縮小・拡大という構成（本作は6段）、IGN。",
+  "diff": "縮小のフィルターなど細部は、本体を読むまで断定しない。本作の縮小は 1.2 画素間隔の 3×3 テント、拡大も 3×3 テント、初段だけ輝度の重み。",
+  "ok": false,
+  "volumes": [
+   7,
+   5
+  ],
+  "note": "スライドの本体は 400MB を超える pptx だけで、閲覧できない。要旨は公式ページで確認した。"
+ },
+ {
+  "key": "gustafsson-dof",
+  "title": "Bokeh depth of field in a single pass",
+  "who": "Dennis Gustafsson",
+  "year": 2018,
+  "where": "Voxagon Blog",
+  "url": "https://blog.voxagon.se/2018/05/04/bokeh-depth-of-field-in-single-pass.html",
+  "point": "黄金角の螺旋に沿って集め、各サンプルの錯乱円が届くかで重みを付ける1パスの被写界深度。奥のサンプルの錯乱円は中心の2倍で頭打ちにし、ピントの合った物の縁へのにじみを抑える。",
+  "same": "黄金角の配置、「サンプルの錯乱円がここまで届くか」を smoothstep で判定、奥のサンプルの錯乱円を中心の大きさで制限。",
+  "diff": "本作は 24/40/64点に固定し、螺旋を画素ごと・フレームごとに回す。TAA より後段なので、このノイズは均されずに残る。奥のサンプルの制限は1.5倍。届かないサンプルは平均で埋めず捨てる。明るい点を少し重くする。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": ""
+ },
+ {
+  "key": "juckett-ik",
+  "title": "Analytic Two-Bone IK in 2D",
+  "who": "Ryan Juckett",
+  "year": 2008,
+  "where": "個人サイト",
+  "url": "https://www.ryanjuckett.com/analytic-two-bone-ik-in-2d/",
+  "point": "余弦定理で2本の骨の角度を解く。届かない目標は余弦を [−1,1] に収めて最善の姿勢にする。",
+  "same": "余弦定理による解析解。",
+  "diff": "本作は 3D。関節の張り出す向き（pole）を渡して平面を決め、2本の骨の四元数まで返す（motion.js の ik／limb）。届かない目標は、角度を切り詰める代わりに距離を滑らかに頭打ちにし、肘と膝が跳ぶのを防ぐ。実行時ではなく、動きを焼き込む時だけ解く。",
+  "ok": true,
+  "volumes": [
+   1
+  ],
+  "note": ""
+ },
+ {
+  "key": "orca",
+  "title": "Reciprocal n-Body Collision Avoidance",
+  "who": "Jur van den Berg, Stephen J. Guy, Ming Lin, Dinesh Manocha",
+  "year": 2011,
+  "where": "Robotics Research（ISRR 2009）",
+  "url": "https://gamma.cs.unc.edu/ORCA/publications/ORCA.pdf",
+  "point": "各自が相手と半分ずつ避ける前提で、許される速度を半平面にし、線形計画で希望に最も近い速度を選ぶ。通信なしに一定時間の無衝突を保証する。",
+  "same": "各自が独立に計算し、近い相手だけを見る。",
+  "diff": "本作の個別 AI は速度の計画をしない。間合いと押し合いによる力の足し算で、無衝突の保証は無い。敵とは避けるのではなく間合いに入って止まる。",
+  "ok": true,
+  "volumes": [
+   9
+  ],
+  "note": ""
+ },
+ {
+  "key": "lanchester",
+  "title": "Lanchester の法則（二乗則・一次則）",
+  "who": "F. W. Lanchester（1916）。確認に使ったのは百科事典の項",
+  "year": 1916,
+  "where": "Aircraft in Warfare／Wikipedia「Lanchester's laws」",
+  "url": "https://en.wikipedia.org/wiki/Lanchester%27s_laws",
+  "point": "狙って撃ち合う戦いは dA/dt=−βB, dB/dt=−αA（二乗則）。一対一しかできない白兵戦では、兵力差がそのまま残る一次則になる。",
+  "same": "相手の戦える人数に比例して損耗する、という考え。",
+  "diff": "本作の圧力は √n_a に比例し（正面幅で頭打ち）、相手が複数なら √n_b で配分する。人数そのものに比例する二乗則ではなく、一次則とも違う。質・士気・側背（1.35／1.8倍）・陣地の係数が掛かる。",
+  "ok": false,
+  "volumes": [
+   9
+  ],
+  "note": "原典の複写（FSU の講義ページ）は大きすぎて読めず、百科事典だけで確認した。二乗則・一次則の説明には atkinson-lanchester を使うこと。"
+ },
+ {
+  "key": "acu-crowd",
+  "title": "Massive Crowd on Assassin's Creed Unity: AI Recycling",
+  "who": "Francois Cournoyer（Ubisoft）",
+  "year": 2015,
+  "where": "GDC 2015",
+  "url": "https://www.gdcvault.com/play/1022141/Massive-Crowd-on-Assassin-s",
+  "point": "低解像度の NPC と高解像度の NPC を、見えないように入れ替える AI の LOD。本物の AI 40体、高解像度モデル120体という制限で1万人を出した（GDC Vault の要旨による）。",
+  "same": "遠くは軽い群れ、近くだけ個別の AI、という二層。",
+  "diff": "講演の本体を読んでいないので、引き継ぎの細部は比べられない。",
+  "ok": false,
+  "volumes": [
+   9,
+   1
+  ],
+  "note": "要旨のみ。動画・スライドは会員向け。"
+ },
+ {
+  "key": "bend-sss",
+  "title": "Inside Bend: Screen Space Shadows",
+  "who": "Kevin McAllister（講演は Graham Aldridge、Bend Studio）",
+  "year": 2023,
+  "where": "Bend Studio ブログ／SIGGRAPH 2023",
+  "url": "https://www.bendstudio.com/blog/inside-bend-screen-space-shadows",
+  "point": "影のマップで拾えない細部と遠くの影を、画面の深度だけで補う（紹介記事による）。",
+  "same": "深度バッファを太陽へ向けて行進し、影のマップの細部を補う。",
+  "diff": "実装の細部は、資料が zip の配布だけなので比べられない。本作は画素ごとに世界座標で 8/12/20 ステップ進み、900m より近い所だけに掛ける。",
+  "ok": false,
+  "volumes": [
+   5
+  ],
+  "note": "スライドとコードは zip のダウンロードのみ。"
+ },
+ {
+  "key": "gpuopen-grass",
+  "title": "Procedural grass rendering",
+  "who": "Carsten Faber, Bastian Kuth, Quirin Meyer, Max Oberberger（AMD ほか）",
+  "year": 2024,
+  "where": "AMD GPUOpen",
+  "url": "https://gpuopen.com/learn/mesh_shaders/mesh_shaders-procedural_grass_rendering/",
+  "point": "メッシュシェーダー1グループで草の一区画を生成。遠いほど本数を減らし、残りの葉を太くして見た目の密度を保つ。二次ベジェの葉、sin+Perlin の風。",
+  "same": "保存した配置を持たず、その場で葉を作る。距離で本数を減らし、残る葉を太らせる。",
+  "diff": "本作は1インスタンスが4〜14枚の葉の株。メッシュシェーダーが使えないので、固定の格子をカメラに追従させ、頂点シェーダーでハッシュとマスクから要らない株を捨てる。",
+  "ok": true,
+  "volumes": [
+   4
+  ],
+  "note": "本作で葉が太くなるのは、距離帯ごとに別の株の形（葉幅 .10→.26→.75）を使うため。連続的には変えない。"
+ },
+ {
+  "key": "wohllaib-grass",
+  "title": "Procedural Grass in Ghost of Tsushima",
+  "who": "Eric Wohllaib（Sucker Punch Productions）",
+  "year": 2021,
+  "where": "GDC 2021, Advanced Graphics Summit",
+  "url": "https://gdcvault.com/play/1027214/",
+  "point": "広い草原をメモリと処理時間の制限の中で生成・描画する手法（GDC Vault の要旨による）。",
+  "same": "草の配置を保存せず、GPU 側で決めるという考え。",
+  "diff": "講演の本体を読めていないので、細部の比較は書かない。",
+  "ok": false,
+  "volumes": [
+   4
+  ],
+  "note": "要旨のみ。比較には gpuopen-grass を使える。本作は一本ごとではなく、4〜14枚の葉の株ごとなので、設計書の「一本ごとの GPU 生成という考えが同じ」は直す。"
+ },
+ {
+  "key": "brucks-impostor",
+  "title": "Realistic Foliage Imposter and Forest Rendering in UE4",
+  "who": "Ryan Brucks（Epic Games）",
+  "year": 2018,
+  "where": "GDC 2018（予告記事）",
+  "url": "https://gamedeveloper.com/art/make-like-a-tree-and-leave-time-at-gdc-2018-for-this-talk-on-ue4-foliage-rendering",
+  "point": "効率のよいインポスターで森を描く講演の予告。pixel depth offset で影と交差を合わせることに触れる。",
+  "same": "多視点を焼いたインポスター、深度を戻して交差と影を合わせる点。",
+  "diff": "八面体写像の詳細は本文で確認できていない。",
+  "ok": false,
+  "volumes": [
+   4
+  ],
+  "note": "本人の記事（shaderbits.com/blog/octahedral-impostors）は本文が取得できず。"
+ },
+ {
+  "key": "killzone2-shadow",
+  "title": "Deferred Rendering in Killzone 2",
+  "who": "Michal Valient（Guerrilla Games）",
+  "year": 2007,
+  "where": "Develop Conference 2007（Brighton）",
+  "url": "https://www.slideshare.net/slideshow/deferred-rendering-in-killzone-2-9691589/9691589",
+  "point": "最大4段のカスケード（各 512²）。カメラに付いて回ると画素未満のずれで影がちらつくため、カスケードを回転させず、視錐の区間を球で囲み、世界の原点を影のマップへ投影して最寄りの画素の角へ丸める。G-buffer は RGBA8×4+深度。",
+  "same": "球で囲む・回転させない・テクセル単位に丸める、の三点が本作の fitCascades と同じ。動きベクトルも G-buffer に持つ。",
+  "diff": "本作は区間の長さがカメラの高さで変わるので、半径も 2^(1/6) 刻みに丸める。4段は 4096²（高は 2048²）の別々のテクスチャで、更新を毎／毎／2／10フレームに分ける。段の境は乱数で点々と混ぜる。",
+  "ok": true,
+  "volumes": [
+   5,
+   0
+  ],
+  "note": "安定化の出典はこれを使う。ShaderX6 の記事の著者本人が、公開資料で同じ方法を説明している。"
+ },
+ {
+  "key": "ue-skincache",
+  "title": "Skeletal Mesh Rendering Paths（Skin Cache）",
+  "who": "Epic Games（公式ドキュメント）",
+  "year": null,
+  "where": "Unreal Engine Documentation",
+  "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/skeletal-mesh-rendering-paths-in-unreal-engine",
+  "point": "compute shader でスキニング済みの位置と法線・接線を頂点バッファに置き、描画は素通しの頂点ファクトリーで読む。メモリの上限を超えた物は通常のスキニングに戻る。",
+  "same": "姿勢の計算を描画の前に一度だけ行い、結果を描画側が読む。",
+  "diff": "あちらは頂点単位で結果を置く。本作は1人1テクセル×3枚に「足元・向き・コマの番号と混ぜ具合」だけを置き、骨の合成とスキニングは頂点シェーダーで毎回行う。人数が多く頂点数の合計が巨大なので、置く量を人数分に抑えた形。",
+  "ok": true,
+  "volumes": [
+   1,
+   8
+  ],
+  "note": ""
+ },
+ {
+  "key": "atkinson-lanchester",
+  "title": "Targeting, Deployment and Loss-Tolerance in Lanchester Engagements",
+  "who": "Michael P. Atkinson, Moshe Kress, Niall J. MacKay",
+  "year": 2021,
+  "where": "Operations Research 69(1)（受理版）",
+  "url": "https://eprints.whiterose.ac.uk/162499/1/Atkinson_Kress_MacKay.pdf",
+  "point": "二乗則 dB/dt=−rR, dR/dt=−bB と、一対一の連続になる古代型の一次則を整理し、展開できる人数の上限・標的の識別・損害への耐性を入れた時の変形を示す。",
+  "same": "同時に戦える人数に上限がある、という制約（本作の「正面幅で頭打ち」）と、全滅の前に崩れるという扱い。",
+  "diff": "本作は定数の上限ではなく √n で頭打ちにし、解析解も持たない。質・士気・疲労・側背の係数を掛け、2秒刻みで数値的に進める。士気 .18 未満か残り2割2分未満で崩れる。",
+  "ok": true,
+  "volumes": [
+   9
+  ],
+  "note": "「Lanchester の二乗則を使う」とは書かない。「Lanchester 型の損耗に √n の正面幅を入れた」なら正しい。"
+ },
+ {
+  "key": "boids",
+  "title": "Flocks, Herds, and Schools: A Distributed Behavioral Model",
+  "who": "Craig W. Reynolds",
+  "year": 1987,
+  "where": "SIGGRAPH 1987（Computer Graphics 21(4)）",
+  "url": "https://my.eng.utah.edu/~cs6665/Reynolds-1987-FHS.pdf",
+  "point": "衝突の回避・速度を合わせる・群れの中心へ寄る、の三つの局所的な振る舞いで群れを作る。距離の逆二乗で効かせると、線形のばねより自然で落ち着く、と報告。",
+  "same": "近い相手だけを見て離れる力。",
+  "diff": "本作の兵は速度合わせも中心への引き寄せも持たない。隊の中の持ち場が先に決まっていて、そこへ戻る力と、近い相手（1.02m 以内）からの線形の押し返しで動く。",
+  "ok": true,
+  "volumes": [
+   9
+  ],
+  "note": "スキャンのうち p.25・28・30 だけを読んだ（全ページは読んでいない）。「boids を使う」とは書かないこと。"
+ },
+ {
+  "key": "helbing-force",
+  "title": "Social Force Model for Pedestrian Dynamics",
+  "who": "Dirk Helbing, Péter Molnár",
+  "year": 1995,
+  "where": "Physical Review E 51（arXiv: cond-mat/9805244）",
+  "url": "https://arxiv.org/pdf/cond-mat/9805244",
+  "point": "歩行者を、望む速度への緩和・他人や壁からの反発・引き寄せの力の和で動かす運動方程式。",
+  "same": "本作の個別 AI にいちばん近い。望む速度（目標へ）+周囲からの反発+壁（竹矢来）を足し、加速度を制限して積分する。",
+  "diff": "反発は指数型の楕円ポテンシャルではなく距離に線形のばね。前から来る相手には横へよける項を足す（2.4m 以内）。間合い・槍ぶすま・決闘中の相手などで距離を変える。乱数の揺らぎの項は無い。",
+  "ok": true,
+  "volumes": [
+   9
+  ],
+  "note": "掲載は Physical Review E 51, 4282–4286（1995）。読んだのは1998年に arXiv へ置かれた版。"
+ },
+ {
+  "key": "oz-volumes",
+  "title": "Oz: The Great and Volumetric",
+  "who": "Magnus Wrenninge, Chris Kulla, Viktor Lundqvist（Sony Pictures Imageworks）",
+  "year": 2013,
+  "where": "SIGGRAPH 2013 Talks",
+  "url": "https://fpsunflower.github.io/ckulla/data/oz_volumes.pdf",
+  "point": "多重散乱を、消散・寄与・位相関数の偏りを段ごとに弱めた単散乱の和（オクターブ）で近似する。既定は N=8、a=b=c=1/2。",
+  "same": "本作の雲の e^(−.011·od)+.28·e^(−.0028·od) は、消散を約1/4、寄与を .28 にした2オクターブ目を足した形になっている。",
+  "diff": "本作は2段だけで、位相関数は両方に同じ物を掛ける（c に当たる処理が無い）。",
+  "ok": true,
+  "volumes": [
+   6
+  ],
+  "note": ""
+ },
+ {
+  "key": "toft-clouds",
+  "title": "Optimisations for Real-Time Volumetric Cloudscapes",
+  "who": "Alastair Toft, Huw Bowles, Daniel Zimmermann（Studio Gobo）",
+  "year": 2016,
+  "where": "arXiv:1609.05344",
+  "url": "https://ar5iv.labs.arxiv.org/html/1609.05344",
+  "point": "区間ごとに透過率を解析的に積分し、画素ごとの揺らしと TAA を組み合わせて、雲のステップを128から8へ減らす。",
+  "same": "本作の雲とほぼ同じ組み合わせ：少ないステップ（14/24/40）、画素ごとの揺らし、解析的な積分、ハーフレゾ、専用の再投影なし。",
+  "diff": "あちらは低解像度のバッファに TAA を掛ける。本作は合成後の全体に一度だけ掛ける。",
+  "ok": true,
+  "volumes": [
+   6
+  ],
+  "note": "本作の雲の説明には、Schneider と並べてこれを挙げるのが実態に近い。"
+ },
+ {
+  "key": "gems3-offscreen",
+  "title": "High-Speed, Off-Screen Particles",
+  "who": "Iain Cantlay（NVIDIA）",
+  "year": 2007,
+  "where": "GPU Gems 3, Chapter 23",
+  "url": "https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-23-high-speed-screen-particles",
+  "point": "煙などを低解像度のバッファへ描き、α に透過率の積を溜めて合成する。深度の縮小で出る縁の光輪を、最大深度の採用と縁の描き直しで抑える。",
+  "same": "低解像度の散乱光+透過率を RGBA に持ち、合成時に c·α+rgb とする。",
+  "diff": "本作は縁の描き直しをせず、深度の近い画素に重みを寄せる4点のアップサンプルで済ませる。",
+  "ok": true,
+  "volumes": [
+   6
+  ],
+  "note": ""
+ },
+ {
+  "key": "gjoel-upsample",
+  "title": "Depth-aware upsampling（thoughtdumpspace）",
+  "who": "Mikkel Gjoel",
+  "year": null,
+  "where": "個人サイト",
+  "url": "https://pixelmager.github.io/depth_aware_upsampling/upsampling",
+  "point": "低解像度の霧を、深度の差の逆数で重み付けした4点から引き伸ばす。4点を乱数で散らすと、TAA の 3×3 近傍に値の幅が出て、履歴が残りやすくなる。",
+  "same": "深度差の逆数の重み+4点。",
+  "diff": "本作は双線形の4点を固定で使い、乱数で散らさない。そのため、この資料の言う「近傍が4値しか無く TAA が履歴を捨てる」弱点が、そのまま当てはまる。",
+  "ok": true,
+  "volumes": [
+   6,
+   7
+  ],
+  "note": "ページに題と日付の記載なし。"
+ },
+ {
+  "key": "mjp-catmull",
+  "title": "Catmull-Rom filtering in 9 fetches（SampleTextureCatmullRom）",
+  "who": "Matt Pettineo（TheRealMJP）",
+  "year": 2016,
+  "where": "GitHub Gist",
+  "url": "https://gist.github.com/TheRealMJP/c83b8c0f46b63f3a88a5986f4fa982b1",
+  "point": "Catmull–Rom を双線形補間を使って16回から9回の参照に減らす。注釈で、四隅を省いた5回の版を Jimenez の SIGGRAPH 2016「Filmic SMAA」の提案として紹介する。",
+  "same": "本作の hist() は、四隅を省いた5点の版。",
+  "diff": "重みの和で割り直し、負の値を0で止める。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": "5点版の初出（Jimenez 2016 のスライド）は pptx のみで本体未読。"
+ },
+ {
+  "key": "karis-tonemap",
+  "title": "Tone mapping",
+  "who": "Brian Karis",
+  "year": 2013,
+  "where": "Graphic Rants（個人ブログ）",
+  "url": "https://graphicrants.blogspot.com/2013/12/tone-mapping.html",
+  "point": "1/(1+輝度) の重みを付けた平均は、トーンマップ→平均→逆変換と同じになり、蛍（強い輝点）を抑えられる。",
+  "same": "TAA の混合とブルーム初段の両方で、明るさの逆数の重みを使う。",
+  "diff": "本作は輝度ではなく最大成分 max(r,g,b)。ブルームでは4画素の組ごとではなく、9点それぞれに重みを掛ける。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": "「Karis 平均」は通称で、この記事自身はその名を使わない。"
+ },
+ {
+  "key": "learnopengl-bloom",
+  "title": "Physically Based Bloom",
+  "who": "Alexander Christensen",
+  "year": 2022,
+  "where": "LearnOpenGL Guest Articles",
+  "url": "https://learnopengl.com/Guest-Articles/2022/Phys.-Based-Bloom",
+  "point": "Jimenez 2014 の方式の解説。13点の縮小、初段だけの Karis 平均、3×3 テントの拡大、閾値なし、HDR 画像との線形補間（.03〜.15 程度）。",
+  "same": "閾値なし・初段だけ輝度の重み・3×3 テントの拡大（1-2-1）・線形補間で混ぜる（本作 .075）。",
+  "diff": "縮小は13点ではなく、1.2画素間隔の 3×3 テント（9点）。拡大は毎段 .92 を掛けて足す。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": "jimenez14 の本体が読めないため、フィルターの比較はこれを出典にする。"
+ },
+ {
+  "key": "guertin-mb",
+  "title": "A Fast and Stable Feature-Aware Motion Blur Filter",
+  "who": "Jean-Philippe Guertin, Morgan McGuire, Derek Nowrouzezahrai",
+  "year": 2014,
+  "where": "High Performance Graphics 2014",
+  "url": "https://mail.casual-effects.com/research/Guertin2014MotionBlur/Guertin2014MotionBlur-small.pdf",
+  "point": "タイルごとの最大速度（TileMax）とその近傍の最大（NeighborMax）から集める方向を決める McGuire 2012 の方式を、タイル境界の乱しや細い物の保護で改良する。",
+  "same": "物の輪郭の外までぼけを出すために、周囲の最も速い動きを使う。",
+  "diff": "本作はタイルのパスを持たず、画素の周り8点だけを見て、手前にある速い動きを選ぶ。1方向11点で、前後の重み付けも無い。取りこぼしはあるが、パスが1つで済む。",
+  "ok": true,
+  "volumes": [
+   7
+  ],
+  "note": "McGuire 2012 の本体は大きすぎて読めず、この論文の記述で確認した。"
+ },
+ {
+  "key": "green-wrap",
+  "title": "Real-Time Approximations to Subsurface Scattering",
+  "who": "Simon Green（NVIDIA）",
+  "year": 2004,
+  "where": "GPU Gems, Chapter 16",
+  "url": "https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-16-real-time-approximations-subsurface-scattering",
+  "point": "wrap lighting：(N·L+w)/(1+w)。明暗の境に赤みを足して皮下散乱らしく見せる。",
+  "same": "本作の肌の土台。w を RGB で変え（.27/.14/.09）、赤ほど回り込ませる。",
+  "diff": "二乗して (1+w) を掛け直し、エネルギーの増えすぎを抑える。影の縁も同じ考えで、影の値を RGB 別のべき乗（.76/.95/1.0）にして赤くにじませる。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": ""
+ },
+ {
+  "key": "penner-skin",
+  "title": "Pre-Integrated Skin Shading（講演スライド）",
+  "who": "Eric Penner",
+  "year": 2011,
+  "where": "SIGGRAPH 2011, Advances in Real-Time Rendering",
+  "url": "https://www.slideshare.net/slideshow/penner-preintegrated-skin-rendering-siggraph-2011-advances-in-realtime-rendering-course/13966747",
+  "point": "拡散プロファイルを N·L と曲率の LUT に前もって積分する。小さな凹凸は法線を RGB 別にぼかし、影は半影の幅の中で散乱させる。",
+  "same": "影の縁に散乱の色を出す、という狙い。",
+  "diff": "本作は LUT も曲率も使わない。どの部位でも回り込みの量が同じで、鼻や耳だけ強くなることはない。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": ""
+ },
+ {
+  "key": "barre-translucency",
+  "title": "Approximating Translucency for a Fast, Cheap and Convincing Subsurface-Scattering Look",
+  "who": "Colin Barré-Brisebois, Marc Bouchard（DICE）",
+  "year": 2011,
+  "where": "GDC 2011",
+  "url": "https://www.slideshare.net/slideshow/colin-barrebrisebois-gdc-2011-approximating-translucency-for-a-fast-cheap-and-convincing-subsurfacescattering-look-7170855/7170855",
+  "point": "視線と逆向きの光の内積をべき乗し、厚みを掛けて透過光にする。光の向きは法線で少しずらす。",
+  "same": "葉・旗・布の透過が同じ形：(−V·L)^4 または ^5 に、裏面の項を足す。",
+  "diff": "光の向きを法線でずらさない。厚みのマップは無く、材質ごとの定数を G-buffer の1チャンネルで渡す。葉は遮蔽物までの距離で影を弱め、樹冠の中の漏れ光を真似る。",
+  "ok": true,
+  "volumes": [
+   3,
+   4
+  ],
+  "note": ""
+ },
+ {
+  "key": "lagarde-fresnel",
+  "title": "Adopting a physically based shading model",
+  "who": "Sébastien Lagarde",
+  "year": 2011,
+  "where": "個人ブログ",
+  "url": "https://seblagarde.wordpress.com/2011/08/17/hello-world/",
+  "point": "粗い面の環境反射で縁が明るくなりすぎるのを、フレネルの白を max(gloss, F0) に置き換えて抑える経験式。",
+  "same": "本作の環境鏡面 F0+(max(1−rough, F0)−F0)(1−N·V)^5 と同じ式。",
+  "diff": "さらに (1−.75·rough) と ao² を掛ける。split-sum の LUT は使わない。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": ""
+ },
+ {
+  "key": "patry-samurai",
+  "title": "Samurai Shading in Ghost of Tsushima",
+  "who": "Jasmin Patry（Sucker Punch Productions）",
+  "year": 2020,
+  "where": "SIGGRAPH 2020, Physically Based Shading in Theory and Practice",
+  "url": "https://blog.selfshadow.com/publications/s2020-shading-course/patry/slides",
+  "point": "異方性の鏡面とそのフィルター、薄い単散乱の層としての毛羽（asperity scattering）、向きのある曲率を使う pre-integrated の肌、物理に基づくディテールマップ。毛羽は苔・フェルト・馬の毛並み・布に使う。",
+  "same": "題材（甲冑・布・馬・肌）と、遅延描画の中で布の毛羽を単純化して持つ点。",
+  "diff": "本作の布は rim の経験式で、異方性・散乱層・曲率の LUT を持たない。毛並みは実際に殻を重ねる。",
+  "ok": true,
+  "volumes": [
+   3
+  ],
+  "note": ""
+ },
+ {
+  "key": "bruneton-code",
+  "title": "Precomputed Atmospheric Scattering: a New Implementation（demo.cc）",
+  "who": "Eric Bruneton",
+  "year": 2017,
+  "where": "GitHub Pages",
+  "url": "https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/demo/demo.cc.html",
+  "point": "地球大気の定数：Rayleigh の尺度高 8km、Mie 1.2km、オゾンは 10〜40km の山形（頂点 25km）。",
+  "same": "SKY_FS の exp(−h/8)、exp(−h/1.2)、1−|h−25|/15 と同じ高さ分布。Rayleigh の係数 5.8/13.5/33.1（×10⁻³/km）も λ⁻⁴ の式とほぼ一致。",
+  "diff": "位相の偏りは本作 g=.55（あちらは .8）。大気の厚さは 60km で同じだが、半径は 6371km。前計算の散乱テーブルは使わない。",
+  "ok": true,
+  "volumes": [
+   5
+  ],
+  "note": "demo.cc のページに著者名と年は無い。同じサイトの表紙（https://ebruneton.github.io/precomputed_atmospheric_scattering/）で Eric Bruneton・2017 と確認。"
+ },
+ {
+  "key": "valve-sdf",
+  "title": "Improved Alpha-Tested Magnification for Vector Textures and Special Effects",
+  "who": "Chris Green（Valve）",
+  "year": 2007,
+  "where": "SIGGRAPH 2007 Course",
+  "url": "https://steamcdn-a.akamaihd.net/apps/valve/2007/SIGGRAPH2007_AlphaTestedMagnification.pdf",
+  "point": "高解像度の2値画像から距離場を作り、低解像度の8bit テクスチャに入れる。拡大しても輪郭が鋭く、縁取りや柔らかい縁も同じ値から作れる。",
+  "same": "畦・川岸・道縁を距離で持ち、地表マップの解像度（約2.6m/px）より細かい幅の線を描く。",
+  "diff": "本作は地物の種類ごとにチャンネルを分け、距離をメートルで復元して幅・高さ・色・草の有無に使う。文字や輪郭ではなく地形の部品として使う。",
+  "ok": true,
+  "volumes": [
+   4
+  ],
+  "note": ""
+ },
+ {
+  "key": "arycama-impostor",
+  "title": "Imposter Baking and Rendering",
+  "who": "Arycama",
+  "year": 2024,
+  "where": "個人ブログ",
+  "url": "https://arycama.github.io/2024/10/05/Imposters.html",
+  "point": "八面体・半八面体の写像は、方位×仰角の格子より撮る向きが均等になる。3枚を重み付けして混ぜ、深度で視差とピクセル深度を戻す。1枚だけを乱数で選び TAA に任せる案にも触れる。",
+  "same": "深度を焼いて画素ごとに奥行きを戻し、影や AO と交わらせる。",
+  "diff": "本作は方位16×仰角4の格子で、資料の言う「真上に近い向きの重複」がある。3枚の混合はせず、木ごとのハッシュで1枚を選び、向きの切り替わる角度を木ごとにずらして目立たなくする。",
+  "ok": true,
+  "volumes": [
+   4
+  ],
+  "note": "インポスターの比較はこれを出典にできる（Brucks の本体は未読）。"
+ },
+ {
+  "key": "mdn-webgl",
+  "title": "WebGL best practices",
+  "who": "MDN Web Docs",
+  "year": null,
+  "where": "MDN",
+  "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices",
+  "point": "fenceSync と PIXEL_PACK_BUFFER による待たない読み戻し、シェーダーの並列翻訳（KHR_parallel_shader_compile、状態を最後にまとめて調べる）。",
+  "same": "個別 AI への引き継ぎと、近くの兵の位置の読み戻しが、PBO+fenceSync+毎フレームのポーリング。先読みの翻訳は three.js の compileAsync。",
+  "diff": "特に違う点は無い。",
+  "ok": true,
+  "volumes": [
+   8
+  ],
+  "note": ""
+ },
+ {
+  "key": "nubis3",
+  "title": "Nubis³（Nubis Cubed）",
+  "who": "Andrew Schneider（Guerrilla）",
+  "year": 2023,
+  "where": "SIGGRAPH 2023, Advances in Real-Time Rendering",
+  "url": "https://www.guerrilla-games.com/read/nubis-cubed",
+  "point": "2015・2017年の2.5次元の雲をやめ、ボクセルと圧縮した距離場で、中を飛べる雲にした（公式ページの要旨による）。",
+  "same": "—",
+  "diff": "本作は2015年型の「見上げる層」のままで、中へ入れない。",
+  "ok": false,
+  "volumes": [
+   6
+  ],
+  "note": "公式ページの要旨だけ読めた。スライド本体は 10MB を超え、閲覧の道具で開けない。「その後の発展」として題だけ挙げるのは可。"
+ },
+ {
+  "key": "bauer-rdr2",
+  "title": "Creating the Atmospheric World of Red Dead Redemption 2: A Complete and Integrated Solution",
+  "who": "Fabian Bauer（Rockstar Games）",
+  "year": 2019,
+  "where": "SIGGRAPH 2019, Advances in Real-Time Rendering",
+  "url": "https://advances.realtimerendering.com/s2019/index.htm",
+  "point": "（題と発表者だけ確認）",
+  "same": "—",
+  "diff": "—",
+  "ok": false,
+  "volumes": [
+   6
+  ],
+  "note": "講座のページで題を確認しただけ。本体は未読。"
+ },
+ {
+  "key": "froblins",
+  "title": "March of the Froblins",
+  "who": "Jeremy Shopf, Joshua Barczak, Christopher Oat, Natalya Tatarchuk（AMD）",
+  "year": 2008,
+  "where": "SIGGRAPH 2008, Advances in Real-Time Rendering",
+  "url": "https://www.advances.realtimerendering.com/s2008/SIGGRAPH2008%20-%20March%20of%20the%20Froblins.pdf",
+  "point": "群衆の経路探索・回避・描画をすべて GPU で行うデモ（検索で得た要旨による）。",
+  "same": "—",
+  "diff": "—",
+  "ok": false,
+  "volumes": [
+   1,
+   9
+  ],
+  "note": "スライドは 10MB を超え、講座ノートの章は 404。本体は未読。"
+ },
+ {
+  "key": "totalwar-3k",
+  "title": "Instancing and OIT in Total War: Three Kingdoms",
+  "who": "Creative Assembly / Intel",
+  "year": null,
+  "where": "Intel Developer（スライド）",
+  "url": "https://www.intel.com/content/dam/develop/external/us/en/documents/instancing-and-oit-in-total-war-three-kingdoms.pdf",
+  "point": "（URL と検索結果だけ。題は本体で確かめていない）",
+  "same": "—",
+  "diff": "—",
+  "ok": false,
+  "volumes": [
+   1
+  ],
+  "note": "10MB を超え、閲覧の道具で開けない。題材は最も近いので、人が見られるなら確かめる価値がある。"
+ },
+ {
+  "key": "persson-wire",
+  "title": "Graphics gems for games: Findings from Avalanche Studios",
+  "who": "Emil Persson（Avalanche Studios）",
+  "year": 2012,
+  "where": "SIGGRAPH 2012, Advances in Real-Time Rendering",
+  "url": "https://www.humus.name/Articles/Persson_GraphicsGemsForGames.pdf",
+  "point": "（本文未読）画素より細い電線の AA。",
+  "same": "—",
+  "diff": "—",
+  "ok": false,
+  "volumes": [
+   7
+  ],
+  "note": "サイトの接続確認の画面で止まり、回避はしていない。飛ぶ矢（7-8）の比較に使うなら、人がブラウザで確かめてから。"
+ },
+ {
+  "key": "vanmuijden17",
+  "title": "GPU-Based Procedural Placement in Horizon Zero Dawn",
+  "who": "Jaap van Muijden（Guerrilla）",
+  "year": 2017,
+  "where": "GDC 2017",
+  "url": "https://www.guerrilla-games.com/media/News/Files/GDC2017_VanMuijden_GPUBasedProceduralPlacementInHorizonZeroDawn.pdf",
+  "point": "（URL と検索結果だけ。題・著者・年は本体で確かめていない）植生の配置を GPU で決める。",
+  "same": "—",
+  "diff": "—",
+  "ok": false,
+  "volumes": [
+   4
+  ],
+  "note": "10MB を超え、閲覧の道具で開けない。"
+ },
+ {
+  "key": "heitz18",
+  "title": "High-Performance By-Example Noise using a Histogram-Preserving Blending Operator",
+  "who": "Eric Heitz, Fabrice Neyret",
+  "year": 2018,
+  "where": "HPG 2018（PACM CGIT 1(2)）",
+  "url": "https://hal.archives-ouvertes.fr/LJK/hal-01824773v1",
+  "point": "（要旨だけ）テクスチャを線形に混ぜるとコントラストが落ちる問題を、ヒストグラムを保つ演算子で解く。",
+  "same": "—",
+  "diff": "—",
+  "ok": false,
+  "volumes": [
+   4
+  ],
+  "note": "本体未読。world.js の octave() は、2段を混ぜた後に √(f²+(1−f)²) で割って分散を保つ。関係する考えだが、同じ演算子だとは書けない。"
+ }
+]

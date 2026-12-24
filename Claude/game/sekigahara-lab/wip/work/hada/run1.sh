@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/hada; rm -f ato/*.jpg; bash ../kai/gpu.sh node toru.mjs $PWD/w_ha ato s_ato.json ${1:-ultra} 900 1000; python ../face/mont.py ato.jpg 4 640 $(ls ato/*.jpg); date

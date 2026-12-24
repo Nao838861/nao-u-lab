@@ -1,0 +1,3 @@
+const o={ev:null,T:{}}; const f=(u)=>u.cohorts.filter(g=>g.n).map(g=>[+g.x.toFixed(1),+g.z.toFixed(1),+g.yaw.toFixed(2),+g.rankYaw.toFixed(2),g.role[0]+g.role[1],g.phase,g.n,g.contactWith??-1,g.id]);
+for(const t of [12.0,12.2,12.27,12.317,12.35,12.383,12.45,12.5,12.6,12.7,12.8,12.9,12.95,13.0,13.1]){ await window.__seek(Math.round(t*1800)*2,false); const s=window.__sim(); o.T[t]=Object.fromEntries(['otani','kobayakawa','wakisaka','kutsuki','akaza','ogawa','hiratsuka'].map(i=>[i,{c:[s.byId[i].x,s.byId[i].z],n:s.byId[i].n,st:s.byId[i].status,g:f(s.byId[i])}])); o.T[t].show=s.show?{...s.show}:null; o.T[t].sh=s.byId.otani.shooters.length+'/'+s.byId.kobayakawa.shooters.length }
+o.bits=window.__g.world.fence.all.map(q=>q.dump()); return JSON.stringify(o);

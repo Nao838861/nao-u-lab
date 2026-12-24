@@ -1,5 +1,7 @@
 # 関ヶ原 1600 極 — 引き継ぎメモ（2026-12-23）
 
+> 作業途中の差分と引き継ぎは `wip/HIKITSUGI.md`。別の PC では `python tools/wip.py load` で作業場を戻し、区切る時は `python tools/wip.py save` をして commit・push する。
+
 17万人の合戦を実地形で再生する three.js r160 / WebGL2 の作品。ビルド不要の静的サイト。会話は日本語で、簡潔に。
 
 - 公開先: https://claude.ai/artifact/MFuQofGikbETgBAtXkChwv （slug a40b7c2c-3c74-4049-8849-aaab29ba2179、公開中の版 1798030894-b784、公開範囲 public、title「関ヶ原 1600 極」、capabilities downloads）

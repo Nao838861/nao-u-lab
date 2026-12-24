@@ -1,0 +1,8 @@
+// 出来事の時刻・順序・状態を、もしもごとに書き出す。node _log.mjs <版の根> <出力.json> <もしも>...
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
+const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer'); const [root, out, ...ifs] = process.argv.slice(2), port = 8800 + process.pid % 900;
+const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 1000)); const b = await puppeteer.launch({ headless: true, protocolTimeout: 300000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }); const R = {};
+try { for (const f of ifs) { const p = await b.newPage(); p.on('pageerror', e => console.log('PAGEERR', f, e.message)); await p.setViewport({ width: 480, height: 270 }); await p.evaluateOnNewDocument(() => { window.__manual = 1; });
+  await p.goto(`http://localhost:${port}/?q=light${f === '-' ? '' : '&if=' + encodeURIComponent(f)}`, { timeout: 100000 }); await p.waitForFunction('window.__ready === true', { timeout: 100000 });
+  R[f] = await p.evaluate(async () => { await window.__seek(18 * 3600, false); const s = window.__sim(); return { t: s.t, result: s.result, log: s.log.map(e => [e.id, Math.round(e.t * 100) / 100]), units: s.units.map(u => [u.id, +u.x.toFixed(2), +u.z.toFixed(2), +(u.n ?? u.men ?? 0).toFixed?.(2), u.state]) }; }); await p.close(); const r = R[f]; console.log(f, JSON.stringify(r.result), r.log.length, r.log.slice(-5).map(e => e[0] + (e[1] / 3600).toFixed(2)).join(' ')); }
+} finally { fs.writeFileSync(out, JSON.stringify(R)); await b.close(); srv.kill(); }

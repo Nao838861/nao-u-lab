@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/crowd2; for f in troops agents; do cp ../main/w_int/site/js/$f.js w_a/site/js/$f.js; done; cd w_a; python ../p230.py D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/kai && for f in troops agents obst; do cp site/js/$f.js ../_t.mjs; node --check ../_t.mjs || exit 1; done; echo built

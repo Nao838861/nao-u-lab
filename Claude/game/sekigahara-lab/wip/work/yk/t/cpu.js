@@ -1,0 +1,2 @@
+const T=[]; const b0=Standoff.begin,e0=Standoff.end; let a=0,b=0; Standoff.begin=(S)=>{const t=performance.now();b0(S);a=performance.now()-t}; Standoff.end=(S,d)=>{const t=performance.now();e0(S,d);T.push([S.t,a,performance.now()-t])};
+await window.__seek(12.2*3600,false); T.length=0; await window.__seek(12.74*3600,false); const m=(i)=>{const v=T.slice(300).map(r=>r[i]).sort((x,y)=>x-y);return [v[v.length*.2|0],v[v.length>>1],v[v.length*.95|0]].map(x=>x.toFixed(3)).join(' ')}; return `刻み${T.length} 始め(戻す) ${m(1)}  終わり(進める) ${m(2)}`;
