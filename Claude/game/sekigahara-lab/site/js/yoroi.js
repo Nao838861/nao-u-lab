@@ -93,7 +93,7 @@ export function yoroi(ps, w, T) {
 /** 兜の錣。五段の札を威す（座標は縮める前） */
 export function shikoro(ps, w, T, { CY, CZ, W, H }) {
   const sh = w.h.sh, dens = sh.lace ? (w.la?.[1] ?? .5) : 0;
-  for (let i = 0; i < 5; i++) row(T, ps, dens, (u, v, e) => { const a = mix(1 + i * .015, TAU - 1 - i * .015, u), r = e + .017 * W * v; return [sin(a) * (.127 + i * .0185 * W + r), CY - .008 - i * .030 - .040 * v, CZ - .002 + cos(a) * (.136 + i * .0165 * W + r)]; }, (TAU - 2) * (.131 + i * .0175 * W), H, { vis: .25, last: i === 4, color: sh.c, arm: 0, ct: sh.lace === 2 ? 37 : 35 });
+  for (let i = 0; i < 5; i++) row(T, ps, dens, (u, v, e) => { const A0 = sh.a0 ?? 1, a = mix(A0 + i * .015, TAU - A0 - i * .015, u), r = e + .017 * W * v; return [sin(a) * (.127 + i * .0185 * W + r), CY - .008 - i * .030 - .040 * v, CZ - .002 + cos(a) * (.136 + i * .0165 * W + r)]; }, (TAU - 2 * (sh.a0 ?? 1)) * (.131 + i * .0175 * W), H, { vis: .25, last: i === 4, color: sh.c, arm: 0, ct: sh.lace === 2 ? 37 : 35 });
 }
 
 // ───────────────── 肖像の線へ合わせた兜 ─────────────────
