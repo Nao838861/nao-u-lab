@@ -90,9 +90,15 @@ export function pvStage(name, { T, SIM, camera, target, heightAt, sun, ids }) {
       // 0：右から騎馬と槍の波が、左の列へ突っ込む
       { len: 2.4, slow: (t) => t < .7 ? .9 : t < 1.7 ? .45 : .8, set() { stand(210, -17, 2.0, -3.4, 40, .84); chargers(10.5, -3.0, 30, 24, 190); },
         cam: (t, k) => ({ p: P(mix(-2, -5.5, k), mix(-15.5, -13, k), mix(3.4, 2.8, k)), q: P(mix(.6, -3.6, k), 6, 1.8), fov: 38, dof: .3, shake: t > .6 ? 6 : 2 }) },
-      // 1：寄り。右の兵の槍に、左の兵が崩れ落ちる
-      { len: 1.2, slow: .95, set() { const e = E1.find((a) => a.type === 0), b = W1.find((a) => a.type === 0), rest = (L, q) => L.filter((a) => a !== q); rest(W1, b).slice(0, 46).forEach((q) => { const v = 4 + rnd(0, 26); if (random() < .4) lying(q, rnd(-14, 6), v); else { put(q, rnd(-9, 4), v, -1, 7); flee(q, v); } }); rest(E1, e).slice(0, 90).forEach((a) => { const v = 4.5 + rnd(0, 32); put(a, rnd(4, 26), v, -1, 7.5); run(a, -1, rnd(6.5, 8), v); }); duel(e, b, .6, 0, 'd3', .46, -1, 1); },
-        cam: (t, k) => ({ p: P(mix(-1.2, -2.0, k), mix(-7.0, -6.2, k), 1.45), q: P(mix(-.2, -2.2, ease(k * 1.3)), 0, mix(1.8, 1.3, k)), fov: 38, dof: .8, shake: t > .45 && t < .7 ? 7 : 1 }) },
+      // 1：崩れの中へ。踏みとどまる者、討たれる者、逃げる者、追い越していく騎馬を一枚に。二人だけを大きく見せない
+      { len: 1.2, slow: .95, set() { const E = E1.filter((a) => a.type !== 6), W = W1.filter((a) => a.type !== 6), FE = E1.filter((a) => a.type === 6), FW = W1.filter((a) => a.type === 6);
+          // [横, 奥, 型, 決まる秒, 勝つ側（1＝東）]
+          for (const [u, v, k, hit, da] of [[.8, .4, 'd3', .50, 1], [-5.2, -1.5, 'd8', .85, 1], [6.6, -.9, 'd6', .25, 1], [-3.4, 3.6, 'd7', .70, 1], [4.4, 4.4, 'd8', 1.25, -1], [9.8, 2.8, 'd7', .95, 1], [-9.4, 2.4, 'd6', .35, 1], [.4, 7.6, 'd7', .30, 1]]) { const p = E.shift(), q = W.shift(); if (p && q) duel(da > 0 ? p : q, da > 0 ? q : p, u, v, k, hit, -da, rnd(.95, 1.05)); }
+          W.slice(0, 74).forEach((q, i) => { const back = i % 5 < 2, v = i < 7 ? rnd(-3.2, 1.5) : 2.2 + rnd(0, 30); if (back) lying(q, rnd(-15, 12), v); else { put(q, i < 7 ? rnd(-9, -2.5) : rnd(-16, 9), v, -1, 7); flee(q, v); } });
+          FW.slice(0, 8).forEach((q, i) => { const v = 3.4 + i * 2.7; put(q, rnd(-8, 5), v, -1, 6.6); if (i === 1) { q.nAt = .02; q.act = (o, dt) => { o.c += dt; if (!o.did && o.c > .25) fall(o); }; } else flee(q, v); });
+          E.slice(0, 96).forEach((a, i) => { const v = 2.6 + rnd(0, 34); put(a, i < 10 ? rnd(-7, 6) : rnd(5, 30), v, -1, 7.5); run(a, -1, rnd(6.4, 8.2), v); }); FE.slice(0, 10).forEach((a) => { const v = 5 + rnd(0, 24); put(a, rnd(2, 20), v, -1, 7); run(a, -1, rnd(6.6, 7.6), v); });
+          K.slice(0, 14).forEach((a, i) => { const v = 5.4 + i * 2.0 + rnd(-.5, .5); put(a, 3 + (i % 3) * 5 + rnd(0, 4), v, -1, 12.5); a.dash = a.ram = true; run(a, -1, rnd(12, 13.5), v); }); },
+        cam: (t, k) => ({ p: P(mix(1.4, -1.0, k), mix(-11.8, -11.0, k), mix(2.9, 2.6, k)), q: P(mix(.4, -1.8, k), 2, 1.7), fov: 38, dof: .3, clear: 12, shake: 3 }) },
       // 2：旗が倒れる
       { len: 1.2, slow: .8, set() { const B = W1.filter((a) => a.type === 6), rest = W1.filter((a) => a.type !== 6); B.slice(0, 5).forEach((q, i) => { put(q, [0, -3.6, 3.2, -7, 6][i], [0, 5.5, 8, 11, 14][i], 1); const tm = [0, .40, .10, .6, .8][i]; q.nAt = i ? .02 : .30; q.act = (m, dt) => { m.c += dt; if (!m.did && m.c > tm) fall(m); }; }); rest.slice(0, 60).forEach((q, i) => { const v = 3 + rnd(0, 26); if (i % 3 === 0) lying(q, rnd(-12, 9), v - 1.5); else { put(q, rnd(-6, 9), v, -1, 7.5); flee(q, v); } }); chargers(7, 6, 30, 12, 80); },
         cam: (t, k) => ({ p: P(mix(1.0, .6, k), -8.2, 1.5), q: P(.6, 0, mix(3.0, 1.7, ease(k * 1.2))), fov: 46, dof: .5, shake: 2 }) },
