@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 
 export const PRESETS_Q = {
-  light:  { name: '軽量', scale: 0.7, maxPR: 1,   shadow: 1024, taps: 4,  vol: 14, volDiv: 3, clouds: 0,  ao: 1, aoSteps: 3, grass: 0.12, lod: 0.45, contact: 0,  dof: 0,  treeStep: 13.5 },
-  high:   { name: '高',   scale: 1.0, maxPR: 1,   shadow: 2048, taps: 8,  vol: 28, volDiv: 2, clouds: 14, ao: 1, aoSteps: 5, grass: 0.5,  lod: 0.8,  contact: 8,  dof: 24, treeStep: 10 },
-  ultra:  { name: '最高', scale: 1.0, maxPR: 1.5, shadow: 4096, taps: 12, vol: 44, volDiv: 2, clouds: 24, ao: 2, aoSteps: 6, grass: 1,    lod: 1.2,  contact: 12, dof: 40, treeStep: 8 },
-  insane: { name: '極',   scale: 1.4, maxPR: 2,   shadow: 4096, taps: 20, vol: 80, volDiv: 1, clouds: 40, ao: 3, aoSteps: 8, grass: 1,    lod: 2.2,  contact: 20, dof: 64, treeStep: 8 },
+  light:  { name: '軽量', scale: 0.7, maxPR: 1,   shadow: 1024, taps: 4,  vol: 14, volDiv: 3, clouds: 0,  ao: 1, aoSteps: 3, grass: 0.12, lod: 0.45, contact: 0,  dof: 0,  treeStep: 13.5, hada: 0 },
+  high:   { name: '高',   scale: 1.0, maxPR: 1,   shadow: 2048, taps: 8,  vol: 28, volDiv: 2, clouds: 14, ao: 1, aoSteps: 5, grass: 0.5,  lod: 0.8,  contact: 8,  dof: 24, treeStep: 10, hada: 11 },
+  ultra:  { name: '最高', scale: 1.0, maxPR: 1.5, shadow: 4096, taps: 12, vol: 44, volDiv: 2, clouds: 24, ao: 2, aoSteps: 6, grass: 1,    lod: 1.2,  contact: 12, dof: 40, treeStep: 8, hada: 17 },
+  insane: { name: '極',   scale: 1.4, maxPR: 2,   shadow: 4096, taps: 20, vol: 80, volDiv: 1, clouds: 40, ao: 3, aoSteps: 8, grass: 1,    lod: 2.2,  contact: 20, dof: 64, treeStep: 8, hada: 25 },
 };
 
 // ───────────────── 共有ユニフォーム ─────────────────
@@ -20,13 +20,15 @@ export const U = {
   uSky: { value: null }, uNoise: { value: null }, uTerr: { value: null }, uTerrInfo: { value: v4() }, uTerrF: { value: null }, uTerrFI: { value: v4() }, tCs: { value: null }, uCs: { value: v4() }, uSmokeMap: { value: null },
   uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uBank: { value: new THREE.Vector4(0, 0, 0, 0) }, uBankD: { value: new THREE.Vector4(1, 0, 0, 1) }, uWet: { value: 0 },
   uFilm: { value: v4() }, uTr: { value: v4() }, tTr: { value: null }, // 実写寄せ。uFilm：(色調, 光の柔らかさ, 汚れ, 空気)、uTr：踏み荒らした草の範囲 (x, z, 一辺m, はじめからの荒れ)
+  uHada: { value: new THREE.Vector4(1, 1, 1, 1) }, uHada2: { value: new THREE.Vector4(1, 1, 1, 1.6) }, uHadaL: { value: 1 }, uHito: { value: new THREE.Vector4(.42, .85, 1, 1) }, // uHito：人ごとの (地の色, 色むらとしみ, しわの凹凸, 毛穴と艶)。地の色は、ゲームの色調が鮮やかさを足すぶん弱く入れる
+  // 肌。uHada：(散乱, 透過, 鏡面, 部位の色)、uHada2：(毛穴と皺, 目, 散乱の幅の倍率, 人の大きさの倍率)
   uThin: { value: 1 }, uFill: { value: v4() }, uFillAt: { value: new THREE.Vector3() }, uFire: { value: Array.from({ length: 12 }, v4) }, uWind: { value: new THREE.Vector2(1, .3) },
 };
 
 export const GLSL = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define PI 3.14159265
-uniform vec4 uFilm;
+uniform vec4 uFilm,uHada,uHada2,uHito; uniform float uHadaL;
 float sat(float x){return clamp(x,0.,1.);}
 float hash12(vec2 p){vec3 h=fract(vec3(p.xyx)*.1031);h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
 vec2 hash22(vec2 p){vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));h+=dot(h,h.yzx+33.33);return fract((h.xx+h.yz)*h.zy);}
@@ -256,6 +258,12 @@ uniform sampler2D tCs,uTerr; uniform vec4 uCs,uTerrInfo;
 float crowdShade(vec3 P){ if(uCs.z<=0.) return 0.; vec2 q=(P.xz-uCs.xy)/uCs.z; float m=max(abs(q.x),abs(q.y)); if(m>.5) return 0.; vec3 s; int c=shCascade(P,s); float w=(c<0?1.:smoothstep(.45,1.,uShInfo[c].x))*smoothstep(.5,.46,m); if(w<=0.) return 0.;
   float g=textureLod(uTerr,P.xz/uTerrInfo.xy+.5,0.).r; return textureLod(tCs,q+.5,0.).r*w*smoothstep(2.4,.7,P.y-g); }
 uniform sampler2D tG0,tG1,tG2,tAO,tVol; uniform vec2 uRes,uVolRes; uniform float uFrame,uTime,uWet; uniform mat4 uVP; uniform vec4 uFire[12],uFill; uniform vec3 uFillAt; uniform int uView; uniform float uAOon;
+#ifdef HADA
+layout(location=1) out vec4 oE; uniform vec2 uHadaP;
+#endif
+// 薄い肉を抜ける光：exp(-σtr t)。σtr は散乱と吸収の係数から出した実効の減衰（1/mm）
+vec3 nuke(float t){ return exp(-vec3(.272,.732,1.465)*t); }
+float ggx2(float nh,float nv,float nl,float ro){ float a=ro*ro,a2=a*a,q=nh*nh*(a2-1.)+1.,k=a*.5; return a2/(PI*q*q+1e-6)*.25/((nv*(1.-k)+k)*(nl*(1.-k)+k)+1e-4); }
 // 映り込み：空・地平の山と人の帯・日の当たる地面。粗いほど境をぼかす
 vec3 envAt(vec3 R,float ro){ vec3 up=skyAmb(vec3(0,1,0)),s=skyCol(normalize(vec3(R.x,max(R.y,0.)+.02,R.z))),gr=(uSunCol*max(uSunDir.y,0.)*.24+up*1.1)*vec3(.150,.128,.062),hz=(up*.55+uSunCol*.02)*vec3(.30,.31,.24); s=mix(s,skyAmb(normalize(R+vec3(0,.15,0)))*1.25,smoothstep(.15,.75,ro)); float w=.05+.75*ro; vec3 low=mix(hz,gr,smoothstep(.02,-.14-ro*.4,R.y)); return mix(low,s,smoothstep(.10-w,.10+w,R.y)); }
 vec4 upVol(vec2 uv,float z){ // 奥行きの近い画素だけから霧を引き伸ばす
@@ -269,35 +277,48 @@ float contact(vec3 P,vec3 L,float rnd,float dist){
   #endif
   return 1.; }
 void main(){
-  float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,min(d,.999999)),V=normalize(uCam-P); vec3 c;
+  float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,min(d,.999999)),V=normalize(uCam-P); float fk=uHadaL*(.05+.95*smoothstep(.10,.42,uSunDir.y)); /* 日が低い時は、もともと暗いので補助光を残す */ vec3 c,spc=vec3(0),kE=vec3(0); float kZ=1000.;
   float z=1./max(1e-7,1.-d);
   if(d>=1.){ vec3 dir=-V; float mu=dot(dir,uSunDir); c=skyCol(dir); c+=uSunCol*(.0016/(1.0006-min(mu,1.)+.004)*.12+smoothstep(.99994,.99997,mu)*60.);
   } else {
-    vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); int cls=int(b.w*.5); bool leaf=cls==1,skin=cls==2,uru=cls==3,silk=cls==4; /* 粗さに 2 刻みで種類を足して渡す：1 木の葉 2 肌 3 漆 4 絹と布 */ float ro=max(b.w-2.*float(cls),.04),me=a.a,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
+    vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); int cls=int(b.w*.5); bool leaf=cls==1,skin=cls==2,uru=cls==3,silk=cls==4; /* 粗さに 2 刻みで種類を足して渡す：1 木の葉 2 肌 3 漆 4 絹と布 */ float ro=max(b.w-2.*float(cls),.04),me=skin?0.:a.a,thk=a.a*40.,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
     bool water=me>.99&&cls==0; if(water)me=0.; float coat=uru?tr:0.; if(uru) tr=0.;
     float ao=mix(1.,textureLod(tAO,vUv,0.).r,uAOon); vec3 L=uSunDir,H=normalize(V+L); float nl=dot(N,L),nv=max(dot(N,V),.02);
     float sh=nl>0.||tr>0.?shadowPCSS(P,N,L,rnd,TAPS):0.; if(leaf&&sh<1.) sh=mix(.50*exp(-max(shGap,0.)*.42),1.,sh); /* 樹冠の内側へ漏れる光 */ float cT=1.; if(sh>.01){ sh*=cloudShadow(P,L); if(dist<900.) cT=contact(P+N*dist*.0008,L,rnd,dist); sh*=leaf?mix(1.,cT,.35):cT; }
-    if(leaf) ao=mix(ao,1.,.40); float cs=water?0.:crowdShade(P); sh*=1.-.82*cs; ao*=1.-.34*cs; vec3 F0=mix(vec3(water?.02:.04),alb,me),dif=alb*(1.-me);
+    if(leaf) ao=mix(ao,1.,.40); float cs=water?0.:crowdShade(P); sh*=1.-.82*cs; ao*=1.-.34*cs; vec3 F0=mix(vec3(water?.02:skin?mix(.04,.028,uHada.z):.04),alb,me),dif=alb*(1.-me);
     float al=ro*ro,nh=sat(dot(N,H)),D=al*al/(PI*pow(nh*nh*(al*al-1.)+1.,2.)+1e-6),k=al*.5,G=1./(4.*(nv*(1.-k)+k)*(max(nl,0.)*(1.-k)+k)+1e-4); vec3 F=F0+(1.-F0)*pow(1.-sat(dot(H,V)),5.);
     float wrap=mix(max(nl,0.),sat((nl+.45)/1.45),tr*.7);
     float su=1.-.12*uFilm.y; vec3 fc=vec3(0);
-    if(skin){ /* 肌：赤い光ほど奥まで回り込む。明暗の境と影の縁が赤くにじむ。脂の艶は二枚重ね */ vec3 w3=vec3(.27,.14,.09),q=clamp((nl+w3)/(1.+w3),0.,1.); float s0=nl>-.05?sh:0.; vec3 s3=mix(vec3(max(s0,sh)),pow(vec3(max(max(s0,sh),1e-3)),vec3(.76,.95,1.)),.85); c=dif/PI*uSunCol*q*q*(1.+w3)*s3*su; float a2=al*.42,D2=a2*a2/(PI*pow(nh*nh*(a2*a2-1.)+1.,2.)+1e-6); c+=(min(D*G,30.)*.72+min(D2*G,30.)*.20)*F*.8*uSunCol*sh*max(nl,0.)*su; }
+    if(skin){ /* 肌：赤い光ほど奥まで回り込む。明暗の境と影の縁が赤くにじむ。脂の艶は二枚重ね */ float kS=0.;
+      #ifdef HADA
+      kS=uHada.x*smoothstep(3.,9.,uHadaP.x*6.*uHada2.z/dist);
+      #endif
+      vec3 w3=mix(vec3(.27,.14,.09),vec3(.12,.05,.035),kS),q=clamp((nl+w3)/(1.+w3),0.,1.); float s0=nl>-.05?sh:0.; vec3 s3=mix(vec3(max(s0,sh)),pow(vec3(max(max(s0,sh),1e-3)),mix(vec3(.76,.95,1.),vec3(.92,.99,1.),kS)),.85); c=dif/PI*uSunCol*q*q*(1.+w3)*s3*su; float a2=al*.42,D2=a2*a2/(PI*pow(nh*nh*(a2*a2-1.)+1.,2.)+1e-6); vec3 old=(min(D*G,30.)*.72+min(D2*G,30.)*.20)*F*.8,nw=(min(ggx2(nh,nv,max(nl,0.),min(ro*1.12,1.)),30.)*.80+min(ggx2(nh,nv,max(nl,0.),ro*.62),30.)*.20)*F; spc=mix(old,nw,uHada.z)*uSunCol*sh*max(nl,0.)*su; c+=spc;
+      if(thk<22.&&nl<.35&&uHada.y>0.){ /* 透過：影を読む点を、光の側へ肉を抜けた先に置く */ float so=shadowPCSS(P+L*(thk*.001*uHada2.w+uShInfo[0].x*2.5),L,L,rnd,4); if(so>.01) c+=dif/PI*uSunCol*nuke(thk)*vec3(1.,.82,.7)*so*cloudShadow(P,L)*sat(.35-nl)/1.35*1.6*smoothstep(-.05,.55,dot(-V,L))*uHada.y*su; } }
     else { c=dif/PI*uSunCol*sh*wrap*su; c+=min(D*G,30.)*F*uSunCol*sh*max(nl,0.)*su*(leaf?.3:1.); }
     if(coat>0.){ float a2=.030,D2=a2*a2/(PI*pow(nh*nh*(a2*a2-1.)+1.,2.)+1e-6); float Fh=.045+.955*pow(1.-sat(dot(H,V)),5.); c+=min(D2*G,90.)*Fh*uSunCol*sh*max(nl,0.)*su*coat; fc=vec3((.045+.955*pow(1.-nv,5.))*coat); c*=1.-fc; } // 漆：色の層の上に、よく磨いた透明な層
     if(silk){ vec3 sheen=(dif*1.6+.012)*pow(1.-nv,2.6); c+=sheen*(uSunCol*sh*sat(nl*.7+.3)*.32); }
     c+=dif*tr*uSunCol*sh*(leaf?(pow(sat(dot(-V,L)),4.)*.62+.20*sat(-nl))*vec3(1.12,1.06,.62):(pow(sat(dot(-V,L)),5.)*.55+.12*sat(-nl))*vec3(1.15,1.05,.55));
-    vec3 am=skyAmb(N)*1.4; am=mix(am,mix(vec3(dot(am,vec3(.25,.6,.15))),am,.60)*1.42,uFilm.y); vec3 aoc=mix(vec3(ao),1.-(1.-ao)*(1.-alb*.7),.6); c+=dif*am*aoc;
+    vec3 am=skyAmb(N)*1.4; am=mix(am,mix(vec3(dot(am,vec3(.25,.6,.15))),am,.60)*1.42,uFilm.y); vec3 aoc=mix(vec3(ao),1.-(1.-ao)*(1.-alb*.7),.6); if(skin) aoc=mix(aoc,pow(vec3(max(ao,.02)),vec3(.78,.96,1.04)),.7*uHada.w); /* くぼみは、まわりの肌で跳ね返った光で赤みへ */ if(skin) am*=mix(1.,1.02*(.70+.30*ao),fk); /* 補助光と空の光を抑え、日の当たる側との差を付ける */ c+=dif*am*aoc;
     vec3 R=reflect(-V,N),env; if(water){ R.y=abs(R.y)+.01; env=skyCol(normalize(R))*.6; }
-    else { env=envAt(R,ro); if(coat>0.) c+=envAt(R,.12)*fc*mix(ao,1.,.25); } vec3 eb=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.); if(leaf) eb*=.35; c+=env*eb*mix(ao*ao,1.,water?.8:0.)*(1.-ro*.75);
+    else { env=envAt(R,ro); if(coat>0.) c+=envAt(R,.12)*fc*mix(ao,1.,.25); } vec3 eb=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.); if(leaf) eb*=.35; vec3 es=env*eb*mix(ao*ao,1.,water?.8:0.)*(1.-ro*.75); c+=es; if(skin) spc+=es;
     for(int i=0;i<12;i++){ if(uFire[i].w<=0.)break; vec3 q=uFire[i].xyz-P; float r2=dot(q,q); if(r2<900.) c+=dif*vec3(1.,.42,.12)*uFire[i].w*(.3+.7*sat(dot(N,normalize(q))))/(1.+r2*.35)*smoothstep(900.,300.,r2); }
-    if(uFill.w>0.){ vec3 q=normalize(uFillAt-P); float k=smoothstep(5.2,1.8,length(P-uFill.xyz)),w=sat((dot(N,q)+.35)/1.35); vec3 fl=mix(vec3(dot(uSunCol,vec3(.3,.6,.1))),uSunCol,.45)*uFill.w*k; c+=dif/PI*fl*w*w*(.45+.55*ao)+fl*F0*.05*pow(sat(dot(N,normalize(q+V))),24.)*(1.-ro); } // 寄りの武将に当てる柔らかい補助光
+    if(uFill.w>0.){ vec3 q=normalize(uFillAt-P); float k=smoothstep(5.2,1.8,length(P-uFill.xyz)),w=sat((dot(N,q)+.35)/1.35); vec3 fl=mix(vec3(dot(uSunCol,vec3(.3,.6,.1))),uSunCol,.45)*uFill.w*k; vec3 fs=fl*F0*.05*pow(sat(dot(N,normalize(q+V))),24.)*(1.-ro); if(skin) spc+=fs; c+=dif/PI*fl*w*w*(.45+.55*ao)*(skin?mix(1.,.80*(.45+.55*ao),fk):1.)+fs; } // 寄りの武将に当てる柔らかい補助光
     c+=alb*e.w;
+    if(skin){ kE=max(c-spc,0.)/max(alb,.002);
+      #ifdef HADA
+      kZ=dist-uHadaP.y;
+      #endif
+    }
     { float o_=max(abs(P.x)-uTerrInfo.x*.5,abs(P.z)-uTerrInfo.y*.5); if(o_>6000.) c=mix(c,skyCol(normalize(vec3(-V.x,.015,-V.z))),1.-exp(-(o_-6000.)/16000.)); } // 地図の外の平野は、遠いほど地平の空へ溶かす
     if(uView==1)c=alb*1.2; if(uView==2)c=(N*.5+.5)*.6; if(uView==3)c=vec3(ao)*.8; if(uView==4){vec3 s;int q=shCascade(P,s);c=(q==0?vec3(1,.3,.2):q==1?vec3(.3,1,.3):q==2?vec3(.3,.5,1):vec3(1,.9,.3))*(.1+.8*sh*max(nl,0.));} if(uView==6)c=vec3(ro,me,tr)*.8; if(uView==7)c=vec3(.5+e.xy*40.,.3)*.6;
   }
   vec4 v=upVol(vUv,z);
   if(uView==5) c=v.rgb*1.2; else if(uView==0) c=c*v.a+v.rgb;
   o=vec4(max(c,0.),1.);
+  #ifdef HADA
+  oE=vec4(min(kE*v.a,vec3(500.)),kZ);
+  #endif
 }`;
 
 const TAA_FS = POS + `
@@ -349,6 +370,21 @@ void main(){ vec2 p=1./uRes,q=vUv-.5; vec3 c=textureLod(tCol,vUv,0.).rgb;
   c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.10); c=.18*pow(max(c,0.)/.18,vec3(mix(1.13,1.09,uFilm.x))); c*=mix(vec3(1),vec3(1.045,1.,.94),uWarm); c=aces(c); c=pow(c,vec3(1./2.2)); c+=(ign(gl_FragCoord.xy,uFrame)-.5)/255.*2.5;
   if(uFilm.x>0.){ vec2 g=floor(gl_FragCoord.xy*1080./uRes.y*1.0); float t=mod(uFrame,61.),a=hash12(g+t*17.13),b=hash12(g*1.7+t*31.7+9.),l=dot(c,vec3(.3,.6,.1)); c+=(a+b-1.)*.022*uFilm.x*(.35+.65*smoothstep(.0,.25,l)*smoothstep(1.,.55,l)); } /* 粒子 */ o=vec4(c,1.); }`;
 
+// 肌の散乱：Burley の正規化拡散を一次元に射影した核で、画面の二方向へ順にぼかす。対象は肌の画素の拡散照明だけ（鏡面と地の色はぼかさない）
+// 核の幅 d(mm) は、d'Eon・Luebke の六つのガウスの和と二乗平均の距離が等しくなる値（<r^2> = 14 d^2 = 2Σ w v）
+export const HADA_D = [.444, .0987, .0595], HADA_R = 6;
+export function hadaKernel(n) {
+  const h = n >> 1, off = Array.from({ length: h + 1 }, (_, i) => HADA_R * (i / h) ** 2), M = (a, d) => { let s = 0; const K = 600, top = 40 * d; for (let i = 0; i < K; i++) { const u = (i + .5) / K, r = top * u * u, w = top * 2 * u / K; s += (Math.exp(-r / d) + Math.exp(-r / d / 3)) / (4 * d) * (2 / Math.PI) * Math.asin(Math.min(1, a / r)) * w; } return s; };
+  const cum = off.map((o, i) => HADA_D.map((d) => M(i < h ? (o + off[i + 1]) / 2 : HADA_R * 1.12, d))), tot = cum[h], K = [new THREE.Vector4(...[0, 1, 2].map((c) => cum[0][c] / tot[c]), 0)];
+  for (let i = 1; i <= h; i++) for (const s of [-1, 1]) K.push(new THREE.Vector4(...[0, 1, 2].map((c) => (cum[i][c] - cum[i - 1][c]) / 2 / tot[c]), off[i] * s)); return K; }
+// 画面を 64×36 の升に分け、肌が写っている升だけを頂点側で残す。肌の外の画素は一度も塗らない
+const TILE_VS = `uniform sampler2D tE; uniform vec2 uRes; void main(){ ivec2 g=ivec2(gl_InstanceID%64,gl_InstanceID/64); vec2 a=vec2(g)/vec2(64.,36.),s=1./vec2(64.,36.); bool on=false; for(int i=0;i<16&&!on;i++){ vec2 q=(a+s*(vec2(i&3,i>>2)+.5)/4.)*uRes; if(texelFetch(tE,ivec2(q),0).a<500.) on=true; } gl_Position=on?vec4((a+position.xy*s)*2.-1.,0.,1.):vec4(2.,2.,2.,1.); }`;
+const HADA_FS = `uniform sampler2D tE,tE0,tG0,tG1; uniform vec4 uK[HN]; uniform vec2 uDir,uRes; uniform float uZ0,uLast;
+void main(){ ivec2 I=ivec2(gl_FragCoord.xy),mx=ivec2(uRes)-1; vec4 c=texelFetch(tE,I,0); if(c.a>500.) discard; vec2 st=uDir/max(c.a+uZ0,.05); float sl=length(st); if(sl*6.<1.5){ if(uLast<.5){ o=c; return; } discard; } /* 奥の人の肌は、幅が画素に満たないので読まずに抜ける */ vec3 N=normalize(texelFetch(tG1,I,0).xyz),s=c.rgb*uK[0].rgb,w=uK[0].rgb; const vec3 iv=1./(3.*vec3(${HADA_D.join()})); float mm=1000./uHada2.w;
+  for(int i=1;i<HN;i++){ float r=abs(uK[i].w); if(r*sl<.5){ s+=c.rgb*uK[i].rgb; w+=uK[i].rgb; continue; } ivec2 q=clamp(I+ivec2(floor(st*uK[i].w+.5)),ivec2(0),mx); vec4 e=texelFetch(tE,q,0); if(e.a>500.) continue; float dz=(e.a-c.a)*mm,ex=sqrt(r*r+dz*dz)-r; // 奥行きの差は「遠回り」として減衰に足す
+    vec3 k=uK[i].rgb*exp(-ex*iv/uHada2.z); if(r>1.) k*=smoothstep(-.25,.55,dot(N,texelFetch(tG1,q,0).xyz)); /* 1mm より内側は向きが変わらないので読まない */ s+=e.rgb*k; w+=k; }
+  s/=w; if(uLast<.5){ o=vec4(s,c.a); return; } vec3 al=texelFetch(tG0,I,0).rgb; o=vec4(max(al*al,.002)*(s-texelFetch(tE0,I,0).rgb)*uHada.x,0.); }`;
+
 // 視錐の区間を球で囲み、影のカスケードをテクセル単位に固定する
 export class Engine {
   constructor(renderer, scene, camera) {
@@ -362,6 +398,8 @@ export class Engine {
       ao: new Pass(AO_FS, { tDepth: T(), tG1: T(), uPix: T(800) }, { defines: { SLICES: 2, STEPS: 6 } }),
       vol: new Pass(VOL_FS, { tDepth: T() }, { defines: { STEPS: 40, CLOUDS: 20 } }),
       light: new Pass(LIGHT_FS, { tDepth: T(), tG0: T(), tG1: T(), tG2: T(), tAO: T(), tVol: T(), uVolRes: T(new THREE.Vector2()), uView: T(0), uAOon: T(1) }, { defines: { TAPS: 12, CONTACT: 12 } }),
+      lightS: new Pass(LIGHT_FS, { tDepth: T(), tG0: T(), tG1: T(), tG2: T(), tAO: T(), tVol: T(), uVolRes: T(new THREE.Vector2()), uView: T(0), uAOon: T(1), uHadaP: T(new THREE.Vector2()) }, { defines: { TAPS: 12, CONTACT: 12, HADA: 1 } }),
+      hadaH: this.hadaPass(17, 0), hadaV: this.hadaPass(17, 1),
       taa: new Pass(TAA_FS, { tDepth: T(), tCol: T(), tHist: T(), tG2: T(), uReset: T(1), uAlpha: T(.08) }),
       dof: new Pass(DOF_FS, { tDepth: T(), tCol: T(), uFocus: T(100), uAper: T(0), uRayK: T(new THREE.Vector4()), uFarK: T(1) }, { defines: { DOFN: 40 } }),
       mb: new Pass(MB_FS, { tDepth: T(), tCol: T(), tG2: T(), uK: T(1) }, { defines: { MBN: 11 } }),
@@ -374,6 +412,15 @@ export class Engine {
     this.smokeRT = rt(2048, 1306); this.smokeCam = new THREE.Camera(); U.uSmokeMap.value = this.smokeRT.texture;
     this.focus = 200; this.aper = 0; this.view = 0; this.dofK = 0; this.onLod = () => {}; this.tris = 0; this.expBias = 1;
   }
+  hadaPass(n, last) { const T = (v = null) => ({ value: v }), p = new Pass(HADA_FS, { tE: T(), tE0: T(), tG0: T(), tG1: T(), uK: T(hadaKernel(n)), uDir: T(new THREE.Vector2()), uZ0: T(0), uLast: T(last) }, { defines: { HN: n }, blending: last ? THREE.CustomBlending : undefined });
+    if (last) Object.assign(p.mat, { blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }); p.mat.vertexShader = TILE_VS; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 64 * 36; p.scene.children[0].geometry = g; return p; }
+  /** 肌の散乱を動かすか。いちばん近い作り込んだ人の、散乱の幅（6mm）が画面で 3 画素を超える時だけ */
+  hadaOn(b, cam) { const n = this.Q.hada, z = this.skinZ ?? Infinity, S = U.uHada2.value.w, px = .001 * S * b.h / (2 * Math.tan(cam.fov * Math.PI / 360)), on = !!n && this.view === 0 && U.uHada.value.x > 0 && b === this.b && px * HADA_R * U.uHada2.value.z / z > 3; this.hadaPx = px; if (!on) return false;
+    if (!b.mr) { const r = this.r, m = b.mr = new THREE.WebGLMultipleRenderTargets(b.w, b.h, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); m.texture[0] = b.hdr.texture; Object.assign(m.texture[1], { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); b.hs = rt(b.w, b.h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); r.setRenderTarget(b.hdr); r.setRenderTarget(m); }
+    for (const k of ['hadaH', 'hadaV']) if (this.p[k].mat.defines.HN !== n) { this.p[k].define({ HN: n }); this.p[k].u.uK.value = hadaKernel(n); } return true; }
+  hada(b) { const r = this.r, p = this.p, a = this.frame % 8 / 8 * Math.PI / 2, k = this.hadaPx * U.uHada2.value.z, c = Math.cos(a) * k, s = Math.sin(a) * k, z0 = p.lightS.u.uHadaP.value.y; // 二方向の組を毎コマ回し、十字の癖を時間方向の積算で消す
+    const go = (P, src, x, y, out, clear) => { const u = P.u; u.tE.value = src; u.tE0.value = b.mr.texture[1]; u.tG0.value = b.gb.texture[0]; u.tG1.value = b.gb.texture[1]; u.uDir.value.set(x, y); u.uZ0.value = z0; r.setRenderTarget(out); r.autoClear = false; if (clear) { r.setClearColor(0, 1000); r.clear(true, false, false); } r.render(P.scene, fsCam); r.autoClear = true; };
+    go(p.hadaH, b.mr.texture[1], c, s, b.hs, true); /* 前のコマの肌が残らないよう、肌以外の印で消してから書く */ go(p.hadaV, b.hs.texture, -s, c, b.hdr, false); r.setClearColor(0, 0); }
   setQuality(q) { this.Q = { ...q }; this.makeShadows(); this.resize(); }
   makeShadows() {
     this.shRT?.forEach((t) => { t.depthTexture.dispose(); t.dispose(); }); const s = this.Q.shadow;
@@ -390,11 +437,11 @@ export class Engine {
     const Q = this.Q, vw = Math.ceil(w / Q.volDiv), vh = Math.ceil(h / Q.volDiv), b = { w, h, gb: this.makeGB(w, h), ao: rt(w / 2, h / 2), vol: rt(vw, vh), hdr: rt(w, h), hist: [rt(w, h), rt(w, h)], dof: rt(w, h), mb: rt(w, h), mips: [], ups: [], hi: 0 };
     let mw = w, mh = h; for (let i = 0; i < 6; i++) { mw = Math.max(2, mw >> 1); mh = Math.max(2, mh >> 1); b.mips.push(rt(mw, mh)); if (i < 5) b.ups.push(rt(mw, mh)); } return b;
   }
-  freeBufs(b) { if (!b) return; b.gb.depthTexture.dispose(); b.gb.dispose(); [b.ao, b.vol, b.hdr, ...b.hist, b.dof, b.mb, ...b.mips, ...b.ups].forEach((t) => t.dispose()); }
+  freeBufs(b) { if (!b) return; b.gb.depthTexture.dispose(); b.gb.dispose(); if (b.mr) { b.mr.dispose(); b.hs.dispose(); } [b.ao, b.vol, b.hdr, ...b.hist, b.dof, b.mb, ...b.mips, ...b.ups].forEach((t) => t.dispose()); }
   resize(w = innerWidth, h = innerHeight) {
     const Q = this.Q; this.r.setPixelRatio(this.pr ?? Math.min(devicePixelRatio || 1, Q.maxPR)); this.r.setSize(w, h);
     const s = this.r.getDrawingBufferSize(new THREE.Vector2()), k = Q.scale; this.freeBufs(this.b); this.b = this.makeBufs(Math.round(s.x * k), Math.round(s.y * k)); this.fresh = 1;
-    this.p.ao.define({ SLICES: Q.ao, STEPS: Q.aoSteps }); this.p.vol.define({ STEPS: Q.vol, CLOUDS: Q.clouds }); this.p.light.define({ TAPS: Q.taps, CONTACT: Q.contact }); this.p.dof.define({ DOFN: Math.max(8, Q.dof) });
+    this.p.ao.define({ SLICES: Q.ao, STEPS: Q.aoSteps }); this.p.vol.define({ STEPS: Q.vol, CLOUDS: Q.clouds }); for (const k of ['light', 'lightS']) this.p[k].define({ TAPS: Q.taps, CONTACT: Q.contact }); this.p.dof.define({ DOFN: Math.max(8, Q.dof) });
   }
   updateSky(dir, haze) {
     const k = dir.toArray().map((x) => x.toFixed(3)).join() + haze.toFixed(2); if (k === this.skyKey) return; this.skyKey = k; this.p.sky.u.uHaze.value = haze; this.p.sky.run(this.r, this.sky);
@@ -449,7 +496,7 @@ export class Engine {
   shade(b, cam) {
     const r = this.r, p = this.p; let u = p.ao.u; u.tDepth.value = b.gb.depthTexture; u.tG1.value = b.gb.texture[1]; u.uPix.value = b.h / (2 * Math.tan(cam.fov * Math.PI / 360)); p.ao.run(r, b.ao);
     p.vol.u.tDepth.value = b.gb.depthTexture; p.vol.run(r, b.vol);
-    u = p.light.u; u.tDepth.value = b.gb.depthTexture; u.tG0.value = b.gb.texture[0]; u.tG1.value = b.gb.texture[1]; u.tG2.value = b.gb.texture[2]; u.tAO.value = b.ao.texture; u.tVol.value = b.vol.texture; u.uVolRes.value.set(b.vol.width, b.vol.height); u.uView.value = this.view; p.light.run(r, b.hdr);
+    const sk = this.hadaOn(b, cam), pl = sk ? p.lightS : p.light; if (sk) pl.u.uHadaP.value.set(this.hadaPx, this.skinZ); u = pl.u; u.tDepth.value = b.gb.depthTexture; u.tG0.value = b.gb.texture[0]; u.tG1.value = b.gb.texture[1]; u.tG2.value = b.gb.texture[2]; u.tAO.value = b.ao.texture; u.tVol.value = b.vol.texture; u.uVolRes.value.set(b.vol.width, b.vol.height); u.uView.value = this.view; pl.run(r, sk ? b.mr : b.hdr); if (sk) this.hada(b); this.hadaRan = sk;
     if (this.view === 0) { this.depthU.value = b.gb.depthTexture; r.autoClear = false; r.setRenderTarget(b.hdr); r.render(this.fx, cam); r.autoClear = true; }
   }
   post(b, src, dt, out) {
