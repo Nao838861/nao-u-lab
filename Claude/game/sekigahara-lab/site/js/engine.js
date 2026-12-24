@@ -17,7 +17,7 @@ export const U = {
   uRes: { value: new THREE.Vector2(1, 1) }, uNearFar: { value: new THREE.Vector2(2, 60000) },
   uShM: { value: [m4(), m4(), m4(), m4()] }, uShInfo: { value: [v4(), v4(), v4(), v4()] },
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uSh3: { value: null },
-  uSky: { value: null }, uNoise: { value: null }, uTerr: { value: null }, uTerrInfo: { value: v4() }, tCs: { value: null }, uCs: { value: v4() }, uSmokeMap: { value: null },
+  uSky: { value: null }, uNoise: { value: null }, uTerr: { value: null }, uTerrInfo: { value: v4() }, uTerrF: { value: null }, uTerrFI: { value: v4() }, tCs: { value: null }, uCs: { value: v4() }, uSmokeMap: { value: null },
   uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uBank: { value: new THREE.Vector4(0, 0, 0, 0) }, uBankD: { value: new THREE.Vector4(1, 0, 0, 1) }, uWet: { value: 0 },
   uFilm: { value: v4() }, uTr: { value: v4() }, tTr: { value: null }, // 実写寄せ。uFilm：(色調, 光の柔らかさ, 汚れ, 空気)、uTr：踏み荒らした草の範囲 (x, z, 一辺m, はじめからの荒れ)
   uThin: { value: 1 }, uFill: { value: v4() }, uFillAt: { value: new THREE.Vector3() }, uFire: { value: Array.from({ length: 12 }, v4) }, uWind: { value: new THREE.Vector2(1, .3) },
@@ -65,7 +65,7 @@ float shadowPCSS(vec3 p,vec3 n,vec3 L,float rnd,int taps){
   if(nb<.5) return 1.;
   float dist=(s.z-block/nb)*range; shGap=dist; float pen=clamp(dist*.015*(1.+uFilm.y*2.4)/tx,1.1,16.)/size, lit=0.;
   for(int i=0;i<taps;i++){float r=sqrt((float(i)+.5)/float(taps)),a=float(i)*2.399963+ang;lit+=step(s.z-bias*(1.+r*2.),shRaw(c,s.xy+vec2(cos(a),sin(a))*r*pen));}
-  return lit/float(taps);
+  lit/=float(taps); if(c==3){ vec2 a=abs((uShM[3]*vec4(p,1.)).xy-.5); lit=mix(lit,1.,smoothstep(.462,.482,max(a.x,a.y))); } return lit; // 影の絵の端は、線で切らずに薄める
 }`;
 export const CLOUDGLSL = `
 uniform sampler3D uNoise; uniform vec4 uCloud,uPatch; uniform vec2 uWind;
@@ -205,7 +205,7 @@ void main(){
 }`;
 
 const VOL_FS = POS + SHADOWGLSL + CLOUDGLSL + SKYGLSL + `
-uniform sampler2D uTerr,uSmokeMap; uniform vec4 uTerrInfo,uFogP,uBank,uBankD; uniform float uFrame,uTime,uThin; // uBank：低く流れる霧の帯。(x, z, 厚さ, 濃さ)、uBankD：(向きx, 向きz, 始まり, なじませる幅)
+uniform sampler2D uTerr,uTerrF,uSmokeMap; uniform vec4 uTerrInfo,uTerrFI,uFogP,uBank,uBankD; uniform float uFrame,uTime,uThin; // uBank：低く流れる霧の帯。(x, z, 厚さ, 濃さ)、uBankD：(向きx, 向きz, 始まり, なじませる幅)
 // uFogP: x=霞の濃さ y=朝霧の濃さ z=朝霧の厚さ(m) w=霞の高さ
 float hg(float mu,float g){return .0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);}
 void main(){
@@ -219,7 +219,7 @@ void main(){
   if(sky&&dir.y>0.){ ts=min(clamp(34./max(dir.y,.03),20.,700.),tMax*.2); n1=int(float(N)*.34); }
   for(int i=0;i<N;i++){
     float f, t1; if(i<n1){ f=float(i+1)/float(n1); t1=ts*f; } else { f=float(i+1-n1)/float(N-n1); t1=ts+(tMax-ts)*(n1>0&&!sky?f:f*f*.93+f*.07); } float ds=t1-t0, t=t0+ds*rnd; t0=t1;
-    vec3 p=uCam+dir*t; vec2 uv=p.xz/uTerrInfo.xy+.5; vec2 muv=1.-abs(1.-mod(uv,2.)); vec2 th=textureLod(uTerr,muv,0.).rg;
+    vec3 p=uCam+dir*t; vec2 uv=p.xz/uTerrInfo.xy+.5; vec2 th=all(lessThan(abs(uv-.5),vec2(.5)))?textureLod(uTerr,uv,0.).rg:textureLod(uTerrF,(p.xz-uTerrFI.xy)/uTerrFI.zw,0.).rg;
     float hz=uFogP.x*exp(-max(p.y-60.,0.)/uFogP.w), mist=0., smo=0., dust=0., bank=0., lit=1.; if(uFilm.w>0.){ float y=max(p.y-th.g,0.); if(y<260.){ vec3 q=p; q.xz+=uWind*uTime*1.5; float n=texture(uNoise,q*vec3(1.,2.4,1.)/330.).r*.65+texture(uNoise,q*vec3(1.,2.,1.)/88.+.6).g*.35; hz+=uFilm.w*exp(-y/(16.+44.*n))*(.25+1.5*smoothstep(.30,.72,n))*smoothstep(4.,26.,t); } } // 地表に溜まる霞。濃淡を付け、空は隠さない
     if(uFogP.y>0.){ float y=p.y-th.g-4.; if(y<uFogP.z*4.){ vec3 q=p; q.xz+=uWind*uTime*2.2; float n=texture(uNoise,q*vec3(1.,2.6,1.)/760.).r*.7+texture(uNoise,q*vec3(1.,2.,1.)/170.+.4).g*.42;
         float top=uFogP.z*(.45+1.15*n); mist=uFogP.y*smoothstep(top,top*.25,y)*(.35+.95*n); }
@@ -292,6 +292,7 @@ void main(){
     for(int i=0;i<12;i++){ if(uFire[i].w<=0.)break; vec3 q=uFire[i].xyz-P; float r2=dot(q,q); if(r2<900.) c+=dif*vec3(1.,.42,.12)*uFire[i].w*(.3+.7*sat(dot(N,normalize(q))))/(1.+r2*.35)*smoothstep(900.,300.,r2); }
     if(uFill.w>0.){ vec3 q=normalize(uFillAt-P); float k=smoothstep(5.2,1.8,length(P-uFill.xyz)),w=sat((dot(N,q)+.35)/1.35); vec3 fl=mix(vec3(dot(uSunCol,vec3(.3,.6,.1))),uSunCol,.45)*uFill.w*k; c+=dif/PI*fl*w*w*(.45+.55*ao)+fl*F0*.05*pow(sat(dot(N,normalize(q+V))),24.)*(1.-ro); } // 寄りの武将に当てる柔らかい補助光
     c+=alb*e.w;
+    { float o_=max(abs(P.x)-uTerrInfo.x*.5,abs(P.z)-uTerrInfo.y*.5); if(o_>6000.) c=mix(c,skyCol(normalize(vec3(-V.x,.015,-V.z))),1.-exp(-(o_-6000.)/16000.)); } // 地図の外の平野は、遠いほど地平の空へ溶かす
     if(uView==1)c=alb*1.2; if(uView==2)c=(N*.5+.5)*.6; if(uView==3)c=vec3(ao)*.8; if(uView==4){vec3 s;int q=shCascade(P,s);c=(q==0?vec3(1,.3,.2):q==1?vec3(.3,1,.3):q==2?vec3(.3,.5,1):vec3(1,.9,.3))*(.1+.8*sh*max(nl,0.));} if(uView==6)c=vec3(ro,me,tr)*.8; if(uView==7)c=vec3(.5+e.xy*40.,.3)*.6;
   }
   vec4 v=upVol(vUv,z);

@@ -3,12 +3,12 @@
 import * as THREE from 'three';
 import { T_FIRE } from './motion.js';
 const { sin, cos, PI, max, min, random, abs } = Math, rnd = (a, b) => a + (b - a) * random(), mix = (a, b, k) => a + (b - a) * k, ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
-export function shimazuScene({ T, SIM, camera, target, heightAt, who = 'ii' }) {
+export function shimazuScene({ T, SIM, camera, target, heightAt, who = 'ii', place: P0 = null }) { // P0 は basho.js の findRoad が選んだ場所
   const A = T.agents, C = (id, role, n) => { const u = SIM.byId[id]; return (u.cohorts ?? u.parts.flatMap((p) => p.cohorts)).filter((g) => g.role === role).slice(0, n).map((g) => g.id); };
   const sute = C('sute1', 'teppo', 2), men = [...C('toyohisa', 'yari', 2), ...C('toyohisa', 'teppo', 1)], hs = C(who, 'kiba', 2), ft = C(who, 'yari', 3), st = A.begin([...sute, ...men, ...hs, ...ft], who), by = (ids, f) => st.cast.filter((a) => ids.includes(a.G.g.id) && f(a.type));
   const guns = by(sute, (t) => t === 1).slice(0, 13), runs = by(men, (t) => t < 6 && t !== 4).slice(0, 70), rid = by(hs, (t) => t === 4).slice(0, 44), foot = by(ft, (t) => t === 0 || t === 5).slice(0, 90), lord = st.lead;
   // 道の向き。u は追手の来る方、v は横
-  const R = SIM.flags.route ?? [], a0 = [-540, 1235], b0 = [-522, 1624], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), e = [(a0[0] - b0[0]) / L, (a0[1] - b0[1]) / L], r = [e[1], -e[0]], place = who === 'honda' ? .50 : .72, O = [mix(a0[0], b0[0], place), mix(a0[1], b0[1], place)]; st.x = O[0]; st.z = O[1];
+  const R = SIM.flags.route ?? [], a0 = [-540, 1235], b0 = [-522, 1624], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]), e = P0?.e ?? [(a0[0] - b0[0]) / L, (a0[1] - b0[1]) / L], r = P0?.r ?? [e[1], -e[0]], place = who === 'honda' ? .50 : .72, O = P0?.at ?? [mix(a0[0], b0[0], place), mix(a0[1], b0[1], place)]; st.x = O[0]; st.z = O[1]; st.hide = P0?.hide ?? null;
   const X = (u, v) => [O[0] + e[0] * u + r[0] * v, O[1] + e[1] * u + r[1] * v], fy = Math.atan2(e[0], e[1]), P = (u, v, h) => { const [x, z] = X(u, v); return new THREE.Vector3(x, heightAt(x, z) + h, z); };
   const U = (a) => (a.x - O[0]) * e[0] + (a.z - O[1]) * e[1], Vv = (a) => (a.x - O[0]) * r[0] + (a.z - O[1]) * r[1];
   const put = (a, u, v, yaw, sp = 0) => { [a.x, a.z] = X(u, v); a.yaw = yaw; a.vx = sin(yaw) * sp; a.vz = cos(yaw) * sp; a.sv = a.gait = sp; a.yv = 0; a.ex = 1; a.hard = 2; a.clip = -1; a.dash = false; a.brake = null; a.act = null; a.plant = false; A.stop(a); A.stay(a, yaw); };
@@ -51,7 +51,7 @@ export function shimazuScene({ T, SIM, camera, target, heightAt, who = 'ii' }) {
     { len: 2.4, slow: .72, set() { charge(40, 66, 8, 13.8); lead(64, .4, 14.2); }, cam: (t, k) => ({ p: P(6, -2.4, 2.9), q: P(U(lord), Vv(lord) - .4, 3.0), fov: mix(13.5, 14.5, k), focus: 0, shake: 2 }) },
   ];
   const puffs = [], puff = (u, v, k, life) => { const [x, z] = X(u, v); puffs.push({ x, z, k, t: 0, life }); };
-  const E = { st, S, i: -1, t: 0, slow: 1, dof: 1, focus: 0, done: false, stage: O };
+  const E = { st, S, i: -1, t: 0, slow: 1, dof: 1, focus: 0, done: false, stage: O, clear: P0 ? 15 : undefined }; // 茂った草地では、カメラの前の草を広めに低くする
   E.cut = (i) => { clear(); puffs.length = 0; T.extraDust = puffs; E.i = i; E.t = 0; (E.s = i >= 100 ? PV[i - 100] : S[i]).set(); E.fresh = true; };
   E.step = (dt) => { if (E.i < 0 || E.done) return; const s = E.s; E.t += dt; for (let i = puffs.length - 1; i >= 0; i--) if ((puffs[i].t += dt * E.slow) > puffs[i].life) puffs.splice(i, 1); if (E.i >= 100) E.t = min(E.t, s.len); else if (E.t >= s.len) { if (E.i + 1 >= S.length) { E.t = s.len; E.done = true; } else E.cut(E.i + 1); } E.view(); };
   E.view = () => { const s = E.s, k = min(1, E.t / s.len), c = s.cam(E.t, k), t = T.now(), j = .010 * (c.shake ?? .5); E.slow = typeof s.slow === 'function' ? s.slow(E.t) : s.slow ?? 1; camera.position.copy(c.p); camera.position.x += (sin(t * 2.1) + .5 * sin(t * 5.3)) * j; camera.position.y += (sin(t * 2.7 + 1) + .5 * sin(t * 6.1)) * j; target.copy(c.q); camera.lookAt(target); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); if (E.i === 6) T.muzzle.set(guns[0], E.t - 2.5, A.S()); else T.muzzle.set(null); E.focus = c.focus || c.p.distanceTo(c.q); E.dof = c.dof ?? 1; };

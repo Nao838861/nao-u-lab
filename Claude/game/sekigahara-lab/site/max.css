@@ -121,3 +121,7 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
 #tourBack { position: fixed; right: 18px; top: 14px; z-index: 7; min-height: 44px; padding: 8px 20px; font-size: 15px; background: rgba(20,14,8,.55); color: #fff; border: 1px solid rgba(255,240,210,.5); cursor: pointer; } #tourBack[hidden], body:has(#tourBack:not([hidden])) #bareOff { display: none !important; }
 /* 音の入切はスピーカーの絵で示す */
 #sub .snd, #freeBar .snd, .btns .snd { display: inline-grid; place-items: center; min-width: 44px; padding: 6px 10px; } .snd svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; } .snd .box { fill: currentColor; } .snd[aria-pressed="true"] .mute, .snd[aria-pressed="false"] .wave { display: none; } .snd[aria-pressed="false"] { opacity: .72; }
+
+@media (max-width: 900px) { .cutin #card { top: 58px; bottom: auto; background: rgba(18,15,11,.74); color: #f4ecda; } }
+/* 右へ撃つ場面では、札を左に置いて筒先を隠さない */
+@media (min-width: 901px) { .cutin.cutl #card { left: 26px; right: auto; } }
