@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { weld } from './weld.js';
+import { PLAN, felled as cutHere, clearingMap } from './clearing.js';
 import { U, gMaterial, Pass, rt } from './engine.js';
 
 export function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -30,10 +31,11 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
   vec2 mapUV(vec2 p){return vec2(p.x/uDemInfo.z+.5,.5-p.y/uDemInfo.w);}
   float leveeD(vec2 uv){vec3 f=abs(textureLod(tLevee,uv,0.).rgb*16.-8.);return min(min(f.r,f.g),f.b);}
   uniform vec4 uGlade[4]; // 予告編で木を払った道筋 (x, z, 半径, 1で有効)。地面も森から草原に変える
-  float glade(vec2 p){ float g=0.; if(uGlade[0].w<.5) return g; for(int i=0;i<3;i++){ vec4 a=uGlade[i],b=uGlade[i+1]; if(b.w<.5) break; vec2 e=b.xy-a.xy; float t=clamp(dot(p-a.xy,e)/dot(e,e),0.,1.); g=max(g,1.-smoothstep(.78,1.08,length(p-a.xy-e*t)/mix(a.z,b.z,t))); } return g; }
+  uniform sampler2D tClear; // 本編で木を払った所
+  float glade(vec2 p){ float g=textureLod(tClear,p/uDemInfo.zw+.5,0.).r; if(uGlade[0].w<.5) return g; for(int i=0;i<3;i++){ vec4 a=uGlade[i],b=uGlade[i+1]; if(b.w<.5) break; vec2 e=b.xy-a.xy; float t=clamp(dot(p-a.xy,e)/dot(e,e),0.,1.); g=max(g,1.-smoothstep(.78,1.08,length(p-a.xy-e*t)/mix(a.z,b.z,t))); } return g; }
   float relief(vec2 p){ vec2 uv=mapUV(p); float l=leveeD(uv),w=textureLod(tWater,uv,0.).r*24.-12.; return .34*smoothstep(1.25,.35,l)-1.15*smoothstep(1.6,-1.2,w); }`;
   W.DEMGLSL = DEMGLSL; W.RELIEFGLSL = RELIEFGLSL;
-  const TU = W.TU = { uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, tLevee: { value: null }, tWater: { value: null }, tMask: { value: null }, tMap: { value: null }, tGrain: { value: null }, uGlade: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
+  const TU = W.TU = { uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, tLevee: { value: null }, tWater: { value: null }, tMask: { value: null }, tMap: { value: null }, tGrain: { value: null }, uGlade: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, tClear: { value: null } };
 
   // ───────── 地形 ─────────
   const TRAMPGLSL = `uniform vec4 uTr; uniform sampler2D tTr;
@@ -48,7 +50,7 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
     if(uPart==0&&inH<uHole.z) discard; if(uPart==1&&inH<uHole.w) discard;
     vec2 p=wPos.xz,uv=mapUV(p),m=1.-abs(1.-mod(uv,2.)); bool out_=any(greaterThan(abs(uv-.5),vec2(.5))); if(out_) uv=m;
     float dist=length(wPos-uCam),fp=max(length(dFdx(p)),length(dFdy(p))); vec3 N=normalize(wN),base=texture(tMap,uv).rgb,cov=texture(tMask,uv).rgb; float rough=.92,hgt=0.;
-    float grow=smoothstep(.17,.24,cov.r),land=smoothstep(.03,.12,cov.r),wood=cov.g*(1.-grow)*land,mead=(1.-cov.g)*(1.-grow)*land; float gd=glade(p)*wood; if(gd>0.){ wood-=gd; mead+=gd; base=mix(base,vec3(.150,.138,.058)*(.78+.5*fbm(p/23.))*mix(vec3(1),vec3(.62,.78,.62),smoothstep(.45,.7,fbm(p/61.+9.))),gd); }
+    float grow=smoothstep(.17,.24,cov.r),land=smoothstep(.03,.12,cov.r),wood=cov.g*(1.-grow)*land,mead=(1.-cov.g)*(1.-grow)*land; float gd=glade(p)*wood; if(gd>0.){ wood-=gd; mead+=gd; base=mix(base,vec3(.150,.138,.058)*(.78+.5*fbm(p/23.))*mix(vec3(1),vec3(.62,.78,.62),smoothstep(.45,.7,fbm(p/61.+9.))),gd); base=mix(base,vec3(.235,.185,.115)*(.8+.4*fbm(p/6.)),.85*textureLod(tClear,p/uDemInfo.zw+.5,0.).g); }
     vec2 bend=vec2(sin(p.y*.19+sin(p.x*.09)),cos(p.x*.23+p.y*.07));
     vec3 broad=texture(tGrain,mat2(.8,.6,-.6,.8)*p/17.).rgb,fine=texture(tGrain,(p+bend*.23)/2.1).rgb,micro=texture(tGrain,p*mat2(.6,-.8,.8,.6)/.63).rgb;
     float nearW=1.-smoothstep(260.,700.,dist),fld=smoothstep(.30,.79,cov.r+(fine.g-.5)*.18);
@@ -203,8 +205,8 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
       const forest = G > R * 1.02 && G < 110 && R + G + B < 215, lone = !forest && rnd() < .0007; if ((!forest && !lone) || (forest && rnd() < .16)) continue; const g = nz2(jx, jz), q = rnd(), k = forest ? (g > .62 ? (q < .34 ? 0 : q < .5 ? 1 : q < .85 ? 2 : 3) : q < .74 ? 0 : q < .93 ? 1 : q < .985 ? 2 : 3) : q < .5 ? 1 : 2;
       ch[(Math.min(nz - 1, Math.floor((jz / SY + .5) * nz)) * nx + Math.min(nx - 1, Math.floor((jx / SX + .5) * nx))) * 4 + k].push(jx, jz); total++; }
     const h = Math.ceil(total * 2 / 2048), d = new Float32Array(2048 * h * 4), C = []; let i = 0; const pal = [[[30, 56, 32], [25, 47, 29], [44, 66, 34]], [[44, 74, 38], [38, 62, 36], [58, 80, 42]], [[66, 84, 37], [96, 96, 38], [122, 92, 36], [54, 76, 37]], [[138, 54, 28], [122, 38, 25], [140, 82, 32], [100, 78, 36]]];
-    ch.forEach((l, c) => { if (!l.length) return; const k = c % 4, s0 = i; let y0 = 1e9, y1 = -1e9; for (let j = 0; j < l.length; j += 2) { const x = l[j], z = l[j + 1], y = heightAt(x, z) - .3, s = (.95 + rnd() * .75) * [1.12, .95, .95, .85][k], hs = .85 + rnd() * .4, a = pal[k][Math.floor(rnd() * pal[k].length)], t = .8 + rnd() * .45, e = (v) => Math.min(255, Math.round(Math.sqrt(((v / 255) ** 2.2) * t) * 255)); d.set([x, y, z, s, rnd() * 6.28, hs, e(a[0]) + e(a[1]) * 256 + e(a[2]) * 65536, k], i * 8); const H = [13, 10, 9.5, 7][k] * s * hs; y0 = Math.min(y0, y); y1 = Math.max(y1, y + H); i++; } const cx = (Math.floor(c / 4) % nx + .5) * SX / nx - SX / 2, cz = (Math.floor(c / 4 / nx) + .5) * SY / nz - SY / 2; C.push({ k, s: s0, n: i - s0, c: V(cx, (y0 + y1) / 2, cz), r: Math.hypot(SX / nx, SY / nz) / 2 + (y1 - y0) / 2 }); });
-    treeU.tTree.value?.dispose(); const t = new THREE.DataTexture(d, 2048, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; treeU.tTree.value = t; W.treeData = d; W.chunks = C; W.treeCount = total;
+    ch.forEach((l, c) => { if (!l.length) return; const k = c % 4, s0 = i; let y0 = 1e9, y1 = -1e9; for (let j = 0; j < l.length; j += 2) { const x = l[j], z = l[j + 1], y = heightAt(x, z) - .3, s = (.95 + rnd() * .75) * [1.12, .95, .95, .85][k], hs = .85 + rnd() * .4, a = pal[k][Math.floor(rnd() * pal[k].length)], t = .8 + rnd() * .45, e = (v) => Math.min(255, Math.round(Math.sqrt(((v / 255) ** 2.2) * t) * 255)); d.set([x, y, z, s, rnd() * 6.28, hs, e(a[0]) + e(a[1]) * 256 + e(a[2]) * 65536, k], i * 8); if (cutHere(W.cut, x, z)) { d.fill(0, i * 8, i * 8 + 8); continue; } /* 乱数は使い切ってから抜く。残る木の姿と並びは変わらない */ const H = [13, 10, 9.5, 7][k] * s * hs; y0 = Math.min(y0, y); y1 = Math.max(y1, y + H); i++; } if (i === s0) return; const cx = (Math.floor(c / 4) % nx + .5) * SX / nx - SX / 2, cz = (Math.floor(c / 4 / nx) + .5) * SY / nz - SY / 2; C.push({ k, s: s0, n: i - s0, c: V(cx, (y0 + y1) / 2, cz), r: Math.hypot(SX / nx, SY / nz) / 2 + (y1 - y0) / 2 }); });
+    treeU.tTree.value?.dispose(); const t = new THREE.DataTexture(d, 2048, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; treeU.tTree.value = t; W.treeData = d; W.chunks = C; W.treeCount = i;
     if (!W.treeMesh) { bakeTrees(renderer); W.treeMesh = []; TK.forEach((f, k) => [f(0), null].forEach((B, l) => { const m = new THREE.Mesh(B ? toGeo(B) : impQuad(), B ? treeMat : impMat); m.frustumCulled = false; scene.add(m); W.treeMesh.push({ m, k, l, buf: {} }); })); }
     for (const t2 of W.treeMesh) t2.buf = {};
   }
@@ -261,6 +263,8 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
   W.load = (async (note) => { const [map, mask, lev, wat, gr] = await Promise.all([load(window.GROUND_JPG, true), load(window.GROUND_MASK), load(window.GROUND_LEVEE), load(window.GROUND_WATER), load(window.GROUND_DETAIL, false, THREE.RepeatWrapping)]); Object.entries({ tMap: map, tMask: mask, tLevee: lev, tWater: wat, tGrain: gr }).forEach(([k, v]) => { TU[k].value = v; }); W.map = map;
     const c = document.createElement('canvas'), w = c.width = mask.image.width >> 1, h = c.height = mask.image.height >> 1, x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(mask.image, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data; W.maskAt = (px, pz) => { const i = (Math.min(h - 1, Math.max(0, Math.floor((pz / SY + .5) * h))) * w + Math.min(w - 1, Math.max(0, Math.floor((px / SX + .5) * w)))) * 4; return [d[i], d[i + 1], d[i + 2]]; };
     { const c2 = document.createElement('canvas'), iw = c2.width = wat.image.width >> 1, ih = c2.height = wat.image.height >> 1, y = c2.getContext('2d', { willReadFrequently: true }); y.drawImage(wat.image, 0, 0, iw, ih); const e = y.getImageData(0, 0, iw, ih).data, a = new Uint8Array(iw * ih); for (let i = 0; i < a.length; i++) a[i] = e[i * 4]; W.waterAt = (px, pz) => a[Math.min(ih - 1, Math.max(0, Math.floor((pz / SY + .5) * ih))) * iw + Math.min(iw - 1, Math.max(0, Math.floor((px / SX + .5) * iw)))] / 255 * 24 - 12; } }); // 川の岸までの距離。水の中は負
-  W.buildTrees = (step) => { if (W.step === step) return; W.step = step; buildTrees(W.map.image, step); };
+  W.buildTrees = (step) => { if (W.step === step) return; if (W.cut === undefined) { W.clear(PLAN, step); return; } W.step = step; buildTrees(W.map.image, step); };
+  // 木を払う案を切り替えて建て直す。予告編の間は 'A'（森のまま）
+  const cutTex = {}; W.clear = (name = PLAN, step = W.step) => { if (W.cut === name && W.step === step) return; W.cut = name; W.step = step; if (!cutTex[name]) { const w = name === 'A' ? 1 : 1044, h = name === 'A' ? 1 : 666, t = cutTex[name] = new THREE.DataTexture(clearingMap(name, SX, SY, w, h), w, h, THREE.RGFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; } TU.tClear.value = cutTex[name]; buildTrees(W.map.image, step); };
   return W;
 }
