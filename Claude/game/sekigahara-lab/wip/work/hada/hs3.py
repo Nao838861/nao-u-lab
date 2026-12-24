@@ -4,6 +4,7 @@ from hs2 import *
 import hs
 def rob(R,k=4.): s=1.48*np.median(abs(R))+1e-6; return np.clip(1-(R/(k*s))**2,0,1)**2,s
 PS=float(__import__("os").environ.get("PS","20"))
+PRI=np.array([[0,0,0,0],[-.1,.5,0,0],[-.45,0,1,0],[-.12,0,0,.6]]) # 空の光は当たる光の .45、下からは .2 を目安に、画の側の根拠が弱い時だけ引き寄せる
 def solve(id):
     X=prep(id);I=X['I'];Y=I@[.25,.6,.15];n=X['n'];D=X['D'];dirs=X['dirs'];view,right,up=X['ax'];N=len(Y)
     # 法線の向きごとに数をそろえる重み（広い頬に偏らせない）
@@ -36,15 +37,15 @@ def solve(id):
         i,j=t[1],t[2]
         for q in(i,j):
             if q not in kd: kd[q]=KD(cd[q][2])
-        A=np.stack([kd[i],kd[j],sky,gnd],1);w=W0/np.maximum(yn,.25)**.8;x=nnls(np.vstack([A*w[:,None],np.diag([0,.2,1.,.6])*np.sqrt(N)*.3]),np.append(yn*w,[0]*4))[0];q=(yn-A@x)*w;sg=1.48*np.median(abs(q));r2.append((float(np.minimum(q*q,(3*sg)**2).mean()),i,j,x))
+        A=np.stack([kd[i],kd[j],sky,gnd],1);w=W0/np.maximum(yn,.25)**.8;x=nnls(np.vstack([A*w[:,None],PRI*np.sqrt(N)*.45]),np.append(yn*w,[0]*4))[0];q=(yn-A@x)*w;sg=1.48*np.median(abs(q));r2.append((float(np.minimum(q*q,(3*sg)**2).mean()),i,j,x))
     r2.sort(key=lambda t:t[0]);print('影入り',[(round(t[0],4),cd[t[1]][:2],cd[t[2]][:2]) for t in r2[:4]]);_,i,j,x=r2[0]
-    near=[cd[t[1]][2] for t in res if t[0]<E0*1.08];dev=np.degrees(np.arccos(np.clip(np.array(near)@cd[i][2],-1,1))).max();l,l2=cd[i][2],cd[j][2]
+    near=[cd[t[1]][2] for t in r2 if t[0]<r2[0][0]*1.05];dev=np.degrees(np.arccos(np.clip(np.array(near)@cd[i][2],-1,1))).max();l,l2=cd[i][2],cd[j][2]
     # 強さと色：色ごとに。遮蔽は見えの地図から。光の色と地の色は、影の側と日の側の色の差で分ける
     F=np.stack([kd[i],kd[j],sky,gnd],1);TINT=np.array([[1.06,1.,.90],[1.02,1.,.95],[.97,1.,1.03],[1.10,1.,.86]]);al=ALB.copy();am=x*np.median(Y)/(ALB@[.25,.6,.15])
     for _ in range(12): # 強さと地の色を交互に。光の色味は決め打ち（画だけからは地の色と分けられない）
         for ch in range(3): p=F@(am*TINT[:,ch]);w=wt*W0/np.maximum(p*al[ch],np.median(I[:,ch])*.25);al[ch]=(p*w*I[:,ch]*w).sum()/((p*w)**2).sum()
         k0=(al@[.25,.6,.15])/.175;al/=k0;am=am*k0
-        A=np.vstack([(F@np.diag(TINT[:,ch])*al[ch])*(wt*W0/np.maximum(I[:,ch],np.median(I[:,ch])*.25))[:,None] for ch in range(3)]);bv=np.concatenate([I[:,ch]*(wt*W0/np.maximum(I[:,ch],np.median(I[:,ch])*.25)) for ch in range(3)]);am=nnls(np.vstack([A,np.diag([0,.1,.1,.1])*np.linalg.norm(A)/2]),np.append(bv,[0]*4))[0]
+        A=np.vstack([(F@np.diag(TINT[:,ch])*al[ch])*(wt*W0/np.maximum(I[:,ch],np.median(I[:,ch])*.25))[:,None] for ch in range(3)]);bv=np.concatenate([I[:,ch]*(wt*W0/np.maximum(I[:,ch],np.median(I[:,ch])*.25)) for ch in range(3)]);am=nnls(np.vstack([A,PRI*np.linalg.norm(A)/2*.35]),np.append(bv,[0]*4))[0]
     Q=am[:,None]*TINT;ALB_=al;pr=F@Q*al;enc=lambda x:np.where(x<.0031308,x*12.92,1.055*np.maximum(x,1e-6)**(1/2.4)-.055)*255;er=enc(pr)-enc(I);flat=enc(np.median(I,0))-enc(I);q=wt>.05;R=lambda e:round(float(np.sqrt((e**2).mean())),2)
     A2=lambda v:[round(float(np.degrees(np.arctan2(v@right,v@view))),1),round(float(np.degrees(np.arcsin(np.clip(v@up,-1,1)))),1)];lum=lambda v:float(np.dot(v,[.25,.6,.15]))
     out=dict(key=dict(dir=l.round(4).tolist(),az_el_camera=A2(l),az_el_world=[round(float(np.degrees(np.arctan2(l[0],l[2]))),1),round(float(np.degrees(np.arcsin(l[1]))),1)],rgb=Q[0].round(4).tolist()),fill=dict(dir=l2.round(4).tolist(),az_el_camera=A2(l2),rgb=Q[1].round(4).tolist()),sky=Q[2].round(4).tolist(),ground=Q[3].round(4).tolist(),albedo=ALB_.round(4).tolist(),ratio_fill_key=round(lum(Q[1])/lum(Q[0]),3),ratio_amb_key=round(lum(Q[2]+Q[3])/2/lum(Q[0]),3),rms8=R(er[q]),rms8_all=R(er),rms8_flat=R(flat[q]),used=round(float(q.mean()),3),blocks=N,key_spread_deg=round(float(dev),1))

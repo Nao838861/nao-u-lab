@@ -4,7 +4,7 @@ from hs import *
 from scipy.optimize import nnls
 def prep(id,sig=3,st=4):
     g0,g1,P,D,dirs,I=hs.load(id);cls=np.floor(g1[...,3]*.5);skin=(cls==2)&(P[...,3]<1);nz=g1[...,:3];c,view,right,up=cam_axes(id);cam=np.array([0,1.5,.05])+view*1.5;V=cam-P[...,:3];V/=np.linalg.norm(V,axis=-1,keepdims=True)
-    lum=I@[.25,.6,.15];ch=I[...,0]/np.maximum(I[...,2],1e-3);m=skin&(P[...,1]>1.42)&(ch>1.9)&(lum>.01);m=binary_erosion(m,iterations=2)
+    lum=I@[.25,.6,.15];ch=I[...,0]/np.maximum(I[...,2],1e-3);c0=np.median(ch[skin&(P[...,1]>1.45)&(P[...,1]<1.53)]);m=skin&(P[...,1]>1.42)&(P[...,1]<1.605)&(ch>.5*c0)&(lum>.01);m=binary_erosion(m,iterations=1);m=binary_erosion(m,iterations=2)
     lm=gaussian_filter(np.where(m,lum,0),9)/np.maximum(gaussian_filter(m*1.,9),.02);m&=(lum>.5*lm)&(lum<2*lm);Mw=gaussian_filter(m*1.,sig);b=lambda a:gaussian_filter(np.where(m,a,0).astype(np.float32),sig)[::st,::st]/np.maximum(Mw[::st,::st],.02)
     ok=(Mw[::st,::st]>.45);B=lambda A:np.stack([b(A[...,k])[ok] for k in range(A.shape[-1])],1)
     X=dict(I=B(I),n=B(nz),v=B(V),P=B(P[...,:3]),al=B(g0[...,:3]**2),D=np.stack([b(d)[ok] for d in D],1),ok=ok,dirs=dirs,ax=(view,right,up),yx=np.stack(np.nonzero(ok),1)*st);X['n']/=np.linalg.norm(X['n'],axis=1,keepdims=True);return X

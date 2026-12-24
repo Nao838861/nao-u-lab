@@ -1,0 +1,1 @@
+O=p231_files/tests/crowd_obst.mjs; v=$1; bash go.sh y1$v $O taisen,o2,s1 w_$v; bash go.sh y2$v $O kamae,ishida,otani w_$v; bash go.sh y3$v $O ukita,ieyasu,taisen w_$v; bash go.sh y4$v $O kuzure,s2,s4 w_$v

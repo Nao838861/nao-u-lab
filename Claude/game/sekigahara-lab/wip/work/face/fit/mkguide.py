@@ -14,5 +14,6 @@ for f in sorted(glob.glob('fit/lines*.txt')):
         for s in 'LR':
             b=m['b'+s];g['b'+s]=[[p[0],p[1]-p[2]/2] for p in b]+[[p[0],p[1]+p[2]/2] for p in b[::-1]]
 X=json.load(open('fit/extra.json'))
-for i,d in X.items(): G[i].update(d)
+for i,d in X.items():
+    G[i].update(d); G[i]={k:v for k,v in G[i].items() if v is not None}
 json.dump(G,open('fit/guide.json','w'));print(len(G),list(G['ishida']))

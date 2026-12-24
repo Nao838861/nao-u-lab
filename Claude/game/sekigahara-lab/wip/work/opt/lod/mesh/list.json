@@ -1,0 +1,289 @@
+{
+ "layout": [
+  [
+   "position",
+   3
+  ],
+  [
+   "normal",
+   3
+  ],
+  [
+   "color",
+   3
+  ],
+  [
+   "a0",
+   4
+  ],
+  [
+   "bn",
+   3
+  ],
+  [
+   "uv",
+   2
+  ]
+ ],
+ "note": "注意：mm は候補の角から元の面までの距離。辺つぶしの角は元の頂点なので 0 に近く、消えた部品のずれは出ない（輪郭の測定 kouho.jsonl を見る）",
+ "list": [
+  {
+   "type": "yari",
+   "name": "hand_LOD0",
+   "tri": 6356,
+   "hand": 0,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "hand_LOD1",
+   "tri": 1244,
+   "hand": 1,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "hand_LOD2",
+   "tri": 124,
+   "hand": 2,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "hand_LOD3",
+   "tri": 36,
+   "hand": 3,
+   "mm": [
+    38.48031997680664
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "qem_3000",
+   "tri": 3000,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "qem_2000",
+   "tri": 2000,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "qem_1244",
+   "tri": 1244,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "qem_800",
+   "tri": 800,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "qem_600",
+   "tri": 600,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "qem_450",
+   "tri": 450,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "yari",
+   "name": "qem_300",
+   "tri": 300,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    null
+   ]
+  },
+  {
+   "type": "bushi",
+   "name": "hand_LOD0",
+   "tri": 7054,
+   "hand": 0,
+   "mm": [
+    1.1010254114882773e-15
+   ]
+  },
+  {
+   "type": "bushi",
+   "name": "hand_LOD1",
+   "tri": 1367,
+   "hand": 1,
+   "mm": [
+    87.44766235351562
+   ]
+  },
+  {
+   "type": "bushi",
+   "name": "hand_LOD2",
+   "tri": 124,
+   "hand": 2,
+   "mm": [
+    36.61198806762695
+   ]
+  },
+  {
+   "type": "bushi",
+   "name": "hand_LOD3",
+   "tri": 36,
+   "hand": 3,
+   "mm": [
+    41.227413177490234
+   ]
+  },
+  {
+   "type": "bushi",
+   "name": "qem_3000",
+   "tri": 3000,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    7.954421292007314e-16
+   ]
+  },
+  {
+   "type": "bushi",
+   "name": "qem_1300",
+   "tri": 1300,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    0
+   ]
+  },
+  {
+   "type": "bushi",
+   "name": "qem_600",
+   "tri": 600,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    0
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "hand_LOD0",
+   "tri": 11372,
+   "hand": 0,
+   "mm": [
+    8.657708512947824e-16
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "hand_LOD1",
+   "tri": 3281,
+   "hand": 1,
+   "mm": [
+    70.18692016601562
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "hand_LOD2",
+   "tri": 566,
+   "hand": 2,
+   "mm": [
+    34.805641174316406
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "hand_LOD3",
+   "tri": 76,
+   "hand": 3,
+   "mm": [
+    112.46509552001953
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "qem_6000",
+   "tri": 6000,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    8.657708512947824e-16
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "qem_3281",
+   "tri": 3281,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    8.657708512947824e-16
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "qem_1800",
+   "tri": 1800,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    0
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "qem_1100",
+   "tri": 1100,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    0
+   ]
+  },
+  {
+   "type": "kiba",
+   "name": "qem_566",
+   "tri": 566,
+   "fn": "lodOf(LOD0, LOD1, tri)",
+   "edge": 3,
+   "mm": [
+    0
+   ]
+  }
+ ]
+}

@@ -1,0 +1,3 @@
+// mergeGeometries の代わり（索引なし・同じ属性だけ。ダウンロードを避けるための自作）
+import * as THREE from './three.mjs';
+export function mergeGeometries(L) { const o = new THREE.BufferGeometry(); L = L.map((g) => g.index ? g.toNonIndexed() : g); const names = Object.keys(L[0].attributes).filter((k) => L.every((g) => g.attributes[k])); for (const k of names) { const n = L.reduce((s, g) => s + g.attributes[k].array.length, 0), a = new Float32Array(n), it = L[0].attributes[k].itemSize; let p = 0; for (const g of L) { a.set(g.attributes[k].array, p); p += g.attributes[k].array.length; } o.setAttribute(k, new THREE.BufferAttribute(a, it)); } return o; }

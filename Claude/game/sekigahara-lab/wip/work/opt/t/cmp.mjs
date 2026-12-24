@@ -2,7 +2,7 @@
 // still：時を止めて 48 コマ積み上げた 4K 全体。move：カメラを動かしながら 30 コマ（真ん中の 1920×1080 を等倍で）
 import { open, serve, launch, scene, SC, OPT } from './lib.mjs'; import fs from 'node:fs';
 const [d, ix, mode = 'still', vs = 'base,vol,t75,vt75,vt67'] = process.argv.slice(2), S = await serve([d]), b = await launch(), n = Object.keys(SC)[+ix], T0 = Date.now(), t = () => ((Date.now() - T0) / 1000).toFixed(0) + 's';
-const left = () => 95000 - process.uptime() * 1000; const V = { base: [0, 0], base2: [0, 0], vol: [1, 0], t75: [0, .75], vt75: [1, .75], vt67: [1, .6667] }, O = `${OPT}/out/cmp/${n}${process.env.TAG ?? ""}`; fs.mkdirSync(O, { recursive: true });
+const left = () => 95000 - process.uptime() * 1000; const V = { base: [0, 0], base2: [0, 0], vol: [1, 0], t75: [0, .75], vt75: [1, .75], vt67: [1, .6667], t67: [0, .6667] }, O = `${OPT}/out/cmp/${n}${process.env.TAG ?? ""}`; fs.mkdirSync(O, { recursive: true });
 const grab = (p, x, y, w, h) => p.evaluate((x, y, w, h) => { step(1); const gl = __g.eng.r.getContext(), a = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); const u = new Uint8Array(w * h * 3); for (let i = 0, j = 0; i < a.length; i += 4) { u[j++] = a[i]; u[j++] = a[i + 1]; u[j++] = a[i + 2]; } let s = ''; for (let i = 0; i < u.length; i += 49152) s += btoa(String.fromCharCode(...u.subarray(i, i + 49152))); return s; }, x, y, w, h).then((s) => Buffer.from(s, 'base64'));
 try { const p = await open(b, `http://localhost:${S.P0}/?q=ultra`); console.log(t(), '起動');
   const set = (v) => p.evaluate(([a, q]) => { const e = __g.eng; e.volCap = !!a; e.volT = !!a; e.taau = q; e.resize(); }, V[v]);

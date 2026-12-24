@@ -1,0 +1,2 @@
+# bash sk.sh <名前> [id]  補正 → 紐 → 毛 → 書き込み → 比較
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/face; i=${2:-sakon}; export NB=8; [ -z "$NOFIT" ] && node fit/rbf.mjs $i | tail -4; python fit/put2.py >/dev/null; python fit/puth.py; node fit/himo.mjs $i | head -1; node fit/fude.mjs $i; python fit/puth.py; node --check n2/site/js/kao.js && python hikaku_sabun.py $1 $i ${R:-n3} > fit/x/hs.log 2>&1; tail -2 fit/x/hs.log | cut -c1-500; mkdir -p kiroku/$i/$1; cp n2/site/js/kao.js n2/site/js/lords.js fit/fit.json kiroku/$i/$1/; date +%T

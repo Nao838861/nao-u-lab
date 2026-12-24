@@ -8,10 +8,12 @@ K=2;W,H=480*K,558*K;out=F+f'kiroku/{i}/{name}/';os.makedirs(out,exist_ok=True);J
 def run(a): r=subprocess.run(a,capture_output=True,text=True,encoding='utf-8');return r.stdout+r.stderr
 O=J(F+'fit/fit.json');G=J(F+'fit/guide.json')[i]
 print(run(['node',F+'fit/ev.mjs',F+root+'/site/js/kao.js',F+'fit/fit.json',i,out+'sen.json'])[-900:]);E=J(out+'sen.json')[i]
-light=dict(la=-14,key=2.9,amb=1.15,ly=1.0,gnd='#8a6a48')
-if os.path.exists(F+'fit/light.json'): light.update(J(F+'fit/light.json').get(i,{}))
-json.dump([dict(id=i,yaw=0,pitch=0,cam=O[i]['c1'],**light,o={})],open(out+'spec.json','w'))
-print(run(['bash',F+'../kai/gpu.sh','node',F+'lab.mjs',F+root,out+'3d.jpg',out+'spec.json','1',str(W),str(H)])[-800:])
+if root=='n3':
+    import light3;sp,light=light3.spec(i,O[i]['c1']);json.dump([sp],open(out+'spec.json','w'));print(run(['python',F+'sync3.py']));print(run(['bash',F+'../kai/gpu.sh','node',F+'hlab.mjs',F+root,'show',out+'3d.jpg',out+'spec.json','1',str(W),str(H)])[-800:])
+else:
+    light=dict(la=-14,key=2.9,amb=1.15,ly=1.0,gnd='#8a6a48')
+    if os.path.exists(F+'fit/light.json'): light.update(J(F+'fit/light.json').get(i,{}))
+    json.dump([dict(id=i,yaw=0,pitch=0,cam=O[i]['c1'],**light,o={})],open(out+'spec.json','w'));print(run(['bash',F+'../kai/gpu.sh','node',F+'lab.mjs',F+root,out+'3d.jpg',out+'spec.json','1',str(W),str(H)])[-800:])
 p=Image.open(F+f'pc/{i}.jpg').convert('RGB').resize((W,H),Image.LANCZOS);m=Image.open(out+'3d.jpg').convert('RGB');p.save(out+'0_shozo.jpg',quality=92)
 ft=ImageFont.truetype('C:/Windows/Fonts/meiryo.ttc',24)
 NAME={'uL':'上まぶた','uR':'上まぶた','dL':'下まぶた','dR':'下まぶた','iL':'虹彩','iR':'虹彩','bL':'眉','bR':'眉','aL':'鼻','aR':'鼻','ba':'鼻','se':'合わせ目','up':'唇の縁','lo':'唇の縁','co':'輪郭','fL':'法令線','fR':'法令線','jw':'下顎の縁','ea':'耳','cm':'顎紐','cf':'顎紐','cb':'顎紐'}

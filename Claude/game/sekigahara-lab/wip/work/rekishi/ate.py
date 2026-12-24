@@ -11,14 +11,21 @@ def ed(p,subs):
 G="\nwindow.__loop=loop; window.__g={camera,controls,scene,renderer,heightAt,ll2xz,T3:THREE%s};\n"
 old=[('clock.getDelta()','(window.__dt ?? clock.getDelta())',1),('  requestAnimationFrame(loop);\n','  if (!window.__manual) requestAnimationFrame(loop);\n',1),('  renderer.render(scene, camera);\n','  window.__pre?.(); scene.userData.sky.position.copy(camera.position); renderer.render(scene, camera);\n',1)]
 ed(B/'0dfbd24a91/sekigahara/js/main.js',old+[('window.__ready = true;','window.__ready = true;'+G%'',1)])
-for h in ['c59916d284','e1a788abb8','da14568302']:
+SW=("  if (updateStubble) updateStubble(","  window.__pre?.(); if (updateStubble) updateStubble(",1)
+for h in ['c59916d284','e1a788abb8']:
     p=B/h/'sekigahara/js/main.js'
-    try: ed(p,old+[('play.gameT += dt * sp;','play.gameT = window.__target ?? (play.gameT + dt * sp);',1),('const running = play.playing && !waitingForNext && !SIM.over;','const running = play.playing && (window.__manual || !waitingForNext) && !SIM.over;',1),('while (SIM.t < play.gameT && !waitingForNext &&','while (SIM.t < play.gameT && (window.__manual || !waitingForNext) &&',1),('if (waitingForNext) play.gameT = SIM.t;','if (waitingForNext && !window.__manual) play.gameT = SIM.t;',1),('window.__ready = true;','window.__ready = true;'+G%',play,seek,setPlaying',1)])
+    try: ed(p,old+[SW][:h[0]=='e']+[('play.gameT += dt * sp;','play.gameT = window.__target ?? (play.gameT + dt * sp);',1),('window.__ready = true;','window.__ready = true;'+G%',play,seek,setPlaying',1)]+[('const running = play.playing && !waitingForNext && !SIM.over;','const running = play.playing && (window.__manual || !waitingForNext) && !SIM.over;',1)][:h[0]=='e'])
+    except AssertionError as e: print('未対応',e)
+for h in ['da14568302']:
+    p=B/h/'sekigahara/js/main.js'
+    try: ed(p,old+[SW]+[('play.gameT += dt * sp;','play.gameT = window.__target ?? (play.gameT + dt * sp);',1),('const running = play.playing && !waitingForNext && !SIM.over;','const running = play.playing && (window.__manual || !waitingForNext) && !SIM.over;',1),('while (SIM.t < play.gameT && !waitingForNext &&','while (SIM.t < play.gameT && (window.__manual || !waitingForNext) &&',1),('if (waitingForNext) play.gameT = SIM.t;','if (waitingForNext && !window.__manual) play.gameT = SIM.t;',1),('window.__ready = true;','window.__ready = true;'+G%',play,seek,setPlaying',1)])
     except AssertionError as e: print('未対応',e)
 T=[('let target = sceneClockTarget(elapsed, advance);','let target = window.__target ?? sceneClockTarget(elapsed, advance);',1)]
 for h in ['0779beff8c','70eb6a6cfd']:
     p=B/h/'sekigahara/js/main.js'
-    try: ed(p,old+T+[('window.__ready = true;','window.__ready = true;'+G%',play,seek,setPlaying',1)])
+    if h[0]=='0': old2=old[:2]+[('  if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);\n  updateRetreatGuide();\n  renderer.render(scene, camera);\n','  window.__pre?.(); if (updateStubble) updateStubble(camera.position.x, camera.position.y, camera.position.z);\n  updateRetreatGuide();\n  window.__pre?.(); scene.userData.sky.position.copy(camera.position); renderer.render(scene, camera);\n',1)]
+    else: old2=old
+    try: ed(p,old2+T+([SW] if h[0]=='7' else [])+[('window.__ready = true;','window.__ready = true;'+G%',play,seek,setPlaying',1)])
     except AssertionError as e: print('未対応',e)
 for d in sorted(B.glob('*/sekigahara-lab')):
     p=d/'site/js/main.js'

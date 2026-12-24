@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/hada; for i in $1; do PYTHONUTF8=1 python hc.py 準備 $i; bash ../kai/gpu.sh node hlab.mjs w_n show hikari/c_$i.jpg hikari/c_$i.json 4 480 558; python hc.py 解く $i; done
