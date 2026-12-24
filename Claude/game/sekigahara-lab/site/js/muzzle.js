@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 // 本編では、カメラの近くで放たれた一発ごとに使う（slot 0 と 1。slot 0 は名場面と共用）
 export function makeMuzzle({ eng, U, GLSL, heightAt, gunU, slot = 0 }) {
-  const M = { on: false }, uM = { uMp: { value: new THREE.Vector3() }, uMa: { value: new THREE.Vector3(0, 0, 1) }, uTau: { value: -9 }, uMs: { value: 1.6 }, tDepth: eng.depthU, uFwd: { value: new THREE.Vector3() }, uFade: { value: 1 }, uN: { value: 132 } };
-  const HEAD = GLSL + 'uniform sampler2D tDepth; uniform sampler3D uNoise; uniform vec2 uRes,uNearFar; uniform vec3 uCam,uMp,uMa,uFwd,uSunCol,uSunDir; uniform float uTau,uMs,uFade; uniform int uN; uniform mat4 uInvVP; float viewZ(){ float d=texture(tDepth,gl_FragCoord.xy/uRes).r; return uNearFar.x*uNearFar.y/(uNearFar.y-d*(uNearFar.y-uNearFar.x)); }\n';
+  const M = { on: false }, uM = { uMp: { value: new THREE.Vector3() }, uMa: { value: new THREE.Vector3(0, 0, 1) }, uTau: { value: -9 }, uMs: { value: 1.6 }, tDepth: eng.depthU, uFwd: { value: new THREE.Vector3() }, uFade: { value: 1 }, uN: { value: 132 }, uPf: { value: 1 } };
+  const HEAD = GLSL + 'uniform sampler2D tDepth; uniform sampler3D uNoise; uniform vec2 uRes,uNearFar; uniform vec3 uCam,uMp,uMa,uFwd,uSunCol,uSunDir; uniform float uTau,uMs,uFade,uPf; uniform int uN; uniform mat4 uInvVP; float viewZ(){ float d=texture(tDepth,gl_FragCoord.xy/uRes).r; return uNearFar.x*uNearFar.y/(uNearFar.y-d*(uNearFar.y-uNearFar.x)); }\n';
   const mat = (vs, fs, o = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, uniforms: { ...U, ...uM }, vertexShader: vs, fragmentShader: HEAD + 'out vec4 o;\n' + fs, ...o });
   const over = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const vol = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat('out vec2 q; void main(){ q=position.xy; gl_Position=vec4(position.xy,0.,1.); }', `in vec2 q;
@@ -38,7 +38,7 @@ export function makeMuzzle({ eng, U, GLSL, heightAt, gunU, slot = 0 }) {
         float ht=max(max(0.,fl)*(.42+1.1*exp(-x*.9))*cool*1.35,st); ht+=burst*1.5*exp(-dot(p-vec3(.12,0,0),p-vec3(.12,0,0))*22.)*max(0.,1.+bill*1.7)*(.7+.7*tong);
         float jl=3.6*(1.-exp(-t*22.)),jr=.018+.020*max(x,0.); ht+=2.1*exp(-dot(p.yz-vec2(0.,up)+(vec2(n2,n4)-.5)*.05*max(x,0.),p.yz-vec2(0.,up)+(vec2(n2,n4)-.5)*.05*max(x,0.))/(jr*jr))*smoothstep(0.,.05,x)*smoothstep(jl,jl*.35,x+(n4-.5)*.8)*exp(-t*6.5); // 芯を走る細い火
         // 煙
-        float den=puff(p,t,1.);
+        float den=uPf>.5?puff(p,t,1.):0.;
         // 衝撃で白く曇る輪
         float R=.22+5.2*t,ring=exp(-pow((length(p.yz)-R)/.055,2.)-pow((x-.25-1.6*t)/.10,2.))*exp(-t*11.)*.9*smoothstep(0.,.02,t); den+=ring*.8;
         if(den+ht<.002) continue;
@@ -58,7 +58,8 @@ export function makeMuzzle({ eng, U, GLSL, heightAt, gunU, slot = 0 }) {
     `in vec2 fu; in float vZ; void main(){ float t=uTau+.14; if(t<0.||t>.75||viewZ()<vZ-.5) discard; vec2 p=fu+vec2(0.,.62); float n=textureLod(uNoise,vec3(fu*.55-vec2(0.,t*3.),t*1.3),0.).r-.5,m=textureLod(uNoise,vec3(fu*1.4-vec2(0.,t*4.),t),0.).b-.5,h=1.25*(1.-exp(-t*22.)); float w=.10+.30*p.y*(1.-.4*p.y); float f=(1.-abs(p.x+n*.5*p.y)/max(.03,w)+n*1.1+m*.7)*smoothstep(-.03,.06,p.y)*smoothstep(h,h*.35,p.y+m*.3)*exp(-t*9.); f=max(f,0.); vec3 c=vec3(60.,22.,5.)*f+vec3(60.,48.,34.)*f*f*1.6; float a=smoothstep(.85,.1,length(p*vec2(1.2,.75)-vec2(.0,.25+t*.9))+n*.9+m*.4)*.55*smoothstep(.02,.14,t)*(1.-t/.75); o=vec4(c+a*(uSunCol*.07+.42)*vec3(.93,.9,.86),a*(1.-min(1.,f))); }`, over)); pan.frustumCulled = false; pan.renderOrder = 0;
   const g = new THREE.Group(); g.add(pan, vol, sp); g.visible = false; eng.late.add(g);
   // a：撃つ兵（個別AI）、tau：発火からの画面の秒。null で消す
-  M.set = (a, tau, S, up = 1.0, life = 1.6, fw = up > 1.2 ? 1.29 : 1.52, el = .015) => { M.on = !!a && tau > -.14 && tau < life; g.visible = M.on; gunU.value.setComponent(slot, M.on || (a && life === 1.6) ? a.id : -1); uM.uFade.value = life > 1.6 ? Math.min(1, Math.max(0, (life - tau) / (life - 1.1))) : 1; uM.uN.value = life > 1.6 ? 76 : 132; if (!M.on) return; const s = Math.sin(a.yaw), c = Math.cos(a.yaw); uM.uTau.value = tau; uM.uMs.value = S; uM.uMa.value.set(s, el || .015, c).normalize(); uM.uMp.value.set(a.x + (s * fw - c * .07) * S, heightAt(a.x, a.z) + up * S, a.z + (c * fw + s * .07) * S); };
+  M.puff = 1; // 0 なら炎と火の粉だけを描き、煙は plume.js に任せる
+  M.set = (a, tau, S, up = 1.0, life = 1.6, fw = up > 1.2 ? 1.29 : 1.52, el = .015) => { M.on = !!a && tau > -.14 && tau < life; g.visible = M.on; gunU.value.setComponent(slot, M.on || (a && life === 1.6) ? a.id : -1); uM.uFade.value = life > 1.6 ? Math.min(1, Math.max(0, (life - tau) / (life - 1.1))) : 1; uM.uN.value = life > 1.6 ? 76 : 132; if (!M.on) return; const s = Math.sin(a.yaw), c = Math.cos(a.yaw); uM.uTau.value = tau; uM.uPf.value = M.puff; uM.uMs.value = S; uM.uMa.value.set(s, el || .015, c).normalize(); uM.uMp.value.set(a.x + (s * fw - c * .07) * S, heightAt(a.x, a.z) + up * S, a.z + (c * fw + s * .07) * S); };
   // 照り返し：かがり火と同じ仕組みで、草と陣笠と肩を照らす
   M.dim = 1; M.light = (cam) => { cam.getWorldDirection(uM.uFwd.value); if (!M.on) return; const t = uM.uTau.value, S = uM.uMs.value, p = uM.uMp.value, a = uM.uMa.value, k = t < 0 ? 5 * Math.sin(Math.PI * Math.min(1, (t + .14) / .16)) : 5 * Math.exp(-t * 12) + 62 * Math.exp(-t * 5.2) * Math.min(1, t / .012 + .35) * (.88 + .12 * Math.sin(t * 90)), o = t < 0 ? -.8 : .5 + 1.2 * (1 - Math.exp(-t * 6)); U.uFire.value[slot].set(p.x + a.x * o * S, p.y + .12 * S, p.z + a.z * o * S, k * M.dim); };
   return M;

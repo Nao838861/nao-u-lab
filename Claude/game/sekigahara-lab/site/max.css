@@ -113,7 +113,7 @@ body:not(.m-free) #freeBar, .m-free #sub, .panel-open #sub, .panel-open #freeBar
 @media (min-width: 1101px) and (max-width: 1516px) { body:not(.cutin) #card:not(.cine):not(.wide) { left: calc(50% - 116px); width: min(520px, calc(100vw - 784px)); min-width: 310px; } }
 @media (min-width: 901px) and (max-width: 1100px) { body:not(.closetalk):not(.cutin) #card:not(.cine):not(.wide) { top: 110px; } }
 /* 結び：夕暮れの戦場に筆の字を置く。黒い帯や黒地は使わない */
-.ending > *:not(#view):not(#ending):not(#summary):not(#fade):not(#zukan):not(script) { display: none !important; }
+.ending > *:not(.ks):not(#view):not(#ending):not(#summary):not(#fade):not(#zukan):not(script) { display: none !important; }
 #ending { position: fixed; inset: 0; z-index: 4; } #ending[hidden] { display: none; } #ending p { position: absolute; margin: 0; opacity: 0; transition: opacity .9s, transform 4s ease-out; color: #fff6e2; font-family: var(--brush); text-shadow: 0 0 34px rgba(40,14,0,.75), 0 0 8px rgba(30,10,0,.7), 0 2px 4px rgba(20,6,0,.6); pointer-events: none; }
 #enWord { left: 0; right: 0; top: 17%; text-align: center; white-space: nowrap; font-size: min(5.6vw, 10vh); letter-spacing: .1em; text-indent: .1em; transform: scale(.985); } #ending #enWord { color: #2a1005; text-shadow: 0 0 24px rgba(255,214,140,.75), 0 0 6px rgba(255,214,140,.5); } #ending #enWord.on { opacity: 1; transform: none; }
 #enTitle { left: 0; right: 0; top: 34%; text-align: center; transform: scale(.985); } #enTitle b { display: block; font-weight: 400; font-size: min(15vw, 26vh); line-height: 1.05; letter-spacing: .05em; } #enTitle small { display: block; margin-top: .3em; font-size: min(3.2vw, 5vh); letter-spacing: .3em; text-indent: .3em; } #ending #enTitle.on { opacity: 1; transform: none; }

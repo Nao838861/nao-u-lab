@@ -18,7 +18,7 @@ export const U = {
   uShM: { value: [m4(), m4(), m4(), m4()] }, uShInfo: { value: [v4(), v4(), v4(), v4()] },
   uSh0: { value: null }, uSh1: { value: null }, uSh2: { value: null }, uSh3: { value: null },
   uSky: { value: null }, uNoise: { value: null }, uTerr: { value: null }, uTerrInfo: { value: v4() }, uTerrF: { value: null }, uTerrFI: { value: v4() }, tCs: { value: null }, uCs: { value: v4() }, uSmokeMap: { value: null },
-  uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uBank: { value: new THREE.Vector4(0, 0, 0, 0) }, uBankD: { value: new THREE.Vector4(1, 0, 0, 1) }, uWet: { value: 0 }, uCSh: { value: null },
+  uFogP: { value: new THREE.Vector4(0, 0, 25, 0) }, uCloud: { value: new THREE.Vector4(.5, .5, 0, 0) }, uPatch: { value: new THREE.Vector4(0, 0, 1, 0) }, uBank: { value: new THREE.Vector4(0, 0, 0, 0) }, uBankD: { value: new THREE.Vector4(1, 0, 0, 1) }, uWet: { value: 0 }, uCSh: { value: null }, uCNear: { value: new THREE.Vector4(0, 60, 420, 0) },
   uFilm: { value: v4() }, uTr: { value: v4() }, tTr: { value: null }, // 実写寄せ。uFilm：(色調, 光の柔らかさ, 汚れ, 空気)、uTr：踏み荒らした草の範囲 (x, z, 一辺m, はじめからの荒れ)
   uHada: { value: new THREE.Vector4(1, 1, 1, 1) }, uHada2: { value: new THREE.Vector4(1, 1, 1, 1.6) }, uHadaL: { value: 1 }, uHito: { value: new THREE.Vector4(.42, .85, 1, 1) }, // uHito：人ごとの (地の色, 色むらとしみ, しわの凹凸, 毛穴と艶)。地の色は、ゲームの色調が鮮やかさを足すぶん弱く入れる
   // 肌。uHada：(散乱, 透過, 鏡面, 部位の色)、uHada2：(毛穴と皺, 目, 散乱の幅の倍率, 人の大きさの倍率)
@@ -74,7 +74,7 @@ uniform sampler3D uNoise; uniform vec4 uCloud,uPatch; uniform vec2 uWind; unifor
 float cloudDens(vec3 p,bool fine){ // p: ワールド座標(m)
   vec3 q=p; q.xz+=uWind*uCloud.z*14.;
   float h=sat((p.y-1500.)/1300.), shape=smoothstep(0.,.18,h)*smoothstep(1.,.35,h);
-  float n=textureLod(uNoise,vec3(q.x,q.y*1.4,q.z)/7800.,0.).r*.68+textureLod(uNoise,vec3(q.x,q.y*1.2,q.z)/2700.+.3,0.).g*.32;
+  vec4 big=textureLod(uNoise,vec3(q.x,q.y*1.4,q.z)/7800.,0.); float n=mix(big.r,big.a,uCloud.w)*(.68-.15*uCloud.w)+textureLod(uNoise,vec3(q.x,q.y*1.2,q.z)/2700.+.3,0.).g*(.32+.15*uCloud.w);
   float d=(n-(1.-uCloud.x))*shape;
   if(fine&&d>0.) d-=(1.-textureLod(uNoise,q/620.,0.).b)*.10;
   return sat(d*3.4);
@@ -158,7 +158,7 @@ function makeNoise(n = 64) {
     d[i * 4] = 255 * st(((a[i] * .52 + b[i] * .28 + c[i] * .14 + e[i] * .06) - .5) * 1.7 + .5);
     d[i * 4 + 1] = 255 * st(((b[i] * .5 + c[i] * .32 + e[i] * .18) - .5) * 1.6 + .5);
     d[i * 4 + 2] = 255 * st(w[i] * .75 + e[i] * .35);
-    d[i * 4 + 3] = 255 * e[i];
+    d[i * 4 + 3] = 255 * st((a[i] * .06 + b[i] * .56 + c[i] * .27 + e[i] * .11 - .5) * 1.8 + .5); // A：R から、いちばん大きい波を抜いた物。戦場を丸ごと覆う雲ができない
   }
   const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
   t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
@@ -259,6 +259,7 @@ void main(){
 }`;
 
 const LIGHT_FS = POS + SHADOWGLSL + CLOUDGLSL + SKYGLSL + `
+uniform vec4 uCNear;
 uniform sampler2D tCs,uTerr; uniform vec4 uCs,uTerrInfo;
 // 引いた画の兵の影。影の絵の一マスが兵より粗い所だけ、点で描いた影の絵で補う。兵の体には掛けず、足元の地面だけを暗くする
 float crowdShade(vec3 P){ if(uCs.z<=0.) return 0.; vec2 q=(P.xz-uCs.xy)/uCs.z; float m=max(abs(q.x),abs(q.y)); if(m>.5) return 0.; vec3 s; int c=shCascade(P,s); float w=(c<0?1.:smoothstep(.45,1.,uShInfo[c].x))*smoothstep(.5,.46,m); if(w<=0.) return 0.;
@@ -290,7 +291,7 @@ void main(){
     vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); int cls=int(b.w*.5); bool leaf=cls==1,skin=cls==2,uru=cls==3,silk=cls==4; /* 粗さに 2 刻みで種類を足して渡す：1 木の葉 2 肌 3 漆 4 絹と布 */ float ro=max(b.w-2.*float(cls),.04),me=skin?0.:a.a,thk=a.a*40.,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
     bool water=me>.99&&cls==0; if(water)me=0.; float coat=uru?tr:0.; if(uru) tr=0.;
     float ao=mix(1.,textureLod(tAO,vUv,0.).r,uAOon); vec3 L=uSunDir,H=normalize(V+L); float nl=dot(N,L),nv=max(dot(N,V),.02);
-    float sh=nl>0.||tr>0.?shadowPCSS(P,N,L,rnd,TAPS):0.; if(leaf&&sh<1.) sh=mix(.50*exp(-max(shGap,0.)*.42),1.,sh); /* 樹冠の内側へ漏れる光 */ float cT=1.; if(sh>.01){ sh*=cloudShadow(P,L); if(dist<900.) cT=contact(P+N*dist*.0008,L,rnd,dist); sh*=leaf?mix(1.,cT,.35):cT; }
+    float sh=nl>0.||tr>0.?shadowPCSS(P,N,L,rnd,TAPS):0.; if(leaf&&sh<1.) sh=mix(.50*exp(-max(shGap,0.)*.42),1.,sh); /* 樹冠の内側へ漏れる光 */ float cT=1.; if(sh>.01){ { /* カメラが低い時は、手前だけ雲の影を薄くして、日なたと影の差を残す */ float w=cloudShadow(P,L); sh*=1.-(1.-w)*(1.-uCNear.x*(1.-smoothstep(uCNear.y,uCNear.z,dist))); } if(dist<900.) cT=contact(P+N*dist*.0008,L,rnd,dist); sh*=leaf?mix(1.,cT,.35):cT; }
     if(leaf) ao=mix(ao,1.,.40); float cs=water?0.:crowdShade(P); sh*=1.-.82*cs; ao*=1.-.34*cs; vec3 F0=mix(vec3(water?.02:skin?mix(.04,.028,uHada.z):.04),alb,me),dif=alb*(1.-me);
     float al=ro*ro,nh=sat(dot(N,H)),D=al*al/(PI*pow(nh*nh*(al*al-1.)+1.,2.)+1e-6),k=al*.5,G=1./(4.*(nv*(1.-k)+k)*(max(nl,0.)*(1.-k)+k)+1e-4); vec3 F=F0+(1.-F0)*pow(1.-sat(dot(H,V)),5.);
     float wrap=mix(max(nl,0.),sat((nl+.45)/1.45),tr*.7);
@@ -441,10 +442,10 @@ export class Engine {
     g.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); g.depthTexture.minFilter = g.depthTexture.magFilter = THREE.NearestFilter; return g;
   }
   makeBufs(w, h) {
-    const Q = this.Q, vw = Math.ceil(w / Q.volDiv), vh = Math.ceil(h / Q.volDiv), b = { w, h, gb: this.makeGB(w, h), ao: rt(w / 2, h / 2), vol: rt(vw, vh), hdr: rt(w, h), hist: [rt(w, h), rt(w, h)], dof: rt(w, h), mb: rt(w, h), mips: [], ups: [], hi: 0 };
+    const Q = this.Q, vw = Math.ceil(w / Q.volDiv), vh = Math.ceil(h / Q.volDiv), b = { w, h, gb: this.makeGB(w, h), ao: rt(w / 2, h / 2), vol: rt(vw, vh), smk: rt(vw, vh), hdr: rt(w, h), hist: [rt(w, h), rt(w, h)], dof: rt(w, h), mb: rt(w, h), mips: [], ups: [], hi: 0 };
     let mw = w, mh = h; for (let i = 0; i < 6; i++) { mw = Math.max(2, mw >> 1); mh = Math.max(2, mh >> 1); b.mips.push(rt(mw, mh)); if (i < 5) b.ups.push(rt(mw, mh)); } return b;
   }
-  freeBufs(b) { if (!b) return; b.gb.depthTexture.dispose(); b.gb.dispose(); if (b.mr) { b.mr.dispose(); b.hs.dispose(); } [b.ao, b.vol, b.hdr, ...b.hist, b.dof, b.mb, ...b.mips, ...b.ups].forEach((t) => t.dispose()); }
+  freeBufs(b) { if (!b) return; b.gb.depthTexture.dispose(); b.gb.dispose(); if (b.mr) { b.mr.dispose(); b.hs.dispose(); } [b.ao, b.vol, b.smk, b.hdr, ...b.hist, b.dof, b.mb, ...b.mips, ...b.ups].forEach((t) => t.dispose()); }
   resize(w = innerWidth, h = innerHeight) {
     const Q = this.Q; this.r.setPixelRatio(this.pr ?? Math.min(devicePixelRatio || 1, Q.maxPR)); this.r.setSize(w, h);
     const s = this.r.getDrawingBufferSize(new THREE.Vector2()), k = Q.scale; this.freeBufs(this.b); this.b = this.makeBufs(Math.round(s.x * k), Math.round(s.y * k)); this.fresh = 1;
@@ -507,7 +508,7 @@ export class Engine {
     const r = this.r, p = this.p; let u = p.ao.u; u.tDepth.value = b.gb.depthTexture; u.tG1.value = b.gb.texture[1]; u.uPix.value = b.h / (2 * Math.tan(cam.fov * Math.PI / 360)); p.ao.run(r, b.ao);
     p.vol.u.tDepth.value = b.gb.depthTexture; p.vol.run(r, b.vol);
     const sk = this.hadaOn(b, cam), pl = sk ? p.lightS : p.light; if (sk) pl.u.uHadaP.value.set(this.hadaPx, this.skinZ); u = pl.u; u.tDepth.value = b.gb.depthTexture; u.tG0.value = b.gb.texture[0]; u.tG1.value = b.gb.texture[1]; u.tG2.value = b.gb.texture[2]; u.tAO.value = b.ao.texture; u.tVol.value = b.vol.texture; u.uVolRes.value.set(b.vol.width, b.vol.height); u.uView.value = this.view; pl.run(r, sk ? b.mr : b.hdr); if (sk) this.hada(b); this.hadaRan = sk;
-    if (this.view === 0) { this.depthU.value = b.gb.depthTexture; r.autoClear = false; r.setRenderTarget(b.hdr); r.render(this.fx, cam); r.autoClear = true; }
+    if (this.view === 0) { this.depthU.value = b.gb.depthTexture; this.volU.value = b.vol.texture; this.plumes?.draw(r, b, cam); r.autoClear = false; r.setRenderTarget(b.hdr); r.render(this.fx, cam); r.autoClear = true; }
   }
   post(b, src, dt, out) {
     const r = this.r, p = this.p; let u = p.down.u, prev = src; b.mips.forEach((m, i) => { u.tCol.value = prev.texture; u.uPx.value.set(1 / prev.width, 1 / prev.height); u.uFirst.value = i ? 0 : 1; p.down.run(r, m); prev = m; });

@@ -1712,7 +1712,7 @@ const EVENTS = {
     body: '問鉄砲にも秀秋は動かない。松尾山の1万5千は最後まで傍観を決めこむ。' },
   kobaya_west: { title: '小早川、東軍を攻める', tag: 'もしも', who: ['kobayakawa', 'todo'], focus: ['kobayakawa', 'todo'], slow: true, cam: 'matsuo',
     body: '秀秋は西軍として松尾山を下り、藤堂・京極隊の側面に襲いかかった。' },
-  otani_push: { title: '大谷吉継、小早川の先手を押し返す', tag: '通説', who: ['otani', 'kobayakawa'], focus: ['otani', 'kobayakawa'], slow: true, shot: 'clash',
+  otani_push: { title: '大谷吉継、小早川の先手を押し返す', tag: '通説', who: ['otani', 'kobayakawa'], focus: ['otani', 'kobayakawa'], slow: true, shot: 'clash', lineWait: [0, 7],
     body: '寝返りを読んでいたのか、吉継の陣は松尾山の側にも空堀を巡らせていたという。備えを頼みに撃ちすくめ、打って出ると、小早川の先手が下がり始めた。数にまさる相手を、たびたび押し返したと伝わる。' },
   four_betray: { title: '脇坂・朽木・小川・赤座も寝返る', tag: '通説', who: ['wakisaka', 'kutsuki', 'otani'], focus: ['wakisaka', 'ogawa', 'otani'], slow: true,
     body: '大谷隊の脇を固めていた脇坂・朽木・小川・赤座の4隊までが寝返り、大谷隊に襲いかかる。挟まれた大谷隊は、もう支えきれない。' },
@@ -3672,7 +3672,7 @@ const zkRatingRows = (id) => {
   return officerTraits.map((t, i) => `<div class="rating"><span>${t}</span><i aria-hidden="true"><u style="width:${s[i]}%"></u></i><b>${s[i]}</b></div>`).join('');
 };
 
-function initZukan({ units, onOpen, onLocate, onClose, onHome }) {
+function initZukan({ units, onOpen, onClose, onHome }) {
   // 合同隊は一人ずつの項目に分ける。unit は戦場の部隊 id
   const list = units.flatMap((d) => (ZK_PEOPLE[d.id] ?? [{}]).map((p) => ({ ...d, ...p, unit: d.id, unitName: ZK_PEOPLE[d.id] ? d.name : null })))
     .filter((d) => ZUKAN[d.id] && officerRatings[d.id]);
@@ -3745,7 +3745,6 @@ function initZukan({ units, onOpen, onLocate, onClose, onHome }) {
         <section class="zk-after"><h4>その後</h4><p>${zkEsc(z.after)}</p></section>
         <div class="zk-nav">
           <button data-go="${prev.id}">← ${zkEsc(prev.name)}</button>
-          <button class="zk-locate">戦場でこの隊を見る</button>
           <button data-go="${next.id}">${zkEsc(next.name)} →</button>
         </div>
       </div>`;
@@ -3753,7 +3752,6 @@ function initZukan({ units, onOpen, onLocate, onClose, onHome }) {
     art.scrollTop = 0;
     art.querySelector('.zk-x').onclick = () => hidePop();
     art.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => show(b.dataset.go); });
-    art.querySelector('.zk-locate').onclick = () => { shut(); onLocate?.(d.unit); };
     art.focus?.();
   }
   function hidePop() { pop.hidden = true; st.cur = null; (grid.querySelector(`[data-id="${CSS.escape(st.lastId ?? '')}"]`) ?? root).focus(); } // 焦点を図鑑の中に残し、続けて Esc で閉じられるようにする
