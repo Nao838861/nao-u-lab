@@ -547,3 +547,19 @@ body:has(#card.cine:not([hidden])) #credit { position: fixed; z-index: 9; backgr
 #variantToggle[open] .variant-switch::before { transform: translateX(12px); }
 #variantToggle #variants { margin-top: 4px; }
 #variantToggle #ifRun { margin-top: 5px; }
+
+/* 冒頭の一枚は画面いっぱいに見せ、縦書きの題と本文は出さない */
+#card.cine.open { --col: 0px; }
+#card.cine.open :is(h2, .meta, .cine-copy) { display: none; }
+#card.cine.open .cine-fig { inset: 0; height: auto; }
+#card.cine.open .cine-fig::before { background: radial-gradient(ellipse at 50% 50%, rgba(9,10,11,0) 45%, rgba(9,10,11,.62)); opacity: 1; }
+#card.cine.open .cine-vs { inset: 0; padding: 0 9% 8.5%; }
+#card.cine.open .cine-head { bottom: 15%; }
+#card.cine.open .cine-head.big { bottom: 34%; }
+#card.cine.open .cine-head.title { bottom: 33%; font-size: clamp(84px, 13.5vw, 270px); line-height: 1; letter-spacing: .06em; text-shadow: 0 0 40px rgba(0,0,0,.55), 0 4px 18px rgba(0,0,0,.6); animation: open-title .55s cubic-bezier(.1,.8,.2,1); }
+#card.cine.open .cine-head.title small { font-size: clamp(16px, 1.5vw, 30px); letter-spacing: .42em; }
+#card.cine.open .cine-head.title i { font-style: normal; font-size: .72em; margin: 0 -.16em 0 -.20em; }
+#card.cine.open .cine-vs img { width: min(28vw, 50vh); }
+#card.cine.open .cine-vs span { font-size: clamp(38px, 4.6vw, 90px); }
+body:has(#card.cine.open:not([hidden])) #modes:not(:hover):not(:focus-within) { opacity: 0; }
+@keyframes open-title { from { transform: scale(1.22); } to { transform: none; } }

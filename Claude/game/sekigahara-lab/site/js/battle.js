@@ -1492,7 +1492,7 @@ function scenarioUnits(units, opts) {
 // ── イベント（解説カード）。tag: 史実＝諸史料が一致 / 通説＝広く流布するが史料的検討の余地 / 逸話＝後世の軍記・伝承 / 異説 / うんちく / もしも
 const EVENTS = {
   intro: { map: 'opening', cine: true, title: '天下分け目', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'east',
-    body: '豊臣秀吉の死から2年。天下は、徳川家康の東軍と、石田三成らの西軍に割れた。西は大坂から、東は江戸から。両軍は美濃へ集まり、決戦の時を迎える。' },
+    body: '豊臣秀吉の死から2年。天下は、徳川家康の東軍と、石田三成らの西軍に割れた。西は大坂から、東は江戸から。両軍は美濃へ集まり、9月14日の雨の夜、関ヶ原の盆地へ入る。' },
   intro_night: { map: 'night', cine: true, title: '関ヶ原、夜明け', tag: 'うんちく', who: ['ishida', 'ieyasu'], cam: 'east',
     body: '9月14日の夜、雨。西軍は大垣城を出て南宮山の南を回り、関ヶ原へ入る。東軍も赤坂から西へ進む。夜明けの盆地に、両軍あわせて十数万の兵がひしめいている。' },
   fuwa: { map: 'fuwa', cine: true, title: 'なぜ関ヶ原なのか', tag: 'うんちく', cam: 'top',
@@ -2731,7 +2731,7 @@ function cineHalt(P, ll, troops, place, color, t, dx, dy) {
     + cineTxt(dx, dy, troops, { size: troops.length > 15 ? 15 : 17, color })
     + cineTxt(dx, dy + 18, place, { size: 13, color }), t);
 }
-const CINE_REVEAL = { opening: 13.3, night: 12.3 }; // この秒から地図が退き、本物の戦場が見える
+const CINE_REVEAL = { opening: 7.12, night: 12.3 }; // この秒から地図が退き、本物の戦場が見える
 function cineFigure(key, vbs, svgBody, overlays, label, end) {
   svgBody = svgBody.replace(/#([0-9a-f]{6})/g, (c, k) => (CINE_INK[k] ? '#' + CINE_INK[k] : c)).replaceAll('stroke="#fff"', 'stroke="#12110f"');
   const [, x, y, w] = vbs[0], h = w / CINE_ASPECT;
@@ -2744,40 +2744,29 @@ const faceSrc = (id) => { const u = UNITS.find((d) => d.id === id); return 'img/
 const OSAKA = [135.526, 34.687], FUSHIMI = [135.77, 34.93], KUSATSU = [135.96, 35.017], SAWAYAMA = [136.271, 35.279];
 const OGAKI = [136.612, 35.364], AKASAKA = [136.574, 35.391], KIYOSU = [136.84, 35.21], GIFU = [136.78, 35.433], EDO = [139.75, 35.68];
 const CINE = {
-  // 1ページ目：大坂と江戸から、美濃の一点へ
+  // 冒頭の一枚：東西の軍が走り、二人が対峙し、雨の夜に盆地へ集まる。7.2秒からは後ろの本物の戦場（opening.js）。1小節2.4秒で、切り替わりは曲の拍に合わせる
   opening() {
-    const { P } = cineBase();
-    const vbs = [cineVB(P, 0, 137.9, 35.55, 4.74), cineVB(P, 7.2, 137.9, 35.55, 4.74), cineVB(P, 9.6, 136.45, 35.27, 1.25),
-      cineVB(P, 11.6, 136.45, 35.27, 1.25), cineVB(P, 13.6, 136.53, 35.37, 0.26), cineVB(P, 30, 136.53, 35.37, 0.23)];
-    const east = [EDO, [139.62, 35.47], [139.30, 35.33], [139.02, 35.20], [138.86, 35.13], [138.63, 35.12], [138.38, 34.98],
-      [138.18, 34.87], [137.85, 34.71], [137.57, 34.69], [137.32, 34.84], [137.08, 35.00], [136.91, 35.12], KIYOSU, GIFU, AKASAKA];
+    const { P } = cineBase(), W = sideTotal('W'), E = sideTotal('E');
+    const vbs = [cineVB(P, 0, 137.75, 35.45, 5.0), cineVB(P, 2.4, 137.35, 35.40, 3.3), cineVB(P, 4.6, 136.53, 35.36, .40), cineVB(P, 7.3, 136.478, 35.362, .135), cineVB(P, 30, 136.478, 35.362, .13)];
+    const east = [EDO, [139.62, 35.47], [139.30, 35.33], [139.02, 35.20], [138.86, 35.13], [138.63, 35.12], [138.38, 34.98], [138.18, 34.87], [137.85, 34.71], [137.57, 34.69], [137.32, 34.84], [137.08, 35.00], [136.91, 35.12], KIYOSU, GIFU, AKASAKA];
     const west = [OSAKA, FUSHIMI, KUSATSU, [136.073, 35.12], [136.199, 35.21], SAWAYAMA, [136.369, 35.343], [136.466, 35.364], [136.53, 35.37], OGAKI];
-    const W = sideTotal('W'), E = sideTotal('E');
+    const nW = [OGAKI, [136.566, 35.334], [136.544, 35.325], [136.536, 35.327], [136.527, 35.333], [136.503, 35.335], [136.486, 35.342], [136.476, 35.352], [136.462, 35.36]], nE = [AKASAKA, [136.53, 35.374], [136.505, 35.372], [136.49, 35.368]];
     let g = cineImg(P, 'hidetada') + cineImg(P, 'otsu') + cineImg(P, 'region') + cineImg(P, 'local');
-    g += cineArmy(P, 'opE', east, '#c4511c', 1.4, 6.6, '東軍');
-    g += cineArmy(P, 'opW', west, '#2f55b4', 1.4, 6.2, '西軍');
-    g += cineHalt(P, [138.25, 36.4], '秀忠軍 38,000', '上田城で足止め', '#7a2219', '4.3 8.1', 0, 25);
-    g += cineHalt(P, [135.864, 35.012], '西軍の精鋭 10,000人超', '大津城で足止め', '#253f76', '4.3 8.1', 104, 66);
-    g += cinePin(P, EDO, cineDot('#c4511c', 6) + cineTxt(10, 5, '江戸', { anchor: 'start', size: 17 }), '0.4');
-    g += cinePin(P, OSAKA, cineDot('#2f55b4', 6) + cineTxt(10, 20, '大坂', { anchor: 'start', size: 17 }), '0.4');
-    g += cinePin(P, FUSHIMI, '<circle r="12" class="burst"/>' + cineTxt(16, 14, '伏見城 落城', { anchor: 'start', size: 13, color: '#24478a' }), '2.2 9');
-    g += cinePin(P, GIFU, '<circle r="12" class="burst"/>' + cineTxt(14, -40, '岐阜城 落城', { anchor: 'start', size: 13, color: '#994019' }), '4.6 9');
-    g += cinePin(P, OGAKI, cineDot('#2f55b4', 5) + cineTxt(10, 16, '大垣城', { anchor: 'start', size: 15, color: '#24478a' }), '8.4');
-    g += cinePin(P, AKASAKA, cineDot('#c4511c', 5) + cineTxt(0, -12, '赤坂', { size: 15, color: '#994019' }), '8.4');
-    g += cinePin(P, SEKI, '<circle r="16" class="target"/><circle r="6" fill="#a3261c" stroke="#fff" stroke-width="2"/>' + cineTxt(0, -24, '関ヶ原', { size: 26, color: '#7d1d15' }), '12.6');
-    const ov = `<div class="cine-date" data-t="0.2 2.1">慶長5年（1600）夏</div>
-      <div class="cine-date" data-t="2.1 4.5">8月1日　西軍、伏見城を落とす</div>
-      <div class="cine-date" data-t="4.5 6.6">8月23日　東軍、岐阜城を落とす</div>
-      <div class="cine-date" data-t="6.6 12">9月14日　家康、赤坂に着陣</div>
-      <div class="cine-head" data-t="0.3 4.0"><small>豊臣秀吉の死から2年</small>天下は、二つに割れた</div>
-      <div class="cine-cap" data-t="4.5 7.5">上田でも大津でも足止め。どちらも関ヶ原に間に合わず</div>
-      <div class="cine-vs" data-t="8.6 12.4">
-        <div class="vsW"><img src="${faceSrc('ishida')}" alt=""><b>西軍</b><span>石田三成</span><em data-count="8.8 10.6 0 ${W}">0</em></div>
+    g += `<g data-t="0 4.3">${cineArmy(P, 'opE', east, '#c4511c', .1, 2.2, '東軍', 11)}${cineArmy(P, 'opW', west, '#2f55b4', .1, 2.2, '西軍', 11)}</g>`;
+    for (const [q, t] of [[FUSHIMI, '.7 3'], [GIFU, '1.3 3']]) g += cinePin(P, q, '<circle r="26" class="burst"/><circle r="9" class="burst"/>', t);
+    g += cineArmy(P, 'ngW', nW, '#2f55b4', 4.7, 6.3, '西軍', 7) + cineArmy(P, 'ngE', nE, '#c4511c', 4.9, 6.4, '東軍', 7);
+    // 布陣：兵数に応じた火が、次々に灯る
+    UNITS.filter((u) => !u.hidden).sort((p, q) => q.lon - p.lon).forEach((u, i) => { const r = Math.max(4, Math.sqrt(u.n) / 8), c = u.side === 'W' ? '#2f55b4' : '#c4511c'; g += cinePin(P, [u.lon, u.lat], `<g class="pop"><circle r="${(r * 2.4).toFixed(1)}" fill="${c}" opacity=".28"/><circle r="${r.toFixed(1)}" fill="${c}" stroke="#fff" stroke-width="1.4"/></g>`, (5.5 + i * .045).toFixed(2)); });
+    const ov = `<div class="cine-night" data-t="4.2 7.0"></div><div class="cine-rain" data-t="4.2 7.0"></div>
+      <div class="cine-head big" data-t="0.05 1.9" data-f=".25"><small>豊臣秀吉の死から2年</small>天下は、二つに割れた</div>
+      <div class="cine-vs" data-t="2.4 4.35" data-f=".12">
+        <div class="vsW"><img src="${faceSrc('ishida')}" alt=""><b>西軍</b><span>石田三成</span><em data-count="2.5 3.9 0 ${W}">0</em></div>
         <div class="vsmark">対</div>
-        <div class="vsE"><img src="${faceSrc('ieyasu')}" alt=""><b>東軍</b><span>徳川家康</span><em data-count="8.8 10.6 0 ${E}">0</em></div>
+        <div class="vsE"><img src="${faceSrc('ieyasu')}" alt=""><b>東軍</b><span>徳川家康</span><em data-count="2.5 3.9 0 ${E}">0</em></div>
       </div>
-      <div class="cine-head big" data-t="13.4"><small>慶長5年9月15日</small>決戦の地、関ヶ原</div>`;
-    return cineFigure('opening', vbs, g, ov, '大坂から西軍、江戸から東軍が美濃へ進む。秀忠軍38,000は上田城で、西軍の精鋭10,000人超は大津城で足止めされ、どちらも関ヶ原に間に合わない。', 15);
+      <div class="cine-head" data-t="4.8 6.9" data-f=".3"><small>9月14日　夜</small>雨の中、両軍は一つの盆地へ</div>
+      <div class="cine-head title" data-t="12" data-f=".1"><small>慶長5年9月15日　天下分け目</small>関<i>ヶ</i>原</div>`;
+    return cineFigure('opening', vbs, g, ov, '大坂から西軍、江戸から東軍が進み、石田三成と徳川家康が対峙する。雨の夜、両軍は関ヶ原の盆地へ集まり、夜明けの戦場で開戦を待つ。', 14.4);
   },
   // 2ページ目：雨の夜、両軍が関ヶ原へ入り、夜が明ける
   night() {
@@ -2976,7 +2965,7 @@ function runCardAnim(root) {
   if (!fig) return;
   const svg = fig.querySelector('svg'), vbs = JSON.parse(svg.dataset.vb);
   const num = (el, k) => el.dataset[k].split(' ').map(Number);
-  const fades = [...fig.querySelectorAll('[data-t]')].map((el) => ({ el, a: num(el, 't') }));
+  const fades = [...fig.querySelectorAll('[data-t]')].map((el) => ({ el, a: num(el, 't'), f: +el.dataset.f || .6 }));
   const draws = [...fig.querySelectorAll('[data-draw]')].map((el) => ({ el, a: num(el, 'draw'), len: el.getTotalLength() }));
   const pins = [...fig.querySelectorAll('[data-at]')].map((el) => ({ el, a: num(el, 'at') }));
   const movers = [...fig.querySelectorAll('[data-move]')].map((el) => {
@@ -2987,7 +2976,7 @@ function runCardAnim(root) {
   const counts = [...fig.querySelectorAll('[data-count]')].map((el) => ({ el, a: num(el, 'count') }));
   const clamp01 = (v) => Math.min(1, Math.max(0, v)), ease = (k) => k * k * (3 - 2 * k);
   for (const d of draws) d.el.style.strokeDasharray = `${d.len} ${d.len}`;
-  const start = performance.now(), end = +fig.dataset.end || 0, reveal = +fig.dataset.reveal || Infinity;
+  const start = performance.now(), end = +fig.dataset.end || 0, reveal = +fig.dataset.reveal || Infinity, cut = fig.dataset.cine === 'opening' ? .08 : 1.8; fig.t0 = start; // 冒頭は曲の拍で切る
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, step = (k) => (still ? Math.ceil(k) : ease(k)); // 動きを減らす設定では、寄り引きと行軍を省いて結果だけを出す
   let ended = false, rev = 0;
   function frame(now) {
@@ -3002,7 +2991,7 @@ function runCardAnim(root) {
     const fw = Math.max(1, fig.clientWidth), fh = Math.max(1, fig.clientHeight), sw = Math.max(1, svg.clientWidth), s0 = w / Math.min(fw, fh * CINE_ASPECT);
     svg.setAttribute('viewBox', `${x - (sw - fw / 2) * s0} ${y - fh / 2 * s0} ${sw * s0} ${fh * s0}`);
     const s = s0 * (fw < 600 ? .74 : Math.min(1.45, Math.max(1, fh / 760))); // 画面上 1px にあたる地図上の長さ（大きい画面では印と字も大きく）
-    const r = clamp01((t - reveal) / 1.8);
+    const r = clamp01((t - reveal) / cut);
     if (r !== rev) { rev = r; svg.style.opacity = 1 - ease(r); root.style.setProperty('--rev', (ease(r) * .96).toFixed(3)); }
     fig.dataset.veil = t > 1 && !r ? 1 : 0; // 地図が覆っている間は、後ろの戦場を描かなくてよい
     for (const d of strokes) d.el.setAttribute('stroke-width', d.w * s);
@@ -3013,8 +3002,8 @@ function runCardAnim(root) {
       m.el.setAttribute('transform', `translate(${q.x} ${q.y}) scale(${s})`);
     }
     for (const f of fades) {
-      const [a, b] = f.a, on = t >= a && !(b && t >= b + 0.6);
-      f.el.style.opacity = on ? Math.min(clamp01((t - a) / 0.6), b ? clamp01((b + 0.6 - t) / 0.6) : 1) : 0;
+      const [a, b] = f.a, on = t >= a && !(b && t >= b + f.f);
+      f.el.style.opacity = on ? Math.min(clamp01((t - a) / f.f), b ? clamp01((b + f.f - t) / f.f) : 1) : 0;
       f.el.classList.toggle('on', on);
     }
     for (const c of counts) c.el.textContent = Math.round(c.a[3] * ease(clamp01((t - c.a[0]) / (c.a[1] - c.a[0])))).toLocaleString();

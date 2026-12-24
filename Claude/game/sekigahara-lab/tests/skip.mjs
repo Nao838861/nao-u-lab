@@ -18,8 +18,8 @@ try {
   const ONLY = process.argv[2], [C0, C1] = (process.argv[3] ?? '0-9').split('-').map(Number); // skip か long だけを走らせる。skip 0-3 のように範囲も選べる（分けて並べると速い）
   const OPEN = ['天下分け目', '関ヶ原、夜明け', 'なぜ関ヶ原なのか', '来ない3万8千', 'もう一つの戦場、大津城'];
   const click = (s) => p.evaluate((s) => document.querySelector(s).click(), s), restart = async () => { await p.evaluate(async () => { await window.__seek(7.5 * 3600, true); }); };
-  const SHOW = OPEN.slice(0, 2); // 自動で出るのは2枚。残りは履歴から読める
-  const cases = [['1枚目でボタン', 0, () => click('#card [data-skip]')], ['1枚目で Esc', 0, () => p.keyboard.press('Escape')], ['1枚目で Enter', 0, () => p.keyboard.press('Enter')], ['1枚目で Space', 0, () => p.keyboard.press('Space')], ['2枚目で Esc', 1, () => p.keyboard.press('Escape')], ['2枚目でボタン', 1, () => click('#card [data-skip]')]];
+  const SHOW = OPEN.slice(0, 1); // 自動で出るのは一枚。残りは履歴から読める
+  const cases = [['1枚目でボタン', 0, () => click('#card [data-skip]')], ['1枚目で Esc', 0, () => p.keyboard.press('Escape')], ['1枚目で Enter', 0, () => p.keyboard.press('Enter')], ['1枚目で Space', 0, () => p.keyboard.press('Space')]];
   await click('#startBtn');
   for (const [name, k, act] of ONLY === 'long' ? [] : cases.slice(C0, C1)) {
     await restart(); await p.evaluate(() => { document.activeElement?.blur(); window.__g.setPlaying(true); });
@@ -31,6 +31,6 @@ try {
   if (ONLY !== 'skip') {
   if (ONLY) { await restart(); await p.evaluate(() => window.__g.setPlaying(true)); await run(60, OPEN[0]); await click('#card [data-skip]'); }
   const later = (await run(2600)).filter(Boolean), e = await st(); ok('途中の札は一枚ずつ出て、時計が進み続ける', later.length >= 3, JSON.stringify(later) + ' ' + e.t);
-  await restart(); await p.evaluate(() => window.__g.setPlaying(true)); const all = (await run(3000, '霧が晴れはじめる')).filter(Boolean); ok('何も押さなければ2枚を順に見せ、そのまま霧へ進む', JSON.stringify(all.slice(0, 3)) === JSON.stringify([...SHOW, '霧が晴れはじめる']), JSON.stringify(all));
+  await restart(); await p.evaluate(() => window.__g.setPlaying(true)); const all = (await run(3000, '霧が晴れはじめる')).filter(Boolean); ok('何も押さなければ一枚を見せ、そのまま霧へ進む', JSON.stringify(all.slice(0, 2)) === JSON.stringify([...SHOW, '霧が晴れはじめる']), JSON.stringify(all));
   }
 } finally { await b.close(); srv.kill(); } console.log(bad ? `不合格 ${bad}` : '全て合格');
