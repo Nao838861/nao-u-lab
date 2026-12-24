@@ -12,6 +12,8 @@ const srv = spawn('python', [path.join(root, 'serve.py'), String(port)], { stdio
 const b = await puppeteer.launch({ headless: true, protocolTimeout: 300000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   const p = await b.newPage(); p.on('pageerror', e => console.log('PAGEERR', e.message)); await p.setViewport({ width: 640, height: 360 }); await p.evaluateOnNewDocument(() => { window.__manual = 1; window.__dt = 1 / 30; });
+  // 前に焼いた記録を読むと、古い計算が混ざる。一覧を空にして始めから通しで計算する
+  await p.setRequestInterception(true); p.on('request', q => { if (!/\/js\/main\.js/.test(q.url())) return q.continue(); const s = fs.readFileSync(path.join(root, 'site/js/main.js'), 'utf8'), r = s.replace(/const replayFiles=\[.*?\];/s, 'const replayFiles=[];'); if (r === s) throw new Error('replayFiles が見つからない'); q.respond({ status: 200, contentType: 'text/javascript; charset=utf-8', body: r }); });
   await p.goto(`http://localhost:${port}/?q=light`, { timeout: 120000 }); await p.waitForFunction('window.__ready === true', { timeout: 200000 });
   const list = []; let size = 0;
   for (let t = 7.5 * 3600 + GAP * 60; t < 17 * 3600 + 1; t += GAP * 60) {

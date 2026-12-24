@@ -241,7 +241,7 @@ void main(){
   #ifdef HERO
   vH0=vec4(1,1,1,0); vH1=vec4(0,0,1,1); if(type==7){ int li=int(-t1.x+.5)-1; vH0=texelFetch(tLord,ivec2(5,li),0); vH1=texelFetch(tLord,ivec2(6,li),0); }
   { int bd=h2<.30?0:h2<.55?1:h2<.85?3:7; if((kind==2&&(bd&1)==0)||(kind==22&&(bd&2)==0)||(kind==23&&(bd&4)==0)) return;
-    vec4 fw=vec4(max(0.,h1*1.5-.45),(hash1(seed*61.3)-.45)*.9,(hash1(seed*17.9)-.25)*1.1,(hash1(seed*43.7)-.35)*.9); bool alv=p1.x>0.; float fight=type<7&&(p2.z>.5||p2.w>7.)?1.:0.,yell=fight*smoothstep(.45,.80,sin(uAct*(.8+h1)+seed*50.)),bl=fract(uAct/(2.4+2.2*h1)+seed*9.); yell=max(yell,.22*fight); if(type==7&&p2.z>.5) yell=.22*max(0.,sin(uAct*9.)*sin(uAct*2.3+1.)); /* 台詞の身振りの間だけ口を動かす */ p+=m0*fw.x+m1*fw.y+m2*fw.z+m3*fw.w+m4*yell+m5*(1.-smoothstep(.0,.035,abs(bl-.05)))*(1.-yell); }
+    vec4 fw=vec4(max(0.,h1*1.5-.45),(hash1(seed*61.3)-.45)*.9,(hash1(seed*17.9)-.25)*1.1,(hash1(seed*43.7)-.35)*.9); bool alv=p1.x>0.; float fight=type<7&&(p2.z>.5||p2.w>7.)?1.:0.,yell=fight*smoothstep(.45,.80,sin(uAct*(.8+h1)+seed*50.)),bl=fract(uAct/(2.4+2.2*h1)+seed*9.); yell=max(yell,.22*fight); if(type==7&&p2.z>.5) yell=.22*max(0.,sin(uAct*9.)*sin(uAct*2.3+1.)); /* 台詞の身振りの間だけ口を動かす */ p+=m0*fw.x+m1*fw.y+m2*fw.z+m4*yell; float bk=(1.-smoothstep(0.,.035,abs(bl-.05)))*(1.-yell); p+=m5*bk; if(type==7) n=normalize(n+m3*bk*2.); else p+=m3*fw.w; } // 武将の m3 は、まぶたを閉じた時の法線との差
   #endif
   if(type<6&&(kind==5||a0.y>.5)){ float hf=hash1(seed*151.3),near=type==4?.80:type==5?.85:.13,fr=uFlag<.5?0.:uFlag>1.5?1.5:mix(near,type==4||type==5?1.4:.72,smoothstep(90.,340.,dist)),k=smoothstep(0.,.10,fr-hf); if(k<=0.) return; vec3 an=vec3(0,1.35,-.185); p=an+(p-an)*k; }
   if(bi==15&&a0.w>.4){ float k=clamp(uPxW*dist*.62/.018,1.,5.); p.xz*=k; }
