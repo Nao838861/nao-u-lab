@@ -36,9 +36,11 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
   const TU = W.TU = { uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, tLevee: { value: null }, tWater: { value: null }, tMask: { value: null }, tMap: { value: null }, tGrain: { value: null }, uGlade: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
 
   // ───────── 地形 ─────────
+  const TRAMPGLSL = `uniform vec4 uTr; uniform sampler2D tTr;
+  vec2 tramp(vec2 p){ if(uTr.z<=0.) return vec2(0); vec2 u=(p-uTr.xy)/uTr.z+.5,e=abs(u-.5); float f=smoothstep(.5,.40,max(e.x,e.y)),n=textureLod(uNoise,vec3(p/27.,.71),0.).r*.62+textureLod(uNoise,vec3(p/7.3,.23),0.).r*.38; vec2 t=textureLod(tTr,u,0.).rg; float b=uTr.w*smoothstep(.37,.55,n); return max(t,vec2(b*.95,b))*f; }`; // 踏まれた草と、のぞいた土
   const TERR_FS = `
   in vec3 wPos; in vec3 wN; in float vFlat; ` + DEMGLSL + RELIEFGLSL + `
-  uniform float uTime,uWet; uniform vec3 uCam; uniform vec4 uHole; uniform int uPart; uniform sampler3D uNoise;
+  uniform float uTime,uWet; uniform vec3 uCam; uniform vec4 uHole; uniform int uPart; uniform sampler3D uNoise; ` + TRAMPGLSL + `
   float th(vec2 p){return hash12(p);} float tn(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);return mix(mix(th(i),th(i+vec2(1,0)),u.x),mix(th(i+vec2(0,1)),th(i+1.),u.x),u.y);}
   float fbm(vec2 p){return tn(p)*.5+tn(p*2.03+17.)*.3+tn(p*4.01+31.)*.2;}
   void main(){
@@ -63,11 +65,11 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
     float ffw=fp*2.,row=cos(plot.y*10.47)*(1.-smoothstep(.10,.34,ffw)); hgt+=fld*(row*.018+(broad.r-.5)*.05);
     float sf=mix(mix(fine.g,fine.b,.35),fine.b,wood); sf=mix(sf,fine.r,fld); hgt+=((sf-.5)*.055+(broad.g-.5)*.05+(micro.g-.5)*.016)*nearW;
     alb*=mix(1.,max(.22,1.+(sf-.5)*1.5+(broad.b-.5)*.7+(micro.r-.5)*.55+row*.12*fld),nearW); alb+=vec3(.05,.034,.012)*fld*nearW*smoothstep(.5,.75,micro.r);
-    float dirt=1.-smoothstep(-.65,.65,cov.b*14.-4.+(fine.g-.5)*.95); vec3 track=vec3(.25,.175,.105)*max(.3,1.+(fine.g-.5)*1.2+(micro.g-.5)*.6); alb=mix(alb,track,dirt*land); hgt-=dirt*.05*smoothstep(.42,.6,broad.g)*nearW;
+    vec2 tr=dist<220.?tramp(p):vec2(0); float mudk=smoothstep(.30,.78,tr.y+(fine.g-.5)*.55+(micro.g-.5)*.25)*(1.-wood*.5); float dirt=max(1.-smoothstep(-.65,.65,cov.b*14.-4.+(fine.g-.5)*.95),mudk*.92); vec3 track=vec3(.25,.175,.105)*max(.3,1.+(fine.g-.5)*1.2+(micro.g-.5)*.6); alb=mix(alb,track,dirt*land); hgt-=dirt*.05*smoothstep(.42,.6,broad.g)*nearW; hgt-=tr.y*.045*nearW; alb=mix(alb,vec3(.115,.082,.050)*(.55+.6*fine.g+.4*micro.r),mudk*.8);
     // 前夜の雨。畦に囲まれた低い所と轍に水が残り、日が高くなると乾く
     float low=1.-smoothstep(.34,.56,broad.g*.55+fine.g*.25+tn(p/6.)*.35), pud=low*(fld*.95+dirt*.9)*uWet*(1.-smoothstep(900.,3200.,dist)*.6); pud=smoothstep(.36,.60,pud); float wet=uWet*(.35+.5*fld+.4*dirt)*(1.-wood*.6);
     // 畦
-    vec3 LV=abs(texture(tLevee,uv).rgb*16.-8.); float ld=out_?9.:min(min(LV.r,LV.g),LV.b),fw=max(fp,1e-3),wB=max(1.,fw),body=(1.-smoothstep(wB-fw*.5,wB+fw*.5,ld))/wB; vec3 tuft=texture(tGrain,p/1.3).rgb; alb=mix(alb,vec3(.155,.146,.058)*(1.+(tuft.r-.5)*1.1*nearW),body*.92); pud*=1.-sat(body*1.6); wet*=1.-body*.5;
+    vec3 LV=abs(texture(tLevee,uv).rgb*16.-8.); float ld=out_?9.:min(min(LV.r,LV.g),LV.b),fw=max(fp,1e-3),wB=max(1.,fw),body=(1.-smoothstep(wB-fw*.5,wB+fw*.5,ld))/wB; vec3 tuft=texture(tGrain,p/1.3).rgb; alb=mix(alb,vec3(.155,.146,.058)*(1.+(tuft.r-.5)*1.1*nearW),body*.92); pud*=1.-sat(body*1.6); wet*=1.-body*.5; wet=max(wet,mudk*.75); pud=max(pud,smoothstep(.62,.80,broad.g*.5+fine.g*.5)*mudk*.7);
     vec2 du=vec2(1.2/uDemInfo.z,0),dv=vec2(0,1.2/uDemInfo.w);
     if(dist<1400.&&!out_){ vec2 gl=vec2(leveeD(uv+du)-leveeD(uv-du),-(leveeD(uv+dv)-leveeD(uv-dv))); float s=smoothstep(.3,.6,ld)*(1.-smoothstep(1.,1.35,ld)); N=normalize(N+vec3(gl.x,0,gl.y)*.36*s*(1.-smoothstep(.4,1.4,fw))); }
     // 川
@@ -107,7 +109,7 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
         else if (plume && i % 3 === 0) { const T = at(1, 0); for (let q = 0; q < 6; q++) { const e = r() * 6.283, y0 = T[1] - h * (.02 + .12 * r()), L = h * (.10 + .10 * r()), dx = cx * .75 + Math.cos(e) * .55, dz = cz * .75 + Math.sin(e) * .55, k = .0034, x0 = T[0] - cx * (T[1] - y0) * .3, z0 = T[2] - cz * (T[1] - y0) * .3, x1 = x0 + dx * L * .55, z1 = z0 + dz * L * .55, y1 = y0 + L * .62, x2 = x0 + dx * L * 1.05, z2 = z0 + dz * L * 1.05, y2 = y0 + L * .55; P.push(x0 - dz * k, y0, z0 + dx * k, x0 + dz * k, y0, z0 - dx * k, x1, y1, z1, x1 - dz * k * 1.6, y1, z1 + dx * k * 1.6, x1 + dz * k * 1.6, y1, z1 - dx * k * 1.6, x2, y2, z2); for (let q2 = 0; q2 < 6; q2++) K.push(1, 1); } } }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(K, 2)); return weld(g); };
   const GRASS_VS = DEMGLSL + RELIEFGLSL + `
-  in vec2 k; out vec3 gc; out vec3 gn; out float gt; uniform vec4 uG; uniform vec3 uCam; uniform float uTime; uniform sampler3D uNoise; uniform vec2 uWind; uniform int uKind; uniform float uClearing;
+  in vec2 k; out vec3 gc; out vec3 gn; out float gt; uniform vec4 uG; uniform vec3 uCam; uniform float uTime; uniform sampler3D uNoise; uniform vec2 uWind; uniform int uKind; uniform float uClearing; ` + TRAMPGLSL + `
   void main(){
     int n=int(uG.y); vec2 cell=floor(uCam.xz/uG.x)+vec2(float(gl_InstanceID%n),float(gl_InstanceID/n))-float(n/2); vec2 h=hash22(cell+float(uKind)*71.),h2=hash22(cell+13.7+float(uKind)*9.); vec2 p=(cell+h)*uG.x; float d=distance(p,uCam.xz),R=uG.x*float(n)*.5;
     gl_Position=vec4(0,0,-9,1); vCur=vPrv=vec4(1); gc=gn=vec3(0); gt=0.; if(d>R||d<uG.z||any(greaterThan(abs(p),uDemInfo.zw*.499))) return;
@@ -117,9 +119,9 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz }) {
     else if(fld>.5&&!lev){ hh=.36+.22*h2.x; float a=cov.g*2.2-1.,ca=cos(a),sa=sin(a); vec2 q=mat2(ca,-sa,sa,ca)*p; q.y=(floor(q.y/.6)+.5)*.6; p=mix(p,transpose(mat2(ca,-sa,sa,ca))*q,.85); tint=mix(vec3(1.9,1.5,.72),vec3(1.2,1.25,.6),step(.8,h2.y)); if(l<1.3)return; }
     else if(lev){ hh=.7+.7*h2.x; base=vec3(.17,.17,.062); tint=mix(vec3(1.,1.12,.8),vec3(1.7,1.25,.6),h2.y*.7); }
     else if(wood>.5){ if(h2.x>.35+.6*pat)return; hh=.6+.9*h2.y*pat; tint=mix(vec3(.9,1.2,.55),vec3(1.5,1.2,.55),step(.8,h2.y)); base=vec3(.060,.082,.030); } else { hh=.55+.95*pat*h2.x+.25; tint=mix(vec3(1.05,1.12,.66),vec3(1.75,1.35,.7),h2.y); }
-    float edge=1.-smoothstep(R*.72,R,d), near=uG.z>0.?smoothstep(uG.z,uG.z*1.35,d):1.; hh*=edge*near; if(uClearing>0.) hh*=mix(uKind==1?.12:.4,1.,smoothstep(uClearing*.55,uClearing,d)); float t=k.x,a=h2.y*6.283+h.x*9.,ca=cos(a),sa=sin(a),sc=uG.w; vec3 v=position*sc; v.y*=hh; v.xz*=mix(1.,.7,fld); v.xz=mat2(ca,sa,-sa,ca)*v.xz;
-    vec2 wd=normalize(uWind); float g1=texture(uNoise,vec3((p-uWind*uTime*3.2)/46.,uTime*.03)).r-.32,g2=sin(uTime*3.4+h.x*9.+p.x*.7)*.12; float sw=(g1*.95+g2)*t*t*v.y*(fld>.5&&!lev?.08:.75); v.xz+=wd*sw; v.y-=abs(sw)*.25;
-    float g0=demH(p)+relief(p); vec3 W0=vec3(p.x,g0,p.y)+v; gn=normalize(vec3(ca*.4+wd.x*sw*.5,1.1,sa*.4+wd.y*sw*.5)); gc=base*tint*(.45+.85*t)*(.8+.4*h.y); if(k.y>.5) gc=vec3(.36,.30,.19)*(.75+.4*h.x); gt=.35+.5*t; emit(W0,W0);
+    float edge=1.-smoothstep(R*.72,R,d), near=uG.z>0.?smoothstep(uG.z,uG.z*1.35,d):1.; hh*=edge*near; if(uClearing>0.) hh*=mix(uKind==1?.12:.4,1.,smoothstep(uClearing*.55,uClearing,d)); vec2 tr=d<90.?tramp(p):vec2(0); float flat_=tr.x*(.75+.5*h.x); hh*=1.-min(.84,flat_*.86); float t=k.x,a=h2.y*6.283+h.x*9.,ca=cos(a),sa=sin(a),sc=uG.w; vec3 v=position*sc; v.y*=hh; v.xz*=mix(1.,.7,fld); v.xz=mat2(ca,sa,-sa,ca)*v.xz;
+    vec2 wd=normalize(uWind); float g1=texture(uNoise,vec3((p-uWind*uTime*3.2)/46.,uTime*.03)).r-.32,g2=sin(uTime*3.4+h.x*9.+p.x*.7)*.12; float sw=(g1*.95+g2)*t*t*v.y*(fld>.5&&!lev?.08:.75); v.xz+=wd*sw*(1.-min(1.,flat_)); v.y-=abs(sw)*.25; if(flat_>.05){ float q=h.y*6.283; v.xz+=vec2(cos(q),sin(q))*t*min(1.,flat_)*.30*sc; }
+    float g0=demH(p)+relief(p); vec3 W0=vec3(p.x,g0,p.y)+v; gn=normalize(vec3(ca*.4+wd.x*sw*.5,1.1,sa*.4+wd.y*sw*.5)); gc=base*tint*(.45+.85*t)*(.8+.4*h.y); if(k.y>.5) gc=vec3(.36,.30,.19)*(.75+.4*h.x); gt=.35+.5*t; gc=mix(gc,vec3(.105,.078,.046)*(.55+.7*h.y),min(.8,tr.y*.75)); gc*=1.-.12*uFilm.z*h2.x; emit(W0,W0);
   }`;
   const clearing = { value: 0 }; W.clearing = clearing; // カメラの目の前の草を低くする半径
   const mkGrass = (g, cell, n, from, sc, kind, sh) => { const u = { value: new THREE.Vector4(cell, n, from, sc) }; const m = new THREE.Mesh(g, gMaterial({ vs: GRASS_VS, fs: 'in vec3 gc; in vec3 gn; in float gt; void main(){ gbuf(gc,normalize(gn),.72,0.,gt,0.); }', uniforms: { ...TU, uClearing: clearing, uG: u, uKind: { value: kind } }, side: THREE.DoubleSide })); m.frustumCulled = false; m.userData.shMax = sh; g.instanceCount = n * n; scene.add(m); return { m, u, cell, n, from, g }; };

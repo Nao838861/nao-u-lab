@@ -81,10 +81,12 @@
 <article id="summary" hidden></article>
 <ol id="log"></ol>
 <output id="dispatch" role="status" hidden></output>
+<output id="notice" role="status" hidden></output>
 <div id="start"><button id="startBtn"><b>ドラマで見る</b><small>出来事を追って、朝から夕方まで</small></button><button id="hotStart" type="button"><b>激戦を見る</b><small>戦いのただ中を、映画のように</small></button><button id="freeStart" type="button"><b>自由に見る</b><small>好きな場所へ飛び、歩く</small></button><p><button id="pvStart" type="button">予告編を見る（1分43秒・音あり）</button><button id="pvSaveStart" type="button">予告編を動画で保存</button><button id="cineStart" type="button">名場面　島津の捨て奸</button><button id="zukanStart" class="zk-open">武将図鑑</button><button id="tourStart" type="button" hidden></button></p></div>
 <nav id="timeline">
   <button id="playBtn">▶</button>
   <div class="tm"><b id="clock">7:30</b><small id="koku">辰の刻</small></div>
+  <div class="jumps" role="group" aria-label="時刻を飛ばす"><button id="prevEv" type="button" title="前の出来事へ" aria-label="前の出来事へ">⏮</button><button id="back10" type="button" title="10分戻す">−10分</button><button id="fwd10" type="button" title="10分進める">＋10分</button><button id="nextEv" type="button" title="次の出来事へ" aria-label="次の出来事へ">⏭</button></div>
   <div class="track"><div id="marks"></div><input id="seek" type="range" step="60"></div>
   <select id="speed" aria-label="再生速度"><option value="1">実時間（1秒＝1秒）</option><option value="2">1秒＝2秒</option><option value="15">1秒＝15秒</option><option value="60" selected>等速（1秒＝1分）</option><option value="180">3倍速（1秒＝3分）</option><option value="480">8倍速（1秒＝8分）</option></select>
 </nav>

@@ -95,7 +95,7 @@ const STANDARD_SPEED = 60;
 const play = { opts: { ...DEFAULT_OPTS }, speed: STANDARD_SPEED, playing: false, gameT: T_START, seeking: false, autoCam: true, weather: 'auto' };
 let SIM = null, BRAIN = null;
 const replayCache=ReplayPoints.cache();
-const replayFiles=[{"t": 32400, "path": "data/replay/32400-531ff2211a69.js"}, {"t": 37800, "path": "data/replay/37800-98560748da23.js"}, {"t": 43200, "path": "data/replay/43200-e08331db68f7.js"}, {"t": 48600, "path": "data/replay/48600-a12a553a0f97.js"}, {"t": 54000, "path": "data/replay/54000-2221c16a54e4.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
+const replayFiles=[{"t": 27900, "path": "data/replay/27900-013c0f0ea3ea.js"}, {"t": 28800, "path": "data/replay/28800-f0aa21ccd319.js"}, {"t": 29700, "path": "data/replay/29700-17542c3afb9e.js"}, {"t": 30600, "path": "data/replay/30600-1b604af9c5fd.js"}, {"t": 31500, "path": "data/replay/31500-6e8bf54c60f5.js"}, {"t": 32400, "path": "data/replay/32400-6905ea218218.js"}, {"t": 33300, "path": "data/replay/33300-0ee291dbf579.js"}, {"t": 34200, "path": "data/replay/34200-c5588cd741b4.js"}, {"t": 35100, "path": "data/replay/35100-0d1aad9e6358.js"}, {"t": 36000, "path": "data/replay/36000-1655a1f23c6c.js"}, {"t": 36900, "path": "data/replay/36900-2e5fe317d2a2.js"}, {"t": 37800, "path": "data/replay/37800-e8de12cd8741.js"}, {"t": 38700, "path": "data/replay/38700-45ca9a24a0e8.js"}, {"t": 39600, "path": "data/replay/39600-d581a3a03368.js"}, {"t": 40500, "path": "data/replay/40500-5441c3671317.js"}, {"t": 41400, "path": "data/replay/41400-2b4091551600.js"}, {"t": 42300, "path": "data/replay/42300-b071db69d59a.js"}, {"t": 43200, "path": "data/replay/43200-7e15719e7b3a.js"}, {"t": 44100, "path": "data/replay/44100-b7f262e74720.js"}, {"t": 45000, "path": "data/replay/45000-4391d4a3cd38.js"}, {"t": 45900, "path": "data/replay/45900-b0fa56a6e790.js"}, {"t": 46800, "path": "data/replay/46800-b08c6617edd5.js"}, {"t": 47700, "path": "data/replay/47700-128aeba9101a.js"}, {"t": 48600, "path": "data/replay/48600-d44d1aa2f138.js"}, {"t": 49500, "path": "data/replay/49500-b46b34e9a215.js"}, {"t": 50400, "path": "data/replay/50400-3750a81ac474.js"}, {"t": 51300, "path": "data/replay/51300-44bcedc50e79.js"}, {"t": 52200, "path": "data/replay/52200-65016a152f4e.js"}, {"t": 53100, "path": "data/replay/53100-23f2626b21a5.js"}, {"t": 54000, "path": "data/replay/54000-65f80dc7c00c.js"}, {"t": 54900, "path": "data/replay/54900-cf69f9fb0943.js"}, {"t": 55800, "path": "data/replay/55800-8dd10dcaf686.js"}]; // build.py が現行の戦況計算に対応する記録を挿入する。
 function initialMarch(u) {
   const groups = u.originalCohorts;
   const width = Math.max(...groups.map(g => Math.abs(g.lx))) + 6;
@@ -322,13 +322,14 @@ function updateCohortMap(a, rate) {
   if (deployed) SHARED.crowdMap.value.needsUpdate=true;
 }
 // 煙は直近に発生したものだけを記録する。樹木や人形のメッシュは再利用する。
-function captureReplayPoint() {
+function captureReplayPoint() { replayCache.save(SIM.t,ReplayPoints.pack(SIM,replayVisual())); }
+function replayVisual() {
   const attrs=smoke.g.attributes, smokePoints=[];
   for (let i=0;i<SMOKE_N;i++) {
     const born=attrs.aBirth.getX(i);
-    if (SIM.t-born<=480 && born<=SIM.t) smokePoints.push([i,attrs.position.getX(i),attrs.position.getZ(i),born,attrs.aBig.getX(i)]);
+    if (SIM.t-born<=480 && born<=SIM.t) smokePoints.push([i,...[attrs.position.getX(i),attrs.position.getZ(i),born,attrs.aBig.getX(i)].map(v=>Math.round(v*10)/10)]);
   }
-  replayCache.save(SIM.t,ReplayPoints.pack(SIM,{anim:SHARED.uAnim.value,smokePoints,smokeIndex:smoke.i}));
+  return {anim:SHARED.uAnim.value,smokePoints,smokeIndex:smoke.i};
 }
 function restoreReplayPoint(buffer) {
   const visual=ReplayPoints.unpack(buffer,SIM,hex=>new THREE.Color(hex));
@@ -342,6 +343,18 @@ function restoreReplayPoint(buffer) {
   for (const [i,info] of SIM.cardHistory) addHistoryEntry(info,SIM.log[i]);
 }
 let seekVersion = 0;
+// 見る人が時刻を飛ばす。止めていた時は止めたまま、流していた時は流したまま。続けて押した分は足していく
+let jumpTo = null;
+async function jump(t) {
+  const goal = Math.round(Math.max(T_START, Math.min(+$('seek').max, t)) / SIM_DT) * SIM_DT, was = jumpTo ? jumpTo.was : play.playing, me = jumpTo = { t: goal, was };
+  $('clock').textContent = hhmm(goal); $('seek').value = goal; $('timeline').classList.add('jumping'); $('notice').hidden = true;
+  const ok = await seek(goal); if (jumpTo !== me) return; jumpTo = null; $('timeline').classList.remove('jumping'); if (ok && was && !SIM.over) setPlaying(true); eng.fresh = 1;
+}
+// 札の立つ出来事を順に渡る。出来事の少し前へ着く
+function jumpEvent(d) {
+  const now = jumpTo?.t ?? play.gameT, L = [...new Set(forecast.log.filter((e) => evInfo(e)?.slow).map((e) => Math.max(T_START, e.t - 40)))].sort((a, b) => a - b), t = d > 0 ? L.find((x) => x > now + 45) : L.findLast((x) => x < now - 90);
+  if (t === undefined) say(d > 0 ? 'この先に、大きな出来事はありません' : 'ここより前に、大きな出来事はありません', 2600); else jump(t);
+}
 async function seek(t, interactive = true) {
   if (hot?.peek) dropPeek(true);
   const version = ++seekVersion;
@@ -1894,7 +1907,9 @@ function bindUI() {
   $('zukanBtn').onclick = $('zukanStart').onclick = () => zukan.open();
   $('speed').onchange = (e) => { for (const opt of e.target.options) opt.removeAttribute('label'); play.speed = +e.target.value; };
   $('seek').oninput = (e) => { $('clock').textContent = hhmm(+e.target.value); };
-  $('seek').onchange = (e) => { seek(+e.target.value); };
+  $('seek').onchange = (e) => { jump(+e.target.value); };
+  $('back10').onclick = () => jump((jumpTo?.t ?? play.gameT) - 600); $('fwd10').onclick = () => jump((jumpTo?.t ?? play.gameT) + 600);
+  $('prevEv').onclick = () => jumpEvent(-1); $('nextEv').onclick = () => jumpEvent(1);
   $('seek').min = T_START; $('seek').max = T_END;
   let cleared = false;
   try { cleared = localStorage.getItem(clearKey) === '1'; } catch { /* 保存できない場合は今回のクリアのみ有効。 */ }
@@ -2059,7 +2074,10 @@ function loop() {
     const retreatTime = Math.min(elapsed, activeScene?.retreatLead ?? 0);
     if (activeScene) activeScene.retreatLead -= retreatTime;
     // 地上に近い時は実時間で流し、歩幅と技の速さを本物に合わせる
-    const ground = ui.nearRT && clearance() < 40, pace = pv ? pv.view.rate * slowK : cine ? 0 : (ground || hot?.peek ? Math.min(play.speed, 1.6 * ui.tempo) : play.speed) * slowK;
+    // 上へ引く間は、高さに合わせて少しずつ時計を速める。境目で一度に60倍へ跳ぶと、早送りに見えて兵の動きも切れる
+    const cl = clearance(), near = Math.min(play.speed, 1.6 * ui.tempo), up = hot?.peek ? 0 : ui.nearRT ? THREE.MathUtils.smoothstep(cl, 40, play.autoCam && !manualCamera ? 130 : 420) : 1, /* 自動カメラのドラマは間延びしないよう早めに戻す */ goal = near * (play.speed / near) ** up;
+    if (!(paceK > 0) || play.speed <= near || troops.fresh || !ui.nearRT) paceK = goal; else paceK *= Math.exp(THREE.MathUtils.clamp(Math.log(goal / paceK), -2.4 * elapsed, 1.3 * elapsed)); // 札やカットで高さが急に変わっても、時計はなだらかに
+    const ground = ui.nearRT && paceK < play.speed * .97, pace = pv ? pv.view.rate * slowK : cine ? 0 : paceK * slowK;
     const standard = play.speed === STANDARD_SPEED && !ground && slowK > .99;
     const slow = standard && highlightTime > 0;
     const retreatSlow = standard && retreatTime > 0;
@@ -2133,7 +2151,7 @@ function loop() {
   }
   if (!fps || fly) controls.update();
   stepFps(dt);
-  soundStep(dt); if (tour) tourStep(dt); peekStep(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
+  soundStep(dt); if (tour) tourStep(dt); peekStep(dt); markHot(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (!pv) U.uFilm.value.set(0, 0, 0, 0); if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; { const q = pv.view.film; U.uFilm.value.set(...(Array.isArray(q) ? q : [q, q, q]), pv.view.air); } if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); eng.haze = 4.6; eng.p.final.u.uWarm.value = 3.4; } } // 結びは、日が沈みきる直前の色に寄せる
   keepAboveGround(); updateLens();
   if (draggingMap && controls.getDistance() < Math.min(3, clearance())) anchorTarget(); // ピンチで寄り切っても止まらない
   updateRetreatGuide();
@@ -2179,9 +2197,9 @@ function draw(dt, a, rate = 0) {
   const d = camera.position.distanceTo(controls.target), k = camera.matrixWorld.elements.map((v) => v.toFixed(3)).join(); stillFor = k === lastCam && !play.playing ? stillFor + 1 : 0; lastCam = k;
   if (pv) { eng.focus = pv.view.focus; eng.dofK = .30 * pv.view.dof; } else if (cine?.e) { eng.focus = cine.e.focus; eng.dofK = ui.dof ? .30 * cine.e.dof : 0; } else { eng.focus += (d - eng.focus) * Math.min(1, dt * 6); } if (!cine?.e && !pv) eng.dofK = ui.dof && !fps ? (hot?.shot?.dof ?? tour?.dof ?? 1) * (1 - THREE.MathUtils.smoothstep(d, 14, 150)) * (closeTalk ? .40 : .24) : 0; if (!pv && !cine) troops.agents.still = !!closeTalk;
   eng.onLod = (view, cam) => { world.lod(view, cam, Q.lod); troops.lod(view, cam, Q.lod); };
-  if (!pv?.dark) eng.render(dt, nearGround, stillFor > 3); else troops.E.uCam.value.copy(camera.position);
+  if (!pv?.dark) troops.crowd(renderer, camera, !pv && !cine && window.__crowd !== 0); if (!pv?.dark) eng.render(dt, nearGround, stillFor > 3); else troops.E.uCam.value.copy(camera.position);
 }
-const ui = { dof: true, chosen: false, slow: false, nearRT: true, tempo: 1.35 };
+let paceK = 0; const ui = { dof: true, chosen: false, slow: false, nearRT: true, tempo: 1.35 };
 let quality = 'ultra';
 function setQuality(id, extra = {}) { quality = id; const q = { ...PRESETS_Q[id], ...extra }; eng.setQuality(q); if (troops.agents) troops.agents.max = { light: 350, high: 900, ultra: 1600, insane: 2600 }[id] ?? 1200; troops.hMax = { light: 10, high: 45, ultra: 110, insane: 260 }[id] ?? 45; world.setGrass(q.grass); world.buildTrees(q.treeStep); $('trees').textContent = `樹木 ${world.treeCount.toLocaleString()} 本`; $('q').value = id; lowNote(''); }
 const lowNote = (t) => { $('qnote').textContent = t; };
@@ -2236,7 +2254,10 @@ function setMode(m, start) {
   if (hot) leaveHot(); else if (start && ($('start').hidden === false || was !== m)) setPlaying(true); markMode();
 }
 // ───────────────── 激戦区：寄り・引き・望遠・俯瞰を切り替え、次の激戦へは空を渡っていく ─────────────────
-const HOT_T = 9.6; // 戦いのない時刻から押したときに移る時刻
+const HOT_T = 9.6; // 開戦前に押したときに進める時刻。時刻を戻すことはしない
+const say = (text, ms = 4200) => { const n = $('notice'); n.textContent = text; n.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => { n.hidden = true; }, ms); };
+const fightLeft = () => play.gameT < HOT_T * 3600 || troops.duels().some((d) => d.k >= 4);
+let hotCheck = 0; function markHot(dt) { if ((hotCheck -= dt) > 0) return; hotCheck = 1; const off = !fightLeft(); if (off === markHot.off) return; markHot.off = off; for (const id of ['mHot', 'hotNext', 'hotStart']) { $(id).classList.toggle('off', off); $(id).setAttribute('aria-disabled', off); } }
 const fade = (on) => new Promise((ok) => { $('fade').classList.toggle('on', on); setTimeout(ok, window.__manual ? 0 : on ? 320 : 60); });
 const setFov = (f) => { if (Math.abs(camera.fov - f) > .01) { camera.fov = f; camera.updateProjectionMatrix(); } }, hAt = (x, z, h) => new THREE.Vector3(x, heightAt(x, z) + h, z), sm = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * k * (k * (k * 6 - 15) + 10); };
 // 接敵している組が多く集まり、カメラを置く隙間のある所を選ぶ。直前に見た所は避ける
@@ -2248,8 +2269,9 @@ function hotSpot(seen, who) {
 }
 function hotName(d) { const n = (g) => { const u = g.company.unit; return (u.name ?? u.def?.name ?? '').replace(/隊$/, ''); }; $('hotName').textContent = `${hhmm(play.gameT)}　${n(d.a)}隊 と ${n(d.b)}隊`; $('peekName').textContent = `${n(d.a)}隊 と ${n(d.b)}隊`; }
 async function goHot() {
+  if (play.gameT >= HOT_T * 3600 && !hotSpot(hot?.seen ?? [])) { say(SIM.over || play.gameT > 14 * 3600 ? '激しい戦いは、もう終わりました。\n下の時刻を戻すと、戦いの最中を見られます' : 'いまは、近くで見られる激戦がありません。\n少し時を進めてください'); if (hot) leaveHot(); return; }
   if (hot?.busy) return; if (hot?.peek) dropPeek(false); if (tour) stopTour(); stopFps(); fly = null; if (closeTalk) takeCameraControl(); clearTalks(); closeCard(); pendingCards.length = 0;
-  const enter = !hot; if (enter) hot = { seen: [], last: null, shots: 0, kinds: [] }; const h = hot; h.busy = true; h.fly = null; document.body.classList.add('hot'); play.autoCam = false; $('hotBar').hidden = false; $('start').hidden = true; markMode();
+  $('notice').hidden = true; const enter = !hot; if (enter) hot = { seen: [], last: null, shots: 0, kinds: [] }; const h = hot; h.busy = true; h.fly = null; document.body.classList.add('hot'); play.autoCam = false; $('hotBar').hidden = false; $('start').hidden = true; markMode();
   let b = hotSpot(h.seen), cut = false; if (!b) { cut = true; await fade(true); $('hotName').textContent = '戦いの最中へ時刻を移しています…'; await seek(Math.round(HOT_T * 1800) * 2, false); if (hot !== h) return; clearTalks(); closeCard(); pendingCards.length = 0; $('summary').hidden = true; play.autoCam = false; b = hotSpot(h.seen); }
   if (!b) { h.busy = false; await fade(false); leaveHot(); return; }
   h.seen.unshift({ x: b.d.x, z: b.d.z }); h.seen.length = Math.min(h.seen.length, 5); h.d = b.d; h.c = { x: b.d.x, z: b.d.z }; h.shots = 0; h.last = null; hotName(b.d); setPlaying(true);
@@ -2491,6 +2513,6 @@ buildMarkers();
   if (q.has('zukan')) { zukan.open(q.get('zukan') || undefined); }
 }
 loadEl.remove(); const warmed = eng.warm();
-window.__ready = true; window.__snd = sound; if (!window.__manual) setTimeout(() => sound.load(), 700); window.__loop = loop; window.__seek = seek; window.__g = { eng, world, troops, camera, controls, play, U, PRESETS, heightAt, ll2xz, startTour, stopTour, setPlaying, T3: THREE };
+window.__ready = true; window.__snd = sound; if (!window.__manual) setTimeout(() => sound.load(), 700); window.__loop = loop; window.__seek = seek; if (window.__manual) { window.__sim = () => SIM; window.__record = () => { return ReplayPoints.pack(SIM, replayVisual()); }; } window.__g = { eng, world, troops, camera, controls, play, U, PRESETS, heightAt, ll2xz, startTour, stopTour, setPlaying, T3: THREE };
 window.__sim = () => SIM;
 loop();

@@ -107,7 +107,7 @@ const UNITS = [
 
 // シーク中に通った戦況を同じページ内で再利用する。描画資源や固定の席を複製しない。
 const ReplayPoints = (() => {
-  const interval=1800, limit=12*1024*1024;
+  const interval=1800, limit=32*1024*1024;
   const skip=new Set(['listeners','emit','xz','bounds','retarget','onCohortLoss','footwork','fallen','byId']);
   const fixedUnit=new Set(['def','originalCohorts','def0x','def0z']);
   const fixedGroup=new Set(['formation']);
@@ -128,12 +128,16 @@ const ReplayPoints = (() => {
     const columns=[...keys];
     return {columns, rows:items.map(item=>columns.map(k=>item[k]===null?{nil:true}:item[k]))};
   }
+  // 兵の足取りは、前の値との差をバイトごとに並べ替えると、そのままの約6割に縮む（元に戻せて、値は一つも変わらない）
+  const squeeze=paths=>{const u=new Uint32Array(paths.buffer,paths.byteOffset,paths.length),n=u.length,o=new Uint8Array(n*4);for(let i=0;i<n;i++){const d=(u[i]-(i<4?0:u[i-4]))>>>0;o[i]=d;o[n+i]=d>>>8;o[2*n+i]=d>>>16;o[3*n+i]=d>>>24;}return o;};
+  const spread=(o,paths)=>{const u=new Uint32Array(paths.buffer,paths.byteOffset,paths.length),n=u.length;for(let i=0;i<n;i++)u[i]=((o[i]|o[n+i]<<8|o[2*n+i]<<16|o[3*n+i]<<24)+(i<4?0:u[i-4]))>>>0;};
+  const r1=v=>Math.round(v*10)/10, r2=v=>Math.round(v*100)/100;
   function pack(s, visual) {
     const {refs,fixed}=schema(s);
     const tables=[[s],s.units,s.groups,s.companies,s.cohorts].map(items=>table(items,fixed));
     const data={tables, homes:s.units.map(u=>[u.def0x(),u.def0z()]),
       settled:s.footwork.detail.map(entry=>+entry.settled),
-      fallen:s.fallen.map(f=>[f.x,f.z,f.yaw,f.color.getHex()]),visual};
+      fallen:s.fallen.map(f=>[r1(f.x),r1(f.z),r2(f.yaw),f.color.getHex()]),squeezed:1,visual};
     const text=JSON.stringify(data,(_,v)=>{
       if (refs.has(v)) return {ref:refs.get(v)};
       if (v instanceof Map) return {map:[...v]};
@@ -143,7 +147,7 @@ const ReplayPoints = (() => {
       return v;
     });
     const json=new TextEncoder().encode(text);
-    return new Blob([new Uint32Array([json.byteLength]),json,s.footwork.paths]);
+    return new Blob([new Uint32Array([json.byteLength]),json,squeeze(s.footwork.paths)]);
   }
   function unpack(buffer,s,makeColor) {
     const {ids,fixed}=schema(s);
@@ -165,7 +169,7 @@ const ReplayPoints = (() => {
     }));
     s.units.forEach((u,i)=>{const [x,z]=data.homes[i];u.def0x=()=>x;u.def0z=()=>z;});
     s.footwork.detail.forEach((entry,i)=>{entry.settled=!!data.settled[i];});
-    new Uint8Array(s.footwork.paths.buffer).set(new Uint8Array(buffer,4+length));
+    if (data.squeezed) spread(new Uint8Array(buffer,4+length),s.footwork.paths); else new Uint8Array(s.footwork.paths.buffer).set(new Uint8Array(buffer,4+length));
     const colors=new Map();
     s.fallen=data.fallen.map(([x,z,yaw,hex])=>{
       if (!colors.has(hex)) colors.set(hex,makeColor(hex));
