@@ -47,21 +47,23 @@ vec3 skyAmb(vec3 n){
 export const SHADOWGLSL = `
 uniform sampler2D uSh0,uSh1,uSh2,uSh3; uniform mat4 uShM[4]; uniform vec4 uShInfo[4];
 float shRaw(int c,vec2 uv){return c==0?textureLod(uSh0,uv,0.).r:c==1?textureLod(uSh1,uv,0.).r:c==2?textureLod(uSh2,uv,0.).r:textureLod(uSh3,uv,0.).r;}
-int shCascade(vec3 p,out vec3 s){
-  for(int c=0;c<4;c++){ s=(uShM[c]*vec4(p,1.)).xyz; vec2 a=abs(s.xy-.5); if(max(a.x,a.y)<.485&&s.z<1.) return c; }
+int shCasD(vec3 p,out vec3 s,float k){
+  for(int c=0;c<4;c++){ s=(uShM[c]*vec4(p,1.)).xyz; vec2 a=abs(s.xy-.5); if(max(a.x,a.y)<(c<3?k:.485)&&s.z<1.) return c; }
   return -1;
 }
+int shCascade(vec3 p,out vec3 s){ return shCasD(p,s,.485); }
 float shadow1(vec3 p){vec3 s;int c=shCascade(p,s);if(c<0)return 1.;return step(s.z-.0006,shRaw(c,s.xy));}
 // 遮蔽物までの距離から半影の幅を決める（PCSS）。乱数の向きは TAA が均す。
+float shGap=0.; // 影を落とす物までの距離。葉の透け方に使う
 float shadowPCSS(vec3 p,vec3 n,vec3 L,float rnd,int taps){
-  vec3 s; int c=shCascade(p,s); if(c<0) return 1.;
+  vec3 s; int c=shCasD(p,s,.485-.06*rnd); if(c<0) return 1.; // 段の変わり目を点々と混ぜる
   float tx=uShInfo[c].x, range=uShInfo[c].y, size=uShInfo[c].z;
-  float slope=1.-sat(dot(n,L)); s=(uShM[c]*vec4(p+n*tx*(1.+2.2*slope)+L*tx*.6,1.)).xyz;
+  float slope=1.-sat(dot(n,L)); s=(uShM[c]*vec4(p+n*tx*(.65+2.0*slope)+L*tx*.5,1.)).xyz;
   float bias=(tx*.7)/range, ang=rnd*6.2831853, block=0., nb=0.;
   float search=max(2.5,1.6/tx*.5)/size; search=min(search,14./size);
   for(int i=0;i<6;i++){float r=sqrt((float(i)+.5)/6.),a=float(i)*2.399963+ang;float d=shRaw(c,s.xy+vec2(cos(a),sin(a))*r*search);if(d<s.z-bias){block+=d;nb++;}}
   if(nb<.5) return 1.;
-  float dist=(s.z-block/nb)*range, pen=clamp(dist*.022*(1.+uFilm.y*1.6)/tx,1.1,16.)/size, lit=0.;
+  float dist=(s.z-block/nb)*range; shGap=dist; float pen=clamp(dist*.015*(1.+uFilm.y*2.4)/tx,1.1,16.)/size, lit=0.;
   for(int i=0;i<taps;i++){float r=sqrt((float(i)+.5)/float(taps)),a=float(i)*2.399963+ang;lit+=step(s.z-bias*(1.+r*2.),shRaw(c,s.xy+vec2(cos(a),sin(a))*r*pen));}
   return lit/float(taps);
 }`;
@@ -269,17 +271,17 @@ void main(){
   float z=1./max(1e-7,1.-d);
   if(d>=1.){ vec3 dir=-V; float mu=dot(dir,uSunDir); c=skyCol(dir); c+=uSunCol*(.0016/(1.0006-min(mu,1.)+.004)*.12+smoothstep(.99994,.99997,mu)*60.);
   } else {
-    vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); float ro=max(b.w,.04),me=a.a,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
+    vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); bool leaf=b.w>1.5; /* 木の葉（trees.js が粗さに 2 を足して渡す） */ float ro=max(leaf?b.w-2.:b.w,.04),me=a.a,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
     bool water=me>.99; if(water)me=0.;
     float ao=mix(1.,textureLod(tAO,vUv,0.).r,uAOon); vec3 L=uSunDir,H=normalize(V+L); float nl=dot(N,L),nv=max(dot(N,V),.02);
-    float sh=nl>0.||tr>0.?shadowPCSS(P,N,L,rnd,TAPS):0.; if(sh>.01){ sh*=cloudShadow(P,L); if(dist<900.) sh*=contact(P+N*dist*.0008,L,rnd,dist); }
-    float cs=water?0.:crowdShade(P); sh*=1.-.82*cs; ao*=1.-.34*cs; vec3 F0=mix(vec3(water?.02:.04),alb,me),dif=alb*(1.-me);
+    float sh=nl>0.||tr>0.?shadowPCSS(P,N,L,rnd,TAPS):0.; if(leaf&&sh<1.) sh=mix(.50*exp(-max(shGap,0.)*.42),1.,sh); /* 樹冠の内側へ漏れる光 */ float cT=1.; if(sh>.01){ sh*=cloudShadow(P,L); if(dist<900.) cT=contact(P+N*dist*.0008,L,rnd,dist); sh*=leaf?mix(1.,cT,.35):cT; }
+    if(leaf) ao=mix(ao,1.,.40); float cs=water?0.:crowdShade(P); sh*=1.-.82*cs; ao*=1.-.34*cs; vec3 F0=mix(vec3(water?.02:.04),alb,me),dif=alb*(1.-me);
     float al=ro*ro,nh=sat(dot(N,H)),D=al*al/(PI*pow(nh*nh*(al*al-1.)+1.,2.)+1e-6),k=al*.5,G=1./(4.*(nv*(1.-k)+k)*(max(nl,0.)*(1.-k)+k)+1e-4); vec3 F=F0+(1.-F0)*pow(1.-sat(dot(H,V)),5.);
     float wrap=mix(max(nl,0.),sat((nl+.45)/1.45),tr*.7);
-    float su=1.-.12*uFilm.y; c=dif/PI*uSunCol*sh*wrap*su; c+=min(D*G,30.)*F*uSunCol*sh*max(nl,0.)*su;
-    c+=dif*tr*uSunCol*sh*(pow(sat(dot(-V,L)),5.)*.55+.12*sat(-nl))*vec3(1.15,1.05,.55);
+    float su=1.-.12*uFilm.y; c=dif/PI*uSunCol*sh*wrap*su; c+=min(D*G,30.)*F*uSunCol*sh*max(nl,0.)*su*(leaf?.3:1.);
+    c+=dif*tr*uSunCol*sh*(leaf?(pow(sat(dot(-V,L)),4.)*.62+.20*sat(-nl))*vec3(1.12,1.06,.62):(pow(sat(dot(-V,L)),5.)*.55+.12*sat(-nl))*vec3(1.15,1.05,.55));
     vec3 am=skyAmb(N)*1.4; am=mix(am,mix(vec3(dot(am,vec3(.25,.6,.15))),am,.60)*1.42,uFilm.y); vec3 aoc=mix(vec3(ao),1.-(1.-ao)*(1.-alb*.7),.6); c+=dif*am*aoc;
-    vec3 R=reflect(-V,N); R.y=abs(R.y)+.01; vec3 env=skyCol(normalize(R))*(water?.6:1.); vec3 eb=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.); c+=env*eb*mix(ao*ao,1.,water?.8:0.)*(1.-ro*.75);
+    vec3 R=reflect(-V,N); R.y=abs(R.y)+.01; vec3 env=skyCol(normalize(R))*(water?.6:1.); vec3 eb=F0+(max(vec3(1.-ro),F0)-F0)*pow(1.-nv,5.); if(leaf) eb*=.35; c+=env*eb*mix(ao*ao,1.,water?.8:0.)*(1.-ro*.75);
     for(int i=0;i<12;i++){ if(uFire[i].w<=0.)break; vec3 q=uFire[i].xyz-P; float r2=dot(q,q); if(r2<900.) c+=dif*vec3(1.,.42,.12)*uFire[i].w*(.3+.7*sat(dot(N,normalize(q))))/(1.+r2*.35)*smoothstep(900.,300.,r2); }
     if(uFill.w>0.){ vec3 q=normalize(uFillAt-P); float k=smoothstep(5.2,1.8,length(P-uFill.xyz)),w=sat((dot(N,q)+.35)/1.35); vec3 fl=mix(vec3(dot(uSunCol,vec3(.3,.6,.1))),uSunCol,.45)*uFill.w*k; c+=dif/PI*fl*w*w*(.45+.55*ao)+fl*F0*.05*pow(sat(dot(N,normalize(q+V))),24.)*(1.-ro); } // 寄りの武将に当てる柔らかい補助光
     c+=alb*e.w;
