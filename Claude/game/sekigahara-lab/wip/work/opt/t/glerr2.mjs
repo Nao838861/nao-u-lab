@@ -1,0 +1,6 @@
+// kaizou6 と同じ手順で、コンソールの全メッセージと、GL エラーの出る描画を記録する。node glerr2.mjs <版> <場面>
+import { open, serve, launch, scene } from './lib.mjs'; import { hook } from './hook.mjs'; const [d, n = '乱戦', H = '1'] = process.argv.slice(2), S = await serve([d.split('?')[0]]), b = await launch(); const C = {};
+b.on('targetcreated', async (t) => { const p = await t.page().catch(() => null); p?.on('console', (m) => { const k = m.type() + '｜' + m.text().replace(/0x[0-9a-f]+/gi, '0x').slice(0, 260); C[k] = (C[k] ?? 0) + 1; }); }); const show = (s) => { console.log('##', s, process.uptime().toFixed(0) + 's'); for (const k in C) { console.log(C[k], k); delete C[k]; } };
+try { const p = await open(b, `http://localhost:${S.P0}/?q=ultra&${d.split('?')[1] ?? ''}`); show('起動'); if (+H) await p.evaluate(hook); await scene(p, n, 20); show('場面'); for (const q of [1, 0]) { await p.evaluate((q) => { __g.eng.qForce = q; step(30); }, q); show('段' + q); if (+H) { await p.evaluate(() => meas(4)); show('測定' + q); } }
+  await p.evaluate(() => { const g = __g.eng.r.getContext(), a = new Uint8Array(4); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, a); }); show('読み出し');
+} finally { await b.close(); S.stop(); }

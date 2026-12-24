@@ -1,0 +1,2 @@
+import path from 'node:path'; import {pathToFileURL} from 'node:url'; const M=await import(pathToFileURL(path.resolve(process.argv[2])));
+for(const m of ['walk','trot','cant','run']){const a=Array.from({length:48},(_,i)=>M._lab.horseGait(i/48,m)),r=(f)=>{const v=a.map(f);return Math.min(...v).toFixed(1)+'〜'+Math.max(...v).toFixed(1);};console.log(m,'首',r(h=>h.neck),'頭',r(h=>h.head),'尾',r(h=>h.tp),'体傾',r(h=>h.pitch),a[0].sw?'上体 '+r(h=>h.sw.b)+' 槍 '+r(h=>h.sw.w):'');}

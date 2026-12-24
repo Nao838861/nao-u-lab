@@ -1,0 +1,1 @@
+import {pathToFileURL} from 'node:url'; import path from 'node:path'; const f=async p=>(await import(pathToFileURL(path.resolve(p)))).bake(); const a=await f(process.argv[2]),b=await f(process.argv[3]); let m=0,w=0; for(let i=0;i<a.data.length;i+=1){const d=Math.abs(Math.abs(a.data[i])-Math.abs(b.data[i]));if(d>m){m=d;w=i;}} console.log('差の最大',m.toFixed(5),a.rows,b.rows);

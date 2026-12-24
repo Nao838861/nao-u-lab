@@ -1,0 +1,1 @@
+import {pathToFileURL} from 'node:url'; const L=await import(pathToFileURL('D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/mo2/hon/site/js/pvlist.js')); let T=0; L.SECTIONS.forEach((s,i)=>s.items.forEach(c=>{console.log(i,(c.T??T).toFixed(2),c.d.toFixed(2),c.card??c.k,c.key??'',c.name??'');T=(c.T??T)+c.d;}));

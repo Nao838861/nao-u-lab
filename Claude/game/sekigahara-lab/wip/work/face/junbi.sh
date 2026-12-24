@@ -1,0 +1,2 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/face; . ./env.sh
+(python hito3.py; python kb_ke.py; python fit/mkguide.py; for i in ieyasu fukushima; do node fit/fude.mjs $i; done; node fit/ana2.mjs; node fit/himo2.mjs ieyasu ishida fukushima; python fit/puth.py; python sync3.py n22) > fit/x/junbi19.log 2>&1; grep -ai "error\|Traceback" fit/x/junbi19.log | head; grep -a "^ieyasu.*本\|^fukushima.*本" fit/x/junbi19.log

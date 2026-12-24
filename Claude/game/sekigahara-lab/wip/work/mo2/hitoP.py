@@ -1,0 +1,15 @@
+# 写しの ki/uma.js に、人の型を二人組／一人で撮る場面を足す（window.__hito）
+import sys
+p=sys.argv[1]; s=open(p,encoding='utf-8').read()
+s=s.replace("import { kibaH } from '../hero.js';","import { kibaH, footmanH } from '../hero.js'; import * as MOT from '../motion.js';") if 'footmanH' not in s else s
+a="  S.set = (t) => { if (window.__mo ?? 1) return MO(t);\n"; assert s.count(a)==1
+s=s.replace(a,"""  const SIM2 = window.__sim(), pick = (ty, no) => { for (const c of SIM2.cohorts) { if (no !== undefined && (c.side ?? c.army) === no) continue; const q = TR.partsOf(c.id)?.find((p) => p.t === ty); if (q) return [q.s + 3, c.side ?? c.army]; } return null; };
+  const HP = {}; { const a = pick(5), b = pick(0, a[1]) ?? pick(0); S.info.hito = [a, b]; const gA = footmanH('yari', heads, true), gB = footmanH('yari', heads), one = (g, id) => { const q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setAttribute('hl', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); q.setAttribute('iid', new THREE.InstancedBufferAttribute(new Float32Array([id]), 1)); q.instanceCount = 1; return mesh(q); }; HP.a = { id: a[0], m: one(gA, a[0]), S: TU.uScale.value[5] }; HP.b = { id: b[0], m: one(gB, b[0]), S: TU.uScale.value[0] }; }
+  // [型A, 型B, 間合い, 始まりの秒, 続く秒（画面上）, 速さ, カメラの向き, 距離, 組み合わせの番号]
+  const HL = window.__hito ?? [['d0A', 'd0B', 1.5, 0, 6, 1, 1.45, 5.0], ['d1A', 'd1B', 1.55, 0, 5, 1, 1.5, 5.0], ['d7A', 'd7B', 4.3, 0, 3.6, 1, 1.5, 7.2], ['d6A', 'd6B', 3.4, 0, 4.2, 1, 1.55, 6.4], ['d8A', 'd8B', 1.55, 0, 5, 1, 1.6, 5.0], ['d3A', 'd3B', 3.1, 0, 4.4, 1, 1.5, 6.2]]; S.HEND = HL.reduce((q, h) => q + h[4], 0); const KI = MOT.ZE ? null : null;
+  const HI = (t) => { const tp = Math.abs(S.t - t) > .2 ? t : Math.min(S.t, t); S.tp = tp; S.t = t; U.uTime.value = 500 + t; x.clearRect(0, 0, W, H); S.dof = 0; reset(); rider.visible = body.visible = skin.visible = false; TU.uPose.value = 1; TU.uClay.value = 0; S.fur = 0; let u = t, k = 0; while (k < HL.length - 1 && u >= HL[k][4]) u -= HL[k++][4]; const [A, B, d, s0, , sp, ca, cd] = HL[k], ct = s0 + u * sp, CLP = TR.CL;
+    const pt = (o, nm, z, fy) => { o.m.visible = !!nm; if (!nm) return; const q = o.id * 4; for (let i = 0; i < 3; i++) prv[i].d.set(cur[i].d.subarray(q, q + 4), q); const X = P[0] + fw[0] * z, Z = P[1] + fw[1] * z; cur[0].d.set([X, g.heightAt(X, Z) + .02, Z, fy], q); cur[1].d.set([2, 1, 0, 0], q); cur[2].d.set([CLP[nm], ct, 1, 5.5], q); if (u < .04) for (let i = 0; i < 3; i++) prv[i].d.set(cur[i].d.subarray(q, q + 4), q); };
+    pt(HP.a, A, B ? -d * HP.a.S / 2 : 0, yaw); pt(HP.b, B, d * HP.a.S / 2, yaw + PI); for (let i = 0; i < 3; i++) { cur[i].t.needsUpdate = prv[i].t.needsUpdate = true; } g.world.stage.value.set(P[0], P[1], 14); cam({ a: ca, d: cd, e: .05, at: [0, 1.0, 0], fov: 30, off: 0 }, 0); };
+  S.set = (t) => { if (window.__hi) return HI(t); if (window.__mo ?? 1) return MO(t);
+""")
+open(p,'w',encoding='utf-8',newline='\n').write(s)

@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/mo2; bash zenbu.sh && (node nigiri.mjs shin/motion.js > n8.txt & node tobi.mjs shin/motion.js 40 > t8.txt 2>&1 & node haka.mjs shin/motion.js ato8.json > h8.txt 2>&1; wait); cat n8.txt; cut -c1-130 t8.txt; sed -n 2,14p h8.txt; grep -A2 "届かず" h8.txt

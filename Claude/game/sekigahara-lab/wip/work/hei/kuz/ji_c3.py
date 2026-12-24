@@ -1,0 +1,31 @@
+OLD='sub.py'
+REP={54.1:('この段差は、大谷隊が崩れた時に\n下げる分','This step is a rule we set: when\nOtani breaks, Konishi loses morale.')}
+DROP=[88.2]
+INS=dict(
+jun=[(.4,4.4,"戦いは、2秒ずつ進める。\n中身は、この10段","The battle runs in 2-second steps.\nEach step has these ten stages."),
+(4.8,8.8,"損害を先に、動きを後に。\n隊の順番で結果が変わらない","Losses come first, movement after, so the\norder of the units does not matter."),
+(9.1,13.1,"朝から夕方までの全部を、\n3分ほどで計算できる","A whole day of battle\ntakes about three minutes.")],
+son=[(.4,5,"式は、相手を何人減らすか。\n強さ、士気、人数の3つで決まる","This gives the enemy's losses.\nStrength, morale and headcount decide it."),
+(5.4,10,"戦えるのは前の列だけ。人数が\n4倍でも、縁の長さは2倍","Only the front rows fight.\nFour times the men, but only twice the edge."),
+(10.6,17.5,"2秒で0.11人。小さく見えるが、\n1分で3人。これが、何時間も続く","0.11 men in 2 seconds sounds small.\nThat is 3 a minute, for hours.")],
+roku=[(.3,2.7,"宇喜多隊が、\n1つの塊だった時","The Ukita army\nas one big block."),
+(2.9,6.8,"動きのために6つに分けたら、\n平方根のせいで火力が増えた","We split it into six to move better.\nThe square root then raised its fire."),
+(7.2,14,"そこで、一緒に戦う隊をまとめて、\n1つの塊だった時の火力に戻す","Fix: units fighting side by side are scaled\nback to the fire of a single block.")],
+wake=[(.4,4.8,"隊どうしの損害は、\n触れ合っている組だけが引き受ける","Only groups that touch the enemy\ntake their unit's losses."),
+(5.2,9,"横や後ろから当たると、\n同じ人数でも損害が増える","A hit from the side or behind\ncosts more men."),
+(9.3,13.6,"1人に満たない分は捨てずに残し、\n1人分たまったら減らす","Fractions of a man are kept\nuntil they add up to one.")],
+shiki=[(.4,4.2,"士気は、0から1の数。\n戦って人が減るたびに、下がる","Morale runs from 0 to 1.\nEvery loss lowers it."),
+(4.7,8.4,"8割近くを失うか、士気が\n尽きると、隊は逃げ出す","A unit runs when morale is gone,\nor nearly 80% of its men are."),
+(8.7,13.6,"もろさの違いで、小西は4割、\n左近は8割近くまで耐える計算になる","Fragility differs: Konishi breaks at 40%\nlosses, Sakon holds to nearly 80%.")],
+den=[(.4,4.8,"崩れた隊が大きいほど、\nそして近いほど、大きく下がる","The bigger and closer the unit\nthat broke, the bigger the drop."),
+(5.2,8.8,"小西のすぐ脇にいたのが、\n6つに分かれた宇喜多隊","Right next to Konishi stood\nthe six parts of the Ukita army."),
+(9.2,13.6,"崩れが崩れを呼び、\n20秒の間に、大きく下がった","One collapse triggers the next.\nWithin 20 seconds, morale fell hard.")],
+tsuyosa=[(.4,5,"史料に書かれた数字ではない。\n通説の順番と時刻に合わせた","These are not from historical records.\nWe tuned them to fit the accepted story."),
+(5.3,10.6,"崩れる時刻は、書いていない。\n書いたのは、強さと規則だけ","The collapse times are not written anywhere.\nOnly the strengths and the rules are.")],
+nikai=[(.4,4.2,"青と橙は、別々に計算した結果。\n上下にずらしてある","Blue and orange: two separate runs,\nshifted apart so you can see both."),
+(4.5,9,"戻すと、ぴったり重なる。\n12万個の数字が、1つも違わない","Remove the shift and they match.\nNot one of 120,000 numbers differs."),
+(9.3,14.6,"だから、昨日見つけた不具合を、\n今日も同じ形で起こせる","So a bug seen yesterday\ncan be replayed exactly today.")],
+kiroku=[(.4,4.6,"同じ結果になるので、\n途中の記録から始めても、続きは同じ","Same input, same result, so we can\nstart from a saved point."),
+(5.2,12.1,"12:25へ飛ぶなら、12:15の記録を読み、\n残りの10分だけを計算する","To reach 12:25, load 12:15\nand compute only the last ten minutes.")],
+hyou=[(.5,5.4,"地形と陣の場所、兵の数、出来事は、\n史料や通説に寄せた","Terrain, camps, headcounts and events\nfollow records and accepted accounts."),
+(5.7,10.6,"そこから先の、誰がいつ崩れるかは、\nこの規則が決める","Who breaks, and when,\nis left to these rules.")])

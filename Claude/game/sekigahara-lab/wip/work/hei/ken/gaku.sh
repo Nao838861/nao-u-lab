@@ -1,0 +1,1 @@
+(bash ../kai/gpu.sh node ken/gaku.mjs ../rekishi/v/a8b3d4f659/sekigahara-lab kuz/G0 90 > log/g0.txt 2>&1 & bash ../kai/gpu.sh node ken/gaku.mjs ver/043987af4b/game/sekigahara-lab kuz/G1 90 > log/g1.txt 2>&1 & wait); cat log/g0.txt log/g1.txt; python ken/gaku.py;  python ken/ichiran.py log/g.jpg 2 kuz/G0/f0050.jpg kuz/G1/f0050.jpg

@@ -1,0 +1,14 @@
+// もしもの戦況を1分おき（隊）・2分おき（組）に書き出す。node ken/moshimo.mjs <base|neutral|west|both> <出力の頭>
+import fs from 'node:fs'; import vm from 'node:vm';
+const R = 'D:/AI/Nao_u_BOT/Claude/game/sekigahara-lab/site/', [name, out] = process.argv.slice(2);
+const ctx = { console, performance }; ctx.window = ctx; vm.createContext(ctx);
+const src = fs.readFileSync(R + 'data/dem.js', 'utf8').replace(/^\s*window\.(?!DEM_META)\w+\s*=.*$/gm, '');
+vm.runInContext(src, ctx); const M = ctx.DEM_META;
+const body = fs.readFileSync(R + 'js/battle.js', 'utf8').replace(/^export /gm, '');
+vm.runInContext('(()=>{' + body + '\n;window.B={UNITS,createSim,stepSim,prepare,makeBrain,retarget,PARAMS,DEFAULT_OPTS,scenarioUnits,Footsteps,isBroken};})()', ctx, { filename: 'battle.js' }); const B = ctx.B;
+const CLON = (M.west + M.east) / 2, CLAT = (M.north + M.south) / 2, SX = M.meters_x, SY = M.meters_y, xz = (lon, lat) => [(lon - CLON) / (M.east - M.west) * SX, (CLAT - lat) / (M.north - M.south) * SY];
+const hm = (t) => t == null ? null : `${Math.floor(t / 3600)}:${String(Math.floor(t % 3600 / 60)).padStart(2, '0')}`, rnd = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const IF = { base: {}, neutral: { kobaya: 'neutral' }, west: { kobaya: 'west' }, early: { kobaya: 'early' }, mori: { kikkawa: 'open' }, both: { kobaya: 'west', kikkawa: 'open' } };
+const o = { ...B.DEFAULT_OPTS, ...IF[name] }, S = B.prepare(B.createSim(B.scenarioUnits(B.UNITS, o), xz, structuredClone(B.PARAMS), { hx: SX / 2, hz: SY / 2 })); S.footwork = B.Footsteps.field(S.cohorts); S.retarget = B.retarget; S.fallen = []; S.cardHistory = []; const br = B.makeBrain(o), F = [], P = [], Q = [], T = {}, nm = {}; let st = 0; const w0 = performance.now();
+while (!S.over && S.t < 17 * 3600) { B.stepSim(S, br); st++; for (const u of S.units) if (T[u.id] === undefined && B.isBroken(u)) T[u.id] = S.t; if (S.t % 60 === 0) F.push([S.t, S.units.filter((u) => u.status !== 'gone' && u.n > 0 && !(u.hidden && !u.used)).map((u) => (nm[u.id] = u.name, [u.id, Math.round(u.x), Math.round(u.z), Math.round(u.n), u.side, B.isBroken(u) ? 1 : 0, Math.round(u.r), +u.morale.toFixed(2)]))]); if (S.t >= 28800 && S.t % 120 === 0) { for (const g of S.cohorts) { const u = g.company.unit; P.push(g.x, g.z, g.n, ((u.group ?? u).side === 'E' ? 1 : 0) + (B.isBroken(u) ? 2 : 0) + (/^kobayakawa|wakisaka|ogawa|kutsuki|akaza/.test(u.id) ? 4 : 0)); } Q.push(S.t); } }
+fs.writeFileSync(out + '.bin', Buffer.from(new Float32Array(P).buffer)); fs.writeFileSync(out + '_m.json', JSON.stringify({ n: S.cohorts.length, Q, T, res: S.result ?? null, steps: st })); fs.writeFileSync(out + '.json', JSON.stringify({ F, ev: S.log.map((e) => [e.t, e.id]), nm })); console.log('完', name, st, Math.round((performance.now() - w0) / 1000) + 's', JSON.stringify(S.result), S.units.length, S.cohorts.length);

@@ -1,0 +1,30 @@
+OLD='sub4.py'
+INS=dict(
+ban=[(.3,5.2,"最初の版。\nこの後に、2つの指摘が届いた","The first version.\nThese two notes came next."),
+(5.8,10.6,"5時間半後。兵は動くようになったが、\n戦い方は、まだおかしい","Five and a half hours later they move,\nbut they still fight oddly."),
+(11.2,16.2,"13時間後。1人ずつ相手を選び、\n打ち合い、下がるようになった","Thirteen hours after that, each man picks\nan enemy, fights and falls back."),
+(16.6,19.3,"指摘と直しを、\n何度も重ねた結果","Note after note,\nfix after fix.")],
+joutai=[(.4,2.9,"頭の中は、\n意外に単純","The mind itself\nis surprisingly simple."),
+(3.2,7.2,"全員が出ると、ただの群衆になる。\nだから、人数を絞る","If everyone rushed in, it would be a mob.\nSo only a few may go."),
+(7.6,12,"82%は一騎打ち。空いた敵が\nいなければ、突くだけで終わる","82% of the time he wants a duel.\nWith no free enemy, he only strikes."),
+(12.4,16.3,"勝った兵も疲れる。\n続けて戦うと、後ろへ下がる","Even the winner tires,\nand has to fall back."),
+(16.6,22.6,"打たれた兵がよろけ、持たない兵が\n下がるので、前線が入れ替わり続ける","Hit men stagger, worn-out men retreat,\nand the front line keeps changing.")],
+ten=[(.4,4.8,"近い敵ほど選ばれる。ただし、\n1人に群がらないよう点を足す","Closer is better, but points are added\nso men do not crowd one target."),
+(5.4,7.9,"途中で相手を替え続けるのも、\n防ぐ","It also stops them\nfrom switching all the time."),
+(8.4,12.6,"柵の向こうの敵は遠いと扱い、\n出入り口を通る道を選ばせる","An enemy behind the fence counts as\nfar away, so they use the gate.")],
+kousi=[(.4,4,"人どうしが重ならないように、\n押し合いを計算する","Men must not overlap,\nso they push each other apart."),
+(4.4,7.4,"全員と比べずに、\n周りの22人だけ見る","Instead of everyone,\nhe checks only 22 men."),
+(7.8,11,"赤い矢印が、押される向き。\n前線ほど混み合う","Red arrows show the push.\nThe front line is the most crowded."),
+(11.4,15.6,"1人ずつ考えない遠くの兵も、\n同じ考え方で、間を空けている","Distant men, who do not think one by one,\nkeep their distance the same way.")],
+erabu=[(.4,5,"1人ずつ考えるのは重いので、\nカメラの近くにいる組だけにする","Thinking is expensive, so only groups\nnear the camera get it."),
+(5.3,12,"入る距離と外れる距離を変えてある。\n境目で、出たり入ったりしない","The two distances differ, so a group on the\nborder does not flicker in and out.")],
+kieru=[(.4,3.8,"同じ兵、同じ瞬間を、\n直す前と後で並べる","The same men and moment,\nbefore and after the fix."),
+(4.2,8.2,"左は、負けて倒れるはずの兵が、\n急に立ち上がる","On the left, the losing man\nsuddenly stands up again."),
+(11.4,16.6,"直ったかどうかは、見た目でなく、\n切れた勝負の数で確かめる","We judge the fix by the count,\nnot by eye.")],
+watasu=[(.4,4.2,"決めるのは CPU、\n動かすのは GPU","The CPU decides.\nThe GPU moves them."),
+(4.7,8.4,"全員が、同じ計算の中で\n自分の席を確かめる","All 170,000 men check for a seat\nin the same pass."),
+(8.7,12.6,"なめらかに寄せるので、\n入れ替わりは目に見えない","The blend is smooth,\nso the switch is not visible.")],
+hyou=[(.5,5,"点や割合は、こちらで決めた。\nこの兵が選んだ結果は、計算のまま","We chose the scores and the odds.\nWhat this soldier did is the real result."),
+(5.3,10.6,"戦況は毎回同じでも、1人ずつの\n戦いは、見るたびに少し変わる","The battle repeats exactly. The small\nfights differ a little every time.")])
+DROP=[62.3]
+REP={23.1:('最小は、少し遠いD。\nこれに決めた','D is farther, but scores\nlowest. He picks D.')}

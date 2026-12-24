@@ -1,0 +1,1 @@
+import path from 'node:path'; import {pathToFileURL} from 'node:url'; const M=await import(pathToFileURL(path.resolve(process.argv[2]))); for(let i=0;i<2;i++){const t=performance.now();const K=M.bake();console.log(process.argv[2],(performance.now()-t).toFixed(0)+'ms',K.rows+'行');}
