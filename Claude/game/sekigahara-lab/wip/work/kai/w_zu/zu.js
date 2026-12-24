@@ -1,6 +1,7 @@
 // 撮った連番の上に、字・表・図を重ねる合成の台（WebGL は使わない）。章は <名>.js の default(K) が段の並びを返す
 import { makeUI, ss, cl, mix, num, INK, AC, DIM, SA, MO, JP } from '/kai/shared/ui_nichiei.js';
-const cv = document.getElementById('c'), x = cv.getContext('2d'), U = makeUI(x, 1920, 1080), img = new Map(); let miss = [], tick = 0;
+const KT = /^(lod|ashi|t)/.test(new URLSearchParams(location.search).get('c')) ? await import('./katachi.js') : null;
+const cv = document.getElementById('c'), x = cv.getContext('2d'), U = makeUI(x, 1920, 1080), img = new Map(); let miss = [], tick = 0, mm = new Set();
 const I = (u) => { const q = img.get(u); if (q) { q.at = tick; return q.b; } miss.push(u); return null; };
 const SO = 'rgba(243,239,228,.78)';
 const K = { x, U, I, ss, cl, mix, num, INK, AC, DIM, SA, MO, JP, SO, W: '/kai/',
@@ -16,6 +17,7 @@ const K = { x, U, I, ss, cl, mix, num, INK, AC, DIM, SA, MO, JP, SO, W: '/kai/',
   say(v, X, Y, a = 1, z = 32) { U.al(a, () => { const w = Math.max(U.wid(v[0], z, JP, 700), U.wid(v[1], z * .66, SA, 500)) + 52; U.card(X, Y, w, z * 2.95, .82); U.tx(v[0], X + 26, Y + z * 1.35, z, INK, JP, 700); U.tx(v[1], X + 26, Y + z * 2.35, z * .66, SO, SA, 500); }); },
   /** 折れ線の枠。r：[x0,x1,y0,y1] */
   plot(X, Y, w, h, r, { xt = [], yt = [], xl = '', yl = '', lx = (v) => v, ly = (v) => v, fx = String, fy = String, z = 24 } = {}) { const px = (v) => X + (lx(v) - lx(r[0])) / (lx(r[1]) - lx(r[0])) * w, py = (v) => Y + h - (ly(v) - ly(r[2])) / (ly(r[3]) - ly(r[2])) * h; x.lineWidth = 1; for (const v of xt) { x.strokeStyle = 'rgba(243,239,228,.16)'; x.beginPath(); x.moveTo(px(v), Y); x.lineTo(px(v), Y + h); x.stroke(); U.tx(fx(v), px(v), Y + h + z + 8, z, SO, MO, 500, 'center'); } for (const v of yt) { x.strokeStyle = 'rgba(243,239,228,.16)'; x.beginPath(); x.moveTo(X, py(v)); x.lineTo(X + w, py(v)); x.stroke(); U.tx(fy(v), X - 14, py(v) + z * .35, z, SO, MO, 500, 'right'); } x.strokeStyle = 'rgba(243,239,228,.5)'; x.strokeRect(X, Y, w, h); if (xl) U.tx(xl, X + w, Y + h + z * 2 + 22, z, INK, SA, 600, 'right'); if (yl) U.tx(yl, X, Y - 16, z, INK, SA, 600); return { px, py, line(f, c, lw = 4, u = 1, n = 160) { x.strokeStyle = c; x.lineWidth = lw; x.beginPath(); for (let i = 0; i <= n * u; i++) { const v = r[0] + (r[1] - r[0]) * i / n; x[i ? 'lineTo' : 'moveTo'](px(v), py(cl(f(v), r[2], r[3]))); } x.stroke(); }, dot(a, b, c = AC, q = 8) { x.fillStyle = c; x.beginPath(); x.arc(px(a), py(b), q, 0, 7); x.fill(); } }; },
+  m3(L, cam, X = 0, Y = 0, w = 1920, h = 1080) { const q = L.filter((m) => !KT.has(m.n)); if (q.length) { q.forEach((m) => mm.add(m.n)); miss.push(null); return; } KT.draw(x, L, cam, X, Y, w, h); }, m3at: (p, X = 0, Y = 0, w = 1920, h = 1080) => KT.at(p, X, Y, w, h),
   arrow(a, b, c = AC, lw = 4) { const q = Math.atan2(b[1] - a[1], b[0] - a[0]); x.strokeStyle = x.fillStyle = c; x.lineWidth = lw; x.beginPath(); x.moveTo(...a); x.lineTo(b[0] - Math.cos(q) * 12, b[1] - Math.sin(q) * 12); x.stroke(); x.beginPath(); x.moveTo(...b); for (const s of [2.65, -2.65]) x.lineTo(b[0] + Math.cos(q + s) * 20, b[1] + Math.sin(q + s) * 20); x.fill(); } };
 const SEQ = (await import(`./${new URLSearchParams(location.search).get('c')}.js`)).default(K); let T = 0; for (const s of SEQ) { s.t = T; T += s.d; }
 const at = (t) => { let i = 0; while (i + 1 < SEQ.length && t >= SEQ[i + 1].t - 1e-6) i++; return i; };
@@ -23,5 +25,5 @@ const draw = (t) => { const s = SEQ[at(t)]; x.globalAlpha = 1; x.fillStyle = '#0
 window.__end = T; window.__seq = SEQ.map((s) => [s.n ?? '', +s.t.toFixed(3), +s.d.toFixed(3)]);
 /** 字幕：段の中の秒で書いた物を、通しの秒へ */
 window.__sub = () => SEQ.flatMap((s) => (s.ja ?? []).map((q) => [s.t + q[0], s.t + q[1], q[2], q[3]]));
-window.__set = async (t) => { tick++; for (let k = 0; k < 4; k++) { miss = []; draw(t); if (!miss.length) break; await Promise.all([...new Set(miss)].map(async (u) => { const r = await fetch(u); if (!r.ok) throw Error('画が無い ' + u); img.set(u, { b: await createImageBitmap(await r.blob()), at: tick }); })); } for (const [k, q] of img) if (tick - q.at > 20) { q.b.close(); img.delete(k); } };
+window.__set = async (t) => { tick++; for (let k = 0; k < 4; k++) { miss = []; draw(t); if (!miss.length) break; for (const n of mm) await KT.load(n); mm.clear(); await Promise.all([...new Set(miss.filter(Boolean))].map(async (u) => { const r = await fetch(u); if (!r.ok) throw Error('画が無い ' + u); img.set(u, { b: await createImageBitmap(await r.blob()), at: tick }); })); } for (const [k, q] of img) if (tick - q.at > 20) { q.b.close(); img.delete(k); } };
 window.__ready = 1;

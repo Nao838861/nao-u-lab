@@ -1,7 +1,7 @@
 # 動画② 描画と最適化。似た話を隣に並べ、部を3つに分ける。文字は (日本語, 英語)
 # s（字幕）は、前の章とのつながりがある時だけ。問いは画面に日本語で出るので、字幕では繰り返さない
 PARTS=[(('1枚の絵を、どう描くか','How one frame is drawn'),[('G-buffer','G-buffer'),('影','Shadows'),('質感','Surfaces'),('霧と雲','Fog & clouds'),('ポストプロセス','Post process')]),
- (('戦場を満たすもの','What fills the battlefield'),[('群衆','Crowd'),('馬','Horses'),('地形','Ground')]),
+ (('戦場を満たすもの','What fills the battlefield'),[('群衆','Crowd'),('馬の毛並み','Horse coat'),('地形','Ground')]),
  (('速くする','Making it fast'),[('4K 60 fps','4K 60 fps')])]
 C=[dict(i=0,v='byouga_1-2_v1',j='byouga_1-2_ja',t=3.75,q=('光を当てる前に、何を書き込むか','What is stored before lighting?'),s=None),
  dict(i=1,v='kage_v1',j='kage_ja',t=4.1,q=('影は、どう描いているのか','How are the shadows drawn?'),s=['ライティングの2段目にあった影を、\n詳しく見ていく']),

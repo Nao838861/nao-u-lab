@@ -1,0 +1,2 @@
+# 区間を、打ち切り（100秒）をまたいで撮りつなぐ。bash tsunagi.sh <版> <名前> <始め> <終り> [固定する段] [段の並び]
+. ./env.sh; export BASE=l1; A=$3; for k in $(seq 1 25); do [ $A -ge $4 ] && break; rm -f ../out/kz/$2_$A.json; bash run2.sh ../out/kz_$2_$A.txt node kaizou_ugoki.mjs "$1" $2 $A $4 "$5" "$6"; n=$(python -c "import json;print(len(json.load(open('../out/kz/$2_$A.json'))))" 2>/dev/null || echo 0); echo "$(date +%T) $2 $A +$n"; A=$((A+n)); done
