@@ -353,7 +353,7 @@ export class Engine {
   constructor(renderer, scene, camera) {
     this.r = renderer; this.scene = scene; this.camera = camera; this.Q = { ...PRESETS_Q.ultra };
     renderer.autoClear = true; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
-    U.uNoise.value = makeNoise(); this.fx = new THREE.Scene(); this.late = new THREE.Scene(); this.splat = new THREE.Scene();
+    U.uNoise.value = makeNoise(); this.fx = new THREE.Scene(); this.late = new THREE.Scene(); this.volU = { value: null }; this.splat = new THREE.Scene();
     this.sky = rt(256, 192); this.sky.texture.wrapS = THREE.RepeatWrapping; U.uSky.value = this.sky.texture; this.skyKey = '';
     const T = (v = null) => ({ value: v });
     this.p = {
@@ -442,7 +442,7 @@ export class Engine {
     const h0 = b.hist[b.hi], h1 = b.hist[b.hi ^= 1]; let u = p.taa.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = b.hdr.texture; u.tHist.value = h0.texture; u.tG2.value = b.gb.texture[2]; u.uReset.value = this.fresh; u.uAlpha.value = still ? .045 : .085; p.taa.run(r, h1);
     let src = h1; if (Q.contact && this.blur !== false && dt > 0) { u = p.mb.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.tG2.value = b.gb.texture[2]; u.uK.value = Math.min(1.1, .0105 / Math.max(dt, .004)); p.mb.run(r, b.mb); src = b.mb; }
     if (Q.dof && this.dofK > .01) { u = p.dof.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.uFocus.value = this.focus; u.uAper.value = this.dofK; p.dof.run(r, b.dof); src = b.dof; }
-    if (this.late.children.some((o) => o.visible)) { this.depthU.value = b.gb.depthTexture; r.autoClear = false; r.setRenderTarget(src); r.render(this.late, cam); r.autoClear = true; } // ピントのぼけの後に重ねる物
+    if (this.late.children.some((o) => o.visible)) { this.depthU.value = b.gb.depthTexture; this.volU.value = b.vol.texture; r.autoClear = false; r.setRenderTarget(src); r.render(this.late, cam); r.autoClear = true; } // ピントのぼけの後に重ねる物
     this.post(b, src, dt, null); this.fresh = 0; U.uPVP.value.copy(U.uVP.value); U.uPCam.value.copy(cam.position); cam.updateProjectionMatrix();
   }
   shade(b, cam) {

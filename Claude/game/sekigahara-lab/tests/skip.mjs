@@ -14,7 +14,7 @@ try {
   const st = () => p.evaluate(() => ({ t: document.querySelector('#timeline')?.innerText.match(/\d+:\d\d/)?.[0], card: !document.getElementById('card').hidden && document.querySelector('#card h2').textContent, log: [...document.querySelectorAll('#log li')].map(l => l.textContent.trim().slice(0, 40)), nx: document.querySelector('#card [data-next]')?.hidden }));
   // n 回だけ進め、出た札の題を順に集める
   const once = (n, stop) => p.evaluate(async (n, stop) => { const seen = []; for (let i = 0; i < n; i++) { window.__vt += 66; window.__loop(); if (i % 12 === 0) await new Promise(r => setTimeout(r, 0)); const c = document.getElementById('card'), t = c.hidden ? '' : c.querySelector('h2').textContent; if (seen.at(-1) !== t) seen.push(t); if (stop && t === stop) break; } return seen; }, n, stop);
-  const run = async (n, stop) => { const all = []; for (let i = 0; i < n; i += 200) { for (const s of await once(Math.min(200, n - i), stop)) if (all.at(-1) !== s) all.push(s); if (stop && all.at(-1) === stop) break; } return all; };
+  const run = async (n, stop) => { const all = []; for (let i = 0; i < n; i += 50) { for (const s of await once(Math.min(50, n - i), stop)) if (all.at(-1) !== s) all.push(s); if (stop && all.at(-1) === stop) break; } return all; };
   const ONLY = process.argv[2], [C0, C1] = (process.argv[3] ?? '0-9').split('-').map(Number); // skip か long だけを走らせる。skip 0-3 のように範囲も選べる（分けて並べると速い）
   const OPEN = ['天下分け目', '関ヶ原、夜明け', 'なぜ関ヶ原なのか', '来ない3万8千', 'もう一つの戦場、大津城'];
   const click = (s) => p.evaluate((s) => document.querySelector(s).click(), s), restart = async () => { await p.evaluate(async () => { await window.__seek(7.5 * 3600, true); }); };
