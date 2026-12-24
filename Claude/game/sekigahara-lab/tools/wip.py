@@ -9,14 +9,14 @@ WORK, WIP = ROOT + '/GPT/.tmp/sekigahara-work', LAB + '/wip'
 HOME = 'D:/AI/Nao_u_BOT'  # 差分や道具の中に書いてある絶対パス。clone の場所が違えば load で書き換える
 KEEP = {'.py', '.mjs', '.js', '.md', '.sh', '.css', '.html', '.json', '.tpl'}
 SKIPREL = {'map/p200', 'map/o1', 'map/o2', 'map/re', 'rekishi/v', 'rekishi/tmp', 'rekishi/still', 'main/rehearsal', 'main/bake_f3', 'map/p200_files', 'face/fit/x', 'hei/kuz/old', 'hei/kuz/Z', 'hei/kuz/pZ', 'hei/kuz/K', 'hei/kuz/pr', 'kai/w_kabuto/ate_n2', 'kai/w_kabuto/ate_w_i1', 'kai/w_kabuto/moto', 'kai/w_kabuto/t1', 'kai/w_kabuto/t2'}  # 古い版
-SKIPDIR = {'tmp', 'slots', '__pycache__', 'chrome_prof', 'replay', 'old_replay', 'part', 'site_before', 'orig_js', 'out', 'log', 'log2', 'node_modules', '_chk'}
+SKIPDIR = {'tmp', 'slots', '__pycache__', 'chrome_prof', 'prof', 'replay', 'old_replay', 'part', 'site_before', 'orig_js', 'out', 'log', 'log2', 'node_modules', '_chk'}
 BASES = {'main/w_int': 'e1a8540b2b', 'main/w_e1': 'a6bfb7bcf9', 'main/w_g1': '1fc4bcd790', 'kai/base': '043987af4b'}  # kai/base は、この版に work/_kai_base の2つを重ねた物
 EXTRA_OK = {'.jpg', '.png', '.bin', '.npz'}  # 差分の部品と土台の中だけで許す
 
 def pick():
     for d, ds, fs in os.walk(WORK):
         rel = os.path.relpath(d, WORK).replace('\\', '/'); part = any(x.endswith('_files') or x == 'shared' for x in rel.split('/'))
-        ds[:] = [x for x in ds if x not in SKIPDIR and f'{rel}/{x}' not in SKIPREL and not (not part and not x.endswith('_files') and x != 'shared' and os.path.isdir(f'{d}/{x}/site'))]
+        ds[:] = [x for x in ds if x not in SKIPDIR and not x.startswith('puppeteer_dev') and f'{rel}/{x}' not in SKIPREL and not (not part and not x.endswith('_files') and x != 'shared' and os.path.isdir(f'{d}/{x}/site'))]
         for f in fs:
             p, e = f'{d}/{f}', os.path.splitext(f)[1].lower(); s = os.path.getsize(p)
             if (part and (e in KEEP or e in EXTRA_OK) and s < 8e6) or (e in KEEP and s < (1.5e6 if e != '.json' else 1.2e5)): yield (f if rel == '.' else f'{rel}/{f}'), p
