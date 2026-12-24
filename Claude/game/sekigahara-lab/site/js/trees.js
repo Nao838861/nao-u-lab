@@ -80,7 +80,7 @@ export function makeTrees({ W, TU, rand, gl }) {
   void main(){ int i=int(iid)*2; ivec2 q=ivec2(i%2048,i/2048); vec4 a=texelFetch(tTree,q,0),b=texelFetch(tTree,q+ivec2(1,0),0); float c=cos(b.x),s=sin(b.x); vec3 P=position;
     if(ak.w>0.){ float h=fract(ak.w*37.7+iid*.75488); if(b.w<.5) P.xz*=.80+.42*h; else P.xz*=.88+.26*h, P.y+=(h-.5)*.35; } // 枝の塊ごとに伸び縮みさせ、同じ形の木を並べない
     vec3 v=P*vec3(a.w,a.w*b.y,a.w); v.xz=mat2(c,s,-s,c)*v.xz; vec3 n=normal; n.xz=mat2(c,s,-s,c)*n.xz; v.xz+=leanOf(iid,b.w)*max(v.y,0.);
-    float g=texture(uNoise,vec3((a.xz-uWind*uTime*4.)/120.,.5)).r-.35; float ph=a.x*.7+position.y; v.xz+=normalize(uWind)*(g*1.4+sin(uTime*1.7+ph)*.22+sin(uTime*5.1+ph*3.+position.x*4.)*.05*step(.5,ak.x))*ak.y*a.w*1.5;
+    float g=textureLod(uNoise,vec3((a.xz-uWind*uTime*4.)/120.,.5),0.).r-.35; float ph=a.x*.7+position.y; v.xz+=normalize(uWind)*(g*1.4+sin(uTime*1.7+ph)*.22+sin(uTime*5.1+ph*3.+position.x*4.)*.05*step(.5,ak.x))*ak.y*a.w*1.5;
     float p=b.z; tc=vec3(mod(p,256.),mod(floor(p/256.),256.),floor(p/65536.))/255.; tc*=tc; if(ak.x<.5) tc=barkOf(b.w)*(b.w>.5&&b.w<1.5?mix(vec3(.62,.72,.80),vec3(1.15,1.,.9),smoothstep(1.,5.,position.y)):vec3(1)); tn=n; tuv=uv; tk=ak.x; ta=ak.z; tl=position; tf=(uLodD+${LODW}-distance(uCam,a.xyz))/${LODW}; vec3 w=a.xyz+v; tw=w; emit(w,w);
     if(uVeil.w>.5){ vec2 s=uCam.xz-uVeil.xz,e=a.xz-uVeil.xz; float k=clamp(dot(e,s)/max(dot(s,s),.01),0.,1.); if(length(e)<5.6||length(e-s*k)<2.6) gl_Position=vec4(9.,9.,9.,1.); } /* 話す武将のすぐそばの木は、寄りの間だけ除く */ }`;
   const LEAFCUT = COMMON + 'in vec3 tn,tc,tl,tw; in vec2 tuv; in float ta; flat in float tk,tf; uniform sampler2D tLeaf,tGrain; uniform vec3 uCam; uniform vec2 uRes; uniform float uFrame; uniform vec4 uVeil;\n';
@@ -127,7 +127,7 @@ export function makeTrees({ W, TU, rand, gl }) {
     vec3 L=vec3(c*d.x+s*d.z,d.y,c*d.z-s*d.x); // 木の向きへ戻す
     float h1=fract(sin(iid*12.9898)*43758.5453),h2=fract(h1*57.31),az=atan(L.x,L.z)/6.283185*${IA}.; float ai=mod(floor(az+h1*.7+.15),${IA}.),el=asin(clamp(L.y,-1.,1.)),ef=(el-.04)/.47; float ei=clamp(floor(ef+h2*.8+.1),0.,3.); float E=.04+.47*ei,y=ai/${IA}.*6.283185;
     vec3 D=vec3(sin(y)*cos(E),sin(E),cos(y)*cos(E)),R=vec3(cos(y),0.,-sin(y)),Y=cross(D,R); vec2 p=position.xy; vec3 v=R*p.x*I.x+Y*p.y*I.y; v=vec3(v.x*a.w,v.y*a.w*b.y,v.z*a.w); v.xz=mat2(c,s,-s,c)*v.xz; v.xz+=leanOf(iid,b.w)*max(v.y+I.z*a.w*b.y,0.);
-    float g=texture(uNoise,vec3((a.xz-uWind*uTime*4.)/120.,.5)).r-.35; v.xz+=normalize(uWind)*(g*1.4+sin(uTime*1.7+a.x*.7)*.22)*.10*a.w*(p.y+1.);
+    float g=textureLod(uNoise,vec3((a.xz-uWind*uTime*4.)/120.,.5),0.).r-.35; v.xz+=normalize(uWind)*(g*1.4+sin(uTime*1.7+a.x*.7)*.22)*.10*a.w*(p.y+1.);
     float t=b.z; itc=vec3(mod(t,256.),mod(floor(t/256.),256.),floor(t/65536.))/255.; itc*=itc; iuv=p*.5+.5; ib=vec4(ai,b.w*4.+ei,b.w,(distance(uCam,a.xyz)-uLodD)/${LODW}); irot=vec2(c,s); vec3 w=ctr+v; emit(w,w); ivz=(viewMatrix*vec4(w,1.)).z; ip=vec4(projectionMatrix[2][2],projectionMatrix[3][2],projectionMatrix[2][3],I.w*a.w);
     #ifndef SHADOW
     { float z=ivz+ip.w,W=ip.z*z+1.+ip.z; if(W>.01) gl_Position.z=max(-1.,(ip.x*z+ip.y)/W)*gl_Position.w; }

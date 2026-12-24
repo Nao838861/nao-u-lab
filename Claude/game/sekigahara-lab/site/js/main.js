@@ -2021,7 +2021,7 @@ function updateEnvironment(t) {
   const D = U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const am = 1 - THREE.MathUtils.smoothstep(h, 7.5, 10.5), pm = pv || cine ? THREE.MathUtils.smoothstep(h, 14.5, 17) : THREE.MathUtils.smoothstep(h, 12.8, 16.6); // 昼を過ぎると、日は少しずつ傾いた色になる
   U.uFogP.value.set((dens / FOG.haze) * (.000019 + .000032 * am + .000026 * pm) + mist * .00004, mist * .0085, 19 + mist * 6, 420 + pm * 200);
-  U.uCloud.value.set(.47 + .10 * am + .05 * pm, .55, t / 60, 0); eng.haze = 1 + am * .9 + pm * 1.3; eng.p.final.u.uWarm.value = .35 + .4 * am + .8 * pm;
+  U.uCloud.value.set(.47 + .10 * am + .05 * pm, 1, t / 60, 0); eng.haze = 1 + am * .9 + pm * 1.3; eng.p.final.u.uWarm.value = .35 + .4 * am + .8 * pm;
   U.uWet.value = play.weather === 'clear' ? .25 : 1 - .72 * THREE.MathUtils.smoothstep(h, 8, 13); eng.fire = Math.max(1 - THREE.MathUtils.smoothstep(h, 7.6, 10), pm);
 }
 
@@ -2286,7 +2286,7 @@ function loop(ts) {
   if (!fps || fly) controls.update();
   endingStep(elapsed);
   stepFps(dt);
-  openingStep(); if (tour) tourStep(dt); peekStep(dt); markHot(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6 && !cine.e.fog) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (!pv) U.uFilm.value.set(0, 0, 0, 0); if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; { const q = pv.view.film; U.uFilm.value.set(...(Array.isArray(q) ? q : [q, q, q]), pv.view.air); } if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); if (pv.view.cloud) U.uCloud.value.x = pv.view.cloud; eng.haze = pv.view.haze ?? 4.6; eng.p.final.u.uWarm.value = pv.view.warm ?? 3.4; if (pv.view.low) { f.x = pv.view.low[2]; f.y = pv.view.low[0]; f.z = pv.view.low[1]; } } } // 結びは、日が沈みきる直前の色に寄せる
+  openingStep(); if (tour) tourStep(dt); peekStep(dt); markHot(dt); if (hot) hotStep(dt); if (cine) { cineStep(dt); if (cine?.auto && cine.seq && cine.e && cine.e.S.length < 6 && !cine.e.fog) { const f = U.uFogP.value, k = .42; f.y *= k; f.x *= .35 + .65 * k; } } if (!pv) U.uFilm.value.set(0, 0, 0, 0); if (pv) { pv.step(elapsed); const f = U.uFogP.value, k = pv.view.mist; f.y *= k; f.x *= .35 + .65 * k; { const q = pv.view.film; U.uCloud.value.y = pv.view.csh ?? .55; U.uFilm.value.set(...(Array.isArray(q) ? q : [q, q, q]), pv.view.air); } if (pv.view.dusk) { const D = U.uSunDir.value, a = Math.atan2(D.x, D.z), el = pv.view.duskEl ?? .036; D.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); if (pv.view.cloud) U.uCloud.value.x = pv.view.cloud; eng.haze = pv.view.haze ?? 4.6; eng.p.final.u.uWarm.value = pv.view.warm ?? 3.4; if (pv.view.low) { f.x = pv.view.low[2]; f.y = pv.view.low[0]; f.z = pv.view.low[1]; } } } // 結びは、日が沈みきる直前の色に寄せる
   keepAboveGround(); updateLens();
   if (draggingMap && controls.getDistance() < Math.min(3, clearance())) anchorTarget(); // ピンチで寄り切っても止まらない
   updateRetreatGuide();
