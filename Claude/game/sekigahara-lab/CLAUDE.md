@@ -56,6 +56,7 @@
 - **近くの発砲（troops.nearShots）**：26m 以内の一発を muzzle.js の作り込んだ発砲で描く。同時に2発まで。
 - **音（sound.js）**：全て合成。距離で変わる銃声・剣戟・蹄・鬨の声と、戦況の段階0〜4で手数が増える曲。M キーで入切。AudioContext は操作された時だけ作る。
 - **近くの音**：寄ると、近くにいる一人ずつの足音・具足・打ち合いを、agents.js の出来事から鳴らす（同時30まで）。群れの環境音は近いほど下げる。差し込みの場面の銃声は、カメラを置いた後の soundStep で聞く位置を決める。
+- **動き（motion.js）**：全81クリップを読み込み時に焼く。人の重さは `omomi`（武器の反動、体重移動、腰から先に動く順、衝撃）、構えの揺れと足の踏み替えは `iki`、打ち込みは `nose`、歩きの遅れは `yure`、馬は `horseGait`（体の上下は脚の力から `bodyOf`、首・尾・乗り手・槍の揺れは `sway`）。握った手の角度は `nigiri.js` に解いて置いてあるので、**motion.js か gripfix.js を変えたら必ず `node tools/nigiri_bake.mjs`**。測るのは `node tools/motion_haka.mjs site/js/motion.js <出力.json>`（関節の速さと届かない量）、`motion_tobi.mjs <motion.js> 40`（1コマの跳び）、`motion_nigiri.mjs <motion.js>`（掌と柄の距離、手首の曲げ）。当たりの秒 `ATARI` は agents.js の `BLOW` と同じ値にする
 - **寄りの兵の揺れ**：個別に動く兵は、隊の位置の履歴（0.1秒おき）を時刻で補間して追う（agents.js の past）。履歴を段のまま使うと速さが脈打つ。一コマの進みは main.js の frameTime でならす。検査は `node tests/gaku_trace.mjs . 7.97@ii`。
 - **軽さ**：weld.js で同じ頂点をまとめ、troops.lod の solo で近くの兵を一人ずつ画面外判定し、eng.warm() で描画プログラムを先に翻訳する。1080p・high の激戦で 30→54fps、最大の停止は1.2秒→0.08秒。画質の設定は変えていない。
 

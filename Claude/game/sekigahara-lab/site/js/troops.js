@@ -171,7 +171,7 @@ void samp(float clip,float t,int b,out vec4 q,out vec3 p){ vec4 c=uClip[int(clip
 }
 void lay(inout vec4 q,inout vec3 p,vec4 q2,vec3 p2,float w,int b){ if(b>=15&&b<=17&&abs(p.y-p2.y)>5.){ if(w>.5){q=q2;p=p2;} return; } q=mix(q,dot(q,q2)<0.?-q2:q2,w); p=mix(p,p2,w); }
 // 歩調(ph)と速さ(v)で待機・歩き・走りを混ぜ、その上に技を重ねる
-void bone(int b,vec4 s1,vec4 s2,float now,float seed,out vec4 q,out vec3 p){ int set=int(s2.w); float v=s1.z,w=s2.z; vec4 q2; vec3 p2;
+void bone(int b,vec4 s1,vec4 s2,float now,float seed,out vec4 q,out vec3 p){ int set=int(s2.w); float v=s1.z,w=s2.z; w*=w*(3.-2.*w); vec4 q2; vec3 p2;
   if(w<.999){ float ca,cb,k; if(set==6){ vec2 g=hgait(v); int i=int(g.x); ca=HL[i]; cb=HL[i+1]; k=g.y; } else { float kw=smoothstep(.08,.45,v),kr=smoothstep(1.6,2.35,v); if(kr>0.){ int e=set>6?set-1:set; ca=LOCO[8+e]; cb=LOCO[16+e]; k=kr; } else { int e=set>6?set-1:set; ca=LOCO[e]; cb=LOCO[8+e]; k=kw; } }
     float ia=set==6?HL[0]:LOCO[set>6?set-1:set]; if(k<.999) samp(ca,ca==ia?now*(.80+.4*seed)+seed*200.:s1.w*uClip[int(ca+.5)].z,b,q,p); else samp(cb,s1.w*uClip[int(cb+.5)].z,b,q,p); if(k>0.&&k<.999){ samp(cb,s1.w*uClip[int(cb+.5)].z,b,q2,p2); lay(q,p,q2,p2,k,b); }
     if(set==0&&s1.x>2.01&&v>.08){ float kw=smoothstep(.08,.45,v),kr=smoothstep(1.6,2.35,v); vec4 q3; vec3 p3; if(kr<1.){ samp(UPW,s1.w*uClip[int(UPW+.5)].z,b,q3,p3); if(kr>0.){ samp(UPR,s1.w*uClip[int(UPR+.5)].z,b,q2,p2); lay(q3,p3,q2,p2,kr,b); } } else samp(UPR,s1.w*uClip[int(UPR+.5)].z,b,q3,p3); lay(q,p,q3,p3,clamp((s1.x-2.)/.9,0.,1.)*(kr>0.?1.:kw),b); } // 槍をまだ立てている分
