@@ -1,0 +1,6 @@
+// 顎の下面と幅の断面：X=0 の y-z、および高さごとの半幅（mm）。左近とほかの人
+import { load } from './core.mjs'; const L = await load('n2'); const ix = L.ix;
+for (const id of process.argv.slice(2)) { const { p0, k } = L.bone(id), S = []; for (let t = 0; t < ix.length; t += 3) { const q = [ix[t], ix[t + 1], ix[t + 2]]; if (q.some((i) => L.H._kao.inn[i] > .5)) continue; S.push(q.map((i) => [p0[i * 3] * 1000, p0[i * 3 + 1] * 1000 - 1500, p0[i * 3 + 2] * 1000])); }
+  const wid = (y) => { let m = 0; for (const T of S) for (let e = 0; e < 3; e++) { const a = T[e], b = T[(e + 1) % 3]; if ((a[1] - y) * (b[1] - y) > 0 || a[1] === b[1]) continue; const f = (y - a[1]) / (b[1] - a[1]), z = a[2] + (b[2] - a[2]) * f, x = a[0] + (b[0] - a[0]) * f; if (z > 0 && Math.abs(x) < 90) m = Math.max(m, Math.abs(x)); } return m.toFixed(0); };
+  const low = (z) => { let m = 1e9; for (const T of S) for (let e = 0; e < 3; e++) { const a = T[e], b = T[(e + 1) % 3]; if ((a[2] - z) * (b[2] - z) > 0 || a[2] === b[2]) continue; const f = (z - a[2]) / (b[2] - a[2]), x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f; if (Math.abs(x) < 5 && y > -110 && y < -20) m = Math.min(m, y); } return m > 1e8 ? '-' : m.toFixed(0); };
+  console.log(id.padEnd(11), '半幅 y=40..-70:', [40, 20, 0, -20, -35, -50, -60, -70].map(wid).join(' '), ' 下面の高さ z=90..30:', [90, 80, 70, 60, 50, 40, 30].map(low).join(' ')); }

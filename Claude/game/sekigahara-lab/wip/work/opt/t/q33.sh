@@ -1,0 +1,1 @@
+. ./env.sh; export BASE=i1; until grep -aq 終了 ../out/tb_d_t67.txt 2>/dev/null; do sleep 1; done; for m in "n 0" "t75 .75" "t67 .6667"; do set -- $m; bash run2.sh ../out/ta_e_$1.txt node taau.mjs v/T6 $1 $2 e; bash run2.sh ../out/tb_e_$1.txt node taau2.mjs v/T6 $1 $2 e 80; done

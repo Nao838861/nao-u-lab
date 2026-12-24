@@ -1,0 +1,3 @@
+// node fit/ganka.mjs <id…>  まぶたの縁が眼球の面からどれだけ前に浮いているか（mm）
+import { load, lines } from './core.mjs'; const L = await load('n2'), R = L.K.EYR * 1000;
+for (const id of process.argv.slice(2)) { const q = lines(L, id), V = q.bone.V, bb = L.bone(id), W = bb.W, p0 = bb.p0; for (const [s, n, ks] of [[1, '手前(右側)', ['uR', 'dR']], [-1, '奥(左側)', ['uL', 'dL']]]) { const c = W(s * .0317, 1.545, .0734, [0, 0, 0], true).map((v) => v * 1000); console.log(id, n, '眼球の中心', c.map((v) => v.toFixed(1)).join(), ks.map((k) => k + ' ' + V[k].map((i) => { const a = [0, 1, 2].map((d) => p0[i * 3 + d] * 1000 - c[d]); return (Math.hypot(...a) - R * (bb.k.es ?? 1)).toFixed(1); }).join(' ')).join(' | '), 'es', bb.k.es); } }

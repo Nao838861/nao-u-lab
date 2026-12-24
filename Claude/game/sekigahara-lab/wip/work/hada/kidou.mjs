@@ -1,0 +1,9 @@
+// 組み込んだ写しの起動と、武将の寄りの確認： node kidou.mjs <写し> <出力の頭> ids
+import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
+const puppeteer = createRequire('D:/AI/Nao_u_BOT/Claude/node_modules/')('puppeteer'), port = 8800 + process.pid % 900, srv = spawn('python', [process.argv[2] + '/serve.py', String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 1200));
+const b = await puppeteer.launch({ headless: true, protocolTimeout: 95000, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1280,720'], defaultViewport: { width: 1280, height: 720 } }); let e = 0;
+try { const p = await b.newPage(); p.on('pageerror', x => { e++; console.log('PAGEERR', x.message, x.stack?.slice(0, 400)); }); p.on('console', m => { const t = m.text(); if (/ERROR|Shader|rror:/i.test(t) && !/404/.test(t)) { e++; console.log(t.slice(0, 900)); } });
+  await p.evaluateOnNewDocument(() => { window.__manual = 1; }); const t0 = Date.now(); await p.goto(`http://localhost:${port}/?q=high`, { timeout: 90000 }); await p.waitForFunction('window.__ready === true', { timeout: 90000 }); console.log('起動', ((Date.now() - t0) / 1000).toFixed(1) + 's');
+  await p.evaluate(async () => { await window.__seek(Math.round(8.6 * 1800) * 2, false); window.__dt = 1 / 30; window.__g.setPlaying(true); window.__loop(); });
+  for (const id of process.argv[4].split(',')) { console.log(id, await p.evaluate((id) => { const g = window.__g; document.body.classList.add('closetalk'); const ok = window.__lead(id); for (let i = 0; i < 4; i++) window.__loop(); return ok + ' glError ' + g.eng.r.getContext().getError(); }, id)); await p.screenshot({ path: process.argv[3] + id + '.jpg', type: 'jpeg', quality: 90 }); }
+} catch (x) { e++; console.log('失敗', x.message.slice(0, 300)); } finally { console.log('誤り', e); b.process()?.kill(); srv.kill(); process.exit(0); }

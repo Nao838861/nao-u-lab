@@ -1,0 +1,1 @@
+. ./env.sh; export BASE=i1; for m in "n 0" "t75 .75" "t67 .6667"; do set -- $m; for s in ac d e; do V=v/T7; [ $1 = n ] && V=v/T6; [ -s ../out/ta_${s}_$1.txt ] || bash run2.sh ../out/ta_${s}_$1.txt node taau.mjs $V $1 $2 $s; [ $s = ac ] || [ -s ../out/tb_${s}_$1.txt ] || bash run2.sh ../out/tb_${s}_$1.txt node taau2.mjs $V $1 $2 $s 80; done; done; echo 全部済み

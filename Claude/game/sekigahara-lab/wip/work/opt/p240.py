@@ -5,8 +5,8 @@ e.R("  makeBufs(w, h) {","  makeBufs(w, h, W = w, H = h) { // w,h は描く大�
 e.R("b = { w, h, gb: this.makeGB(w, h)","b = { w, h, W, H, gb: this.makeGB(w, h)")
 e.R("hist: [rt(w, h), rt(w, h)], dof: rt(w, h), mb: rt(w, h),","hist: [rt(W, H), rt(W, H)], dof: rt(W, H), mb: rt(W, H),")
 e.R("let mw = w, mh = h; for","let mw = W, mh = H; for")
-e.R("this.freeBufs(this.b); this.b = this.makeBufs(Math.round(s.x * k), Math.round(s.y * k));","const W = Math.round(s.x * k), H = Math.round(s.y * k), q = this.taau > .4 && this.taau < 1 ? this.taau : 1; this.freeBufs(this.b); this.b = this.makeBufs(Math.round(W * q), Math.round(H * q), W, H); U.uLodB.value = q < 1 ? Math.log2(q) : 0;")
-e.R("export const U = {","export const U = { uLodB: { value: 0 },")
+e.R("this.freeBufs(this.b); this.b = this.makeBufs(Math.round(s.x * k), Math.round(s.y * k));","const W = Math.round(s.x * k), H = Math.round(s.y * k), q = this.taau > .4 && this.taau < 1 ? this.taau : 1; this.freeBufs(this.b); this.b = this.makeBufs(Math.round(W * q), Math.round(H * q), W, H); U.uLodB.value = q < 1 ? Math.log2(q) : 0; U.uDK.value = q;")
+e.R("export const U = {","export const U = { uLodB: { value: 0 }, uDK: { value: 1 },")
 e.R("const i = this.frame % 16 + 1, H =","const i = this.frame % (this.b.W > this.b.w ? 32 : 16) + 1, H =")
 e.R("P.elements[8] += H(2) * 2 / w; P.elements[9] += H(3) * 2 / h;","P.elements[8] += H(2) * 2 / w; P.elements[9] += H(3) * 2 / h; this.jit.set(H(2), H(3));")
 e.R("depthU = { value: null };","jit = new THREE.Vector2(); taau = 0; depthU = { value: null };")
@@ -36,9 +36,9 @@ void main(){
   vec3 cc=mix(c,n0,wn*wn); o=vec4(itm(rgb(mix(h,cc,al))),1.);
 }`;
 '''+e.t[i:]
-# 描く解像度が下がったぶん、絵の細かさ（mip）を元の画面に合わせる
+# 描く解像度が下がったぶん、絵の細かさ（mip）と、式で描く細部（鎖・威糸・織り目）を薄める幅（画面微分）を元の画面の一画素に合わせる
 e.R(": GLSL + GOUT + fs,",": GLSL + GOUT + LODB + fs,")
-e.R("export function gMaterial(","const LODB = '\\nuniform float uLodB;\\n#define texture(s,uv) texture(s,uv,uLodB)\\n';\nexport function gMaterial(")
+e.R("export function gMaterial(","const LODB = '\\nuniform float uLodB,uDK;\\n#define texture(s,uv) texture(s,uv,uLodB)\\n#define dFdx(v) (dFdx(v)*uDK)\\n#define dFdy(v) (dFdy(v)*uDK)\\n#define fwidth(v) (fwidth(v)*uDK)\\n';\nexport function gMaterial(")
 e.save()
 m=J('main')
 m.R("function setQuality(id, extra = {}) { quality = id;","{ const v = Number(new URLSearchParams(location.search).get('taau')); if (v > 0) eng.taau = v >= 1 ? .75 : v; } // 試し：描く解像度を下げて時間方向に積み上げる\nfunction setQuality(id, extra = {}) { quality = id;")

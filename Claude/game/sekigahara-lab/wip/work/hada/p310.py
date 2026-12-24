@@ -73,7 +73,7 @@ e.save()
 
 t = J('troops')
 t.R("HS.add(id); if (w < 16) HF.set(id, w);", "HS.add(id); if (t !== 4) skinZ = Math.min(skinZ, Math.hypot(d, e0.y - heightAt(e0.x, e0.z) - 2.2)); if (w < 16) HF.set(id, w);")
-t.R("    lodCorpses(view, sh, e, A);\n", "    lodCorpses(view, sh, e, A); let skinZ = Infinity; // いちばん近い、作り込んだ人までの距離。肌の散乱を動かすかを決める\n")
+t.R("lodCorpses(view, sh, e, A);\n", "lodCorpses(view, sh, e, A); let skinZ = Infinity; // いちばん近い、作り込んだ人までの距離。肌の散乱を動かすかを決める\n")
 t.R("const k = T.prepKit(q.who), v = q.s", "skinZ = Math.min(skinZ, Math.hypot(q.x - e.x, sp.center.y - 3.5 - e.y, q.z - e.z)); const k = T.prepKit(q.who), v = q.s")
 t.R("T.heroN = HS.size;\n", "T.heroN = HS.size; if (sh < 0) { eng.skinZ = Math.max(.4, skinZ - .5); U.uHada2.value.w = state.scale; }\n")
 # ── 肌の質感（G バッファ） ──

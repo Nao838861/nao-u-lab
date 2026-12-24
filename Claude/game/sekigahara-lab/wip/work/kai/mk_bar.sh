@@ -1,0 +1,1 @@
+cd D:/AI/Nao_u_BOT/GPT/.tmp/sekigahara-work/kai/w_bar && cp ../shared0/kaisetsu.js site/js/ && cp ../shared0/kaisetsu.css site/ && python ../p_bar.py && python ../p_bar_css.py && node --check --input-type=module < site/js/kaisetsu.js && echo 作り直し
