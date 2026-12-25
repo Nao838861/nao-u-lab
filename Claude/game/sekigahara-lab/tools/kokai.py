@@ -3,7 +3,8 @@ site/ から、公開に要らない頁（lab*.html）と使っていない絵�
 import sys, os, shutil, base64, subprocess
 L = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); O = os.path.abspath(sys.argv[1]); S = O + '/site'
 if os.path.exists(S): shutil.rmtree(S)
-shutil.copytree(L + '/site', S, ignore=shutil.ignore_patterns('lab*.html', '*.bin', 'ishida.jpg')); shutil.copytree(L + '/tests', O + '/tests', dirs_exist_ok=True); shutil.copy(L + '/serve.py', O)
+shutil.copytree(L + '/site', S, ignore=shutil.ignore_patterns('lab*.html', '*.bin', '*.mp4', 'ishida.jpg')); shutil.rmtree(S + '/kaisetsu/v', ignore_errors=True)  # 解説動画は YouTube に置く。写しには見出しの画だけ
+shutil.copytree(L + '/tests', O + '/tests', dirs_exist_ok=True); shutil.copy(L + '/serve.py', O)
 subprocess.run(['node', L + '/tools/motion_bake.mjs', '--check', L + '/site'], check=True)  # 動きの表が motion.js と合っているか。違えばここで止まる
 b = {n: base64.b64encode(open(f'{L}/site/data/{n}.bin', 'rb').read()).decode() for n in ('head', 'hands', 'motion')}
 open(S + '/data/bins.js', 'w', encoding='utf-8', newline='\n').write('window.__BIN = {\n' + ',\n'.join(f'{k}: "{v}"' for k, v in b.items()) + '\n};\n')
