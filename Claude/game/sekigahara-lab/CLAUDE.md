@@ -81,7 +81,7 @@
 - 島津の台詞で時間が止まる間に兵が前進とワープを繰り返す件は、組の中で持ち場を実時間で守る処理と合わせて直した。
 
 ## 2026-12-24 夜に入れた物
-- **刀と槍（motion.js, gripfix.js）**：握りを刀に固定し、振りは振りかぶり→手の内→残心の鍵にした。手首の補正表 gripfix.js は `node tools/grip_fix.mjs` で焼く。型の鍵を変えたら焼き直す。残る弱点は d4A など 119 コマ。
+- **刀と槍（motion.js, gripfix.js）**：握りを刀に固定し、振りは振りかぶり→手の内→残心の鍵にした。手首の補正表 gripfix.js は `node tools/grip_fix_kasa.mjs` で焼く（grip_fix.mjs に、手・前腕・柄が陣笠を通らない条件を足した物。元の grip_fix.mjs で解き直すと、振りかぶりでまた笠を突き抜ける）。型の鍵を変えたら焼き直し、`nigiri_bake.mjs` → `motion_bake.mjs` の順に流す。残る弱点は d4A など 119 コマ。
 - **地面（data/ground.js, data/trees.js, world.js）**：地表の絵は `tools/bake_ground.py` で焼く。近い所は octave() が 1 画素の大きさから模様の周期を決めて細部を足す。遠くには最遠段の草（3.1m 間隔、128〜527m）。木を置く場所は data/trees.js の絵、稲むらは window.WARA。
 - **武将の姿（lords.js）**：WHO の表に顔・兜・具足・羽織を一人ずつ書く。話す人の姿へ着替えるのは main.js の dress / undress。
 - **馬（horse.js, horselod.js）**：遠目の馬は horselod.js、近い順に毛並みを重ねる（light 1 頭・8 層／high 3・14／ultra 5・18／insane 8・26）。殻は表の面だけを、体の後に描く（`?furLate=0` で前の描き方）。
