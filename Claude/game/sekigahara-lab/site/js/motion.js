@@ -97,7 +97,7 @@ export function solve(p, kata, name = '', horse = null) {
     const bq = Q.euler(h.yaw || 0, h.pitch, h.roll || 0), bp = [h.x || 0, 1.2 + h.y, -.1 + (h.z || 0)]; put(18, bq, bp); const of = (r) => V.add(bp, Q.rot(bq, V.sub(REST[r], REST[18]))), nq = Q.mul(bq, Q.euler(h.ny || 0, h.neck, 0)), np = of(19); put(19, nq, np); const hp = V.add(np, Q.rot(nq, V.sub(REST[20], REST[19]))); put(20, Q.mul(nq, Q.euler(0, h.head, 0)), hp); put(21, Q.mul(bq, Q.euler(h.tail || 0, h.tp || 0, 0)), of(21));
     // 鐙：乗っているあいだは吊り元から足へ向け、離れたら p.stL / p.stR（揺れの計算の結果）に任せる
     for (const [b, f, s, k] of [[34, 11, 1, p.stL], [35, 14, -1, p.stR]]) { const top = of(b), foot = o.slice(f * 8 + 4, f * 8 + 7), d0 = V.norm(V.sub(STIR(s), REST[b])), d1 = V.norm(V.sub(foot, top)), a = Q.mul(turn(Q.rot(bq, d0), d1), bq); put(b, k ? k.q(a, bq, d0) : a, top); }
-    h.feet.forEach((f, i) => { const b = 22 + i * 3, hind = i > 1, a = V.add(V.add(of(b), Q.rot(bq, [0, 0, h.base?.[i]?.[0] ?? 0])), [0, h.base?.[i]?.[1] ?? 0, 0]), t = [REST[b][0] + (f[3] || 0), .14 + f[1], REST[b][2] + (hind ? -.05 : 0) + f[0]], k = limb(a, t, hind ? .54 : .53, hind ? .47 : .43, Q.rot(bq, [0, 0, hind ? -1 : 1]), hind, .03, .30);
+    h.feet.forEach((f, i) => { const b = 22 + i * 3, hind = i > 1, a = V.add(V.add(of(b), Q.rot(bq, [0, 0, h.base?.[i]?.[0] ?? 0])), [0, h.base?.[i]?.[1] ?? 0, 0]), t = [REST[b][0] + (f[3] || 0), .14 + f[1], REST[b][2] + (hind ? -.05 : 0) + f[0]], k = limb(a, t, hind ? .54 : .53, hind ? .47 : .43, Q.rot(bq, [0, 0, hind ? -1 : 1]), hind, h.soft ?? .03, .30);
       // 後脚は休止姿勢で折れているので、その分を差し引く
       const fix = (q, u, w) => { const r0 = V.norm(V.sub(REST[w], REST[u])), an = Math.atan2(r0[2], -r0[1]) / R; return Q.mul(q, Q.ax(1, 0, 0, an)); };
       put(b, fix(k.q1, b, b + 1), a); put(b + 1, fix(k.q2, b + 1, b + 2), k.m); put(b + 2, Q.euler(0, f[2] || 0, 0), k.e); }); }
@@ -279,50 +279,55 @@ add('dNob', [[0, { fl: 0, gl: .27, gr: -.10, ...pole(88), cp: 4, y: -.03, Lz: .0
   [1.80, { y: -.47, cp: 40, pp: 10, hp: 34, lx: .24, ly: .34, lz: .56, rx: -.20, ry: .40, rz: .44 }], [2.20, { y: -.46, cp: 34, pp: 14, hp: 22, hy: -8, ly: .12, lz: .60, ry: .30, rz: .36 }], [2.60, { y: -.50, cp: 40, pp: 22, hp: 36, pr: 8, lx: .20, ly: .09, lz: .60, rx: -.26, ry: .24 }], [3.05, { y: -.57, pr: 30, cr: 12, x: -.10, pp: 24, cp: 40, lx: .06, ly: .14, lz: .52, rx: -.36, ry: .12, rz: .30, Ry: .05 }], [3.45, { y: -.66, pr: 64, cr: 10, x: -.22, pp: 22, lx: -.12, ly: .20, lz: .22, rx: -.42, ry: .09, rz: .16, Lx: -.02, Ly: .08, Rx: -.22, Lz: -.36, hp: 30 }], [3.75, { pr: 80, cr: 8, y: -.70, x: -.28, cp: 38, pp: 20, lx: -.22, ly: .22, lz: 0, rx: -.42, ry: .10, rz: .1, Lx: -.12, Ly: .10, Rx: -.24, Ry: .04, Lz: -.56, hp: 26 }], [3.95, { y: -.685 }], [4.2, { y: -.70, hp: 32 }], [6, {}]], 6);
 // ───────── 馬 ─────────
 const HF = { front: 0, back: 1 };
-const HG = { // 足順 [左前, 右前, 左後, 右後]。接地の割合・上げ幅・上下動・前後の揺れ
-  walk: { off: [.25, .75, 0, .5], duty: .63, st: STRIDE.hwalk, lift: .15, y: -.015, amp: .012, f: 2, pit: .8, neck: 6, nod: 6, head: -3, tp: -6, fw: 0 },
-  trot: { off: [.5, 0, 0, .5], duty: .42, st: STRIDE.htrot, lift: .27, y: -.022, amp: .048, f: 2, pit: .8, neck: -2, nod: 1.6, head: 6, tp: -16, fw: .04 },
-  cant: { off: [.30, .56, .0, .30], duty: .31, st: STRIDE.hcant, lift: .34, y: -.015, amp: .062, f: 1, pit: 6.5, neck: 5, nod: 8, head: 2, tp: -26, fw: .10 },
-  run: { off: [.40, .53, 0, .11], duty: .215, st: STRIDE.hrun, lift: .44, y: -.035, amp: .070, f: 1, pit: 7, neck: 20, nod: 12, head: -14, tp: -40, fw: .14 } };
+const HG = { // 足順 [左前, 右前, 左後, 右後]。接地の割合・体の高さ・前後の揺れ・首と頭。ya は力から求めた上下動を控える割合
+  // 襲歩は後・後・前・前の4本が続けて着き、宙に浮くのは4本を腹の下へ集めた時の1回だけ。伸び切って浮く間は無い
+  walk: { off: [.25, .75, 0, .5], duty: .64, st: STRIDE.hwalk, y: -.025, pit: .7, neck: 6, nod: 3.5, np: .35, head: -3, tp: -6 },
+  trot: { off: [.5, 0, 0, .5], duty: .41, st: STRIDE.htrot, y: -.035, pit: .7, neck: 0, nod: 1.3, np: .1, head: 4, tp: -16 },
+  cant: { off: [.28, .52, 0, .28], duty: .315, st: STRIDE.hcant, y: -.035, ya: .75, pit: 4, neck: 8, nod: 5, head: -1, tp: -26 },
+  run: { off: [.27, .48, 0, .17], duty: .225, st: STRIDE.hrun, y: -.050, ya: .75, pit: 4.5, neck: 21, nod: 9.5, head: -13, tp: -40 } };
 /** 脚が地面を押す力から、体の上下と前後の揺れを求める。1脚の力は接地の間だけの山。合計と体重の差を2回積分する */
 const GZ = [.62, .62, -.72, -.72], BODY = {};
 const bodyOf = (mode, T) => { if (BODY[mode]) return BODY[mode]; const G = HG[mode], N = 240, F = [], Mo = [], load = [1.17, 1.12, .87, .85];
   for (let n = 0; n < N; n++) { let f = 0, m = 0; G.off.forEach((o, i) => { let u = n / N - o; u -= Math.floor(u); if (u < G.duty) { u /= G.duty; const w = load[i] * sin(PI * u) ** (mode === 'walk' ? .75 : 1.15) * (1 + (i > 1 ? .18 : -.18) * cos(PI * u)); f += w; m += w * (GZ[i] + G.st * G.duty * (.5 - u) * .30); } }); F.push(f); Mo.push(m); }
   const twice = (x) => { const M = 6, C = []; for (let k = 1; k <= M; k++) { let c = 0, s = 0; x.forEach((v, n) => { c += v * cos(2 * PI * k * n / N); s += v * sin(2 * PI * k * n / N); }); const w = 2 * PI * k / T; C.push([k, -2 * c / N / (w * w), -2 * s / N / (w * w)]); } return (ph) => C.reduce((a, [k, c, s]) => a + c * cos(2 * PI * k * ph) + s * sin(2 * PI * k * ph), 0); };
   const mean = F.reduce((a, b) => a + b) / N, mm = Mo.reduce((a, b) => a + b) / N; // 平均の力が体重に釣り合う大きさへそろえる。回りにくさは回転半径 .62m
-  const y = twice(F.map((v) => (v / mean - 1) * 9.81)), p0 = twice(Mo.map((v) => -(v - mm) / mean * 9.81 / (.62 * .62) / R)); let pk = 0, py = 0; for (let n = 0; n < N; n++) { pk = max(pk, abs(p0(n / N))); py = max(py, abs(y(n / N))); }
+  const y = twice(F.map((v) => (v / mean - 1) * 9.81 * (G.ya ?? 1))), p0 = twice(Mo.map((v) => -(v - mm) / mean * 9.81 / (.62 * .62) / R)); let pk = 0, py = 0; for (let n = 0; n < N; n++) { pk = max(pk, abs(p0(n / N))); py = max(py, abs(y(n / N))); }
   const g = min(1, HG[mode].pit / pk); return (BODY[mode] = { y, pit: (ph) => p0(ph) * g, py, pk }); };
-/** 脚の振り出し。蹄の位置でなく、付け根から見た脚の角度と長さで決める。離地と着地の瞬間は、接地の間の角度・長さとその変わる速さにそのままつなぐ。
- *  脚は縮みながら前へ振られ（畳むほど軽く速く振れる）、伸びて行き過ぎてから、地面の速さで迎えに戻って着く */
-let LOGD = null; const FOLD = { walk: [.17, .11], trot: [.31, .21], cant: [.36, .23], run: [.41, .25] }, KD = { walk: 3.5, trot: 4, cant: 5, run: 5.5 };
-const swingLeg = (u, x0, v0, x1, v1, k) => { const e = u * u * u * (u * (6 * u - 15) + 10), w = 1 - u; return x0 + (x1 - x0) * e + v0 * u * w ** k - v1 * w * u ** k; };
-// 蹄の傾き。離地から着地までを12等分（度）。前肢は手首ごと深く畳み、後肢は低く前へ出す
-const HOOF = { f: { slow: [38, 62, 78, 82, 78, 66, 50, 32, 16, 4, -4, -6, -4], fast: [48, 82, 106, 116, 112, 98, 76, 50, 26, 8, -4, -8, -5] }, h: { slow: [40, 62, 72, 70, 60, 48, 34, 20, 9, 1, -5, -6, -4], fast: [52, 84, 98, 96, 84, 66, 46, 28, 12, 1, -7, -9, -5] } };
-const hoofS = {}; const hoof = (hind, fast, duty) => { const k = hind + '/' + fast + '/' + duty; if (hoofS[k]) return hoofS[k]; const L = HOOF[hind ? 'h' : 'f'][fast ? 'fast' : 'slow'], n = 48, y = []; for (let i = 0; i < n; i++) { const f = i / n; if (f < duty) { const u = f / duty; y.push(u < .08 ? L[12] * (1 - u / .08) : u < .66 ? 0 : L[0] * .8 * smooth(.66, 1.10, u)); } else { const x = (f - duty) / (1 - duty) * 12, j = min(11, Math.floor(x)); y.push(L[j] + (L[j + 1] - L[j]) * (x - j)); } } const g = y.map((_, i) => (y[(i + n - 1) % n] + 2 * y[i] + y[(i + 1) % n]) / 4); return (hoofS[k] = ring(g)); };
+/** 脚の振り出しは、骨の角度の表で決める（鉛直から、先が前で正。離地から着地までを8等分した途中の7点）。馬の連続写真のコマを見て合わせた値。
+ *  a 前腕・下腿、c 管、k 繋の折れ（蹄の傾き＝折れ−管）。離地で管と蹄が後ろへ返り、前腕が水平の近くまで上がってから管が振り出され、伸びて戻りながら着く。
+ *  接地中は蹄が地面と一緒に下がり、骨の曲がり kn を決めて付け根の高さのほうを合わせる。前膝は伸びたまま体を受ける。
+ *  z 接地の中心（付け根の休止位置から前へ）、bs 付け根の前後の動き、toe 離地の蹄の傾き、hu 踵が浮き始める所、kn 接地中の曲がり [着地, 中ほど, 離地]、up 振り出しで付け根が上がる量 */
+const LEG = {
+  walk: [{ z: -.05, bs: .085, toe: 46, hu: .60, kn: [7, 6, 28], up: .020, a: [0, 14, 28, 39, 45, 45, 39], c: [-58, -66, -63, -51, -31, -7, 16], k: [18, 26, 28, 24, 18, 14, 18] }, { z: -.08, bs: .085, toe: 44, hu: .60, kn: [24, 32, 14], up: .035, a: [-47, -46, -40, -30, -17, -4, 8], c: [-24, -2, 17, 32, 41, 43, 41], k: [18, 28, 34, 38, 40, 38, 36] }],
+  trot: [{ z: -.03, bs: .085, toe: 46, hu: .60, kn: [6, 8, 13], up: .020, a: [-19, -4, 18, 40, 54, 56, 46], c: [-66, -84, -78, -51, -17, 11, 30], k: [30, 42, 44, 38, 30, 26, 27] }, { z: -.08, bs: .085, toe: 46, hu: .60, kn: [23, 34, 12], up: .030, a: [-49, -50, -44, -34, -21, -7, 6], c: [-40, -22, 4, 29, 46, 52, 48], k: [26, 38, 46, 50, 48, 44, 40] }],
+  cant: [{ z: -.03, bs: .10, toe: 46, hu: .52, kn: [6, 8, 10], up: .030, a: [-24, -7, 17, 45, 62, 63, 52], c: [-73, -94, -91, -61, -22, 14, 39], k: [28, 42, 48, 44, 36, 30, 27] }, { z: -.09, bs: .11, toe: 46, hu: .52, kn: [22, 34, 10], up: .025, a: [-54, -55, -47, -35, -20, -5, 7], c: [-46, -30, -3, 28, 50, 59, 54], k: [23, 37, 48, 54, 54, 49, 41] }],
+  run: [{ z: -.04, bs: .11, toe: 46, hu: .45, kn: [6, 8, 9], up: .040, a: [-24, -8, 18, 50, 69, 69, 56], c: [-77, -98, -95, -61, -17, 22, 46], k: [28, 44, 51, 47, 38, 30, 27] }, { z: -.12, bs: .125, toe: 46, hu: .45, kn: [22, 34, 7], up: .035, a: [-66, -65, -52, -36, -20, -5, 8], c: [-58, -34, 2, 40, 61, 67, 58], k: [22, 38, 50, 56, 56, 51, 42] }] };
+/** 両端の値と傾きを決めた、等間隔の3次スプライン */
+const span = (y, v0, v1) => { const n = y.length - 1, h = 1 / n, m = new Array(n + 1), c = new Array(n + 1), d = new Array(n + 1); m[0] = v0; m[n] = v1; c[0] = 0; d[0] = v0; for (let i = 1; i < n; i++) { const r = 3 * (y[i + 1] - y[i - 1]) / h - (i === n - 1 ? v1 : 0), w = 4 - c[i - 1]; c[i] = (i === n - 1 ? 0 : 1) / w; d[i] = (r - d[i - 1]) / w; } for (let i = n - 1; i > 0; i--) m[i] = d[i] - c[i] * (i === n - 1 ? 0 : m[i + 1]);
+  return (x) => { x = max(0, min(1, x)) * n; const i = min(n - 1, Math.floor(x)), u = x - i, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * y[i] + (u3 - 2 * u2 + u) * h * m[i] + (3 * u2 - 2 * u3) * y[i + 1] + (u3 - u2) * h * m[i + 1]; }; };
 const TH = { walk: 1.6, trot: .72, cant: .64, run: .58 };
+/** 首の上下（1周期を12等分、度。正が前へ下がる向き）。襲歩は前肢で支える時に低く、4本を集めて宙にいる時に高い。駈歩は同じ形で小さく、速歩はほとんど動かない */
+const NOD = ring([.02, .28, .62, .94, 1.0, .82, .42, -.06, -.62, -1.02, -1.08, -.62]);
+const TOE = [.114, .124]; // 球節からつま先までの前後の長さ（m）。踵が上がる時はここを支点に回る
+const LEGF = {}; const legOf = (mode, i) => { const key = mode + i; if (LEGF[key]) return LEGF[key];
+  const G = HG[mode], hind = i > 1, P = LEG[mode][hind ? 1 : 0], BD = bodyOf(mode, TH[mode]), tr = G.st * G.duty, D = 1 - G.duty, [l1, l2] = hind ? [.54, .47] : [.53, .43], ay = (hind ? 1.12 : 1.10) - 1.2, az = (hind ? -.70 : .60) + .1, z0 = (hind ? -.70 : .60) + P.z, e = .004;
+  const fore = (f) => f < G.duty ? P.bs * sin(PI * (.5 - f / G.duty)) : -P.bs * cos(PI * (f - G.duty) / D);
+  const raw = (f) => { const q = G.off[i] + f, h = BD.pit(q) * R, dz = az + fore(f); return [1.2 + G.y + BD.y(q) + ay * cos(h) - dz * sin(h), -.1 + dz * cos(h) + ay * sin(h)]; };
+  const pitS = (s) => s < .12 ? -4 * (1 - s / .12) ** 2 : P.toe * max(0, (s - P.hu) / (1 - P.hu)) ** 2; // 蹄は踵から着き、最後はつま先で押す
+  // 接地：蹄の場所と曲がりから、脚の角度と付け根の高さが決まる
+  const st = (f) => { const s = f / G.duty, p = pitS(s), a = max(0, p) * R, y = .004 + .136 * cos(a) + TOE[hind ? 1 : 0] * sin(a), z = z0 + tr * (.5 - s) + TOE[hind ? 1 : 0] * (1 - cos(a)) + .136 * sin(a), k = (P.kn[1] + (P.kn[0] - P.kn[1]) * (1 - ease5(0, .45, s)) + (P.kn[2] - P.kn[1]) * ease5(.55, 1.15, s) / ease5(.55, 1.15, 1)) * R, L = sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * cos(k)), [ry, rz] = raw(f), dz = z - rz, A = Math.asin(max(-.95, min(.95, dz / L))), o = Math.atan2(l2 * sin(k), l1 + l2 * cos(k)), a1 = hind ? A - o : A + o; return { y, z, p, dy: y + L * cos(A) - ry, a: a1 / R, c: (hind ? a1 + k : a1 - k) / R }; };
+  const E = st(G.duty), E1 = st(G.duty - e), N = st(0), N1 = st(e), sl = (k) => [(E[k] - E1[k]) / e * D, (N1[k] - N[k]) / e * D], cv = (k, y) => span([E[k], ...y, N[k]], ...sl(k)), Af = cv('a', P.a), Cf = cv('c', P.c), Pf = cv('p', P.k.map((v, j) => v - P.c[j])), dv = sl('dy'), mid = [.125, .25, .375, .5, .625, .75, .875].map((u) => mix(E.dy, N.dy, ease5(0, 1, u)) + P.up * sin(PI * u) ** 2), Df = cv('dy', mid);
+  return (LEGF[key] = (f) => { if (f <= G.duty) { const s = st(f); return { foot: [s.z - (hind ? -.75 : .60), s.y - .14, s.p], base: [fore(f), s.dy] }; } const u = (f - G.duty) / D, a = Af(u) * R, c = Cf(u) * R, dy = Df(u), [ry, rz] = raw(f); return { foot: [rz + l1 * sin(a) + l2 * sin(c) - (hind ? -.75 : .60), ry + dy - l1 * cos(a) - l2 * cos(c) - .14, Pf(u)], base: [fore(f), dy] }; }); };
 /** 揺れの応答。周期の動き x の加速度で揺さぶられる、固さ hz・減衰 z のばねの定常の振れ（度）。len は回る中心から重心まで（m） */
 const SWAY = {}; const sway = (mode, key, x, hz, z, len) => { const id = mode + key; if (!SWAY[id]) { const N = 96, M = 5, w0 = 2 * PI * hz, y = Array.from({ length: N }, (_, n) => x(n / N)), C = []; for (let k = 1; k <= M; k++) { let c = 0, s = 0; y.forEach((v, n) => { c += v * cos(2 * PI * k * n / N) * 2 / N; s += v * sin(2 * PI * k * n / N) * 2 / N; }); const w = 2 * PI * k / TH[mode], a = w0 * w0 - w * w, b = 2 * z * w0 * w, g = -w * w / (a * a + b * b) / len / R; C.push([k, g * (c * a - s * b), g * (s * a + c * b)]); } SWAY[id] = (ph) => C.reduce((q, [k, c, s]) => q + c * cos(2 * PI * k * ph) + s * sin(2 * PI * k * ph), 0); } return SWAY[id]; };
 function horseGait(ph, mode) {
-  const G = HG[mode], fast = mode === 'cant' || mode === 'run', tr = G.st * G.duty, BD = bodyOf(mode, TH[mode]), y = G.y + BD.y(ph), pitch = BD.pit(ph) * (fast ? 1 : .8), base = [];
-  const AT = [[1.10, .60], [1.10, .60], [1.12, -.70], [1.12, -.70]], y0 = (q) => G.y + BD.y(q), pt = (q) => BD.pit(q) * (fast ? 1 : .8), bk = { walk: .025, trot: .04, cant: .075, run: .095 }[mode];
-  const feet = G.off.map((o, i) => { let f = ph - o; f -= Math.floor(f); const hind = i > 1, fw = G.fw * (hind ? 1.5 : .8), HF_ = hoof(hind, fast, G.duty), D = 1 - G.duty, rz = hind ? -.75 : .60, bs = bk * (hind ? .7 : 1);
-    const bAt = (f) => f < G.duty ? bs * sin(PI * (.5 - f / G.duty)) : -bs * cos(PI * (f - G.duty) / D);
-    const raw = (f) => { const q = o + f, [ay, az] = AT[i], h = pt(q) * R, dy = ay - 1.2, dz = az + .1 + bAt(f); return [1.2 + y0(q) + dy * cos(h) - dz * sin(h), -.1 + dz * cos(h) + dy * sin(h)]; };
-    const hf = (f) => { const a = max(0, HF_(f)) * R; return [.14 + .115 * sin(a), rz + tr * (.5 - f / G.duty) + fw + .055 * (1 - cos(a))]; };
-    const LS = (f) => (hind ? .985 : .950) - (hind ? .035 : .012) * sin(PI * max(0, min(1, f / G.duty))), sag = (f) => { const [y, z] = hf(f), [ry, rzz] = raw(f), h = LS(f), x = y + sqrt(max(.09, h * h - (z - rzz) ** 2)) - ry; return .115 * Math.tanh(x / .115); };
-    const dyAt = (f) => { if (f <= G.duty) return sag(f); const e = .004, D1 = 1 - G.duty; return swingLeg((f - G.duty) / D1, sag(G.duty), (sag(G.duty) - sag(G.duty - e)) / e * D1 * .6, sag(0), (sag(e) - sag(0)) / e * D1 * .6, 5); };
-    const root = (f) => { const v = raw(f); return [v[0] + dyAt(f), v[1]]; };
-    const st = (f) => { const [y, z] = hf(f), [ry, rzz] = root(f); return [Math.atan2(z - rzz, ry - y), hypot(z - rzz, ry - y)]; };
-    const pit = HF_(f); base.push([bAt(f), dyAt(f)]); if (LOGD) LOGD.push([mode, i, f, dyAt(f)]); let y, z;
-    if (f <= G.duty) { const [A, L] = st(f), [ry, rzz] = root(f); y = ry - L * cos(A); z = rzz + L * sin(A); }
-    else { const u = (f - G.duty) / D, e = .004, P = st(G.duty), P1 = st(G.duty - e), N = st(0), N1 = st(e), k = KD[mode], full = hind ? 1.01 : .96, a0 = min(P[1], full), A = swingLeg(u, P[0], (P[0] - P1[0]) / e * D, N[0], (N1[0] - N[0]) / e * D, k), pk = .44, m1 = 1.7, m2 = m1 * (1 - pk) / pk, B = u ** m1 * (1 - u) ** m2 / (pk ** m1 * (1 - pk) ** m2), L = swingLeg(u, a0, (P[1] - P1[1]) / e * D * .5, min(N[1], full), (N1[1] - N[1]) / e * D * .5, k) - FOLD[mode][hind ? 1 : 0] * full * B, [ry, rzz] = root(f); y = ry - L * cos(A); z = rzz + L * sin(A); }
-    return [z - rz, y - .14, pit]; });
-  const c = BD.y(ph) / (mode === 'walk' ? .012 : .035), rock = pitch / (fast ? -5 : 5), lag = (d) => BD.pit(ph - d);
-  // 首は体の前後の揺れを打ち消す向きに、少し遅れて付く。歩く時は1周期に2回うなずく
-  // 体が上へ押されると首は置いていかれて下がり、頭はさらに遅れる。尾は付け根のばねで上下に波打つ
-  const nk = sway(mode, 'nk', BD.y, 3.0, .45, .60)(ph) - sway(mode, 'np', (q) => BD.pit(q) * R * .8, 3.0, .45, .80)(ph), hd = sway(mode, 'hd', BD.y, 4.2, .4, 1.1)(ph - .03), tl = sway(mode, 'tl', BD.y, 1.5, .3, .42)(ph - .06);
+  const G = HG[mode], fast = mode === 'cant' || mode === 'run', BD = bodyOf(mode, TH[mode]), y = G.y + BD.y(ph), pitch = BD.pit(ph), feet = [], base = [];
+  G.off.forEach((o, i) => { const L = legOf(mode, i)(wrapU(ph - o)); feet.push(L.foot); base.push(L.base); });
+  const c = BD.y(ph) / (mode === 'walk' ? .012 : .035), rock = pitch / (fast ? -5 : 5);
+  // 首はき甲から先が1周期の波で上下し、体の傾きは打ち消す。頭は首とほとんど一緒に動き、首に対して別に振れない。尾は付け根のばねで上下に波打つ
+  const nod = G.nod * (fast ? NOD(ph) : S1(ph * 2 + G.np)), nl = G.nod * (fast ? NOD(ph - .04) : S1((ph - .03) * 2 + G.np)), tl = sway(mode, 'tl', BD.y, 1.5, .3, .42)(ph - .06);
   const sw = { b: sway(mode, 'rb', BD.y, 1.5, .4, 1.15)(ph), h: sway(mode, 'rb', BD.y, 1.5, .4, 1.15)(ph - .05), w: sway(mode, 'rw', BD.y, 1.25, .3, 1.7)(ph) };
-  return { sw, y, pitch, roll: fast ? 1.4 * S1(ph) : mode === 'walk' ? 1.8 * S1(ph) : 1.0 * S1(ph), yaw: mode === 'walk' ? 1.6 * S1(ph + .25) : 0, neck: G.neck + (mode === 'walk' ? G.nod * S1(ph * 2 + .35) : -lag(.07) * (fast ? 1.45 : .9) + nk), head: G.head + (mode === 'walk' ? -.4 * G.nod * S1(ph * 2 + .3) : lag(.12) * (fast ? .8 : .5) + hd), tail: 7 * S1(ph), tp: G.tp + tl, feet, base, c, rock };
+  return { soft: .003, sw, y, pitch, roll: fast ? 1.4 * S1(ph) : mode === 'walk' ? 1.8 * S1(ph) : 1.0 * S1(ph), yaw: mode === 'walk' ? 1.6 * S1(ph + .25) : 0, neck: G.neck + nod - pitch, head: G.head - .18 * nl, tail: 7 * S1(ph), tp: G.tp + tl, feet, base, c, rock };
 }
 const seat = (h, o = {}) => ({ ...DEF, y: .79 + h.y * .85, z: -.10, pp: h.pitch * .3, cp: 4, ...stirrups(h), lx: .06, ly: 1.80 + h.y, lz: .34, wx: -.40, wy: 1.62 + h.y, wz: .10, we: 78, wd: 0, gr: -.10, ...o });
 // 馬の体に乗った姿勢。鞍・鐙・手綱の位置を馬の傾きごと回して求めるので、棹立ちでも体や足が馬に埋まらない
@@ -341,9 +346,11 @@ H.hTrot = { len: .72, phase: 1, n: 48, f: (t) => { const ph = t / .72, h = horse
 H.hCant = { len: .64, phase: 1, n: 48, f: (t) => { const ph = t / .64, h = horseGait(ph, 'cant'); return [seat(h, { y: .83 + h.y * .6, pp: 9 - 4 * h.rock, cp: 13 + 6 * h.rock + h.sw.b, hp: -3 * h.rock - .7 * h.sw.h, z: -.09 + .03 * h.rock, wx: -.40, wy: 1.64 + h.y * .6, wz: .20, we: 52 + 3 * h.c + h.sw.w, wd: 2, gr: -.25, fl: 1, lx: .07, ly: 1.80 + h.y, lz: .44 - .06 * S1(ph + .34) }), h]; } };
 H.hRun = { len: .58, phase: 1, n: 48, f: (t) => { const ph = t / .58, h = horseGait(ph, 'run'); return [seat(h, { y: .89 + h.y * .4, pp: 20 - 4 * h.rock, cp: 18 + 6 * h.rock + h.sw.b, hp: -6 - 3 * h.rock - .7 * h.sw.h, z: -.07 + .035 * h.rock, wx: -.36, wy: 1.62 + h.y * .5, wz: .36, we: 11 + 2 * h.c + h.sw.w, wd: 5, gr: -.35, fl: 1, lx: .07, ly: 1.82 + h.y, lz: .54 - .08 * S1(ph + .34) }), h]; } };
 // 棹立ち、足踏みしながら左右へ突き下ろす
-H.hRear = { len: 4, f: (t) => { const a = smooth(.25, .85, t) - smooth(1.55, 2.0, t), paw = S1(t * 1.7), b = (smooth(2.0, 2.08, t) - smooth(2.08, 2.35, t)); const h = { y: .36 * a - .07 * b, z: -.24 * a, pitch: -40 * a + 5 * b, neck: 4 + 10 * a + 9 * b, head: 6 * a, tp: 16 * a, tail: 10 * paw, feet: [[.16 * a + .10 * paw * a, .84 * a + .18 * paw * a, 62 * a], [.10 * a - .10 * paw * a, .80 * a - .18 * paw * a, 62 * a], [.08 * a, 0, 0], [-.05 * a, 0, 0]] }; return [ride(h, { lean: 24 * a - 4 * b, cp: 4 + 10 * a, cr: 2 * paw * a, hand: [.07, 1.80 - .02 * a, .40], wx: -.42, wy: 1.62 + .62 * a, wz: .10 - .22 * a, we: 78 + 22 * a }), h]; } };
+/* 前脚は胸の前に畳み（左右で深さと時期をずらす）、下りる前に伸ばして着く */
+H.hRear = { len: 4, f: (t) => { const a = smooth(.25, .85, t) - smooth(1.55, 2.0, t), paw = S1(t * .9 - .1) * smooth(.5, .9, t) * (1 - smooth(1.3, 1.7, t)), k = [0, .09].map((d) => smooth(.36 + d, 1.0 + d, t) - smooth(1.28 + d * .5, 1.82 + d * .5, t)), b = smooth(1.86, 2.10, t) - smooth(2.10, 2.75, t); const h = { y: .36 * a - .07 * b, z: -.24 * a, pitch: -40 * a + 5 * b, neck: 4 + 10 * a + 9 * b, head: 6 * a, tp: 16 * a, tail: 10 * S1(t * 1.1) * a, feet: [[.14 * a - .22 * k[0] + .05 * paw, .84 * a + .22 * k[0] + .05 * paw, 44 * a + 26 * k[0]], [.12 * a - .13 * k[1] - .05 * paw, .82 * a + .12 * k[1] - .05 * paw, 44 * a + 22 * k[1]], [.08 * a, 0, 0], [-.05 * a, 0, 0]], base: [[0, .062 * b], [0, .062 * b], [0, 0], [0, 0]], soft: .012 }; return [ride(h, { lean: 24 * a - 4 * b, cp: 4 + 10 * a, cr: 2 * paw, hand: [.07, 1.80 - .02 * a, .40], wx: -.42, wy: 1.62 + .62 * a, wz: .10 - .22 * a, we: 78 + 22 * a }), h]; } };
 const stab = clip([[0, { ...DEF, wx: -.42, wy: 1.62, wz: .10, we: 78, wd: 0, gr: -.1, cp: 4 }], [.5, { wx: -.44, wy: 2.02, wz: -.06, we: -14, wd: -18, cp: -4, cy: -24 }], [.62, { wz: -.10 }], [.80, { wx: -.40, wy: 1.62, wz: .46, we: -32, wd: -10, cp: 24, cy: 14 }], [1.0, { wz: .44 }], [1.5, { wy: 2.02, wz: -.04, we: -10, wd: -30, cp: 0, cy: -30 }], [1.62, { wz: -.08 }], [1.8, { wx: -.52, wy: 1.62, wz: .40, we: -36, wd: -34, cp: 22, cy: -4 }], [2.0, { wz: .38 }], [2.6, { wx: -.42, wy: 2.10, wz: .05, we: 60, wd: -6, cp: 0, cy: -8 }], [3.0, { we: 96, wy: 2.26 }], [3.4, { we: 70, wy: 2.1 }], [4, { wx: -.42, wy: 1.62, wz: .10, we: 78, wd: 0, cp: 4, cy: 0 }]], 4);
-H.hStab = { len: 4, f: (t) => { const h = horseGait(t * .9, 'walk'); h.neck += 6 + 5 * S1(t * .5); h.feet = h.feet.map((f) => [f[0] * .35, f[1] * 1.5, f[2]]); h.yaw = 0; const s = stab.at(t), b = seat(h); for (const k of ['wx', 'wz', 'we', 'wd', 'cp', 'cy']) b[k] = s[k]; b.wy = s.wy + h.y; b.gr = -.1; return [b, h]; } };
+/* 馬は止まっているので、着いている蹄は動かさず、その場で踏み替える */
+H.hStab = { len: 4, f: (t) => { const h = horseGait(t * .9, 'walk'); h.neck += 6 + 5 * S1(t * .5); h.feet = HG.walk.off.map((o, i) => { const f = wrapU(t * .9 - o), u = (f - .60) / .40, b = u > 0 ? sin(PI * u) ** 2 : 0, q = u > 0 ? sin(PI * u ** .8) ** 2 : 0; return [[.03, -.02, -.04, .05][i] + (i > 1 ? .02 : .05) * b, (i > 1 ? .11 : .18) * b, (i > 1 ? 34 : 46) * q]; }); h.base = [[0, .02], [0, .02], [0, 0], [0, 0]]; h.soft = .012; h.yaw = 0; const s = stab.at(t), b = seat(h); for (const k of ['wx', 'wz', 'we', 'wd', 'cp', 'cy']) b[k] = s[k]; b.wy = s.wy + h.y; b.gr = -.1; return [b, h]; } };
 
 // 直政：右腕を撃たれて体がねじれ、馬が棹立ちになり、左手だけで残ってから鞍を離れ、背から道へ落ちる。息はある
 // 鞍にいるあいだは馬の傾きから姿勢を求め、離れてからは放物線で飛ばす。手足は離れる時刻を一つずつずらす
@@ -611,7 +618,7 @@ export function bake(raw) { if (!raw && PACKED) return PACKED; ngRaw = !!raw; co
   return { data, width: W, rows, id, info, list: raw && list };
 }
 /** 確認と計算の道具用 */
-export const _lab = { off: (v) => { OFFW = v; }, nigiri: (o) => { ngOut = o; }, logd: (x) => { LOGD = x; }, horseGait, bodyOf, solve, easeGrip, weaponQ, warmUp: (w) => { warm = w; } };
+export const _lab = { off: (v) => { OFFW = v; }, nigiri: (o) => { ngOut = o; }, horseGait, bodyOf, solve, easeGrip, weaponQ, warmUp: (w) => { warm = w; } };
 
 /** 焼いた姿勢を CPU で当てはめる（倒れた兵の置物と確認用） */
 export function skin(g, K, name, t) {
