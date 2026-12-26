@@ -22,7 +22,7 @@ export function makePlumes({ eng, U, GLSL, heightAt, state, CL, agents }) {
       float dens(vec3 p,bool fine){ float t=k.x,R=k.y; vec3 q=(p-c)/R; q*=vec3(1.02,mix(.92,1.42,fract(k.z*7.3)),1.02); // 平たい煙と立つ煙
          float r=length(q),e=1.-r;
         // 噴流の名残り：筒先からかたまりへ延びる細い筋。すぐ薄れる（実写では筒先のすぐ前はほとんど空く）
-        float jt=0.; if(t<2.2){ vec3 b=c-m; float L=max(length(b),.05); vec3 bn=b/L; float x=dot(p-m,bn),u=x/L; float y=length(p-m-bn*x),w=(k.w>.5?.05:.035)+(k.w>.5?.10:.20)*smoothstep(0.,1.,u)*min(1.,.35+t); if(u>-.02&&u<1.) jt=(1.-y/w)*smoothstep(-.02,.06,u)*(k.w>.5?1.:mix(.25,1.,smoothstep(.15,.9,u))); }
+        float jt=-2.; if(t<2.2){ vec3 b=c-m; float L=max(length(b),.05); vec3 bn=b/L; float x=dot(p-m,bn),u=x/L; float y=length(p-m-bn*x),w=(k.w>.5?.05:.035)+(k.w>.5?.10:.20)*smoothstep(0.,1.,u)*min(1.,.35+t); if(u>-.02&&u<1.){ float a=1.-y/w; jt=a>0.?a*smoothstep(-.02,.06,u)*(k.w>.5?1.:mix(.25,1.,smoothstep(.15,.9,u))):max(-2.,a); } }
         if(max(e,jt)<-.55) return 0.;
         vec3 u=roll(q)*(.30+.055*min(t,6.))+k.z*vec3(3.1,7.7,5.3); vec4 n=textureLod(uNoise,u*.62+vec3(0.,-t*.012,0.),0.);
         float s=e*1.30+(n.r-.5)*(1.15+.7*k.z)+(n.b-.5)*1.05-.10-.20*k.z-1.6*smoothstep(1.12,1.55,r); float j=jt*1.1+(n.r-.5)*1.8+(n.b-.5)*.9-.22;
