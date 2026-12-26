@@ -34,6 +34,38 @@ function heightAt(x, z) {
   return (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv;
 }
 
+
+// 2秒の歩幅が斜面に沿っても 2.8m に届かないことを保証できるときだけ、
+// 始点・中点・終点の標高を省く。静的な DEM の2×2セルごとに下限を記録する。
+const safeFootstep = (() => {
+  const sx = (DW - 1) / SX, sz = (DH - 1) / SY;
+  const cols = Math.ceil((DW - 1) / 2), rows = Math.ceil((DH - 1) / 2);
+  if (!(sx > 0 && sz > 0 && sx <= 1 && sz <= 1 && SX < 1e6 && SY < 1e6 &&
+        cols * rows <= 8 * 1024 * 1024)) return null;
+  const limits = new Uint8Array(cols * rows), rx = Math.ceil(3 * sx), rz = Math.ceil(3 * sz);
+  function limit(i, j) {
+    // 3m の余白に始点からの線分が収まる。地図の端や外側では必ず元の計算に戻す。
+    const l = i * 2 - rx, r = i * 2 + 2 + rx, t = j * 2 - rz, b = j * 2 + 2 + rz;
+    if (l < 0 || t < 0 || r >= DW || b >= DH) return 1;
+    let gx = 0, gz = 0;
+    for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) {
+      const p = y * DW + x, h = DEM[p];
+      if (x < r) gx = Math.max(gx, Math.abs(DEM[p + 1] - h));
+      if (y < b) gz = Math.max(gz, Math.abs(DEM[p + DW] - h));
+    }
+    // 双線形補間の各偏微分は両側の辺の勾配の間。実長の上界に丸めの余裕を残す。
+    const stretch = Math.sqrt(1 + (gx * sx) ** 2 + (gz * sz) ** 2);
+    return 1 + Math.floor(90 * (2.8 - 1e-5) / stretch); // 0 は未計算
+  }
+  return (x, z, distance) => {
+    const i = Math.floor((x / SX + .5) * (DW - 1) / 2);
+    const j = Math.floor((z / SY + .5) * (DH - 1) / 2);
+    if (i < 0 || i >= cols || j < 0 || j >= rows) return false;
+    const k = j * cols + i;
+    return distance * 90 <= (limits[k] || (limits[k] = limit(i, j))) - 1;
+  };
+})();
+
 // ───────────────── レンダラ ─────────────────
 const loadEl = document.getElementById('loading'), loadNote = (t, k) => { loadEl.querySelector('p').textContent = t; loadEl.querySelector('i').style.width = k * 100 + '%'; return new Promise((r) => setTimeout(r, 30)); };
 let renderer;
@@ -146,7 +178,7 @@ function simStep() {
   if (play.seeking) SHARED.uAnim.value += SIM_DT / 60;
   SIM.beat = play.seeking ? null : SHARED.uAnim.value; // 寄せ引きの歩みは画面の時計で進める
   stepSim(SIM, BRAIN);
-  Footsteps.stepField(SIM.footwork,SIM_DT,heightAt);
+  Footsteps.stepField(SIM.footwork,SIM_DT,heightAt,safeFootstep);
   SHARED.footMap.value.needsUpdate=true;
   for (const u of SIM.units) {
     if (u.hidden && !u.used) continue;

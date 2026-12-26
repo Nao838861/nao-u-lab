@@ -14,6 +14,7 @@ import { CULL } from './cull.js';
 import { furGeo, hairGeo } from './horselod.js';
 import { bake, skin, REST, NB, STRIDE, T_FIRE, T_LOOSE, ZE } from './motion.js';
 import { footman, kiba } from './bodies.js';
+import { regularMid } from './regularMid.js';
 import { WHO, whoOf, traits, lordKit } from './lords.js';
 
 const sendPart = (a, lo, hi, w = 1) => { const u = a.updateRanges[0]; if (u) { lo = Math.min(lo, u.start / w); hi = Math.max(hi, (u.start + u.count) / w); } a.clearUpdateRanges(); a.addUpdateRange(lo * w, (hi - lo) * w); a.needsUpdate = true; }; // まだ送っていない分があれば合わせて送る
@@ -200,7 +201,7 @@ float hash1(float n){return fract(sin(n)*43758.5453);}
 vec4 qmul(vec4 a,vec4 b){ return vec4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w*b.w-dot(a.xyz,b.xyz)); }
 // 焼いた動きの上に、息・重心のふらつき・目配り・猫背や反り身の癖・力みの震えを一人ずつ違う調子で重ねる
 struct Alive{ vec4 c; vec4 h; vec3 o; float on; };
-Alive alive(vec4 s1,vec4 s2,float now,float seed){ Alive a; a.on=0.; a.c=a.h=vec4(0,0,0,1); a.o=vec3(0); 
+Alive alive(vec4 s1,vec4 s2,float now,float seed,bool needHead){ Alive a; a.on=0.; a.c=a.h=vec4(0,0,0,1); a.o=vec3(0); 
   #if LOD<2
   int set=int(s2.w); float w=s2.z,oy=.86; vec3 o=vec3(0,set==6?1.70:.86,0); if(w>.5){ vec4 c=uClip[int(s2.x+.5)]; float f=s2.y/c.z; f=(c.w>.5?fract(f):clamp(f,0.,1.))*c.y; o=texelFetch(tClip,ivec2(1,int(c.x)+min(int(f),int(c.y)-1)),0).xyz; }
   float up=set==6?.6:smoothstep(.42,.72,o.y); a.o=o+vec3(0,.10,0); a.on=1.; float s=seed*61.,f1=.7+.5*fract(seed*7.1),tired=fract(seed*13.7),fight=w>.5||set>6?1.:0.; bool fine=w>.5&&(set==1||set==2);
@@ -210,14 +211,36 @@ Alive alive(vec4 s1,vec4 s2,float now,float seed){ Alive a; a.on=0.; a.c=a.h=vec
   float ln=(fract(s2.w)-.5); vec3 e=vec3((st+br*(.012+.018*fight*tired)+n1*.022)*k+(set==6?0.:ln*.9)*up+br*.012*(1.-up), n2*.055*k, n3*(.028+.012*smoothstep(.3,1.5,s1.z))*k);
   e+=vec3(sin(now*41.+s),sin(now*37.+s*2.),0.)*.0035*fight*fract(seed*29.)*up;
   a.c=normalize(vec4(e*.5,1.));
+  #if defined(DOT_ALIVE)
+  if(!needHead)return a; // head turn never read by a non-head bone
+  #endif
   float per=1.1+1.9*fract(seed*5.3),u=now/per+s,i=floor(u),g=smoothstep(0.,.16/per+.05,fract(u)); vec2 A=vec2(fract(sin(i*12.9+s)*4375.5),fract(sin(i*7.7+s)*7531.1)),B=vec2(fract(sin((i-1.)*12.9+s)*4375.5),fract(sin((i-1.)*7.7+s)*7531.1)),L=mix(B,A,g)-.5; L.x=sign(L.x)*L.x*L.x*2.2; float amp=(fine?.12:w>.5?.55:s1.z>1.8?.45:1.)*up;
   a.h=normalize(vec4(vec3(L.y*.30-st*.6-ln*.5,L.x*1.5,L.x*L.y*.5)*amp*.5,1.));
   #endif
   return a; }
 void live(Alive a,int b,inout vec4 q,inout vec3 p){ if(a.on<.5||b<1||(b>8&&b<15)||b>17) return; if(b==2) q=qmul(a.h,q); p=a.o+qrot(a.c,p-a.o); q=qmul(a.c,q); }
-vec3 place(vec3 v,vec3 nr,vec4 s1,vec4 s2,float now,float seed,out vec3 n2){ int b0=int(bn.x+.5),b1=int(bn.y+.5); Alive al=alive(s1,s2,now,seed); vec4 q; vec3 p; bone(b0,s1,s2,now,seed,q,p); live(al,b0,q,p); vec3 r=qrot(q,v-uRest[b0])+p; n2=qrot(q,nr);
+bool liveBone(int b){ return b>=1 && (b<=8 || (b>=15 && b<=17)); }
+vec3 place(vec3 v,vec3 nr,vec4 s1,vec4 s2,float now,float seed,out vec3 n2){ int b0=int(bn.x+.5),b1=int(bn.y+.5);
+  #if defined(DOT_ALIVE) || defined(DOT_ONE_BONE)
+  // Fully weighted second bones use that bone directly. Keep b0 for the rider slope rule below.
+  int primary=b0; bool blend=bn.z>.002;
+  #if defined(DOT_ONE_BONE)
+  if(blend && bn.z==1.){primary=b1; blend=false;}
+  #endif
+  #if defined(DOT_ALIVE)
+  Alive al;
+  if(liveBone(primary)||(blend&&liveBone(b1))) al=alive(s1,s2,now,seed,primary==2||(blend&&b1==2));
+  else {al.on=0.;al.c=al.h=vec4(0,0,0,1);al.o=vec3(0);}
+  #else
+  Alive al=alive(s1,s2,now,seed,true);
+  #endif
+  vec4 q;vec3 p;bone(primary,s1,s2,now,seed,q,p);live(al,primary,q,p); vec3 r=qrot(q,v-uRest[primary])+p;n2=qrot(q,nr);
+  if(blend){bone(b1,s1,s2,now,seed,q,p);live(al,b1,q,p);r=mix(r,qrot(q,v-uRest[b1])+p,bn.z);n2=mix(n2,qrot(q,nr),bn.z);}
+  #else
+  Alive al=alive(s1,s2,now,seed,true); vec4 q; vec3 p; bone(b0,s1,s2,now,seed,q,p); live(al,b0,q,p); vec3 r=qrot(q,v-uRest[b0])+p; n2=qrot(q,nr);
   #if LOD<2
   if(bn.z>.002){ bone(b1,s1,s2,now,seed,q,p); live(al,b1,q,p); r=mix(r,qrot(q,v-uRest[b1])+p,bn.z); n2=mix(n2,qrot(q,nr),bn.z); }
+  #endif
   #endif
   if(int(s2.w)==6){ float a=(fract(s2.w)-.5)*.9,c=cos(a),s=sin(a); if(b0<9||(b0>14&&b0<18)){ float u=-a*(b0==0?.35:.70),cu=cos(u),su=sin(u); vec3 e=r-vec3(0,1.60,-.05); r=vec3(0,1.60,-.05)+vec3(e.x,cu*e.y+su*e.z,cu*e.z-su*e.y); n2.yz=vec2(cu*n2.y+su*n2.z,cu*n2.z-su*n2.y); } /* 坂では馬だけが傾き、乗り手は腰から起きる */ r.yz=vec2(c*r.y+s*r.z,c*r.z-s*r.y); n2.yz=vec2(c*n2.y+s*n2.z,c*n2.z-s*n2.y); a=s1.x-2.; c=cos(a); s=sin(a); r.xy=vec2(c*r.x-s*r.y,c*r.y+s*r.x); n2.xy=vec2(c*n2.x-s*n2.y,c*n2.y+s*n2.x); } // 坂と曲がりに合わせて傾く
   return r; }
@@ -427,15 +450,38 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
   const T = { VIS: [] }, ids = UNITS.map((u) => u.id), [crest, rows] = crestAtlas(ids.filter((i) => CREST[i])), crestIds = ids.filter((i) => CREST[i]);
   const tex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
   const TU = { ...W.TU, ...SHARED, tInst: { value: null }, tClan: { value: null }, tP0: { value: null }, tP1: { value: null }, tQ0: { value: null }, tCrest: { value: crest }, tHada: { value: crest }, uCrestN: { value: new THREE.Vector2(AT, rows) }, uFlag: { value: 1 }, uHeroGun: { value: new THREE.Vector3(-1, -1, -1) }, uLeadAg: { value: new THREE.Vector4(-1, 0, 0, 0) }, tAgM: { value: null }, tAg: { value: null }, tGrid: { value: null }, uGrid: { value: new THREE.Vector4() }, uScale: { value: new Array(10).fill(1) }, uFurI: { value: Array.from({ length: 8 }, () => new THREE.Vector4(-1, 0, 0, 0)) }, uFurK: { value: 14 }, tP2: { value: null }, tQ1: { value: null }, tQ2: { value: null }, tDuel: { value: null }, uAct: { value: 0 }, uActP: { value: 0 }, tClip: { value: tex(K.data, K.width, K.rows) }, uClip: { value: K.info.map((v) => new THREE.Vector4(...v)) }, uRest: { value: REST.map((v) => new THREE.Vector3(...v)) }, uPxW: { value: .001 }, tFight: { value: null }, tLead: { value: null }, tLord: { value: tex(new Float32Array(7 * 128 * 4), 7, 128) }, uKit: { value: 0 } };
-  const mats = [0, 1, 2, 3].map((LOD) => gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD }, side: THREE.DoubleSide, cut: '#define CUT\n' }));
+  const dotR1=new URLSearchParams(location.search).get('dotTroopVS')==='both';
+  const mats = [0, 1, 2, 3].map((LOD) => gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD, ...(dotR1&&LOD===1?{DOT_ALIVE:1,DOT_ONE_BONE:1}:{}) }, side: THREE.DoubleSide, cut: '#define CUT\n' }));
   const LODS = [0, 1, 2, 3], GEO = TYPES.map((t) => LODS.map((l) => t === 'kiba' ? kiba(l) : t === 'taisho' ? kiba(l, true) : t === 'bushi' ? footman('yari', l, true) : footman(t, l, false)));
+  const opts=new URLSearchParams(location.search);T.regularMode=opts.get('regular')??'fast'; T.protectFaces=opts.get('faceLOD')!=='off'; T.simplifyShadows=opts.get('shadowLOD')!=='off'; T.backgroundBudget=opts.get('bgLOD')==='off'?0:1; // off, mid, compact, rebuild, rebuild-stage, fast
+  // fast は元R0/R1のスロットそのものを置き換える。余分なdraw callを増やさない。
+  const regFast = T.regularMode === 'fast';
+  if (regFast) { const saveR = Math.random; Math.random = rand(94183623); try {
+    for (let t = 0; t < TYPES.length; t++) if (t !== 7) { const k = TYPES[t], w = k === 'bushi' ? 'yari' : k; for (const l of [0,1]) { GEO[t][l].dispose(); GEO[t][l] = k === 'kiba' ? kiba(l,false,true) : footman(w,l,t===5,true); } }
+  } finally { Math.random = saveR; } }
   T.flag = TU.uFlag; T.tris = GEO.map((g) => g.map((x) => x.attributes.position.count / 3)); T.heroTris = () => HM.map((h) => h && h.m.geometry.index.count / 3);
   const meshes = []; GEO.forEach((ls, t) => ls.forEach((g, l) => { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); weld(q); const m = new THREE.Mesh(q, mats[l]); m.frustumCulled = false; m.userData.shMax = 2; m.renderOrder = -.8 + l * .01; scene.add(m); meshes.push({ m, t, l, buf: {} }); }));
   // 寄り専用の段：近くにいる者だけを一人ずつ選んで差し替える
-  const matH = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, HERO: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), HM = new Array(10).fill(null), FUR = [], matF = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, FUR: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }); T.hMax = 60; T.furMax = 3;
+  const REGM = [], REGC = [], REG1 = [];
+  T.regularLimits = { mid: 110, compact: 300, r1: 240 }; // A/B用の初期目安。画面上の人物の高さ(px)
+  const regMid = regFast || T.regularMode === 'mid' || T.regularMode.startsWith('rebuild'), regCompact = T.regularMode === 'compact' || T.regularMode.startsWith('rebuild');
+  const addReg = (t, g, l, tag) => { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); weld(q); const m = new THREE.Mesh(q, mats[l]); m.frustumCulled = false; m.userData.shMax = 2; m.renderOrder = -.8 + l * .01 + .004; m.visible = false; scene.add(m); const i = meshes.length; meshes.push({ m, t, l, buf: {}, regular: tag }); return i; };
+  // Three.js のUUID生成が、動画の乱数列を動かさないようにする。生成のみ同期で隔離。
+  if (regMid || regCompact) { const savedRandom = Math.random; Math.random = rand(18273649); try {
+    for (let t = 0; t < TYPES.length; t++) if (t !== 7) { const k = TYPES[t], w = k === 'bushi' ? 'yari' : k;
+    if (regMid) REGM[t] = addReg(t, regularMid(w, t === 5), 1, 'mid');
+    if (regCompact) { REGC[t] = addReg(t, t === 4 ? kiba(0, false, true) : footman(w, 0, t === 5, true), 0, 'compact'); REG1[t] = addReg(t, t === 4 ? kiba(1,false,true) : footman(w,1,t===5,true),1,'compactR1'); } } } finally { Math.random = savedRandom; } }
+  T.regularTris = () => [REGM, REGC, REG1].map(a => a.map(i => meshes[i]?.m.geometry.index.count / 3));
+  const HMid = new Array(10), hPrev = new Map(), extraH = []; let pickBand; T.hMid = true; T.hMidPreset='crowd4k';
+  const matH = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, HERO: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), HM = new Array(10).fill(null), FUR = [], matF = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, FUR: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }); T.heroLodStats=()=>HM.map((h,t)=>h?[h,...HMid[t]??[]].map(x=>({n:x.n,tri:x.m.geometry.index.count/3})):[]); T.hMax = 60; T.furMax = 3;
   // 画面でいちばん大きい数頭だけに重ねる毛並み：0 殻（外側から内側へ描き、隠れる画素を早く捨てる） 1 たてがみと尾の毛束
   const makeFur = () => { for (const g of [furGeo(), hairGeo()]) { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); weld(q); const m = new THREE.Mesh(q, matF); m.frustumCulled = false; m.visible = false; m.renderOrder = -1; m.userData.shMax = -1; scene.add(m); FUR.push({ m, a: new THREE.InstancedBufferAttribute(new Float32Array(8 * 64), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }); } T.furTris = () => FUR.map((f) => f.m.geometry.index.count / 3); }; T.hero = true;
-  T.loadHero = async (note) => { const [{ loadHeads }, { footmanH, kibaH, saihai }] = await Promise.all([import('./heads.js'), import('./hero.js')]), H = await loadHeads(); for (const t of [0, 1, 2, 5, 4, 7, 3, 6]) { const n = TYPES[t], g = n === 'kiba' ? kibaH(H) : n === 'taisho' ? kibaH(H, true) : n === 'bushi' ? footmanH('yari', H, true) : footmanH(n, H), q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); const m = new THREE.Mesh(q, matH); m.frustumCulled = false; m.userData.shMax = -1; m.renderOrder = -.9; scene.add(m); HM[t] = { m, a: new THREE.InstancedBufferAttribute(new Float32Array(400), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; m.visible = false; await note?.(t); } makeFur(); await note?.(4);
+  T.loadHero = async (note) => { const [{ loadHeads }, { footmanH, kibaH, saihai }] = await Promise.all([import('./heads.js'), import('./hero.js')]), H = await loadHeads(), mid = await import('./heroMid.js'), pack = await mid.loadHeroMids(); pickBand=mid.heroBand; for (const t of [0, 1, 2, 5, 4, 7, 3, 6]) { const n = TYPES[t], g = n === 'kiba' ? kibaH(H) : n === 'taisho' ? kibaH(H, true) : n === 'bushi' ? footmanH('yari', H, true) : footmanH(n, H), q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); const m = new THREE.Mesh(q, matH); m.frustumCulled = false; m.userData.shMax = -1; m.renderOrder = -.9; scene.add(m); HM[t] = { m, a: new THREE.InstancedBufferAttribute(new Float32Array(400), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; m.visible = false;
+      HMid[t] = mid.heroIndices(pack,t,g).map(ix=>{const q1=new THREE.InstancedBufferGeometry(); q1.setIndex(ix);
+        for(const k in g.attributes)q1.setAttribute(k,g.attributes[k]);const m1=new THREE.Mesh(q1,matH);
+        m1.frustumCulled=false;m1.userData.shMax=-1;m1.renderOrder=m.renderOrder;m1.visible=false;scene.add(m1);
+        const h={m:m1,a:new THREE.InstancedBufferAttribute(new Float32Array(400),1).setUsage(THREE.DynamicDrawUsage),n:0};extraH.push(h);return h;});
+      await note?.(t); } makeFur(); await note?.(4);
     TU.tHada.value = await new THREE.TextureLoader().loadAsync('img/hada_map.jpg'); Object.assign(TU.tHada.value, { anisotropy: 4, flipY: false }); KIT = { H, saihai }; for (const id in WHO) { const q = instanced(lordKit(id, H, false, saihai)), m = new THREE.Mesh(q, mats[1]); m.frustumCulled = false; m.userData.shMax = 2; m.visible = false; m.renderOrder = -.8; scene.add(m); LOW[id] = meshes.length; meshes.push({ m, buf: {} }); } TU.uKit.value = 1; await note?.(8); };
   // 大将の頭・羽織・持ち物。中ほどの距離の粗い形は全員分を先に作り、寄りの形は映る人の分だけ作って使い回す
   let KIT = null, tick = 0; const LOW = {}, NEAR = new Map(), KEEP = 5, instanced = (g) => { const q = new THREE.InstancedBufferGeometry(); q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); return q; };
@@ -582,6 +628,40 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     T.VIS = VIS; T.total = total; T.resetCorpses(); return VIS; };
   // 接敵している組どうしを一対一に結ぶ。一度結んだ相手とは離れるまで組み続ける
   const WEI = { yari: 9, teppo: 5, yumi: 5, nimotsu: 0, kiba: 0 };
+  // 半径内の点を元の列順で調べる。座標はそのまま保持し、格子は候補の絞り込みだけに使う。
+  function contactGrid(radius) {
+    // セル幅 > 直径。各点は周囲の検索範囲と重なる最大4セルに入る。
+    const width = 2 * radius + 2, head = new Int32Array(128 * 128);
+    const key = (i, j) => (i & 127) | ((j & 127) << 7); // 折り返しで増えた候補は元の式で除く
+    let links = new Int32Array(0);
+    const put = (k, i, j) => {
+      const h = key(i, j);
+      links[k] = head[h];
+      head[h] = k;
+    };
+    return {
+      reset(n) {
+        if (!n) return; // 空の列には問い合わせない
+        head.fill(-1);
+        if (n * 4 > links.length) links = new Int32Array(256 * Math.ceil(n / 64));
+      },
+      // 配列の末尾から先頭へ追加する。同距離のときも、先に現れた点が勝つ。
+      prepend(index, x, z) {
+        const x0 = Math.floor((x - radius) / width), x1 = Math.floor((x + radius) / width);
+        const z0 = Math.floor((z - radius) / width), z1 = Math.floor((z + radius) / width);
+        const k = index * 4;
+        put(k, x0, z0);
+        if (x1 !== x0) put(k + 1, x1, z0);
+        if (z1 !== z0) {
+          put(k + 2, x0, z1);
+          if (x1 !== x0) put(k + 3, x1, z1);
+        }
+      },
+      first(x, z) { return head[key(Math.floor(x / width), Math.floor(z / width))]; },
+      next(k) { return links[k]; }
+    };
+  }
+  const matchGrid = contactGrid(18), frontGrids = Object.create(null);
   // 戦況は引くと1秒に数十回も進む。立つ場所をそのたびに決め直すと組が横一列で往復するので、決めた持ち場は実時間でしばらく守る
   let want = null, kept = new Map(), foeOf = new Map(), badAt = new Map(), firedAt = new Map(), clock = 0; const HOLD = 2.6;
   function settle(SIM, dt) {
@@ -602,12 +682,55 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     T.pairT = SIM.t; const C2 = SIM.cohorts, live = (g) => g && g.n > 3 && g.phase === 'contact' && !g.company.unit.routView, dist = (a, b) => hyp(a.x - b.x, a.z - b.z), side = (g) => g.company.unit.side;
     for (const [a, b] of [...pairOf]) { const A = C2[a], B = C2[b], ok = live(A) && live(B) && dist(A, B) <= 21, lost = (g) => !g || !(g.n > 3) || g.phase === 'rout' || g.company.unit.routView; if (ok) { badAt.delete(a); continue; } const t0 = badAt.get(a) ?? clock; badAt.set(a, t0); if (T.fresh || lost(A) || lost(B) || dist(A, B) > 34 || clock - t0 > 1.4) { pairOf.delete(a); pairOf.delete(b); badAt.delete(a); badAt.delete(b); } } // 判定が一瞬外れただけでは相手を替えない
     const cs = C2.filter((g) => live(g) || pairOf.has(g.id)); duel.fill(0);
-    for (const g of cs) { if (pairOf.has(g.id) || !WEI[g.role]) continue; const h = C2[g.contactWith]; let best = live(h) && !pairOf.has(h.id) && WEI[h.role] && side(h) !== side(g) && dist(g, h) < 18 ? h : null, bd = 17; if (!best) for (const e of cs) { if (side(e) === side(g) || pairOf.has(e.id) || !WEI[e.role]) continue; const d = dist(e, g); if (d < bd) { bd = d; best = e; } } if (best) { pairOf.set(g.id, best.id); pairOf.set(best.id, g.id); } }
+    matchGrid.reset(cs.length);
+    for (let i = cs.length - 1; i >= 0; i--) matchGrid.prepend(i, cs[i].x, cs[i].z);
+    for (const g of cs) {
+      if (pairOf.has(g.id) || !WEI[g.role]) continue;
+      const h = C2[g.contactWith];
+      let best = live(h) && !pairOf.has(h.id) && WEI[h.role] && side(h) !== side(g) && dist(g, h) < 18 ? h : null, bd = 17;
+      if (!best) for (let k = matchGrid.first(g.x, g.z); k >= 0; k = matchGrid.next(k)) {
+        const e = cs[k >> 2];
+        if (side(e) === side(g) || pairOf.has(e.id) || !WEI[e.role]) continue;
+        const d = dist(e, g);
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (best) { pairOf.set(g.id, best.id); pairOf.set(best.id, g.id); }
+    }
     for (const g of cs) { let o = C2[pairOf.get(g.id)]; if (!o) { const f = foeOf.get(g.id), h = C2[f?.id]; if (f && h?.n && h.phase !== 'rout' && !h.company.unit.routView && dist(g, h) < 34 && clock - f.at < 6) o = h; else if ((o = C2[g.contactWith])) foeOf.set(g.id, { id: o.id, at: clock }); } if (!o) continue; const paired = pairOf.has(g.id), first = paired ? g.id < o.id : true, i = g.id * 8, dx = g.x - o.x, dz = g.z - o.z, l = hyp(dx, dz) || 1; duel[i] = (g.x + o.x) / 2; duel[i + 1] = (g.z + o.z) / 2; duel[i + 2] = dx / l; duel[i + 3] = dz / l; duel[i + 4] = paired ? Math.min(WEI[g.role], WEI[o.role], Math.floor(Math.min(g.n, o.n) * .5)) : 0; duel[i + 5] = Math.min(g.id, o.id) % 97; duel[i + 6] = first ? 0 : 1; duel[i + 7] = g.role === 'yari' && o.role === 'yari' ? 1 : 0; }
     for (const u of T.natural && !T.staged ? SIM.units : []) { const h = OBS.of?.[u.id]; if (!h || !u.fixedHQ || u.moving || u.routView || u.status === 'rout' || u.status === 'gone') continue; let b = null, bd = 90; for (const g of u.cohorts) { if (g.band !== 'honjin' || !(g.n > 20) || g.phase === 'contact' || g.phase === 'rout' || pairOf.has(g.id)) continue; const d = hyp(g.x - h[0], g.z - h[1]) - (OBS.side?.[u.id] === g.id ? 25 : 0); if (d < bd) { bd = d; b = g; } } (OBS.side ??= {})[u.id] = b?.id; if (b) { duel[b.id * 8] = h[0] - b.x; duel[b.id * 8 + 1] = h[1] - b.z; } }
     // 控えの隊は、味方の戦う帯に重ならない所まで下がって立つ。引いて見ても、組み合う者たちと地面が見える
-    if (T.spread !== false) { const F = { W: [], E: [] }; for (const g of cs) { const i = g.id * 8; if (duel[i + 2] || duel[i + 3]) (F[side(g)] ??= []).push([duel[i], duel[i + 1], duel[i + 2], duel[i + 3]]); }
-      for (const g of C2) { if (!g.n || g.post || g.phase === 'contact' || pairOf.has(g.id) || g.phase === 'rout' || g.company.unit.routView || g.company.unit.status === 'gone' || g.company.unit.status === 'rout' || OBS.side?.[g.company.unit.id] === g.id) continue; const L = F[side(g)]; if (!L?.length) continue; let x = g.x, z = g.z; for (let n = 0; n < 2; n++) { let w = null, m = 27; for (const f of L) { const ex = x - f[0], ez = z - f[1]; if (ex * ex + ez * ez > 1300 || Math.abs(ex * f[3] - ez * f[2]) > 17) continue; const d = ex * f[2] + ez * f[3]; if (d < m && d > -14) { m = d; w = f; } } if (!w) break; x += w[2] * (27 - m); z += w[3] * (27 - m); } duel[g.id * 8] = x - g.x; duel[g.id * 8 + 1] = z - g.z; } }
+    if (T.spread !== false && cs.length) {
+      const F = { W: [], E: [] };
+      for (const g of cs) {
+        const i = g.id * 8;
+        if (duel[i + 2] || duel[i + 3]) (F[side(g)] ??= []).push([duel[i], duel[i + 1], duel[i + 2], duel[i + 3]]);
+      }
+      for (const s of Object.keys(F)) {
+        const L = F[s], grid = frontGrids[s] ??= contactGrid(37); // √1300 < 37m
+        grid.reset(L.length);
+        for (let i = L.length - 1; i >= 0; i--) grid.prepend(i, L[i][0], L[i][1]);
+      }
+      for (const g of C2) {
+        if (!g.n || g.post || g.phase === 'contact' || pairOf.has(g.id) || g.phase === 'rout' || g.company.unit.routView || g.company.unit.status === 'gone' || g.company.unit.status === 'rout' || OBS.side?.[g.company.unit.id] === g.id) continue;
+        const s = side(g), L = F[s];
+        if (!L?.length) continue;
+        const grid = frontGrids[s];
+        let x = g.x, z = g.z;
+        for (let n = 0; n < 2; n++) {
+          let w = null, m = 27;
+          // 押し出された後は新しい座標で引き直す。近傍の判定式は元のまま。
+          for (let k = grid.first(x, z); k >= 0; k = grid.next(k)) {
+            const f = L[k >> 2], ex = x - f[0], ez = z - f[1];
+            if (ex * ex + ez * ez > 1300 || Math.abs(ex * f[3] - ez * f[2]) > 17) continue;
+            const d = ex * f[2] + ez * f[3];
+            if (d < m && d > -14) { m = d; w = f; }
+          }
+          if (!w) break;
+          x += w[2] * (27 - m); z += w[3] * (27 - m);
+        }
+        duel[g.id * 8] = x - g.x; duel[g.id * 8 + 1] = z - g.z;
+      }
+    }
   }
   // 戦闘・射撃の度合いを組ごとになめらかに変える
   T.anim = SHARED.uAnim; T.agents = makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, K, cohorts: () => cohorts, pairOf: () => pairOf, duel: () => duel, fight: () => fight, PW, IW });
@@ -660,34 +783,74 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     TU.uActP.value = TU.uAct.value; TU.uAct.value += dt; T.agents.tick(r, dt, rate, P2[hi]); T.rate = rate; u.uDt.value = dt; u.uVmax.value = 8.2 + rate * 2.6; u.uRate.value = rate; step(); nearRead(r, P2[hi]); drawTramp(r, P2[hi]); const c = P2[hi], p = P2[hi ^ 1]; for (let i = 0; i < 3; i++) { TU['tP' + i].value = c.texture[i]; TU['tQ' + i].value = p.texture[i]; } };
   // 群れのまま動く隊（時計が速い時、個別に動かす人数があふれた時）は、一人ずつの居場所を GPU しか知らない。画面の近くに映る隊だけ、描画を止めずに読み戻す
   const NR = T.near = { want: [], at: new Map(), pend: null, src: null, t: 0 }, nearList = (ids, B, h) => { NR.at.clear(); for (const id of ids) { const c = cohorts[id], L = []; if (!c) continue; for (const p of c.parts) for (let i = p.s; i < p.s + p.n; i++) { const r = NR.rows.get(Math.floor(i / PW)), o = (r * PW + i % PW) * 4; if (r === undefined || !(B[1][o] > 0)) continue; L.push({ id: i, type: p.t, x: B[0][o], z: B[0][o + 2], ex: B[1][o + 1] }); } NR.at.set(id, { list: L }); } };
-  const nearRead = (r, rt) => { const gl = r.getContext(), take = () => { const { buf, f, n, ids, src } = NR.pend; gl.deleteSync(f); const B = buf.map((b) => { const o = new Float32Array(n / 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, o); gl.deleteBuffer(b); return o; }); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); NR.pend = null; if (src === cohorts) nearList(ids, B); };
+  let nearCPU = null;
+  const nearRead = (r, rt) => { const gl = r.getContext(), take = () => { const { buf, f, n, ids, src } = NR.pend; gl.deleteSync(f); const B = nearCPU?.[0].length === n / 4 ? nearCPU : (nearCPU = [new Float32Array(n / 4), new Float32Array(n / 4)]); for (let i = 0; i < buf.length; i++) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf[i]); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, B[i]); gl.deleteBuffer(buf[i]); } gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); NR.pend = null; if (src === cohorts) nearList(ids, B); };
     if (NR.pend && (globalThis.__manual || gl.clientWaitSync(NR.pend.f, 0, 0) !== gl.TIMEOUT_EXPIRED)) take(); /* 手で一コマずつ進める時は、必ず次のコマで受け取って同じ画にする */ if (!NR.want.length) { if (!NR.pend) NR.at.clear(); return; } if (NR.pend) return;
-    const ids = NR.want, rows = new Map(); for (const id of ids) for (const p of cohorts[id]?.parts ?? []) for (let y = Math.floor(p.s / PW); y <= Math.floor((p.s + p.n - 1) / PW); y++) if (!rows.has(y)) rows.set(y, rows.size); NR.rows = rows; const w = PW * 16, n = rows.size * w, o = r.getRenderTarget(); r.setRenderTarget(rt); const buf = [0, 1].map((i) => { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); for (const [y, k] of rows) gl.readPixels(0, y, PW, 1, gl.RGBA, gl.FLOAT, k * w); return b; }); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); r.setRenderTarget(o); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); NR.pend = { buf, f, n, ids, src: cohorts }; if (NR.cut && globalThis.__manual) take(); NR.cut = false; /* 通常の再生では GPU を待たない。寄った直後の数コマだけ粗い段で始まる */ };
+    const ids = NR.want, rows = new Map(); for (const id of ids) for (const p of cohorts[id]?.parts ?? []) for (let y = Math.floor(p.s / PW); y <= Math.floor((p.s + p.n - 1) / PW); y++) if (!rows.has(y)) rows.set(y, rows.size); const runs = [], ys = [...rows.keys()].sort((a,b) => a - b);
+    for (let k = 0; k < ys.length; k++) { const y = ys[k], last = runs[runs.length - 1]; rows.set(y, k); if (last && last[0] + last[1] === y) last[1]++; else runs.push([y, 1, k]); } NR.rows = rows; const w = PW * 16, n = rows.size * w, o = r.getRenderTarget(); r.setRenderTarget(rt); const buf = [0, 1].map((i) => { const b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); for (const [y, h, k] of runs) gl.readPixels(0, y, PW, h, gl.RGBA, gl.FLOAT, k * w); return b; }); gl.readBuffer(gl.COLOR_ATTACHMENT0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); r.setRenderTarget(o); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); NR.pend = { buf, f, n, ids, src: cohorts }; if (NR.cut && globalThis.__manual) take(); NR.cut = false; /* 通常の再生では GPU を待たない。寄った直後の数コマだけ粗い段で始まる */ };
   const fr = new THREE.Frustum(), sp = new THREE.Sphere(), pm = new THREE.Matrix4();
   const HS = new Set(), HF = new Map(), BIG = [1, 1, 1, 1, 1.3, 1, 1, 1.3], FL = []; /* BIG：馬は人より大きく映るので、その分だけ遠くまで細かい段を使う */ let next = [];
   const fade = (d, m) => { const k = Math.max(0, Math.min(1, (m - d) / (m * .12))); return Math.round(k * 16); };
-  T.lod = (view, cam, bias) => { pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, zm = Math.max(.22, Math.tan(cam.fov ? cam.fov * Math.PI / 360 : .344) / .344), zf = sh < 0 ? (T.zoom = Math.min(1, zm)) : T.zoom ?? 1, A = [24 * Math.min(bias, 1.6) / zf, 92 * bias / zf, 480 * bias / zf];
+  // Limit crossing-boundary pops without changing the set of visible/near actors or the count of each rank.
+function stableRanks(rows,k,prior){const scores=[.89,.93,.96,.98,1],bucket=r=>r===0?0:r<3?1:r<8?2:r<18?3:4;const a=Array.from({length:k},(_,i)=>[rows[i][0]*(scores[prior.get(rows[i][1])]??1),rows[i][1],i]);a.sort((a,b)=>a[0]-b[0]||a[2]-b[2]);return {rank:new Map(a.map((v,i)=>[v[1],i])),next:new Map(a.map((v,i)=>[v[1],bucket(i)]))};}
+
+  let prevVisualRank=new Map(),denseHero=false;
+  let visualCamera=null;const crowdCuts=[[280,32,7],[370,50,5],[500,50,10],[550,65,7]];const minLODForScreen=(ty,base,x,y,z,margin,sh)=>{
+    // Main camera only. Shadow-caster categories, commander geometry, near-skin data and independently simulated poses are untouched.
+    if(!T.backgroundBudget||sh>=0||!visualCamera||ty>5)return base;
+    const m=visualCamera.matrixWorldInverse.elements, depth=Math.max(.05,-(m[2]*x+m[6]*y+m[10]*z+m[14])-margin);
+    // Physical screen-pixel height normalized to 1080 lines. Apply camera zoom via projection; a wide cohort uses its NEAREST possible member.
+    const h=(ty===4?2.8:1.75)*TU.uScale.value[ty],pixel=540*visualCamera.projectionMatrix.elements[5]*h/depth, horse=ty===4;
+    const q=crowdCuts[(T.backgroundBudget>=.9?2:0)+(horse?1:0)];
+    return Math.max(base,pixel>=q[0]?0:pixel>=q[1]?1:pixel>=q[2]?2:3);
+  };
+  T.lod = (view, cam, bias) => {if(view==='main')visualCamera=cam;
+    let branch='other';const bj=T.debugBranches?((T.branchStats??={})[view]={}):null;
+    const shadowLevel=(ty,l,x,y,z,margin)=>{
+      if(sh!==0||!T.simplifyShadows||l!==1||ty>5||!visualCamera)return l;
+      const main=visualCamera.matrixWorldInverse.elements, near=-(main[2]*x+main[6]*y+main[10]*z+main[14])-margin;
+      const h=(ty===4?2.8:1.75)*TU.uScale.value[ty];
+      const px=540*visualCamera.projectionMatrix.elements[5]*h/Math.max(.05,near-h*3);
+      const shadowPx=(eng.Q.shadow*.5)*Math.abs(cam.projectionMatrix.elements[5])*h;
+      const d=Math.hypot(x-e.x,y-e.y,z-e.z),npx=540*visualCamera.projectionMatrix.elements[5]*h/Math.max(1,d-.35*margin-h*3);
+      if(npx>(ty===4?185:145))return l; if(npx<42&&shadowPx<112)return 2;return regFast?4:l;
+    };  pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, zm = Math.max(.22, Math.tan(cam.fov ? cam.fov * Math.PI / 360 : .344) / .344), zf = sh < 0 ? (T.zoom = Math.min(1, zm)) : T.zoom ?? 1, A = [24 * Math.min(bias, 1.6) / zf, 92 * bias / zf, 480 * bias / zf];
     const cs = sh >= 0 && CULL.sh, vis = () => fr.intersectsSphere(sp) && (!cs || CULL.casts(sp.center.x, sp.center.y, sp.center.z, sp.radius, sp.center.y + sp.radius + 3, CULL.m)); lodCorpses(view, sh, e, A); let skinZ = Infinity; // いちばん近い、作り込んだ人までの距離。肌の散乱を動かすかを決める
     const crowd = (id) => NR.at.get(id);
-    if (sh < 0) { tick++; HS.clear(); HF.clear(); FL.length = 0; for (const h of [...HM, ...NEAR.values()]) if (h) h.n = 0; const e0 = cam.position, RH = 20 * Math.min(bias, 1.8) / zf, L = [], own = T.agents?.mem();
-      const see = (a) => { if (a.ex < .5 || a.veil || !HM[a.type]) return; const d = hyp(a.x - e0.x, a.z - e0.z), q = d / BIG[a.type]; if (q > RH) return; sp.center.set(a.x, heightAt(a.x, a.z) + 1.6, a.z); sp.radius = 3.2; if (fr.intersectsSphere(sp)) L.push([q, a.id, a.type, d]); };
+    if (sh < 0) { tick++; HS.clear(); HF.clear(); FL.length = 0; for (const h of [...HM, ...extraH, ...NEAR.values()]) if (h) h.n = 0; const e0 = cam.position, RH = 20 * Math.min(bias, 1.8) / zf, L = [], own = T.agents?.mem();
+      const see = (a) => { if (a.ex < .5 || a.veil || !HM[a.type]) return; const d = hyp(a.x - e0.x, a.z - e0.z), q = d / BIG[a.type]; if (q > RH) return; sp.center.set(a.x, heightAt(a.x, a.z) + 1.6, a.z); sp.radius = 3.2; if (fr.intersectsSphere(sp)) { const v=cam.matrixWorldInverse.elements, depth=-(v[2]*sp.center.x+v[6]*sp.center.y+v[10]*sp.center.z+v[14]);
+        const px=Math.max(0,U.uRes.value.y*cam.projectionMatrix.elements[5])*(a.type===4?2.8:1.75)*TU.uScale.value[a.type]/(2*Math.max(.01,depth));
+        const sy=TU.uScale.value[a.type],fy=sp.center.y-1.6+(a.type===4?2.45:1.56)*sy,full=pm.elements,cw=full[3]*a.x+full[7]*fy+full[11]*a.z+full[15];
+        const nx=(full[0]*a.x+full[4]*fy+full[8]*a.z+full[12])/cw,ny=(full[1]*a.x+full[5]*fy+full[9]*a.z+full[13])/cw;
+        const faceVisible=cw>0&&Math.abs(nx)<1.05&&Math.abs(ny)<1.08, sal=Math.abs(nx)<.76&&Math.abs(ny)<.85?1:.76;
+        const fp=faceVisible?px*Math.min(1,1080/Math.max(1,U.uRes.value.y))*sal:0;
+        L.push([q,a.id,a.type,d,px,fp]); } };
       if (T.hero) { for (const G of own?.values() ?? []) for (const a of G.list) see(a); for (const [id, G] of NR.at) if (!own?.has(id)) for (const a of G.list) see(a); } L.sort((a, b) => a[0] - b[0]);
       // 作り込んだ馬は人の三倍近い三角形を持つので、枠もその分だけ使う。枠からあふれる所を境にして、なだらかに粗い段へ替える
-      let use = 0, k = 0; for (; k < L.length; k++) { use += L[k][2] === 4 ? 2.6 : 1; if (use > T.hMax) break; } const lim = Math.min(RH, L[k]?.[0] ?? RH); for (let i = 0; i < k; i++) { const [q, id, t, d] = L[i], h = HM[t], w = fade(q, lim); if (!w || h.n >= 400) continue; HS.add(id); if (t !== 4) skinZ = Math.min(skinZ, Math.hypot(d, e0.y - heightAt(e0.x, e0.z) - 2.2)); if (w < 16) HF.set(id, w); h.a.array[h.n++] = id + (w < 16 ? w / 32 : 0); if (t === 4 && w === 16) FL.push([d, id]); } }
+      let use = 0, k = 0; for (; k < L.length; k++) { use += L[k][2] === 4 ? 2.6 : 1; if (use > T.hMax) break; } const lim = Math.min(RH, L[k]?.[0] ?? RH); denseHero=k>=12||(denseHero&&k>9);const keep=T.hMidPreset==='crowd4k'&&denseHero?stableRanks(L,k,prevVisualRank):null;prevVisualRank=keep?.next??new Map(); for (let i = 0; i < k; i++) { const [q,id,t,d,px,fp]=L[i], w=fade(q,lim), band0=T.hMid&&HMid[t]?.length===5?pickBand(px,hPrev.get(id),T.hMidPreset,t===4,U.uRes.value.y,keep?.rank.get(id)??i,denseHero?Math.max(12,k):k):0,
+     band=!T.protectFaces?band0:Math.min(band0,fp>=665?0:fp>=355?1:fp>=220?2:fp>=145?3:5), h=band?HMid[t][band-1]:HM[t];hPrev.set(id,band); if (!w || h.n >= 400) continue; HS.add(id); if (t !== 4) skinZ = Math.min(skinZ, Math.hypot(d, e0.y - heightAt(e0.x, e0.z) - 2.2)); if (w < 16) HF.set(id, w); h.a.array[h.n++] = id + (w < 16 ? w / 32 : 0); if (t === 4 && w === 16) FL.push([d, id]); } }
     for (const t of meshes) { const b = t.buf[view] ??= { a: new THREE.InstancedBufferAttribute(new Float32Array(2048), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; b.n = 0; b.lo = 1e9; b.hi = 0; } if (sh === 3 || (sh >= 0 && U.uCs.value.z > 0 && U.uShInfo.value[sh].x > 1)) { /* 一マスが兵より粗い影の絵には、描いても写らない */ for (const t of meshes) t.m.visible = false; return; }
-    const put = (ty, l, s, n) => putM(ty * 4 + l, s, n), putM = (mi, s, n) => { const b = meshes[mi].buf[view]; if (b.n + n > b.a.count) { const a = new Float32Array(Math.max(b.a.count * 2, b.n + n)); a.set(b.a.array.subarray(0, b.n)); b.a = new THREE.InstancedBufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage); } const a = b.a.array, o = b.n; let lo = b.lo, hi = b.hi; for (let i = 0; i < n; i++) if (a[o + i] !== s + i) { a[o + i] = Math.fround(s + i); if (o + i < lo) lo = o + i; if (o + i >= hi) hi = o + i + 1; } b.lo = lo; b.hi = hi; b.n += n; };
-    const putH = (ty, l, s, n) => { if (sh >= 0 || !HS.size) { put(ty, l, s, n); return; } let a = s; for (let i = s; i <= s + n; i++) if (i === s + n || HS.has(i)) { if (i > a) put(ty, l, a, i - a); if (i < s + n && HF.has(i)) put(ty, l, i + .5 + HF.get(i) / 32, 1); a = i + 1; } };
+    const fov = (cam.fov ?? 38) * Math.PI / 360;
+    if (sh < 0) T.regularPx = (eng.r.domElement.height || 1080) * state.scale * 1.7 / (2 * Math.tan(fov));
+    const reg = (l, d) => l === 1 && regMid && (T.regularPx ?? 1600) / Math.max(1, d) <= T.regularLimits.mid ? 4
+      : l === 0 && regCompact && (T.regularPx ?? 1600) / Math.max(1, d) <= T.regularLimits.compact ? 5
+      : l === 1 && regCompact && (T.regularPx ?? 1600) / Math.max(1, d) <= T.regularLimits.r1 ? 6 : l;
+    const put = (ty, l, s, n) => putM(l === 4 ? REGM[ty] ?? ty * 4 + 1 : l === 5 ? REGC[ty] ?? ty * 4 : l === 6 ? REG1[ty] ?? ty * 4 + 1 : ty * 4 + l, s, n), putM = (mi, s, n) => { if(bj&&mi<40){const tag=branch+'/'+(mi>>2)+'/'+(mi%4);bj[tag]=(bj[tag]||0)+n;} const b = meshes[mi].buf[view]; if (b.n + n > b.a.count) { const a = new Float32Array(Math.max(b.a.count * 2, b.n + n)); a.set(b.a.array.subarray(0, b.n)); b.a = new THREE.InstancedBufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage); } const a = b.a.array, o = b.n; let lo = b.lo, hi = b.hi; for (let i = 0; i < n; i++) if (a[o + i] !== s + i) { a[o + i] = Math.fround(s + i); if (o + i < lo) lo = o + i; if (o + i >= hi) hi = o + i + 1; } b.lo = lo; b.hi = hi; b.n += n; };
+    let heroBlocks; const putH = (ty, l, s, n) => { if (sh >= 0 || !HS.size) { put(ty, l, s, n); return; }
+      if (!heroBlocks) { heroBlocks = new Uint8Array(Math.ceil(count / 64)); for (const id of HS) heroBlocks[Math.floor(id / 64)] = 1; }
+      let check = false; for (let k = Math.floor(s / 64), end = Math.floor((s + n - 1) / 64); k <= end; k++) if (heroBlocks[k]) { check = true; break; }
+      if (!check) { put(ty, l, s, n); return; } let a = s; for (let i = s; i <= s + n; i++) if (i === s + n || HS.has(i)) { if (i > a) put(ty, l, a, i - a); if (i < s + n && HF.has(i)) put(ty, l, i + .5 + HF.get(i) / 32, 1); a = i + 1; } };
     // 一人ずつ動く隊は、画面に入る者だけを、その人までの距離に合う細かさで描く
-    const own = T.spread !== false && !T.agents?.stage ? T.agents.mem() : null, solo = (G, parts) => { const at = T.at ??= []; for (const a of G.list) at[a.id] = a; for (const p of parts) for (let i = p.s; i < p.s + p.n; i++) { const a = at[i]; if (!a) { put(p.t, 2, i, 1); continue; } const hf = sh < 0 ? HF.get(i) : 0; if (sh < 0 && !hf && HS.has(i)) continue; let h = a.hy; if (a.hx !== a.x || a.hz !== a.z) { a.hx = a.x; a.hz = a.z; h = a.hy = heightAt(a.x, a.z); } sp.center.set(a.x, h + 2.4, a.z); sp.radius = 6.5; if (!vis()) continue; const d = hyp(a.x - e.x, h + 1.6 - e.y, a.z - e.z) / (p.t === 4 ? 1.3 : 1); let l = d < A[0] * 1.35 ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (hf) { put(p.t, l, i + .5 + hf / 32, 1); continue; } if (sh < 0 && p.t === 4 && l < 2) { const w = fade(d, l ? A[1] : A[0] * 1.35); if (w < 16) { if (w) put(4, l, i + w / 32, 1); put(4, l + 1, i + (w ? .5 + w / 32 : 0), 1); continue; } } if (sh === 0) l = Math.max(1, l); else if (sh === 1) l = Math.max(2, l); else if (sh === 2) l = 3; put(p.t, l, i, 1); } for (const a of G.list) at[a.id] = undefined; };
-    let seen = 0; if (sh < 0) next = []; for (const { g, parts } of cohorts) { const sg = T.agents?.stage; if (sg) { if (sg.ids.has(g.id)) { for (const p of parts) if (p.t !== 6) putH(p.t, sh >= 0 ? (sh === 2 ? 3 : 1) : sg.lod?.(g.id) ?? 0, p.s, p.n); continue; } if (sg.hide ? sg.hide(g.x, g.z) : hyp(g.x - sg.x, g.z - sg.z) < 260) continue; } if (!g.n || (g.company.unit.status === 'gone' && !g.company.unit.routView && g.company.unit.id !== 'shimazu')) continue; const rv = g.company.unit.routView, x = rv ? g.routOrigin?.x ?? g.x : g.x, z = rv ? g.routOrigin?.z ?? g.z : g.z; sp.center.set(x, heightAt(x, z) + 3, z); sp.radius = rv ? 75 : 46; if (!vis()) continue; const d = Math.max(0, sp.center.distanceTo(e) - 14); let l = d < A[0] ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (sh === 0) l = Math.max(1, l); if (sh === 1) l = Math.max(2, l); if (sh === 2) l = 3; let G = own?.get(g.id); if (!G && T.spread !== false && !sg) { if (sh < 0 && d < 44 * bias / zf) next.push([d, g.id]); G = crowd(g.id); } if (G && l < 3) solo(G, parts); else for (const p of parts) putH(p.t, l, p.s, p.n); if (sh < 0) seen += g.n; }
-    for (const q of T.leads) { sp.center.set(q.x || 0, heightAt(q.x || 0, q.z || 0) + 6, q.z || 0); sp.radius = 18; if (!fr.intersectsSphere(sp)) continue; const d = sp.center.distanceTo(e); const l = d < 60 * bias / zf ? 0 : d < 300 * bias / zf ? 1 : 2, h7 = HM[7], w = sh < 0 && T.hero && h7 && h7.n < 32 ? fade(d, 38 * Math.min(bias, 1.8) / zf) : 0; if (w) { skinZ = Math.min(skinZ, Math.hypot(q.x - e.x, sp.center.y - 3.5 - e.y, q.z - e.z)); const k = T.prepKit(q.who), v = q.s + (w < 16 ? w / 32 : 0); h7.a.array[h7.n++] = v; if (k) k.a.array[k.n++] = v; if (w === 16) FL.push([hyp(q.x - e.x, sp.center.y - 3.5 - e.y, q.z - e.z), q.s]); } if (w < 16) { const v = q.s + (w ? .5 + w / 32 : 0); put(q.t, l, v, 1); if (l < 2 && KIT) putM(LOW[q.who], v, 1); } put(q.b, l, q.s + 1, 1); }
+    const own = T.spread !== false && !T.agents?.stage ? T.agents.mem() : null, solo = (G, parts) => { const at = T.at ??= []; for (const a of G.list) at[a.id] = a; for (const p of parts) for (let i = p.s; i < p.s + p.n; i++) { const a = at[i]; if (!a) { put(p.t, 2, i, 1); continue; } const hf = sh < 0 ? HF.get(i) : 0; if (sh < 0 && !hf && HS.has(i)) continue; let h = a.hy; if (a.hx !== a.x || a.hz !== a.z) { a.hx = a.x; a.hz = a.z; h = a.hy = heightAt(a.x, a.z); } sp.center.set(a.x, h + 2.4, a.z); sp.radius = 6.5; if (!vis()) continue; const d = hyp(a.x - e.x, h + 1.6 - e.y, a.z - e.z) / (p.t === 4 ? 1.3 : 1); let l = d < A[0] * 1.35 ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; l=minLODForScreen(p.t,l,a.x,h+1.5,a.z,0,sh); if (hf) { put(p.t, reg(l,d), i + .5 + hf / 32, 1); continue; } if (sh < 0 && p.t === 4 && l < 2) { const w = fade(d, l ? A[1] : A[0] * 1.35); if (w < 16) { if (w) put(4, reg(l,d), i + w / 32, 1); put(4, reg(l+1,d), i + (w ? .5 + w / 32 : 0), 1); continue; } } if (sh === 0) l = shadowLevel(p.t,Math.max(1,l),a.x,h+1.5,a.z,0); else if (sh === 1) l = Math.max(2, l); else if (sh === 2) l = 3; put(p.t, reg(l,d), i, 1); } for (const a of G.list) at[a.id] = undefined; };
+    let seen = 0; if (sh < 0) next = []; for (const { g, parts } of cohorts) { const sg = T.agents?.stage; if (sg) { if (sg.ids.has(g.id)) { branch='staged';for (const p of parts) if (p.t !== 6) putH(p.t, sh >= 0 ? (sh === 2 ? 3 : 1) : sg.lod?.(g.id) ?? 0, p.s, p.n); continue; } if (sg.hide ? sg.hide(g.x, g.z) : hyp(g.x - sg.x, g.z - sg.z) < 260) continue; } if (!g.n || (g.company.unit.status === 'gone' && !g.company.unit.routView && g.company.unit.id !== 'shimazu')) continue; const rv = g.company.unit.routView, x = rv ? g.routOrigin?.x ?? g.x : g.x, z = rv ? g.routOrigin?.z ?? g.z : g.z; sp.center.set(x, heightAt(x, z) + 3, z); sp.radius = rv ? 75 : 46; if (!vis()) continue; const d = Math.max(0, sp.center.distanceTo(e) - 14); let l = d < A[0] ? 0 : d < A[1] ? 1 : d < A[2] ? 2 : 3; if (sh === 0) l = Math.max(1, l); if (sh === 1) l = Math.max(2, l); if (sh === 2) l = 3; let G = own?.get(g.id); if (!G && T.spread !== false && !sg) { if (sh < 0 && d < 44 * bias / zf) next.push([d, g.id]); G = crowd(g.id); } branch=G&&l<3?"solo":"group";if (G && l < 3) solo(G, parts); else for (const p of parts) putH(p.t,reg(shadowLevel(p.t,minLODForScreen(p.t,l,x,sp.center.y,z,sp.radius,sh),x,sp.center.y,z,sp.radius),d),p.s,p.n); if (sh < 0) seen += g.n; }
+    branch='commander';for (const q of T.leads) { sp.center.set(q.x || 0, heightAt(q.x || 0, q.z || 0) + 6, q.z || 0); sp.radius = 18; if (!fr.intersectsSphere(sp)) continue; const d = sp.center.distanceTo(e); const l = d < 60 * bias / zf ? 0 : d < 300 * bias / zf ? 1 : 2, h7 = HM[7], w = sh < 0 && T.hero && h7 && h7.n < 32 ? fade(d, 38 * Math.min(bias, 1.8) / zf) : 0; if (w) { skinZ = Math.min(skinZ, Math.hypot(q.x - e.x, sp.center.y - 3.5 - e.y, q.z - e.z)); const k = T.prepKit(q.who), v = q.s + (w < 16 ? w / 32 : 0); h7.a.array[h7.n++] = v; if (k) k.a.array[k.n++] = v; if (w === 16) FL.push([hyp(q.x - e.x, sp.center.y - 3.5 - e.y, q.z - e.z), q.s]); } if (w < 16) { const v = q.s + (w ? .5 + w / 32 : 0); put(q.t, l, v, 1); if (l < 2 && KIT) putM(LOW[q.who], v, 1); } put(q.b, l, q.s + 1, 1); }
     if (sh < 0) { next.sort((a, b) => a[0] - b[0]); NR.want = next.slice(0, 14).map((x) => x[1]); if (NR.want.length && !NR.at.size && !NR.pend) NR.cut = true;
       // 毛並み：画面での大きさの順に、上限の頭数まで。遠ざかるにつれて毛を短くし、消える所を見せない
       const RF = 15 * Math.min(bias, 1.6) / zf; FL.sort((a, b) => a[0] - b[0]); const N = Math.min(T.furMax, 8, FL.length), lim = Math.min(RF, FL[N]?.[0] ?? RF); let m = 0; for (let i = 0; i < 8; i++) { const c = FL[i], k = i < N && FUR.length && T.fur !== false ? 1 - THREE.MathUtils.smoothstep(c[0], lim * .80, lim) : 0; TU.uFurI.value[i].set(k > .02 ? c[1] : -1, k, 0, 0); if (k > .02) m++; } T.furN = m;
       if (FUR.length) { const K = TU.uFurK.value, [a, b] = FUR; a.n = b.n = 0; for (let s = K - 1; s >= 0; s--) for (let i = 0; i < m; i++) a.a.array[a.n++] = TU.uFurI.value[i].x + s / 64; for (let i = 0; i < m; i++) b.a.array[b.n++] = TU.uFurI.value[i].x; for (const u of FUR) { const g = u.m.geometry; g.setAttribute('iid', u.a); g._maxInstanceCount = undefined; g.instanceCount = u.n; u.a.needsUpdate = true; } } }
     for (const u of FUR) u.m.visible = sh < 0 && u.n > 0;
-    for (const h of [...HM, ...NEAR.values()]) if (h) { h.m.visible = sh < 0 && h.n > 0; if (sh < 0) { const g = h.m.geometry; g.setAttribute('iid', h.a); g._maxInstanceCount = undefined; g.instanceCount = h.n; h.a.needsUpdate = true; } } T.heroN = HS.size; if (sh < 0) { eng.skinZ = Math.max(.4, skinZ - .5); U.uHada2.value.w = state.scale; }
-    if (sh < 0) T.seen = seen; for (const t of meshes) { const b = t.buf[view], g = t.m.geometry; t.m.visible = b.n > 0; g.setAttribute('iid', b.a); g._maxInstanceCount = undefined; g.instanceCount = b.n; if (b.hi > b.lo) sendPart(b.a, b.lo, b.hi); } };
+    for (const h of [...HM, ...extraH, ...NEAR.values()]) if (h) { h.m.visible = sh < 0 && h.n > 0; if (sh < 0) { const g = h.m.geometry; g.setAttribute('iid', h.a); g._maxInstanceCount = undefined; g.instanceCount = h.n; h.a.needsUpdate = true; } } T.heroN = HS.size; if (sh < 0) { eng.skinZ = Math.max(.4, skinZ - .5); U.uHada2.value.w = state.scale; }
+    if (sh < 0) {for(const id of hPrev.keys())if(!HS.has(id))hPrev.delete(id);T.seen=seen;} for (const t of meshes) { const b = t.buf[view], g = t.m.geometry; t.m.visible = b.n > 0; g.setAttribute('iid', b.a); g._maxInstanceCount = undefined; g.instanceCount = b.n; if (b.hi > b.lo) sendPart(b.a, b.lo, b.hi); } };
   // ───── 技の時刻に合わせた火花・閃光・筒先の煙・矢 ─────
   const FN = 9000, quad = [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0]; T.uRun = { value: 0 };
   const FXVS = GLSL + `in float iid; uniform sampler2D tP0,tP1,tP2; uniform float uTime,uAct,uScale[10]; uniform vec3 uCam; uniform vec3 uHeroGun; float h1(float n){return fract(sin(n)*43758.5453);} vec4 A,B2,C2; int fid; vec3 fwd,rgt; bool load(){ gl_Position=vec4(0,0,-9,1); fid=int(iid); ivec2 q=ivec2(fid%${PW},fid/${PW}); A=texelFetch(tP0,q,0); B2=texelFetch(tP1,q,0); C2=texelFetch(tP2,q,0); fwd=vec3(sin(A.w),0,cos(A.w)); rgt=vec3(-cos(A.w),0,sin(A.w)); return B2.x>0.&&C2.z>.5; }\n`;

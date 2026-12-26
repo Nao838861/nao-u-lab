@@ -358,7 +358,8 @@ const Footsteps = (() => {
     }
     return {paths,detail,groups};
   }
-  function stepField(field, seconds, ground) {
+  function stepField(field, seconds, ground, safeStep) {
+    const check=seconds===2 && maxSpeed===1.4 && safeStep;
     const paths=field.paths;
     for (const entry of field.detail) {
       const {g,seats}=entry;
@@ -402,6 +403,10 @@ const Footsteps = (() => {
         const response=seconds/(seconds+0.12+p.lag+p.seed*0.28);
         let f=Math.min(response,pace*seconds/dist);
         if (!moved && !contact && dist<0.20) f=1;
+        if (check && check(x,z,dist*f)) {
+          paths[k+2]=x+dx*f; paths[k+3]=z+dz*f;
+          continue;
+        }
         const y=ground(x,z);
         // 中点を通る二つの斜面に沿った道のりを測る。
         for (;;) {

@@ -1,3 +1,4 @@
+import { staticTerrainRows } from './static_terrain_rows.js';
 // 地形・草・樹木・集落・柵・篝火。地表の色と区画は前作のデータ、質感と立体は新規。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -8,6 +9,7 @@ import { PLAN, felled as cutHere, clearingMap } from './clearing.js';
 import { U, gMaterial, Pass, rt } from './engine.js';
 import { makeTrees } from './trees.js';
 import { makeCull } from './cull.js';
+import { makeTerrainStripCull } from './terrain_strip_cull.js';
 
 const sendPart = (a, lo, hi, w = 1) => { const u = a.updateRanges[0]; if (u) { lo = Math.min(lo, u.start / w); hi = Math.max(hi, (u.start + u.count) / w); } a.clearUpdateRanges(); a.addUpdateRange(lo * w, (hi - lo) * w); a.needsUpdate = true; }; // まだ送っていない分があれば合わせて送る
 export function rand(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -115,7 +117,8 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz, outer }) {
   const geo = new THREE.PlaneGeometry(SX, SY, DW - 1, DH - 1); geo.rotateX(-Math.PI / 2); { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, DEM[i]); geo.computeVertexNormals(); geo.deleteAttribute('uv'); }
   const base = terrMat(0, new THREE.Vector4()); W.terrain = new THREE.Mesh(geo, base); W.terrain.frustumCulled = false; W.terrain.renderOrder = 1; scene.add(W.terrain);
   // 地図の外：南への継ぎ足しと、実際の地形の遠景（outer.js）
-  for (const m of outer.meshes(geo, base)) { m.renderOrder = 1; scene.add(m); }
+  const staticRows=[staticTerrainRows(geo,DW)]; W.staticRows=new URLSearchParams(location.search).get('terrainRows')==='1'; W.terrainRowGeos=[geo];
+  for (const m of outer.meshes(geo, base)) { if(m.userData.ext){staticRows.push(staticTerrainRows(m.geometry,DW));W.terrainRowGeos.push(m.geometry);} m.renderOrder = 1; scene.add(m); }
   // 近景の2段格子
   const patches = [[1, 2.0, 360], [2, .42, 400]].map(([part, step, n]) => { const g = new THREE.PlaneGeometry(n, n, n, n); g.rotateX(-Math.PI / 2); g.deleteAttribute('uv'); g.deleteAttribute('normal'); const grid = new THREE.Vector4(0, 0, step, step * n / 2), m = new THREE.Mesh(g, terrMat(part, grid)); m.renderOrder = 1; m.frustumCulled = false; m.userData.shMax = -1; scene.add(m); return { m, grid, step, n }; });
 
@@ -145,7 +148,8 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz, outer }) {
   const grass = [ mkGrass(blade(6, .42, .10, .8, false, 3), .20, 260, 0, 1.25, 0, 0), mkGrass(blade(6, .5, .26, .8, false, 5), .62, 340, 19, 1.35, 0, 1), mkGrass(blade(5, .55, .75, .7, false, 6), 1.9, 380, 78, 1.35, 0, -1), mkGrass(blade(14, 1.5, .085, .8, true, 8), 1.25, 112, 0, 1.25, 1, 1), mkGrass(blade(7, 1.5, .15, .8, 2, 8), 1.25, 300, 44, 1.25, 1, 1), mkGrass(blade(4, 1.45, .42, .8, false, 11), 3.1, 340, 128, 1.3, 1, -1) ]; // 最後は遠くの株。187m から先の原を無地にしない
   let gK = 1, gF = 1; W.setGrass = (k) => { gK = k; for (const o of grass) { const n = Math.max(24, Math.round(o.n * Math.sqrt(k) * gF)) & ~1; o.u.value.y = n; o.u.value.z = o.from * gF; } };
   const CU = W.cull = makeCull({ DEM: outer.dem, DW, DH, rows: outer.rows, SX, SY }), gfr = new THREE.Frustum(), gpm = new THREE.Matrix4();
-  W.lodGrass = (view, cam) => { const sh = view[0] === 's' ? +view[1] : -1; gpm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); gfr.setFromProjectionMatrix(gpm); for (const o of grass) if (o.on === false) o.m.visible = false; else if (sh < 0 || o.sh >= sh) CU.grass(o, view, gfr, sh >= 0 && CU.sh, CU.m); };
+  const terrainStripCull = makeTerrainStripCull(outer.dem, DW, DH, outer.rows, SX, SY);
+  W.lodGrass = (view, cam) => { const sh = view[0] === 's' ? +view[1] : -1; gpm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); gfr.setFromProjectionMatrix(gpm); for(const select of staticRows)select(gfr,W.staticRows); if (sh < 0) for (const p of patches) if (p.m.visible) terrainStripCull(p, gfr); for (const o of grass) if (o.on === false) o.m.visible = false; else if (sh < 0 || o.sh >= sh) CU.grass(o, view, gfr, sh >= 0 && CU.sh, CU.m); };
   // 低く速く飛ぶカットのあいだだけ、細かい草を遠くまで出し、切り替わりの境を目の届かない所へ送る
   W.grassFar = (f) => { if (f !== gF) { gF = f; W.setGrass(gK); } };
 
@@ -176,14 +180,83 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz, outer }) {
     for (const t2 of W.treeMesh) t2.buf = {};
   }
   // 視点ごとに、塊単位の視錐判定と距離で描く木の番号を詰め直す
+  const fastTreeIDs = new URLSearchParams(location.search).get('dotTreeIDs') !== '0';
   const fr = new THREE.Frustum(), bs = new THREE.Sphere(), pm = new THREE.Matrix4();
+  // Consecutive chunk IDs are spatially coherent. Cull only entire runs
+  // whose enclosing AABB is outside a plane. Original tests decide all edges.
+  const useTreeRuns = new URLSearchParams(location.search).get('dotTreeRuns') !== '0';
+  const runSize = 16;
+  let treeRuns, indexedChunks;
+  function treeRunBounds(chunks) {
+    const runs = new Float64Array(Math.ceil(chunks.length / runSize) * 6);
+    for (let first = 0, j = 0; first < chunks.length; first += runSize, j += 6) {
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      const end = Math.min(first + runSize, chunks.length);
+      for (let i = first; i < end; i++) {
+        const { c, r } = chunks[i];
+        x0 = Math.min(x0, c.x - r); y0 = Math.min(y0, c.y - r); z0 = Math.min(z0, c.z - r);
+        x1 = Math.max(x1, c.x + r); y1 = Math.max(y1, c.y + r); z1 = Math.max(z1, c.z + r);
+      }
+      runs[j] = (x1 + x0) * .5; runs[j+1] = (y1 + y0) * .5; runs[j+2] = (z1 + z0) * .5;
+      runs[j+3] = (x1 - x0) * .5 + .01;
+      runs[j+4] = (y1 - y0) * .5 + .01;
+      runs[j+5] = (z1 - z0) * .5 + .01;
+    }
+    return runs;
+  }
+  function classifyRun(b, j, planes) {
+    let inside = 1;
+    for (let i = 0; i < 6; i++) {
+      const p = planes[i], n = p.normal;
+      const d = n.x*b[j] + n.y*b[j+1] + n.z*b[j+2] + p.constant;
+      const r = Math.abs(n.x)*b[j+3] + Math.abs(n.y)*b[j+4] + Math.abs(n.z)*b[j+5];
+      if (d < -r) return -1;
+      if (d <= r) inside = 0;
+    }
+    return inside;
+  }
   const sp4 = new THREE.Vector4(), inner = (c, k) => { if (k < 1 || k > 2) return false; const f = U.uShInfo.value[k - 1]; sp4.set(c.c.x, c.c.y, c.c.z, 1).applyMatrix4(U.uShM.value[k - 1]); return Math.max(Math.abs(sp4.x - .5), Math.abs(sp4.y - .5)) + c.r / (2 * f.w) < .40; };
-  W.lod = (view, cam, bias) => { W.lodGrass(view, cam); if (!W.chunks) return; const cull = view[0] === 's' && CU.sh; pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, d0 = (62 + 34 * bias) * (sh < 0 ? 1 : .6), d1 = sh < 0 ? d0 + lodBand : d0; if (sh < 0) treeU.uLodD.value = d0; // d0〜d1 では近い木と板を重ね、点々と入れ替える
-    for (const t of W.treeMesh) { const b = t.buf[view] ??= { a: new THREE.InstancedBufferAttribute(new Float32Array(1024), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; b.n = 0; b.lo = 1e9; b.hi = 0; }
+  W.lod = (view, cam, bias) => { W.lodGrass(view, cam); W.bambooMain?.update(view,cam); if (!W.chunks) return; const cull = view[0] === 's' && CU.sh; pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, d0 = (62 + 34 * bias) * (sh < 0 ? 1 : .6), d1 = sh < 0 ? d0 + lodBand : d0; if (sh < 0) treeU.uLodD.value = d0; // d0〜d1 では近い木と板を重ね、点々と入れ替える
+    for (const t of W.treeMesh) { const b = t.buf[view] ??= { a: new THREE.InstancedBufferAttribute(new Float32Array(1024), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; b.lastCount = b.n; b.n = 0; b.lo = 1e9; b.hi = 0; }
     const set = (b, v) => { const i = b.n++, a = b.a.array; if (a[i] !== v) { a[i] = v; if (i < b.lo) b.lo = i; if (i >= b.hi) b.hi = i + 1; } };
-    const put = (t, n) => { const b = t.buf[view]; if (b.n + n > b.a.count) { const a = new Float32Array(Math.max(b.a.count * 2, b.n + n)); a.set(b.a.array.subarray(0, b.n)); t.m.geometry.deleteAttribute('iid'); b.a = new THREE.InstancedBufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage); } return b; };
-    const D = W.treeData; for (const c of W.chunks) { bs.center.copy(c.c); bs.radius = c.r; if (!fr.intersectsSphere(bs) || (cull && !CU.casts(c.c.x, c.c.y, c.c.z, c.r, c.c.y + c.r, CU.m))) continue; const d = Math.max(0, c.c.distanceTo(e) - c.r); if (sh >= 0 && (sh < 2 && d > 6000 || c.out && (c.out > 1 || inner(c, sh)))) continue; const T = W.treeMesh, k = c.k * 2;
-      if (d > d1 || sh >= 1) { const b = put(T[k + 1], c.n), a = b.a.array, o = b.n; if (a[o] !== c.s || a[o + c.n - 1] !== c.s + c.n - 1 || b.hi > o || b.run?.get(o) !== c) { for (let i = 0; i < c.n; i++) set(b, c.s + i); (b.run ??= new Map()).set(o, c); } else b.n += c.n; } else { const b0 = put(T[k], c.n), b1 = put(T[k + 1], c.n); for (let i = c.s; i < c.s + c.n; i++) { const q = Math.hypot(D[i * 8] - e.x, D[i * 8 + 1] - e.y, D[i * 8 + 2] - e.z); if (q < d1) set(b0, i); if (q >= d0) set(b1, i); } } }
+    const put = (t, n) => { const b = t.buf[view]; if (b.n + n > b.a.count) { const a = new Float32Array(Math.max(b.a.count * 2, b.n + n)); a.set(b.a.array.subarray(0, b.n)); t.m.geometry.deleteAttribute('iid'); b.lastCount = b.n; b.a = new THREE.InstancedBufferAttribute(a, 1).setUsage(THREE.DynamicDrawUsage); } return b; };
+    const D = W.treeData, chunks = W.chunks;
+    if (useTreeRuns && indexedChunks !== chunks) {
+      treeRuns = treeRunBounds(chunks);
+      indexedChunks = chunks;
+    }
+    let inside = 0;
+    for (let ci = 0; ci < chunks.length; ++ci) {
+      if (useTreeRuns && ci % runSize === 0) {
+        inside = classifyRun(treeRuns, ci / runSize * 6, fr.planes);
+        if (inside < 0) { ci += runSize - 1; continue; }
+      }
+      const c = chunks[ci];
+      if (!inside) {
+        bs.center.copy(c.c); bs.radius = c.r;
+        if (!fr.intersectsSphere(bs)) continue;
+      }
+      if ((cull && !CU.casts(c.c.x, c.c.y, c.c.z, c.r, c.c.y + c.r, CU.m))) continue; const d = Math.max(0, c.c.distanceTo(e) - c.r); if (sh >= 0 && (sh < 2 && d > 6000 || c.out && (c.out > 1 || inner(c, sh)))) continue; const T = W.treeMesh, k = c.k * 2;
+      if (fastTreeIDs && (d > d1 || sh >= 1)) {
+        const b = put(T[k + 1], c.n), a = b.a.array;
+        const first = b.n, end = first + c.n, offset = c.s - first;
+        // Within last frame's live prefix, IDs are strictly increasing integers:
+        // chunks are placed in order and neither LOD repeats an ID in one list.
+        // Matching contiguous endpoints therefore proves every interior value.
+        // Beyond the prefix (or Float32's integer range) check actual contents.
+        if (end > b.lastCount || c.s + c.n > 16777216 ||
+            a[first] !== c.s || a[end - 1] !== c.s + c.n - 1) {
+          let lo = first, hi = end;
+          while (lo < hi && a[lo] === lo + offset) ++lo;
+          while (hi > lo && a[hi - 1] === hi - 1 + offset) --hi;
+          if (lo < hi) {
+            if (lo < b.lo) b.lo = lo;
+            if (hi > b.hi) b.hi = hi;
+            for (let j = lo; j < hi; ++j) a[j] = j + offset;
+          }
+        }
+        b.n = end;
+      } else if (d > d1 || sh >= 1) { const b = put(T[k + 1], c.n), a = b.a.array, o = b.n; if (a[o] !== c.s || a[o + c.n - 1] !== c.s + c.n - 1 || b.hi > o || b.run?.get(o) !== c) { for (let i = 0; i < c.n; i++) set(b, c.s + i); (b.run ??= new Map()).set(o, c); } else b.n += c.n; } else { const b0 = put(T[k], c.n), b1 = put(T[k + 1], c.n); for (let i = c.s; i < c.s + c.n; i++) { const q = Math.hypot(D[i * 8] - e.x, D[i * 8 + 1] - e.y, D[i * 8 + 2] - e.z); if (q < d1) set(b0, i); if (q >= d0) set(b1, i); } } }
     for (const t of W.treeMesh) { const b = t.buf[view]; t.m.visible = b.n > 0; t.m.geometry.setAttribute('iid', b.a); t.m.geometry.instanceCount = b.n; t.m.geometry._maxInstanceCount = undefined; if (b.hi > b.lo) sendPart(b.a, b.lo, b.hi); } };
 
   // ───────── 汎用の固定物（家・柵・陣幕・遺体・馬印の一部） ─────────
@@ -210,6 +283,45 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz, outer }) {
     const g = [sp(quads(P), '#ffffff', 0, 0, 0, { arm: 1, kind: 1 }), sp(cyl(.26, .26, 4.2, 7), '#4a3b26', 0, y1 + .08, 0, { rz: Math.PI / 2, kind: 1 })]; for (let i = -3; i <= 3; i++) g.push(sp(box(.10, .26, .74), '#3a2d1e', i * .55, y1 + .12, 0, { kind: 2 }));
     g.push(sp(box(8, .3, 5.4), '#4b4238', 0, .15, 0), sp(box(7.7, 2.3, 5.0), '#8b7552', 0, 1.4, 0, { kind: 2 }), sp(box(3.0, 1.7, .06), '#c9bda0', -1.6, 1.35, 2.54), sp(box(1.5, 1.8, .07), '#17110c', 1.9, 1.35, 2.54), sp(box(8.2, .10, 1.0), '#5c4631', 0, .55, 2.95, { kind: 2 })); for (let i = 0; i < 5; i++) for (const z of [2.55, -2.55]) g.push(sp(box(.17, 2.5, .17), '#392a1c', -3.85 + i * 1.92, 1.3, z, { kind: 2 })); for (let i = 0; i < 6; i++) g.push(sp(box(.03, 1.7, .03), '#5a4630', -3 + i * .55, 1.35, 2.6)); return mergeGeometries(g); }
   const inst = (g, list, shMax = 3) => { const m = new THREE.InstancedMesh(g, W.staticMat, list.length), d = new THREE.Object3D(), c = new THREE.Color(); list.forEach(([x, z, a, s = 1, col = '#ffffff', y = 0, rx = 0, sy = s], i) => { d.position.set(x, heightAt(x, z) + y, z); d.rotation.set(rx, a, 0, 'YXZ'); d.scale.set(s, sy, s); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, c.set(col)); }); m.frustumCulled = false; m.userData.shMax = shMax; scene.add(m); return m; }; W.inst = inst;
+  // LOD of the fence in the color pass, using a conservative world-per-pixel
+  // lower bound for the entire panel collection. Keep all axes, lengths, ropes.
+  const bambooMainLOD=(mesh,parts)=>{
+    const mode=new URLSearchParams(location.search).get('dotBambooMainLOD');if(mode!=='1'&&mode!=='4')return mesh;
+    const defs=[[.046,3.6,0,1.7,0,.62],[.05,3.6,.02,1.7,.09,-.62],[.048,3.6,.75,1.7,0,.6],[.045,3.6,.75,1.7,.09,-.64],[.042,1.7,.35,.95,.15,Math.PI/2],[.042,1.7,.35,2.2,.15,Math.PI/2]];
+    const average=part=>{const p=part.attributes.position,c=part.attributes.color,a=new THREE.Vector3(),b=new THREE.Vector3(),d=new THREE.Vector3(),sum=new THREE.Vector3();let total=0;
+      for(let i=0;i<p.count;i+=3){a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1).sub(a);d.fromBufferAttribute(p,i+2).sub(a);const w=b.cross(d).length();total+=w;for(let k=i;k<i+3;k++)sum.addScaledVector(a.fromBufferAttribute(c,k),w/3);}
+      return sum.divideScalar(Math.max(total,1e-8));};
+    const mid=segments=>weld(mergeGeometries([...defs.map(([r,L,x,y,z,rz],i)=>{
+      // Preserve projected average stem diameter when reducing seven facets to four.
+      const sc=segments===4?1.07:1,g=sp(new THREE.LatheGeometry([[r*1.2,-L/2],[r*.97,-L/2+.03],[r*.97,L/2-.03],[r*1.2,L/2],[r*.55,L/2]].map(([a,b])=>new THREE.Vector2(a*sc,b)),segments),'#fff',x,y,z,{rz});
+      const color=average(parts[i]),c=g.attributes.color;for(let j=0;j<c.count;j++)c.setXYZ(j,color.x,color.y,color.z);return g;
+    }),...parts.slice(6)]));
+    const full=mesh.geometry, midGeo=mid(7),farGeo=mode==='4'?mid(4):midGeo,sphere=mesh.boundingSphere;
+    W.bambooMain={update(view,cam){
+      if(view[0]==='s'){mesh.geometry=full;return;}
+      const t=Math.tan(cam.fov*Math.PI/360),cosD=1/Math.sqrt(1+t*t*(1+cam.aspect*cam.aspect));
+      const dx=sphere.center.x-cam.position.x,dz=sphere.center.z-cam.position.z;
+      const safePx=2*t*Math.max(0,Math.hypot(dx,dz)-sphere.radius)*cosD/Math.max(1,U.uRes.value.y);
+      mesh.geometry=safePx>=.18?farGeo:safePx>=.10?midGeo:full;
+    },mesh,full,midGeo,farGeo};
+    return mesh;
+  };
+  // Sasao palisade: weld identical attribute tuples without changing triangle order.
+  // fence.pose rotates each panel about its own base; translation rises at most 0.10 m.
+  // Enclose all possible rotated vertices, independently of the current camera/cascade.
+  const makeBambooMesh = (parts, list) => {
+    const g = weld(mergeGeometries(parts)), mesh = inst(g, list, 1);
+    const roots = new THREE.Box3(), v = new THREE.Vector3(), m = new THREE.Matrix4();
+    const pos = g.attributes.position; let reach = 0, scale = 0;
+    for (let i = 0; i < pos.count; ++i) reach = Math.max(reach, v.fromBufferAttribute(pos, i).length());
+    for (let i = 0; i < mesh.count; ++i) {
+      mesh.getMatrixAt(i, m); roots.expandByPoint(v.setFromMatrixPosition(m));
+      scale = Math.max(scale, m.getMaxScaleOnAxis());
+    }
+    mesh.boundingSphere = roots.getBoundingSphere(new THREE.Sphere());
+    mesh.boundingSphere.radius += reach * scale + .12; // fall lift + 2 cm rounding margin
+    mesh.frustumCulled = true; return mesh;
+  };
   W.buildVillages = () => { const G = window.GEO, roads = Object.fromEntries(G.roads.map((r) => { const p = r.pts.map(([a, b]) => ll2xz(a, b)); let L = 0; return [r.name, p.slice(1).map(([x, z], i) => { const [ax, az] = p[i], dx = x - ax, dz = z - az, q = Math.hypot(dx, dz), s = L; L += q; return { ax, az, ux: dx / q, uz: dz / q, start: s, end: L }; })]; })), rnd = rand(42), H = [], fence = [], stack = [], pine = [];
     for (const v of G.villages) { const [vx, vz] = ll2xz(v.lon, v.lat), road = roads[v.along]; let ctr = 0, near = 1e9; for (const s of road || []) { const t = THREE.MathUtils.clamp((vx - s.ax) * s.ux + (vz - s.az) * s.uz, 0, s.end - s.start), d = Math.hypot(vx - s.ax - t * s.ux, vz - s.az - t * s.uz); if (d < near) { near = d; ctr = s.start + t; } }
       for (let i = 0; i < v.n; i++) { let x, z, a; if (road) { const q = THREE.MathUtils.clamp(ctr + (rnd() - .5) * 2 * v.r, 0, road[road.length - 1].end), s = road.find((k) => q <= k.end), of = (i % 2 ? 1 : -1) * (9 + rnd() * 11); x = s.ax + (q - s.start) * s.ux - of * s.uz; z = s.az + (q - s.start) * s.uz + of * s.ux; a = Math.atan2(s.ux, s.uz) + (i % 2 ? 0 : Math.PI); } else { const b = rnd() * 6.28, d = Math.sqrt(rnd()) * v.r; x = vx + Math.cos(b) * d; z = vz + Math.sin(b) * d; a = rnd() * 3.14; } H.push([x, z, a + Math.PI / 2, .9 + rnd() * .4, ['#8c7a58', '#7a6b50', '#9a8763', '#6f6550'][Math.floor(rnd() * 4)]]);
@@ -219,7 +331,7 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz, outer }) {
     const wara = mergeGeometries([sp(new THREE.LatheGeometry([[1.0, 0], [.98, .9], [1.12, 1.0], [.72, 1.7], [.30, 2.25], [.09, 2.6], [0, 2.75]].map(([a, b]) => new THREE.Vector2(a, b)), 9), '#a08a56', 0, 0, 0, { kind: 1 })]); stack.push(...window.WARA, ...outer.wara); inst(wara, stack, 2);
     // 笹尾山の二重の柵（竹矢来）
     const rb = rand(31), bam = (r, L, col, x, y, z, rz) => { const pt = [], n = Math.round(L / .36), nd = []; for (let i = 0; i <= n; i++) { const h = -L / 2 + L * i / n; nd.push(h); if (i) pt.push([r * .97, h - .03]); pt.push([r * 1.2, h]); if (i < n) pt.push([r * .97, h + .03]); } pt.push([r * .55, L / 2]); let g = new THREE.LatheGeometry(pt.map(([a, b]) => new THREE.Vector2(a, b)), 7); g = g.toNonIndexed(); const P = g.attributes.position, ys = Array.from({ length: P.count }, (_, i) => P.getY(i)), xs = Array.from({ length: P.count }, (_, i) => Math.atan2(P.getX(i), P.getZ(i))), tone = nd.map(() => .86 + rb() * .26), q = sp(g, col, x, y, z, { rz }), C = q.attributes.color; ys.forEach((h, i) => { const u = (h + L / 2) / L * n, k = Math.min(n - 1, Math.max(0, Math.floor(u))), f = Math.abs(u - Math.round(u)), m = tone[k] * (f < .04 ? .62 : f < .1 ? 1.12 : 1) * (.93 + .12 * Math.sin(xs[i] * 2 + k)); C.setXYZ(i, C.getX(i) * m, C.getY(i) * m, C.getZ(i) * m * (.94 + .1 * Math.sin(k * 2.3))); }); return q; }; // 節のある青みの抜けた竹
-    const by = [bam(.046, 3.6, '#8f8a60', 0, 1.7, 0, .62), bam(.05, 3.6, '#7f7b54', .02, 1.7, .09, -.62), bam(.048, 3.6, '#968e68', .75, 1.7, 0, .6), bam(.045, 3.6, '#85805a', .75, 1.7, .09, -.64), bam(.042, 1.7, '#77734e', .35, .95, .15, Math.PI / 2), bam(.042, 1.7, '#7a7450', .35, 2.2, .15, Math.PI / 2), ...[[-.0, 1.72], [.75, 1.72], [.37, 1.2], [.37, 2.24]].map(([x, y]) => sp(new THREE.TorusGeometry(.082, .016, 4, 7), '#4a3d2a', x, y, .07, { ry: Math.PI / 2 }))], pal = []; const [ix, iz] = ll2xz(136.4604, 35.3706), f = 100 * Math.PI / 180, dx = Math.sin(f), dz = -Math.cos(f), tx = -dz, tz = dx; for (const [o, L] of [[70, 170], [120, 210]]) for (let s = -L; s < L; s += 1.5) { if (Math.abs((s + 400) % 90 - 45) < 7) continue; const b = o - s * s / 900; (W.palisade ??= []).push([ix + dx * b + tx * s, iz + dz * b + tz * s, heightAt(ix + dx * b + tx * s, iz + dz * b + tz * s)]); pal.push([ix + dx * b + tx * s, iz + dz * b + tz * s, Math.atan2(-tz, tx), 1.15]); } W.fence = joinFences(makeFence({ ix, iz, dx, dz, tx, tz, pal, mesh: inst(mergeGeometries(by), pal, 1), panels: [...W.palisade], heightAt, T: THREE }), makeWorks({ W, inst, sp, bam, cyl, heightAt, rand })); };
+    const by = [bam(.046, 3.6, '#8f8a60', 0, 1.7, 0, .62), bam(.05, 3.6, '#7f7b54', .02, 1.7, .09, -.62), bam(.048, 3.6, '#968e68', .75, 1.7, 0, .6), bam(.045, 3.6, '#85805a', .75, 1.7, .09, -.64), bam(.042, 1.7, '#77734e', .35, .95, .15, Math.PI / 2), bam(.042, 1.7, '#7a7450', .35, 2.2, .15, Math.PI / 2), ...[[-.0, 1.72], [.75, 1.72], [.37, 1.2], [.37, 2.24]].map(([x, y]) => sp(new THREE.TorusGeometry(.082, .016, 4, 7), '#4a3d2a', x, y, .07, { ry: Math.PI / 2 }))], pal = []; const [ix, iz] = ll2xz(136.4604, 35.3706), f = 100 * Math.PI / 180, dx = Math.sin(f), dz = -Math.cos(f), tx = -dz, tz = dx; for (const [o, L] of [[70, 170], [120, 210]]) for (let s = -L; s < L; s += 1.5) { if (Math.abs((s + 400) % 90 - 45) < 7) continue; const b = o - s * s / 900; (W.palisade ??= []).push([ix + dx * b + tx * s, iz + dz * b + tz * s, heightAt(ix + dx * b + tx * s, iz + dz * b + tz * s)]); pal.push([ix + dx * b + tx * s, iz + dz * b + tz * s, Math.atan2(-tz, tx), 1.15]); } W.fence = joinFences(makeFence({ ix, iz, dx, dz, tx, tz, pal, mesh: bambooMainLOD(makeBambooMesh(by, pal),by), panels: [...W.palisade], heightAt, T: THREE }), makeWorks({ W, inst, sp, bam, cyl, heightAt, rand })); };
   // 篝火：本陣ごとに2基。昼へ向けて火勢を落とす
   const FIRE_VS = `in vec4 iF; uniform vec3 uCam; uniform float uTime; out vec2 fu; flat out float fs; void main(){ vec3 r=normalize(cross(vec3(0,1,0),uCam-iF.xyz)); fu=position.xy; fs=iF.w; float s=1.5; gl_Position=projectionMatrix*viewMatrix*vec4(iF.xyz+r*position.x*s*.55+vec3(0,(position.y+.7)*s*.85,0),1.); }`;
   W.addFires = (fx, depthU) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); W.fireAttr = new THREE.InstancedBufferAttribute(new Float32Array(400), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iF', W.fireAttr); g.instanceCount = 0; W.fireGeo = g;

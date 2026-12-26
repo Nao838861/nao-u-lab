@@ -463,7 +463,19 @@ export class Engine {
     for (let c = 0; c < 4; c++) {
       const ctr = v3(); let R;
       if (c < 3) { const b = Math.min(far[c], 9000), k2 = tan * tan * (1 + asp * asp), m = Math.min(b, .5 * (a + b) * (1 + k2)); ctr.copy(cam.position).addScaledVector(dir, m); R = Math.hypot(b - m, b * Math.sqrt(k2)) * 1.03; R = Math.min(R, 6200); a = b * .92; } else { ctr.set(0, 200, 0); R = 6300; }
-      R = Math.pow(2, Math.ceil(Math.log2(R) * 6) / 6); const every = [1, 1, 2, 10][c]; if (!this.shStale[c] && (this.frame + c) % every) continue; this.shStale[c] = 0;
+      R = Math.pow(2, Math.ceil(Math.log2(R) * 6) / 6);
+      // The original already updates c2 every other frame and c3 once per 10. 
+      // Leave their cadence alone; allow only c1 to reuse once, on c2's update frame.
+      const mode=this.dotShadowRate??=(new URLSearchParams(location.search).get('shadowRate')==='alternate');
+      const temporal=mode&&this.b.w>=3200&&this.view===0&&c===1&&!this.fresh;
+      const every=temporal?2:[1,1,2,10][c], h=this.dotSh1??(this.dotSh1={x:NaN,y:0,z:0,dx:0,dy:0,dz:0,sx:0,sy:0,sz:0,r:0});
+      const force=temporal && (!Number.isFinite(h.x) || h.r!==R ||
+        (ctr.x-h.x)**2+(ctr.y-h.y)**2+(ctr.z-h.z)**2>(.045*R)**2 ||
+        dir.x*h.dx+dir.y*h.dy+dir.z*h.dz<.99975 ||
+        L.x*h.sx+L.y*h.sy+L.z*h.sz<.999998);
+      if (!this.shStale[c] && !force && (this.frame + c) % every) continue;
+      this.shStale[c]=0;
+      if(c===1){h.x=ctr.x;h.y=ctr.y;h.z=ctr.z;h.dx=dir.x;h.dy=dir.y;h.dz=dir.z;h.sx=L.x;h.sy=L.y;h.sz=L.z;h.r=R;}
       const tx = 2 * R / S, x = Math.round(ctr.dot(right) / tx) * tx, y = Math.round(ctr.dot(up) / tx) * tx, z = ctr.dot(L), o = this.shCams[c], back = c < 3 ? 2600 + R : 7500;
       o.left = -R; o.right = R; o.top = R; o.bottom = -R; o.near = 0; o.far = back + R + 900; o.position.set(0, 0, 0).addScaledVector(right, x).addScaledVector(up, y).addScaledVector(L, z + back); o.up.copy(up); o.lookAt(v3().copy(o.position).sub(L)); o.updateMatrixWorld(); o.updateProjectionMatrix();
       U.uShM.value[c].copy(new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1)).multiply(o.projectionMatrix).multiply(o.matrixWorldInverse); U.uShInfo.value[c].set(tx, o.far, S, R); this.renderShadow(c);
