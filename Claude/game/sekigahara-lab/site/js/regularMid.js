@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {B} from './motion.js';
-import {P,loft,chain,cloth,sashi,weapon,katana,st,footman,kiba} from './bodies.js';
+import {P,hara,kusazuri,sodeMark,loft,chain,cloth,sashi,weapon,katana,st,footman,kiba} from './bodies.js';
 import {horseL} from './horselod.js';
 const W1='#ffffff',SKIN='#b98a63',CL='#3b3a44',KY='#26262c',WOOD='#6b4a2c',IRON='#b9bcc0',GOLD='#d9a53a',STRAW='#a58d55',LAQ='#15110f',A={arm:1,gl:.5};
 const cyl=(a,b,h,n,open=true)=>new THREE.CylinderGeometry(a,b,h,n,1,open),box=(a,b,c)=>new THREE.BoxGeometry(a,b,c),ball=(r,s,t)=>new THREE.SphereGeometry(r,s,t);
@@ -10,7 +10,7 @@ const finish=ps=>{const g=mergeGeometries(ps),p=g.attributes.position,b=g.attrib
 const spine=(x,y)=>[B.PEL,B.CHE,st(.90,1.04,y)];
 function leg(ps,s){const b=s>0?[9,10,11]:[12,13,14],x=s*.095,C=chain(b,[.465,.085],.03);
  // 袴は太腿と膝で断面を残す。脛は足首までのテーパーをそのままに。
- ps.push(P(loft([[x,.9,-.005,.098,.115],[x,.78,0,.108,.120],[x*1.02,.465,.018,.082,.086],[x,.375,.006,.056,.060]],4,false),CL,0,0,0,C,{t:3}),P(loft([[x,.41,.004,.055,.060],[x,.20,-.008,.050,.054],[x,.07,0,.040,.046]],4,false),KY,0,0,0,C),
+ ps.push(P(loft([[x*.9,.9,-.003,.078,.104],[x*1.02,.70,.004,.099,.112],[x*1.02,.465,.018,.082,.086],[x,.375,.006,.056,.060]],4,false),CL,0,0,0,(x,y)=>y>.56?hara(b[0])(x,y):C(x,y),{t:3}),P(loft([[x,.41,.004,.055,.060],[x,.20,-.008,.050,.054],[x,.07,0,.040,.046]],4,false),KY,0,0,0,C),
  P(loft([[x,.035,-.065,.036,.034],[x,.046,.020,.042,.044],[x,.022,.155,.036,.018]],4),SKIN,0,0,0,b[2],{t:1}),P(box(.098,.016,.262),STRAW,x,.010,.050,b[2]));}
 function arm(ps,s,rank){const b=s>0?[3,4,5]:[6,7,8],x=s*.20,C=chain([B.CHE,b[0],b[1]],[1.365,1.05],.03);
  ps.push(P(loft([[x*.86,1.375,0,.058,.066],[x*.98,1.33,0,.066,.072],[x,1.05,.006,.054,.058],[x,.96,.002,.050,.054]],4,false),CL,0,0,0,C,{t:3}), P(loft([[x,.95,.002,.046,.050],[x,.795,0,.032,.036]],4,false),'#1e1c20',0,0,0,b[1],{gl:.5}),
@@ -18,15 +18,13 @@ function arm(ps,s,rank){const b=s>0?[3,4,5]:[6,7,8],x=s*.20,C=chain([B.CHE,b[0],
  if(rank) ps.push(P(box(.035,.29,.19),W1,s*.28,1.205,0,b[0],{...A,rz:s*.16}));
  else ps.push(P(box(.014,.17,.105),'#2b2825',s*.270,1.225,0,b[0],{gl:1}));
  // 腕の白い識別布は画面上で目立つので復元。元R1と同じ位置・属性。
- ps.push(P(loft([[x,1.155,.003,.067,.071],[x,1.115,.004,.066,.070]],4,false),W1,0,0,0,b[0],{t:6}),P(box(.012,.15,.085),W1,x+s*.072,1.075,0,b[0],{t:6,rz:s*.10}));
+ sodeMark(ps,s,x,C,rank,4,1,2);
 }
-function torso(ps,rank){ps.push(P(loft([[0,.92,0,.178,.132],[0,1.0,.004,.172,.13],[0,1.15,.006,.186,.142],[0,1.30,0,.186,.130],[0,1.39,-.01,.108,.08]],6,false),W1,0,0,0,spine,A),
- P(loft([[0,1.36,-.005,.13,.095],[0,1.455,.004,.056,.058]],5,false),'#5a5650',0,0,0,B.CHE),
- P(loft([[0,.93,0,.185,.135],[0,.8,0,.17,.13]],5,false),CL,0,0,0,B.PEL));
+function torso(ps,rank,uma=false){ps.push(P(loft([[0,.92,0,.178,.132],[0,1.0,.004,.172,.13],[0,1.15,.006,.186,.142],[0,1.30,0,.186,.130],[0,1.39,-.01,.108,.08]],6,false),W1,0,0,0,spine,A),
+ P(loft([[0,1.36,-.005,.092,.070],[0,1.455,.004,.056,.058]],5,false),'#5a5650',0,0,0,B.CHE),
+ P(loft([[0,.93,0,.166,.121],[0,.82,0,.160,.116]],5,false),CL,0,0,0,hara()));
  // 草摺の一枚ずつの裏面と厚みを統合し、外側の板・色・腰から腿のボーンを残す。
- const N=5;
- for(let i=0;i<N;i++){const a=i/N*6.283+.3,sx=Math.sin(a),cz=Math.cos(a),w=1.20/N,bw=(x,y)=>[B.PEL,x>0?9:12,st(.90,.62,y)*.55*(cz>-.3?1:.35)];
- const g=new THREE.PlaneGeometry(w,.23,1,1);ps.push(P(g,W1,sx*.235,.795,cz*.19,bw,{...A,ry:a}));}
+ kusazuri(ps,rank,uma,1,2,A);
  ps.push(P(loft([[.205,.985,.2,.015,.022],[.232,.94,0,.016,.024],[.258,.82,-.50,.010,.014]],3),rank?'#2a0f0c':LAQ,0,0,0,B.PEL,{gl:.5}));}
 function head(ps,kind){const h=B.HEA;ps.push(P(ball(.100,5,4),SKIN,0,1.535,.008,h,{sx:[.88,1.18,1],t:1}),P(cyl(.052,.058,.13,4),SKIN,0,1.43,0,(x,y)=>[h,B.CHE,st(1.43,1.38,y)],{t:1}));
  const hat=(R,n)=>new THREE.LatheGeometry(R.map(([a,b])=>new THREE.Vector2(a,b)),n);
@@ -46,7 +44,7 @@ const HORSE={tu:8,tt:[0,1.4,3,5,7,9,10,11.6,13.3,15.5,18],hu:6,ht:[0,1.4,3,5.6,8
 export function regularMid(w,rank=false){
  if(w==='taisho')return kiba(1,true); // 兜飾り全種の大将は独立。ここでは変更しない。
  const ps=[];if(w==='kiba'){horseL(ps,1,HORSE);rank=true;}
- for(const s of [1,-1]){leg(ps,s);arm(ps,s,rank);}torso(ps,rank);head(ps,w==='kiba'?'horn':rank?'crescent':'hat');
+ for(const s of [1,-1]){leg(ps,s);arm(ps,s,rank);}torso(ps,rank,w==='kiba');head(ps,w==='kiba'?'horn':rank?'crescent':'hat');
  if(w==='kiba'){midSashi(ps,.5,1.0);midWeapon(ps,'yari',true);}
  else{if(!['nob','uma','umafan','nimotsu'].includes(w)){midSashi(ps);katana(ps,2);}midWeapon(ps,w,rank);}
  return finish(ps);
