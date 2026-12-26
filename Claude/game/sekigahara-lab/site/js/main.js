@@ -498,8 +498,9 @@ function evInfo(e) {
     return { ...info, body: '本陣を約' + meters + 'm下げても小早川と毛利が追いすがり、立て直せない。家康は残る兵をまとめて戦場から退く。' };
   }
   if (e.id === 'kobaya_west' && e.pincer) return EVENTS.kobaya_west_pincer;
+  if (e.id === 'konishi_flee' && e.alone) return EVENTS.konishi_flee_alone;
   if (e.displaced && (e.id === 'kobaya_breakthrough' || e.id === 'east_line_crack')) {
-    const info = EVENTS[e.id], ids = ['kobayakawa',...e.displaced];
+    const info = EVENTS[e.alone ? e.id + '_alone' : e.id], ids = ['kobayakawa',...e.displaced];
     const names = e.displaced.map(id=>SIM.byId[id].name+'隊').join('・');
     return { ...info, focus: ids, who: ids, body: names + 'が持ち場を離れた。' + info.body };
   }

@@ -1752,6 +1752,8 @@ const EVENTS = {
     body: '南天満山の麓で宇喜多勢の一部が退き始めた。ほかの備はまだ持ち場にいる。前線と秀家の本隊の間に間隔が開いていく。' },
   konishi_flee: { title: '小西隊、崩れる', tag: '通説', who: ['konishi'], focus: ['konishi'], shot: 'rout', realtimeTalk: true,
     body: '大谷隊が崩れて側面が開き、小西隊も崩れる。行長は伊吹山中へ逃れていく。' },
+  konishi_flee_alone: { title: '小西隊、崩れる', tag: 'もしも', who: ['konishi'], focus: ['konishi'], shot: 'rout', realtimeTalk: true,
+    body: '大谷隊はまだ持ち場にいるが、朝から戦い続けた小西隊が先に崩れる。行長は伊吹山中へ逃れていく。' },
   ukita_flee: { title: '宇喜多隊、総崩れ', tag: '通説', who: ['ukita', 'kobayakawa'], focus: ['ukita'], shot: 'rout', slow: true, realtimeTalk: true,
     body: '南天満山の麓で踏みとどまっていた宇喜多勢の戦列が崩れた。秀家の本隊が退き始め、まだ持ち場にいた備も後に続く。' },
   mitsunari_flee: { title: '石田隊が崩れ、三成が笹尾山を離れる', tag: '通説', who: ['ishida'], focus: ['ishida'], slow: true,
@@ -1796,6 +1798,10 @@ const EVENTS = {
     body: '松尾山から下った小早川隊が、宇喜多勢と交戦中の東軍を横から突く。最初の隊が退き、小早川隊はその空いた持ち場を越えて隣の隊へ向かう。' },
   east_line_crack: { title: '東軍の崩れ、隣の隊へ', tag: 'もしも', who: ['kobayakawa', 'ieyasu'], focus: ['kobayakawa', 'ieyasu'], slow: true,
     body: '南の戦線で複数の隊が持ち場を離れ、崩れが広がる。背後の毛利に兵を割いた家康は、空いた戦線を埋められない。' },
+  east_line_crack_alone: { title: '東軍の崩れ、隣の隊へ', tag: 'もしも', who: ['kobayakawa', 'ieyasu'], focus: ['kobayakawa', 'ieyasu'], slow: true,
+    body: '南の戦線で複数の隊が持ち場を離れ、崩れが広がる。小早川隊は空いた所を抜けて、家康の本陣へ向かう。' },
+  kobaya_at_hq: { title: '家康の3万、小早川を受け止める', tag: 'もしも', who: ['ieyasu', 'kobayakawa'], focus: ['ieyasu', 'kobayakawa'], slow: true,
+    body: '前線を抜いた小早川隊が、家康の本陣に正面から当たる。南宮山の毛利は動いていないので、直属の3万は背後を気にせず、そのまま小早川に向き合う。' },
   rear_reserve: { title: '東軍、背後へ兵を回す', tag: 'もしも', who: ['ieyasu', 'honda', 'tadayoshi'], focus: ['ieyasu', 'mori', 'tadayoshi', 'honda'], slow: true,
     body: '正面では西軍が持ちこたえ、松尾山から下った小早川も戦い始めた。家康は背後の毛利を食い止めるため、本多忠勝と松平忠吉を本陣の後ろへ回す。忠吉が離れた分、正面の押さえが薄くなった。' },
   ieyasu_gives_ground: { title: '挟撃を受け、家康本陣が後退', tag: 'もしも',
@@ -1895,7 +1901,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
   at(H(8, 35), 'ishida_fence', (S) => S.emit('ishida_fence'));
   when('sakon_voice', (S) => S.t >= H(9, 15) && !isBroken(U(S, 'sakon')) && U(S, 'sakon').fighting, (S) => S.emit('sakon_voice'));
   at(H(10, 25), 'ishida_hold', (S) => { if (!isBroken(U(S, 'ishida'))) S.emit(O.kobaya === 'early' ? 'ishida_hold_early' : 'ishida_hold'); });
-  when('ieyasu_reserve', (S) => S.t >= H(12, 50) && !U(S,'ieyasu').parts && (O.kikkawa !== 'open' || O.kobaya !== 'west' || !S.fired.has('mori_rear')) && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
+  when('ieyasu_reserve', (S) => S.t >= H(12, 50) && !U(S,'ieyasu').parts && O.kobaya !== 'west' && !isBroken(U(S, 'ieyasu')), (S) => S.emit('ieyasu_reserve'));
   const southOpen = S => S.fired.has('ukita_flee') && isBroken(U(S, 'konishi')) && !isBroken(U(S, 'ishida'));
   when('ishida_flank', southOpen, S => {
     // 両隣の戦線がなくなれば、正面を固めた陣の防御補正を解く。
@@ -2011,7 +2017,7 @@ function makeBrain(opts = DEFAULT_OPTS) {
     at(H(12, 0), 'toi', (S) => S.emit('toi_deppo'));
     at(H(12, 6), 'kneutral', (S) => S.emit('kobaya_neutral'));
   } else if (O.kobaya === 'west') {
-    at(H(12, 0), 'kwest', (S) => { U(S, 'kobayakawa').q = 0.9; U(S, 'kobayakawa').speed = 1.1; attack(S, 'kobayakawa', 'todo'); S.emit('kobaya_west', O.kikkawa === 'open' ? { pincer: true } : undefined); });
+    at(H(12, 0), 'kwest', (S) => { U(S, 'kobayakawa').q = 0.9; U(S, 'kobayakawa').speed = 1.1; attack(S, 'kobayakawa', 'todo'); S.emit('kobaya_west', { pincer: true }); });
   }
   // 本隊の手前で迎え撃つ。交戦と実際の後退を確かめてから解説する。
   const otaniClash = (S) => S.flags.betrayT && !isBroken(U(S, 'otani')) && !isBroken(U(S, 'kobayakawa'));
@@ -2332,9 +2338,10 @@ function makeBrain(opts = DEFAULT_OPTS) {
     const elapsed = S.t - S.flags.escapeAt;
     return elapsed >= 60 && (!S.flags.rearStand || S.fired.has('toyohisa_die') || elapsed >= 600);
   }, S => { S.flags.legacyAt = S.t; S.emit('shimazu_legacy'); });
-  // 毛利・小早川が揃って参戦する仮想分岐のみ。本陣の向きは交戦中に変わるため、
-  // 背後からの接敵は mori_rear で認定し、その後は同じ相手との実際の交戦を追う。
-  if (O.kikkawa === 'open' && O.kobaya === 'west') {
+  // 小早川が西軍で参戦する仮想分岐。横からの圧力・隣の隊への攻め方・家康へ向かう条件は、毛利が動くかどうかに関わらず同じ。
+  // 挟撃（家康が兵を背後へ回す・本陣が押し戻される・撤収する）は、毛利が本陣の背後に接敵した時（mori_rear）だけ起きる。
+  // 本陣の向きは交戦中に変わるため、背後からの接敵は mori_rear で認定し、その後は同じ相手との実際の交戦を追う。
+  if (O.kobaya === 'west') {
     const live = u => !isBroken(u) && u.side === 'W';
     const allies = ['ishida', 'ukita', 'konishi', 'otani'];
     const guards = ['honda', 'tadayoshi'];
@@ -2363,11 +2370,13 @@ function makeBrain(opts = DEFAULT_OPTS) {
       }
     }});
     when('kobaya_breakthrough', S=>!S.result && lineLosses(S)>=1, S=>S.emit('kobaya_breakthrough', { displaced: lostSouth(S) }));
-    when('east_line_crack', S=>!S.result && lineLosses(S)>=2 && S.fired.has('rear_reserve'), S=>{
+    when('east_line_crack', S=>!S.result && lineLosses(S)>=2 && (O.kikkawa !== 'open' || S.fired.has('rear_reserve')), S=>{
       S.flags.eastLineCrack = S.t;
-      S.emit('east_line_crack', { displaced: lostSouth(S) });
+      S.emit('east_line_crack', { displaced: lostSouth(S), alone: O.kikkawa !== 'open' });
       setOrder(S,'kobayakawa',{type:'attack',target:'ieyasu',targets:['ieyasu']});
     });
+    if (O.kikkawa !== 'open') when('kobaya_at_hq', S=>!S.result && S.flags.eastLineCrack && !isBroken(U(S,'ieyasu')) &&
+      live(U(S,'kobayakawa')) && contact(U(S,'ieyasu'),U(S,'kobayakawa')), S=>S.emit('kobaya_at_hq'));
 
     const engaged = (u, side) => (u.parts ?? [u]).some(p => !isBroken(p) &&
       p.contacts.some(v => v.side === side && !isBroken(v)));
@@ -2491,7 +2500,8 @@ function makeBrain(opts = DEFAULT_OPTS) {
     // 残兵は退いても、吉継と五助の別れはこの地点に残す。
     const { x, z } = S.byId[uid];
     if (uid === 'konishi') S.flags.konishiRoutStart = { x, z };
-    S.emit(ev, ev === 'yoshitsugu' ? { place: { x, z } } : undefined);
+    // 大谷隊が崩れていない条件（もしも）では、小西隊の崩れを「側面が開いた」とは言わない。
+    S.emit(ev, ev === 'yoshitsugu' ? { place: { x, z } } : uid === 'konishi' && !S.fired.has('rout:otani') && S.byId.otani.status !== 'gone' ? { alone: true } : undefined);
   });
   const brain = (S) => {
     for (const r of rules) if ((r.repeat || !S.fired.has('rule:' + r.id)) && r.when(S)) { if (!r.repeat) S.fired.add('rule:' + r.id); r.fn(S); }
