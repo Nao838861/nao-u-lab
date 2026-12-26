@@ -264,6 +264,9 @@ void main(){
   h1=.47+.22*fract(seed*7.3); h2=.47+.33*fract(seed*3.7); // 布の色は、離れた時の粗い形と同じ系統にそろえる
   #endif
   int bi=int(bn.x+.5),kind=int(a0.z+.5); vec3 p=position,n=normal;
+  #ifdef SHADOW
+  if(kind==2||kind==38) return; // 面頬と髭。寄りの武将の素顔には無い物・隙間の無い塊なので、影にすると口の下が黒くつぶれる
+  #endif
   #if defined(HERO)||defined(FUR)
   vfu=0.; if(bi>=18&&bi<=33) for(int i=0;i<8;i++) if(uFurI[i].x==float(id)) vfu=uFurI[i].y; // 馬の骨に付く面だけ。陣羽織はたてがみと同じ材質の印を持つので、乗り手の物を巻き込まない
   #endif
