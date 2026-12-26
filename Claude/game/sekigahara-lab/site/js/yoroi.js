@@ -28,6 +28,7 @@ function cordSet(C, S, L) {
 
 const cordAdd = (T, ps, g, b, t = 35) => { const ao = g.userData.ao; T.add(ps, g, W1, b, { gl: CORD, t, col: (x, y, z, i) => [ao[i] * CC[0], ao[i] * CC[1], ao[i] * CC[2]] }); };
 let CC = [1, 1, 1], seed = 1, KG = KIN, AU = '#c89a3e'; // 縁の金具の光り方と色。人ごとに yoroi() で決める
+export const MUNE = [.017, .009]; // 胸板と押付板の、下の縁の張り出し
 /** 札の一段と威糸。S(u, q, e)、L 幅(m)、vis 上の段に隠れない所が始まる割合、dens 威糸の詰まり（.5以上は毛引、0 は無し） */
 function row(T, ps, dens, S, L, b, { vis = .16, last = false, lace = true, t = 0, color = W1, arm = 1, ct = 35, ita = 0 } = {}) {
     if (ita) { // 板札：一枚の板。段の上に結び、その下に二筋の紐
@@ -60,7 +61,7 @@ export function yoroi(ps, w, T) {
   // 脇の引き合わせ：二枚の胴を合わせる縁と、結びの緒
   for (const s of [1, -1]) { for (const d of [-.05, .05]) add(ps, tube(Array.from({ length: 9 }, (_, i) => { const y = mix(1.264, .915, i / 8), a = s * (PI / 2 + .05) + d; return [sin(a) * (RX(y) + .0095), y, .004 + cos(a) * (RZ(y) + .0095)]; }), .0030, 7, 30), W1, spine, { arm: 1, gl: URU }); }
   // 胸板と押付板：漆の板に金の覆輪、八双の鋲
-  for (const f of w.kyo ? [-1] : [1, -1]) { const E = (u) => .030 * (2 * u - 1) ** 2 * (f > 0 ? 1 : .6), P = (u, v, o = 0) => { const a = (u - .5) * 1.75, y = 1.322 + (.062 + E(u)) * v, r = 1 - .10 * v * v; return [sin(a) * (.178 * r + o) * f, y, f * (cos(a) * .134 * r + o) + .002 * f]; };
+  for (const f of w.kyo ? [-1] : [1, -1]) { const E = (u) => .030 * (2 * u - 1) ** 2 * (f > 0 ? 1 : .6), P = (u, v, o = 0) => { const a = (u - .5) * 1.75, y = 1.322 + (.062 + E(u)) * v, r = 1 - .10 * v * v, k = (1 - v) ** 2; return [sin(a) * (.178 * r + .012 * k + o) * f, y - .012 * k, f * (cos(a) * (.134 * r + MUNE[f > 0 ? 0 : 1] * k) + o) + .002 * f]; }; // 下の縁は、すぐ下の段の内側へ沿うまで張り出す（まっすぐ下ろすと 2 cm 奥に離れて、上から隙間の中が見える）
     add(ps, sheet(40, 10, (u, v) => P(u, v, .0035 * sin(PI * min(1, v * 1.05))), (u, v) => [u * .3, v * .07]), W1, B.CHE, { arm: 1, gl: URU }); const rim = []; for (let i = 0; i <= 5; i++) rim.push(P(0, i / 5 * .97, .002)); for (let i = 1; i < 16; i++) rim.push(P(i / 16, 1, .001)); for (let i = 5; i >= 0; i--) rim.push(P(1, i / 5 * .97, .002)); add(ps, tube(rim, .0036, 9, 90), AU, B.CHE, { gl: KG }); for (const u of [.12, .5, .88]) rivet(P(u, .28, .0045), .0034, AU, B.CHE); }
   // 肩上と、胴を吊る高紐：二本の組紐を責鞐で留める
   const cc = w.cd?.[0] ?? '#6a5a3c'; if (!w.kyo) for (const s of [1, -1]) {

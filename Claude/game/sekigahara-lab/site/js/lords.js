@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { B } from './motion.js';
 import { loft, curve, st } from './bodies.js';
-import { yoroi, shikoro, fitKabuto, eri, haori, CORD, URU, KIN } from './yoroi.js';
+import { yoroi, shikoro, fitKabuto, eri, haori, CORD, URU, KIN, MUNE } from './yoroi.js';
 import { boneOf, buildFace, faceHair, hairdo, HIMO, yellAt } from './kao.js';
 const { sin, cos, PI, max, min, abs, hypot, atan2, sqrt, exp } = Math, TAU = PI * 2, GOLD = '#8a6424', AU = '#6e4f1f', mix = (a, b, t) => a + (b - a) * t, G = (v, c, w) => exp(-(((v - c) / w) ** 2));
 const IRON = .66, WEAVE = .71, DAMASK = .73, MOTIF = .77, HAIR = .82, MET = .94, LACQ = .5; // 描き分けの番号（a0.w）。描く側は troops.js
@@ -171,7 +171,7 @@ function tassel(ps, [x, y, z], c, L, b) { add(ps, ball(.0068, 10, 8), c, b, { at
 const coatBN = haori;
 /** 具足の肩に布を掛けた面。KO から見た向き（方位 a、上向き e）ごとの、いちばん外の点までの長さ */
 const KO = [0, 1.27, -.004]; let KT = null; function kake() { const A = 96, E = 30, n = A * E, R = new Float32Array(n), put = (x, y, z, o = 0) => { for (const s of [1, -1]) { const dx = x * s, dy = y - KO[1], dz = z - KO[2], r = hypot(dx, dy, dz), i = Math.floor((atan2(dx, dz) / TAU + 1) * A) % A, j = min(E - 1, Math.floor(max(0, Math.asin(dy / r)) / (PI / 2) * E)); R[j * A + i] = max(R[j * A + i], r + o); } };
-  for (const F of [1, -1]) for (let i = 0; i <= 40; i++) for (let k = 0; k <= 12; k++) { const u = i / 40, v = k / 12, a = (u - .5) * 1.75, r = 1 - .10 * v * v; put(sin(a) * .178 * r, 1.322 + (.062 + .030 * (2 * u - 1) ** 2 * (F > 0 ? 1 : .6)) * v, F * (cos(a) * .134 * r + .002), .005); } // 胸板・押付板
+  for (const F of [1, -1]) for (let i = 0; i <= 40; i++) for (let k = 0; k <= 12; k++) { const u = i / 40, v = k / 12, a = (u - .5) * 1.75, r = 1 - .10 * v * v, q = (1 - v) ** 2; put(sin(a) * (.178 * r + .012 * q), 1.322 + (.062 + .030 * (2 * u - 1) ** 2 * (F > 0 ? 1 : .6)) * v - .012 * q, F * (cos(a) * (.134 * r + MUNE[F > 0 ? 0 : 1] * q) + .002), .005); } // 胸板・押付板
   for (let i = 0; i <= 90; i++) for (let k = 0; k <= 8; k++) { const a = i / 90 * PI, y = mix(1.27, 1.33, k / 8), S = sin(a); if (y < 1.335 - .058 * st(.72, .92, S)) put(S * .201, y, .004 + cos(a) * .159); } // 胴の上の段
   for (let i = 0; i <= 10; i++) for (const y of [1.272, 1.284, 1.297]) { const x = i / 10 * .080; put(x, y, -.181 * sqrt(1 - (x / .19) ** 2)); } // 羽織の内の総角
   for (let i = 0; i <= 8; i++) for (let k = 0; k <= 40; k++) { const a = PI * k / 40; put(.098 + .012 * sin(a) + (i / 8 - .5) * .058, 1.375 + .046 * sin(a), .100 * cos(a) - .004, .003); } // 肩上
