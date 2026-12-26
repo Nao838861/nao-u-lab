@@ -2,6 +2,7 @@
 // かたまりの濃さは「煙の量 ÷ 体積」。膨らんだ分だけ薄くなる。半分の解像度に描き、奥行きを見て拡大する。TAA がざらつきを均す
 import * as THREE from 'three';
 import { T_FIRE } from './motion.js';
+import { ZGLSL } from './engine.js';
 const MAX = 96, LIFE = 11, FAR = 130; // 発数の上限、寿命(秒)、これより遠い発砲は troops.js の板で描く
 // 構えごとの筒先（前、上、仰角）。troops.js の muzzle() と同じ値
 export function makePlumes({ eng, U, GLSL, heightAt, state, CL, agents }) {
@@ -29,7 +30,7 @@ export function makePlumes({ eng, U, GLSL, heightAt, state, CL, agents }) {
         if(fine&&max(s,j)>-.30){ vec4 h=textureLod(uNoise,u*2.3+n.rgb*.22+vec3(t*.010),0.); float f=(h.b-.5)*.80+(h.g-.5)*.55; if(s<.75){ float h2=textureLod(uNoise,u*6.1+h.rgb*.15,0.).r; f+=(h2-.5)*.42; } s+=f*(1.-.6*clamp(s,0.,1.)); j+=f*1.2; }
         // 量は変わらない：濃さ＝量÷体積。縁ほど空気が混じる
         float M=(k.w>.5?.050:.95)*uK*mix(.40,1.55,fract(k.z*3.7)),V=R*R*R,soft=.22+.05*t; return smoothstep(0.,soft,s)*min(5.,M/V)*(.55+.45*smoothstep(0.,.9,s))+smoothstep(0.,.5,j)*(k.w>.5?2.2:1.5)*uK*exp(-t*2.4); }
-      void main(){ vec2 uv=gl_FragCoord.xy/uSR; float z=texture(tDepth,uv).r; vec4 w=uInvVP*vec4(uv*2.-1.,.5,1.); vec3 rd=normalize(w.xyz/w.w-uCam); float ca=max(.05,dot(rd,uFwd)),zz=uNearFar.x*uNearFar.y/(uNearFar.y-z*(uNearFar.y-uNearFar.x));
+      void main(){ vec2 uv=gl_FragCoord.xy/uSR; float z=texture(tDepth,uv).r; vec4 w=uInvVP*vec4(uv*2.-1.,Z_RAY,1.); vec3 rd=normalize(w.xyz/w.w-uCam); float ca=max(.05,dot(rd,uFwd)),zz=Z_LIN(z,uNearFar);
         vec3 i0=(lo-uCam)/rd,i1=(hi-uCam)/rd,mn=min(i0,i1),mx=max(i0,i1); float s0=max(max(mn.x,mn.y),max(mn.z,.02)),s1=min(min(mx.x,mx.y),min(mx.z,zz/ca)); if(s1<=s0) discard;
         float R=k.y,t=k.x,fade=1.-smoothstep(${(LIFE * .55).toFixed(1)},${LIFE.toFixed(1)},t); int N=int(clamp((s1-s0)/(R*.075),10.,34.)); float ds=(s1-s0)/float(N),jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+5.588238*mod(uFrame,64.),vec2(.06711056,.00583715))));
         float mu=dot(rd,uSunDir),ph=.62*(1.-.36)/pow(1.36-1.2*mu,1.5)+.55; vec3 up=vec3(.78,.94,1.18)*.27,dn=vec3(.52,.44,.30)*.20; vec3 col=vec3(0.); float T=1.,zc=0.,zw=1e-4;
@@ -45,7 +46,7 @@ export function makePlumes({ eng, U, GLSL, heightAt, state, CL, agents }) {
   if (new URLSearchParams(globalThis.location?.search || '').get('warmPlume') !== '0') { P.warmScene = sc; P.warmLocations = () => { eng.r.properties.get(mat).currentProgram?.getUniforms?.(); }; }
   // 仕上げに重ねる一枚。小さい絵の隣り合う4点を、奥行きの近さで重みを付けて混ぜる
   const cu = { tS: { value: null }, tDepth: eng.depthU, uSR: uS.uSR, uRes: U.uRes ?? { value: new THREE.Vector2() } }, quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: cu, vertexShader: 'out vec2 uv0; void main(){ uv0=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: `precision highp float; in vec2 uv0; out vec4 o; uniform sampler2D tS,tDepth; uniform vec2 uSR; void main(){ vec2 f=uv0*uSR-.5,i=floor(f); f-=i; float z=1./max(1e-7,1.-textureLod(tDepth,uv0,0.).r); vec4 s=vec4(0.); float w=0.; for(int k=0;k<4;k++){ vec2 g=vec2(k&1,k>>1),q=(i+g+.5)/uSR; float zz=1./max(1e-7,1.-textureLod(tDepth,q,0.).r),a=((k&1)==1?f.x:1.-f.x)*((k>>1)==1?f.y:1.-f.y)/(.02+abs(zz-z)/z)+1e-5; s+=textureLod(tS,q,0.)*a; w+=a; } o=s/w; if(o.a<.002) discard; }` })); quad.frustumCulled = false; quad.renderOrder = -5; quad.visible = false; eng.fx.add(quad);
+    fragmentShader: ZGLSL + `precision highp float; in vec2 uv0; out vec4 o; uniform sampler2D tS,tDepth; uniform vec2 uSR; void main(){ vec2 f=uv0*uSR-.5,i=floor(f); f-=i; float z=1./Z_INV(textureLod(tDepth,uv0,0.).r); vec4 s=vec4(0.); float w=0.; for(int k=0;k<4;k++){ vec2 g=vec2(k&1,k>>1),q=(i+g+.5)/uSR; float zz=1./Z_INV(textureLod(tDepth,q,0.).r),a=((k&1)==1?f.x:1.-f.x)*((k>>1)==1?f.y:1.-f.y)/(.02+abs(zz-z)/z)+1e-5; s+=textureLod(tS,q,0.)*a; w+=a; } o=s/w; if(o.a<.002) discard; }` })); quad.frustumCulled = false; quad.renderOrder = -5; quad.visible = false; eng.fx.add(quad);
   P.clear = () => { P.list.length = 0; P.ids.clear(); P.n = 0; g.instanceCount = 0; quad.visible = false; };
   // 毎コマ：撃った兵を見つけて足し、齢を進め、奥から順に並べる。撃った兵の動きが遅回しの間は、煙も同じ遅さで進む
   P.step = (dt, cam) => { const e = cam.position, S = state.scale, L = P.list, by = new Map(L.map((p) => [p.id, p]));

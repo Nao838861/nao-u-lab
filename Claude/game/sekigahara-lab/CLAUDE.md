@@ -2,7 +2,7 @@
 
 > 作業途中の差分と引き継ぎは `wip/HIKITSUGI.md`。別の PC では `python tools/wip.py load` で作業場を戻し、区切る時は `python tools/wip.py save` をして commit・push する。
 
-17万人の合戦を実地形で再生する three.js r160 / WebGL2 の作品。ビルド不要の静的サイト。会話は日本語で、簡潔に。
+17万人の合戦を実地形で再生する three.js r187 / WebGL2 の作品。ビルド不要の静的サイト。会話は日本語で、簡潔に。
 
 - 公開先: https://claude.ai/artifact/MFuQofGikbETgBAtXkChwv （slug a40b7c2c-3c74-4049-8849-aaab29ba2179、公開中の版 1798157990-99b6＝開発版 61c48e6671＋解説動画の無い時の文だけ、2026-12-25 に了承を得て更新、公開範囲 public、title「関ヶ原 1600 極」、capabilities downloads）
 - `site/` … 開発中（未公開）。`site_published_ref/` … 公開中に近い版の比較用（data と img は省略。公開版はこれに品質の自動引き下げ廃止を加えたもの）
@@ -43,7 +43,7 @@
 - 冒頭の霧の帯は engine.js の uBank / uBankD。両軍のあいだから薄く始め、800m かけて濃くする。始まりを詰めると境目の線が見え、刻みを減らすと縞が出る。
 - 題字の三打は odaiko だけで聞かせ、合奏は「原」の一打から入れる。書き出しは切り替わりごとに画を一から送り、画質を一定にする方式（quantizer）を使う。平均の容量を守る方式だと、切り替わりの直後だけブロック状に崩れる。
 - 落馬の馬は motion.js の HK（体の姿勢）と STEP / TOUCH（足の運び）で決まる。乗り手が宙にいる間の計算は別。寄りの馬の影は従来の粗い体で落とすので、影だけ少し痩せさせている（しないとくぼみに黒い斑点が出る）。
-- 手前を描かない境目（near）は nearestGround が決める。地面だけでなく近くの隊と大将までの距離でも抑える（谷を向くと大将が切れて消えていた）。
+- **深度は Reversed-Z（D32F、手前 1・奥 0、EXT_clip_control）**。near は、ふだん 0.25 m で固定。一騎打ちは 0.65 m、武将の寄りは 0.96 m が上限（main.js の `eng.lens`。レンズの前を槍や旗が横切らないようにする。カメラが低い時は地面までの距離×0.12 まで短くして、写す相手を切らない）、far は 60 km。拡張が無いブラウザと `?rz=0` では従来の向きに戻り、near は nearestGround が決める（地面・近くの隊・大将までの距離で抑える）。向きに関わる式は engine.js の `RZ`（JS）と `ZGLSL`（GLSL）だけに書く。新しいシェーダーで `gl_FragCoord.z`・`tDepth`・`setFromProjectionMatrix` を直に使わない。画面全体を塗るカメラは `OrthographicCamera`（素の `THREE.Camera` は例外で止まる）。影のカスケードは D24。レンズのすぐ前の草は `uKusa` で低くする。
 - 種別(a0.z): 10-21 武将ごとの兜飾り、22 顎髭、23 頬髭、26 兜、27 陣羽織、28 采配、29 直政の槍。光沢(a0.w): .10 毛並み .11 額に流れ星の出る馬の頭 .15 陣羽織 .20 襟・組紐 .25 肌 .45 目 .6 札と威糸
 
 ## 本編を予告編の水準へ（2026-12-24 夜）
@@ -164,7 +164,7 @@
 - **動きの表（data/motion.bin）**：クリップの標本を焼いて同梱する。motion.js・nigiri.js・gripfix.js を変えたら `node tools/motion_bake.mjs` で焼き直す（忘れると起動時にその場で計算し、公開用の写しは作成時に止まる）。
 - **足軽のめり込み（hero.js、LOD0）**：袴・腰の布・草摺・帯・胴の裾は、同じ「曲がり方の式」（MOMO / hara / kusa）でウェイトを決める。片方だけ変えると、脚を上げた時に腿が草摺を突き抜ける。籠手・小板・輪・袖印の太さは、袖の太さの表（UDE）から作る。`ps.sg`＝足軽だけの形。測る道具は `GPT/.tmp/sekigahara-work/mekori/dougu/hakaru.mjs`（git 外）。残り：膝をついた時の草摺と鞘、腕が胴に入る動き。武者・騎馬・武将は作業中。
 - **近い兵の LOD（heroMid.js・regularMid.js・troops.js の T.lod、2026-12-26）**：寄りの形（槍 69,298 三角形）の下に5段（34,742／16,044／10,060／5,010／2,519）。頂点・色・骨・表情は元の形と共有し、面の番号だけを減らす。段は、画面に映る高さ（px）と近い順の位で決め、顔が大きく映る人は細かい段を保つ（crowd4k・T.protectFaces）。普通の兵の LOD0・LOD1 は、同じ関数の分割数を減らした軽い形（槍 3,752／822）。草摺・袴・帯は hero.js と同じ曲がり方の式（bodies.js の `hara`・`kusazuri`・`sodeMark`、regularMid.js も同じ物を読む）。槍の赤い房は LOD1 にも付ける（無いと 9〜29 m で房が消える）。
-- **形を変えたら段を焼き直す**：hero.js・heads.js・head.bin・hands.bin で面の数や並びが変わると、data/hero-mid.lod が合わなくなり、全員が元の細かい形に戻る（警告は出ない。重くなるだけ）。`node tools/lod_bake.mjs`（17秒、CPU だけ）で焼き、`--check` で確かめる。three r160 が要る（tools/lod/three に置くか THREE_DIR）。旗の布だけは全段で元の格子（減らすと揺れた時に暗い三角が出る）。
+- **形を変えたら段を焼き直す**：hero.js・heads.js・head.bin・hands.bin で面の数や並びが変わると、data/hero-mid.lod が合わなくなり、全員が元の細かい形に戻る（警告は出ない。重くなるだけ）。`node tools/lod_bake.mjs`（1分ほど、CPU だけ）で焼き、`--check` で確かめる。形は index.html の importmap の three.js で作る（GPU を切った Chrome。版を替えた時も焼き直す）。旗の布だけは全段で元の格子（減らすと揺れた時に暗い三角が出る）。
 - 比べる時の切り替え：`?regular=off`（普通の兵の軽い形）、`?shadowLOD=off`（影の段）、`?bgLOD=off`（遠めの兵の段を早めに落とす）、`?faceLOD=off`（顔の保護）。`terrainRows=1`・`dotTroopVS=both`・`dotBambooMainLOD=1` は試した物で、動く場面では速くならなかったので既定は切。
 - 4K 最高画質の GPU 時間（中央、RTX 4070 Ti、前→後）：乱戦 38.7→29.9、騎馬 43.1→34.3、武将 34.1→26.3、中空 29.1→25.3、開戦 32.5→31.3 ms。60fps は未達。
 - **武者・騎馬武者のめり込み（hero.js）**：足軽と同じ曲がり方の式と袖の太さの表を、武者と騎馬にも使う（）。騎馬の斜め後ろの草摺2枚は鞍の居木の上へ開く。大袖は上の段ほど胴にも付ける。

@@ -3,7 +3,7 @@
 // 木の位置と本数は world.js の buildTrees が決める。ここでは決めない。
 import * as THREE from 'three';
 import { weld } from './weld.js';
-import { gMaterial } from './engine.js';
+import { gMaterial, RZ } from './engine.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t;
 
@@ -113,9 +113,19 @@ export function makeTrees({ W, TU, rand, gl }) {
   // 板の上に、撮った時の奥行きを戻す。幹・枝の前後が付き、影と接地の陰が立体になる
   // 板はいちばん手前の深さで立て、画素ごとに奥へ下げるだけにする（隠れた画素を描く前に捨てられる）
   #ifdef DEPTH_GE
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+  layout(depth_less) out float gl_FragDepth;
+  #else
   layout(depth_greater) out float gl_FragDepth;
   #endif
-  void impDepth(float d){ float z=ivz+d; gl_FragDepth=clamp(.5+.5*(ip.x*z+ip.y)/(ip.z*z+1.+ip.z),0.,1.); }\n`;
+  #endif
+  void impDepth(float d){ float z=ivz+d; float q=(ip.x*z+ip.y)/(ip.z*z+1.+ip.z);
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+  gl_FragDepth=clamp(q,0.,1.);
+  #else
+  gl_FragDepth=clamp(.5+.5*q,0.,1.);
+  #endif
+  }\n`;
   let impMat = gMaterial({ uniforms: impU, side: THREE.DoubleSide, vs: COMMON + `
   in float iid; uniform sampler2D tTree; uniform float uTime,uLodD; uniform vec2 uWind; uniform sampler3D uNoise; uniform vec3 uCam,uSunDir; uniform vec4 uImp[4]; out vec2 iuv; out float ivz; flat out vec4 ib,ip; flat out vec3 itc; flat out vec2 irot;
   void main(){ int i=int(iid)*2; ivec2 q=ivec2(i%2048,i/2048); vec4 a=texelFetch(tTree,q,0),b=texelFetch(tTree,q+ivec2(1,0),0),I=uImp[int(b.w)]; float c=cos(b.x),s=sin(b.x); vec3 ctr=a.xyz+vec3(0.,I.z*a.w*b.y,0.);
@@ -130,12 +140,18 @@ export function makeTrees({ W, TU, rand, gl }) {
     float g=textureLod(uNoise,vec3((a.xz-uWind*uTime*4.)/120.,.5),0.).r-.35; v.xz+=normalize(uWind)*(g*1.4+sin(uTime*1.7+a.x*.7)*.22)*.10*a.w*(p.y+1.);
     float t=b.z; itc=vec3(mod(t,256.),mod(floor(t/256.),256.),floor(t/65536.))/255.; itc*=itc; iuv=p*.5+.5; ib=vec4(ai,b.w*4.+ei,b.w,(distance(uCam,a.xyz)-uLodD)/${LODW}); irot=vec2(c,s); vec3 w=ctr+v; emit(w,w); ivz=(viewMatrix*vec4(w,1.)).z; ip=vec4(projectionMatrix[2][2],projectionMatrix[3][2],projectionMatrix[2][3],I.w*a.w);
     #ifndef SHADOW
-    { float z=ivz+ip.w,W=ip.z*z+1.+ip.z; if(W>.01) gl_Position.z=max(-1.,(ip.x*z+ip.y)/W)*gl_Position.w; }
+    { float z=ivz+ip.w,W=ip.z*z+1.+ip.z;
+    #ifdef USE_REVERSED_DEPTH_BUFFER
+    if(W>.01) gl_Position.z=min(1.,(ip.x*z+ip.y)/W)*gl_Position.w;
+    #else
+    if(W>.01) gl_Position.z=max(-1.,(ip.x*z+ip.y)/W)*gl_Position.w;
+    #endif
+    }
     #endif
     }`,
     cut: IMPCUT + '#define CUT vec2 uv; float lod; vec4 A=impA(uv,lod); if(impCut(A.a,lod)) discard;\n',
     fs: IMPCUT + `void main(){ if(ib.w<1.&&ign(gl_FragCoord.xy,uFrame)<1.-ib.w) discard; vec2 uv; float lod; vec4 A=impA(uv,lod); if(impCut(A.a,lod)) discard; float k=1./max(A.a,.05); vec4 q=textureLod(tImpB,uv,max(0.,lod-.5))*k; vec3 n=q.rgb*2.-1.; n.xz=mat2(irot.x,irot.y,-irot.y,irot.x)*n.xz; n=normalize(n+vec3(0.,.04,0.)); float g=A.r*k/.6,leaf=step(.5,A.g*k); impDepth((q.a*2.-1.)*ip.w); gbuf(mix(barkOf(ib.z)*g,leafCol(itc,g,A.b*k),leaf),n,leaf>.5?2.82:.95,0.,leaf*.55,0.); }` });
-  if (gl?.getExtension('EXT_conservative_depth')) { const pre = 'precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D; uniform mat4 viewMatrix;\n'; const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: impMat.side, uniforms: impMat.uniforms, vertexShader: pre + 'uniform mat4 modelMatrix,projectionMatrix; in vec3 position;\n' + impMat.vertexShader, fragmentShader: '#extension GL_EXT_conservative_depth : require\n#define DEPTH_GE\n' + pre + impMat.fragmentShader }); m.userData.shadow = impMat.userData.shadow; impMat = m; }
+  if (gl?.getExtension('EXT_conservative_depth')) { const pre = 'precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D; uniform mat4 viewMatrix;\n'; const m = new THREE.RawShaderMaterial({ defines: RZ.on ? { USE_REVERSED_DEPTH_BUFFER: '' } : {} /* Raw には three が印を付けない */, glslVersion: THREE.GLSL3, side: impMat.side, uniforms: impMat.uniforms, vertexShader: pre + 'uniform mat4 modelMatrix,projectionMatrix; in vec3 position;\n' + impMat.vertexShader, fragmentShader: '#extension GL_EXT_conservative_depth : require\n#define DEPTH_GE\n' + pre + impMat.fragmentShader }); m.userData.shadow = impMat.userData.shadow; impMat = m; }
   const impQuad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); return g; };
   return { treeU, treeMat, impMat, impQuad, bakeTrees, toGeo, KINDS, lodBand: +LODW };
 }

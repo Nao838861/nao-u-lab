@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // 本編では、カメラの近くで放たれた一発ごとに使う（slot 0 と 1。slot 0 は名場面と共用）
 export function makeMuzzle({ eng, U, GLSL, heightAt, gunU, slot = 0 }) {
   const M = { on: false }, uM = { uMp: { value: new THREE.Vector3() }, uMa: { value: new THREE.Vector3(0, 0, 1) }, uTau: { value: -9 }, uMs: { value: 1.6 }, tDepth: eng.depthU, uFwd: { value: new THREE.Vector3() }, uFade: { value: 1 }, uN: { value: 132 }, uPf: { value: 1 } };
-  const HEAD = GLSL + 'uniform sampler2D tDepth; uniform sampler3D uNoise; uniform vec2 uRes,uNearFar; uniform vec3 uCam,uMp,uMa,uFwd,uSunCol,uSunDir; uniform float uTau,uMs,uFade,uPf; uniform int uN; uniform mat4 uInvVP; float viewZ(){ float d=texture(tDepth,gl_FragCoord.xy/uRes).r; return uNearFar.x*uNearFar.y/(uNearFar.y-d*(uNearFar.y-uNearFar.x)); }\n';
+  const HEAD = GLSL + 'uniform sampler2D tDepth; uniform sampler3D uNoise; uniform vec2 uRes,uNearFar; uniform vec3 uCam,uMp,uMa,uFwd,uSunCol,uSunDir; uniform float uTau,uMs,uFade,uPf; uniform int uN; uniform mat4 uInvVP; float viewZ(){ float d=texture(tDepth,gl_FragCoord.xy/uRes).r; return Z_LIN(d,uNearFar); }\n';
   const mat = (vs, fs, o = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, uniforms: { ...U, ...uM }, vertexShader: vs, fragmentShader: HEAD + 'out vec4 o;\n' + fs, ...o });
   const over = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
   const vol = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat('out vec2 q; void main(){ q=position.xy; gl_Position=vec4(position.xy,0.,1.); }', `in vec2 q;
@@ -22,7 +22,7 @@ export function makeMuzzle({ eng, U, GLSL, heightAt, gunU, slot = 0 }) {
       float d1=e*1.25+b*1.05-.34-3.*max(0.,-e-.05),d2=e2*1.25+b*.95-.34-3.*max(0.,-e2-.05); if(hf>.5&&max(d1,d2)>-.2){ float h=n3(a1*2.7+vec3(.7,-t*.2,.3)),h2=n3(a1*6.1+vec3(t*.3,.1,.8)); h=(h-.5)*1.3+(h2-.5)*.6; d1+=h*(1.-.5*clamp(d1,0.,1.)); d2+=h*(1.-.5*clamp(d2,0.,1.)); }
       return smoothstep(0.,.42,d1)*k1*smoothstep(.012,.09,t)+smoothstep(0.,.42,d2)*k2*smoothstep(-.02,.10,T2-.05); }
     void main(){
-      vec4 w=uInvVP*vec4(q,.5,1.); vec3 rd=normalize(w.xyz/w.w-uCam); float t=max(0.,uTau),S=uMs;
+      vec4 w=uInvVP*vec4(q,Z_RAY,1.); vec3 rd=normalize(w.xyz/w.w-uCam); float t=max(0.,uTau),S=uMs;
       // 筒先を原点、x を弾の向きに取った座標（単位は身長1.65の兵の尺）
       vec3 a=uMa,b=normalize(cross(vec3(0,1,0),a)),c=cross(a,b),r0=(uCam-uMp)/S,ro=vec3(dot(r0,a),dot(r0,b),dot(r0,c)),d=vec3(dot(rd,a),dot(rd,b),dot(rd,c));
       vec3 lo=vec3(-1.7,-2.4,-1.5),hi=vec3(5.4,1.9,2.6),i0=(lo-ro)/d,i1=(hi-ro)/d,mn=min(i0,i1),mx=max(i0,i1); float s0=max(max(mn.x,mn.y),max(mn.z,0.)),s1=min(min(mx.x,mx.y),min(mx.z,viewZ()/max(.05,dot(rd,uFwd))/S)); if(s1<=s0||uTau<0.){ o=vec4(0.); return; }

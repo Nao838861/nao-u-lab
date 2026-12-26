@@ -47,7 +47,7 @@ export function makeOuter({ M, DEM }) {
   // ───────── 地表の絵 ─────────
   // 今の絵と継ぎ足しを、そのまま一枚の大きな絵へ写す（詰め直さないので、今の範囲の画素は変わらない）。川の絵は一色なので 1/4 の容量で足りる
   const join = (renderer, a, b, o = {}) => { const w = a.width, t = new THREE.FramebufferTexture(w, a.height + b.height); Object.assign(t, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, flipY: true, anisotropy: renderer.capabilities.getMaxAnisotropy() }, o); t.generateMipmaps = true; t.needsUpdate = true;
-    renderer.initTexture(t); t.generateMipmaps = false; renderer.copyTextureToTexture(new THREE.Vector2(0, b.height), { image: a }, t); t.generateMipmaps = true; renderer.copyTextureToTexture(new THREE.Vector2(0, 0), { image: b }, t); return t; };
+    renderer.initTexture(t); t.generateMipmaps = false; renderer.copyTextureToTexture({ image: a }, t, null, new THREE.Vector2(0, b.height)); t.generateMipmaps = true; renderer.copyTextureToTexture({ image: b }, t); return t; };
   const bits = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = d[i * 4] > 127 ? 1 : 0; return { a, w: c.width, h: c.height }; };
   async function load(renderer) {
     const [map, mask, lev, wat, m2, k2, l2, w2, far, tr, ftr] = await Promise.all([window.GROUND_JPG, window.GROUND_MASK, window.GROUND_LEVEE, window.GROUND_WATER, O.jpg, O.mask, O.levee, O.water, O.far, O.trees, O.farTrees].map(pic));

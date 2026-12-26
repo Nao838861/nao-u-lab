@@ -1,5 +1,5 @@
 // 描画エンジン：遅延シェーディング + 4段カスケード影 + GTAO + ボリューム霧・硝煙・雲 + TAA + ブルーム + 被写界深度
-// すべて WebGL2 / three.js r160 の上に自前のパスとして組む。
+// すべて WebGL2 / three.js r187 の上に自前のパスとして組む。
 import * as THREE from 'three';
 
 export const PRESETS_Q = {
@@ -12,7 +12,7 @@ export const PRESETS_Q = {
 // ───────────────── 共有ユニフォーム ─────────────────
 const v3 = () => new THREE.Vector3(), v4 = () => new THREE.Vector4(), m4 = () => new THREE.Matrix4();
 export const U = {
-  uVP: { value: m4() }, uPVP: { value: m4() }, uInvVP: { value: m4() }, uCam: { value: v3() }, uPCam: { value: v3() },
+  uVP: { value: m4() }, uPVP: { value: m4() }, uInvVP: { value: m4() }, uKusa: { value: 0 }, uCam: { value: v3() }, uPCam: { value: v3() },
   uTime: { value: 0 }, uFrame: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: v3() },
   uRes: { value: new THREE.Vector2(1, 1) }, uNearFar: { value: new THREE.Vector2(2, 60000) },
   uShM: { value: [m4(), m4(), m4(), m4()] }, uShInfo: { value: [v4(), v4(), v4(), v4()] },
@@ -25,7 +25,49 @@ export const U = {
   uThin: { value: 1 }, uFill: { value: v4() }, uFillAt: { value: new THREE.Vector3() }, uFire: { value: Array.from({ length: 12 }, v4) }, uWind: { value: new THREE.Vector2(1, .3) },
 };
 
-export const GLSL = `
+// ───────────────── 深度の向き ─────────────────
+// Reversed-Z：手前が 1、奥が 0。EXT_clip_control が無いブラウザでは従来の向き（手前 0、奥 1）のまま動く。向きに関わる式は、ここの RZ と ZGLSL だけに書く
+export const RZ = {
+  on: false,
+  init(renderer) { RZ.on = !!renderer.capabilities.reversedDepthBuffer; },
+  /** three が初めて描く時に付ける印を、先に付ける（描く前に行列を読むため） */
+  cam(c) { if (c._reversedDepth !== RZ.on) { c._reversedDepth = RZ.on; c.updateProjectionMatrix(); } return c; },
+  /** 影の行列で、クリップ座標の z を「手前 0、奥 1」に直す行 */
+  get row() { return RZ.on ? [0, 0, -1, 1] : [0, 0, .5, .5]; },
+  /** Vector3.project() の後の z が、カメラの後ろか far の外か */
+  out: (cam, z) => cam.reversedDepth ? z < 0 || z > 1 : z < -1 || z > 1,
+};
+export const ZGLSL = `
+#ifdef USE_REVERSED_DEPTH_BUFFER
+#define Z_SKY(d) ((d)<=0.)
+#define Z_NONE -1.
+#define Z_GAP(a,b) ((a)-(b))
+#define Z_INV(d) max(1e-7,(d))
+#define Z_FAR 0.
+#define Z_NEARER(a,b) ((b)>=(a)*.99)
+#define Z_CAP(d) (d)
+#define Z_NDC(uv,d) vec3((uv)*2.-1.,d)
+#define Z_LIN(d,nf) ((nf).x*(nf).y/((nf).x+(d)*((nf).y-(nf).x)))
+#define Z_RAY .25
+#define Z_STD(d) (1.-(d))
+#else
+#define Z_SKY(d) ((d)>=1.)
+#define Z_NONE 2.
+#define Z_GAP(a,b) ((b)-(a))
+#define Z_INV(d) max(1e-7,1.-(d))
+#define Z_FAR .99999
+#define Z_NEARER(a,b) ((b)<=(a)+5e-4)
+#define Z_CAP(d) min(d,.999999)
+#define Z_NDC(uv,d) (vec3(uv,d)*2.-1.)
+#define Z_LIN(d,nf) ((nf).x*(nf).y/((nf).y-(d)*((nf).y-(nf).x)))
+#define Z_RAY .5
+#define Z_STD(d) (d)
+#endif
+`;
+// Z_SKY：何も描かれていない所。Z_NONE：どの面より奥の値。Z_GAP(a,b)：b が a よりどれだけ奥か。Z_INV：近/距離 に比例する値。Z_FAR：空の動きを求める時の深度。Z_NEARER(a,b)：b が a より手前か、ほぼ同じ奥行き
+// Z_CAP：従来の向きで、最も奥の割り算が壊れないための上限。Z_NDC：正規化座標。Z_LIN：視線方向の距離(m)。Z_RAY：視線の向きを求める時の z。Z_STD：手前 0、奥 1 に直した値（平行投影の影だけに使う）
+
+export const GLSL = ZGLSL + `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 #define PI 3.14159265
 uniform vec4 uFilm,uHada,uHada2,uHito; uniform float uHadaL;
@@ -48,7 +90,7 @@ vec3 skyAmb(vec3 n){
 }`;
 export const SHADOWGLSL = `
 uniform sampler2D uSh0,uSh1,uSh2,uSh3; uniform mat4 uShM[4]; uniform vec4 uShInfo[4];
-float shRaw(int c,vec2 uv){return c==0?textureLod(uSh0,uv,0.).r:c==1?textureLod(uSh1,uv,0.).r:c==2?textureLod(uSh2,uv,0.).r:textureLod(uSh3,uv,0.).r;}
+float shRaw(int c,vec2 uv){float d=c==0?textureLod(uSh0,uv,0.).r:c==1?textureLod(uSh1,uv,0.).r:c==2?textureLod(uSh2,uv,0.).r:textureLod(uSh3,uv,0.).r;return Z_STD(d);}
 int shCasD(vec3 p,out vec3 s,float k){
   for(int c=0;c<4;c++){ s=(uShM[c]*vec4(p,1.)).xyz; vec2 a=abs(s.xy-.5); if(max(a.x,a.y)<(c<3?k:.485)&&s.z<1.) return c; }
   return -1;
@@ -113,7 +155,7 @@ export function gMaterial({ vs, fs, cut = '', uniforms = {}, defines = {}, side 
 // ───────────────── 画面全体のパス ─────────────────
 const fsGeo = new THREE.BufferGeometry();
 fsGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-const fsCam = new THREE.Camera();
+const fsCam = new THREE.OrthographicCamera();
 export class Pass {
   constructor(fs, uniforms = {}, opts = {}) {
     this.mat = new THREE.ShaderMaterial({
@@ -186,20 +228,20 @@ void main(){
 
 const POS = `
 uniform mat4 uInvVP; uniform vec3 uCam; uniform sampler2D tDepth;
-vec3 worldPos(vec2 uv,float d){vec4 p=uInvVP*vec4(vec3(uv,d)*2.-1.,1.);return p.xyz/p.w;}
+vec3 worldPos(vec2 uv,float d){vec4 p=uInvVP*vec4(Z_NDC(uv,d),1.);return p.xyz/p.w;}
 `;
 
 const AO_FS = POS + `
 uniform sampler2D tG1; uniform vec2 uRes; uniform float uFrame; uniform float uPix;
 void main(){
-  float d=textureLod(tDepth,vUv,0.).r; if(d>=1.){o=vec4(1);return;}
+  float d=textureLod(tDepth,vUv,0.).r; if(Z_SKY(d)){o=vec4(1);return;}
   vec3 P=worldPos(vUv,d),N=normalize(textureLod(tG1,vUv,0.).xyz),V=normalize(uCam-P); float dist=length(uCam-P);
   float R=max(1.6,dist*.014), px=clamp(R/dist*uPix,6.,90.), rnd=ign(gl_FragCoord.xy,uFrame), r2=ign(gl_FragCoord.yx+31.,uFrame*1.7), sum=0.;
   for(int s=0;s<SLICES;s++){
     float a=(float(s)+rnd)*PI/float(SLICES); vec2 dir=vec2(cos(a),sin(a)); float h0=0.,h1=0.;
     for(int i=0;i<STEPS;i++){
       float t=(float(i)+.3+.7*r2)/float(STEPS); t*=t; vec2 of=dir*(1.5+t*px)/uRes;
-      for(int k=0;k<2;k++){ vec2 q=vUv+(k==0?of:-of); if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)continue; float dq=textureLod(tDepth,q,0.).r; if(dq>=1.)continue;
+      for(int k=0;k<2;k++){ vec2 q=vUv+(k==0?of:-of); if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)continue; float dq=textureLod(tDepth,q,0.).r; if(Z_SKY(dq))continue;
         vec3 D=worldPos(q,dq)-P; float l=length(D); float c=sat((dot(D,N)/max(l,1e-4)-.09))*sat(1.-l/R*.8); if(k==0)h0=max(h0,c);else h1=max(h1,c);} }
     sum+=1.-(h0*(2.-h0)+h1*(2.-h1))*.5*1.02;
   }
@@ -217,7 +259,7 @@ uniform sampler2D uTerr,uTerrF,uSmokeMap; uniform vec4 uTerrInfo,uTerrFI,uFogP,u
 // uFogP: x=霞の濃さ y=朝霧の濃さ z=朝霧の厚さ(m) w=霞の高さ
 float hg(float mu,float g){return .0796*(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5);}
 void main(){
-  float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,min(d,.999999)),dir=normalize(P-uCam); bool sky=d>=1.;
+  float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,Z_CAP(d)),dir=normalize(P-uCam); bool sky=Z_SKY(d);
   float tEnd=sky?26000.:length(P-uCam), tMax=min(tEnd,15000.), rnd=ign(gl_FragCoord.xy,uFrame), mu=dot(dir,uSunDir);
   float pm=hg(mu,.62)*.65+hg(mu,-.15)*.35; vec3 amb=skyAmb(vec3(0,1,0)), hor=skyCol(normalize(vec3(dir.x,.06,dir.z)));
   vec3 L=vec3(0); float T=1., t0=0.; // uThin：見下ろす高さの時に、硝煙と土煙をどれだけ残すか
@@ -275,7 +317,7 @@ float ggx2(float nh,float nv,float nl,float ro){ float a=ro*ro,a2=a*a,q=nh*nh*(a
 vec3 envAt(vec3 R,float ro){ vec3 up=skyAmb(vec3(0,1,0)),s=skyCol(normalize(vec3(R.x,max(R.y,0.)+.02,R.z))),gr=(uSunCol*max(uSunDir.y,0.)*.24+up*1.1)*vec3(.150,.128,.062),hz=(up*.55+uSunCol*.02)*vec3(.30,.31,.24); s=mix(s,skyAmb(normalize(R+vec3(0,.15,0)))*1.25,smoothstep(.15,.75,ro)); float w=.05+.75*ro; vec3 low=mix(hz,gr,smoothstep(.02,-.14-ro*.4,R.y)); return mix(low,s,smoothstep(.10-w,.10+w,R.y)); }
 vec4 upVol(vec2 uv,float z){ // 奥行きの近い画素だけから霧を引き伸ばす
   vec2 f=uv*uVolRes-.5,i=floor(f);f-=i;vec4 s=vec4(0);float w=0.;
-  for(int k=0;k<4;k++){vec2 g=vec2(k&1,k>>1),q=(i+g+.5)/uVolRes;float zz=1./max(1e-7,1.-textureLod(tDepth,q,0.).r);float a=((k&1)==1?f.x:1.-f.x)*((k>>1)==1?f.y:1.-f.y)/(.02+abs(zz-z)/z)+1e-5;s+=textureLod(tVol,q,0.)*a;w+=a;}
+  for(int k=0;k<4;k++){vec2 g=vec2(k&1,k>>1),q=(i+g+.5)/uVolRes;float zz=1./Z_INV(textureLod(tDepth,q,0.).r);float a=((k&1)==1?f.x:1.-f.x)*((k>>1)==1?f.y:1.-f.y)/(.02+abs(zz-z)/z)+1e-5;s+=textureLod(tVol,q,0.)*a;w+=a;}
   return s/w; }
 float contact(vec3 P,vec3 L,float rnd,float dist){
   #if CONTACT>0
@@ -284,9 +326,9 @@ float contact(vec3 P,vec3 L,float rnd,float dist){
   #endif
   return 1.; }
 void main(){
-  float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,min(d,.999999)),V=normalize(uCam-P); float fk=uHadaL*(.05+.95*smoothstep(.10,.42,uSunDir.y)); /* 日が低い時は、もともと暗いので補助光を残す */ vec3 c,spc=vec3(0),kE=vec3(0); float kZ=1000.;
-  float z=1./max(1e-7,1.-d);
-  if(d>=1.){ vec3 dir=-V; float mu=dot(dir,uSunDir); c=skyCol(dir); c+=uSunCol*(.0016/(1.0006-min(mu,1.)+.004)*.12+smoothstep(.99994,.99997,mu)*60.);
+  float d=textureLod(tDepth,vUv,0.).r; vec3 P=worldPos(vUv,Z_CAP(d)),V=normalize(uCam-P); float fk=uHadaL*(.05+.95*smoothstep(.10,.42,uSunDir.y)); /* 日が低い時は、もともと暗いので補助光を残す */ vec3 c,spc=vec3(0),kE=vec3(0); float kZ=1000.;
+  float z=1./Z_INV(d);
+  if(Z_SKY(d)){ vec3 dir=-V; float mu=dot(dir,uSunDir); c=skyCol(dir); c+=uSunCol*(.0016/(1.0006-min(mu,1.)+.004)*.12+smoothstep(.99994,.99997,mu)*60.);
   } else {
     vec4 a=textureLod(tG0,vUv,0.),b=textureLod(tG1,vUv,0.),e=textureLod(tG2,vUv,0.); vec3 alb=a.rgb*a.rgb,N=normalize(b.xyz); int cls=int(b.w*.5); bool leaf=cls==1,skin=cls==2,uru=cls==3,silk=cls==4; /* 粗さに 2 刻みで種類を足して渡す：1 木の葉 2 肌 3 漆 4 絹と布 */ float ro=max(b.w-2.*float(cls),.04),me=skin?0.:a.a,thk=a.a*40.,tr=e.z,rnd=ign(gl_FragCoord.xy,uFrame),dist=length(uCam-P);
     bool water=me>.99&&cls==0; if(water)me=0.; float coat=uru?tr:0.; if(uru) tr=0.;
@@ -338,10 +380,10 @@ vec3 hist(vec2 uv){ // カトマル・ロムの5点取り
   vec4 r=vec4(textureLod(tHist,vec2(b.x,a.y),0.).rgb,1.)*(w.x*w0.y)+vec4(textureLod(tHist,vec2(a.x,b.y),0.).rgb,1.)*(w0.x*w.y)+vec4(textureLod(tHist,b,0.).rgb,1.)*(w.x*w.y)+vec4(textureLod(tHist,vec2(e.x,b.y),0.).rgb,1.)*(w3.x*w.y)+vec4(textureLod(tHist,vec2(b.x,e.y),0.).rgb,1.)*(w.x*w3.y);
   return max(r.rgb/r.a,0.); }
 void main(){
-  ivec2 I=ivec2(gl_FragCoord.xy); vec3 c=vec3(0),m1=vec3(0),m2=vec3(0); float dm=2.; ivec2 bi=I; ivec2 mx=ivec2(uRes)-1;
-  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(I+ivec2(x,y),ivec2(0),mx);vec3 s=yc(tm(texelFetch(tCol,q,0).rgb));if(x==0&&y==0)c=s;m1+=s;m2+=s*s;float d=texelFetch(tDepth,q,0).r;if(d<dm){dm=d;bi=q;}}
+  ivec2 I=ivec2(gl_FragCoord.xy); vec3 c=vec3(0),m1=vec3(0),m2=vec3(0); float dm=Z_NONE; ivec2 bi=I; ivec2 mx=ivec2(uRes)-1;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(I+ivec2(x,y),ivec2(0),mx);vec3 s=yc(tm(texelFetch(tCol,q,0).rgb));if(x==0&&y==0)c=s;m1+=s;m2+=s*s;float d=texelFetch(tDepth,q,0).r;if(Z_GAP(d,dm)>0.){dm=d;bi=q;}}
   m1/=9.;m2=sqrt(max(m2/9.-m1*m1,0.)); vec2 mo;
-  if(dm>=1.){vec3 w=worldPos(vUv,.99999);vec4 q=uPVP*vec4(w,1.);mo=vUv-(q.xy/q.w*.5+.5);}else mo=texelFetch(tG2,bi,0).xy;
+  if(Z_SKY(dm)){vec3 w=worldPos(vUv,Z_FAR);vec4 q=uPVP*vec4(w,1.);mo=vUv-(q.xy/q.w*.5+.5);}else mo=texelFetch(tG2,bi,0).xy;
   vec2 pu=vUv-mo; if(uReset>.5||pu.x<0.||pu.y<0.||pu.x>1.||pu.y>1.){o=vec4(itm(rgb(c)),1.);return;}
   vec3 h=yc(tm(hist(pu))); float g=1.25; vec3 lo=m1-m2*g,hi=m1+m2*g; vec3 ce=(lo+hi)*.5,ex=(hi-lo)*.5+1e-4,v=h-ce,a=abs(v/ex); float ma=max(a.x,max(a.y,a.z)); if(ma>1.)h=ce+v/ma;
   float sp=length(mo*uRes); o=vec4(itm(rgb(mix(h,c,mix(uAlpha,.22,sat(sp/24.))))),1.);
@@ -350,7 +392,7 @@ void main(){
 const DOF_FS = POS + `
 uniform sampler2D tCol; uniform vec2 uRes; uniform float uFocus,uAper,uFrame;
 float coc(float d){return clamp((1.-uFocus/max(d,.1))*uAper,-1.,1.)*uRes.y*.014;}
-uniform vec4 uRayK; /* (tan×縦横比, tan, 近×遠, 遠−近) */ uniform float uFarK; float zz(vec2 q){float d=textureLod(tDepth,q,0.).r;vec2 a=(q*2.-1.)*uRayK.xy;return d>=1.?20000.:sqrt(1.+dot(a,a))*uRayK.z/(uFarK-d*uRayK.w);}
+uniform vec2 uRayK,uNearFar; /* uRayK：(tan×縦横比, tan) */ float zz(vec2 q){float d=textureLod(tDepth,q,0.).r;vec2 a=(q*2.-1.)*uRayK;return Z_SKY(d)?20000.:sqrt(1.+dot(a,a))*Z_LIN(d,uNearFar);}
 void main(){ vec3 c0=textureLod(tCol,vUv,0.).rgb; float d0=zz(vUv),r0=abs(coc(d0)); vec3 s=c0; float w=1.,rot=ign(gl_FragCoord.xy,uFrame)*6.28; float R=max(r0,uRes.y*.014*min(uAper,1.)*.8); if(uAper<.01){o=vec4(c0,1.);return;}
   for(int i=0;i<DOFN;i++){float r=sqrt((float(i)+.5)/float(DOFN))*R,a=float(i)*2.399963+rot;vec2 q=vUv+vec2(cos(a),sin(a))*r/uRes;float d=zz(q),k=abs(coc(d)); if(d>d0)k=min(k,r0*1.5); float m=smoothstep(r-.7,r+.7,k);vec3 c=textureLod(tCol,q,0.).rgb;m*=1.+min(dot(c,vec3(.33)),6.)*.12;s+=c*m;w+=m;}
   o=vec4(s/w,1.);}`;
@@ -358,7 +400,7 @@ void main(){ vec3 c0=textureLod(tCol,vUv,0.).rgb; float d0=zz(vUv),r0=abs(coc(d0
 // 動きぼけ：動きベクトルに沿って集める。周囲の最も速い動きも拾い、刀や馬の輪郭の外へも流す
 const MB_FS = `uniform sampler2D tCol,tG2,tDepth; uniform vec2 uRes; uniform float uK,uFrame;
 void main(){ vec2 v=textureLod(tG2,vUv,0.).xy; float m=dot(v,v),d0=textureLod(tDepth,vUv,0.).r,r=ign(gl_FragCoord.xy,uFrame); vec2 best=v;
-  for(int i=0;i<8;i++){ float a=(float(i)+r)*.7854; vec2 q=vUv+vec2(cos(a),sin(a))*uRes.y*(i%2==0?.007:.016)/uRes; vec2 w=textureLod(tG2,q,0.).xy; float l=dot(w,w); if(l>m*1.4&&textureLod(tDepth,q,0.).r<=d0+.0005){m=l;best=w;} }
+  for(int i=0;i<8;i++){ float a=(float(i)+r)*.7854; vec2 q=vUv+vec2(cos(a),sin(a))*uRes.y*(i%2==0?.007:.016)/uRes; vec2 w=textureLod(tG2,q,0.).xy; float l=dot(w,w); if(l>m*1.4&&Z_NEARER(d0,textureLod(tDepth,q,0.).r)){m=l;best=w;} }
   vec2 s=best*uK; float L=length(s*uRes); s*=min(1.,uRes.y*.035/max(L,1e-3)); if(L<.8){o=textureLod(tCol,vUv,0.);return;} vec3 c=vec3(0);float w=0.; for(int i=0;i<MBN;i++){float t=(float(i)+r)/float(MBN)-.5;vec2 q=vUv+s*t;float k=1.-.3*abs(t)*2.;c+=min(textureLod(tCol,q,0.).rgb,vec3(60.))*k;w+=k;} o=vec4(c/w,1.); }`;
 const DOWN_FS = `uniform sampler2D tCol; uniform vec2 uPx; uniform float uFirst;
 void main(){vec3 s=vec3(0);float w=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 c=min(textureLod(tCol,vUv+vec2(x,y)*uPx*1.2,0.).rgb,vec3(200.));float k=(x==0?2.:1.)*(y==0?2.:1.);if(uFirst>.5)k/=1.+max(c.r,max(c.g,c.b));s+=c*k;w+=k;}o=vec4(s/w,1.);}`;
@@ -395,7 +437,7 @@ void main(){ ivec2 I=ivec2(gl_FragCoord.xy),mx=ivec2(uRes)-1; vec4 c=texelFetch(
 // 視錐の区間を球で囲み、影のカスケードをテクセル単位に固定する
 export class Engine {
   constructor(renderer, scene, camera) {
-    this.r = renderer; this.scene = scene; this.camera = camera; this.Q = { ...PRESETS_Q.ultra };
+    RZ.init(renderer); RZ.cam(camera); this.r = renderer; this.scene = scene; this.camera = camera; this.Q = { ...PRESETS_Q.ultra };
     renderer.autoClear = true; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
     U.uNoise.value = makeNoise(); this.fx = new THREE.Scene(); this.late = new THREE.Scene(); this.volU = { value: null }; this.splat = new THREE.Scene();
     this.sky = rt(256, 192); this.sky.texture.wrapS = THREE.RepeatWrapping; U.uSky.value = this.sky.texture; this.skyKey = '';
@@ -408,27 +450,27 @@ export class Engine {
       lightS: new Pass(LIGHT_FS, { tDepth: T(), tG0: T(), tG1: T(), tG2: T(), tAO: T(), tVol: T(), uVolRes: T(new THREE.Vector2()), uView: T(0), uAOon: T(1), uHadaP: T(new THREE.Vector2()) }, { defines: { TAPS: 12, CONTACT: 12, HADA: 1 } }),
       hadaH: this.hadaPass(17, 0), hadaV: this.hadaPass(17, 1),
       taa: new Pass(TAA_FS, { tDepth: T(), tCol: T(), tHist: T(), tG2: T(), uReset: T(1), uAlpha: T(.08) }),
-      dof: new Pass(DOF_FS, { tDepth: T(), tCol: T(), uFocus: T(100), uAper: T(0), uRayK: T(new THREE.Vector4()), uFarK: T(1) }, { defines: { DOFN: 40 } }),
+      dof: new Pass(DOF_FS, { tDepth: T(), tCol: T(), uFocus: T(100), uAper: T(0), uRayK: T(new THREE.Vector2()) }, { defines: { DOFN: 40 } }),
       mb: new Pass(MB_FS, { tDepth: T(), tCol: T(), tG2: T(), uK: T(1) }, { defines: { MBN: 11 } }),
       down: new Pass(DOWN_FS, { tCol: T(), uPx: T(new THREE.Vector2()), uFirst: T(0) }), up: new Pass(UP_FS, { tCol: T(), tHi: T(), uPx: T(new THREE.Vector2()) }),
       expo: new Pass(EXPO_FS, { tCol: T(), tPrev: T(), uK: T(1), uBias: T(1) }),
       final: new Pass(FINAL_FS, { tCol: T(), tBloom: T(), tExp: T(), uSharp: T(.55), uBloomK: T(.07), uRaw: T(0), uWarm: T(.5) }),
     };
     this.expo = [rt(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rt(1, 1, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })];
-    this.fresh = 1; this.frame = 0; this.shCams = [0, 1, 2, 3].map(() => new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); this.shR = [0, 0, 0, 0]; this.shStale = [1, 1, 1, 1];
+    this.fresh = 1; this.frame = 0; this.shCams = [0, 1, 2, 3].map(() => RZ.cam(new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1))); this.shR = [0, 0, 0, 0]; this.shStale = [1, 1, 1, 1];
     this.cshRT = rt(1024, 1024, { format: THREE.RedFormat }); this.cshRT.scissorTest = true; U.uCSh.value = this.cshRT.texture;
-    this.smokeRT = rt(2048, 1306); this.smokeCam = new THREE.Camera(); U.uSmokeMap.value = this.smokeRT.texture;
+    this.smokeRT = rt(2048, 1306); this.smokeCam = new THREE.OrthographicCamera(); U.uSmokeMap.value = this.smokeRT.texture;
     this.focus = 200; this.aper = 0; this.view = 0; this.dofK = 0; this.onLod = () => {}; this.tris = 0; this.expBias = 1;
   }
   hadaPass(n, last) { const T = (v = null) => ({ value: v }), p = new Pass(HADA_FS, { tE: T(), tE0: T(), tG0: T(), tG1: T(), uK: T(hadaKernel(n)), uDir: T(new THREE.Vector2()), uZ0: T(0), uLast: T(last) }, { defines: { HN: n }, blending: last ? THREE.CustomBlending : undefined });
     if (last) Object.assign(p.mat, { blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }); p.mat.vertexShader = TILE_VS; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 64 * 36; p.scene.children[0].geometry = g; return p; }
   /** 肌の散乱を動かすか。いちばん近い作り込んだ人の、散乱の幅（6mm）が画面で 3 画素を超える時だけ */
   hadaOn(b, cam) { const n = this.Q.hada, z = this.skinZ ?? Infinity, S = U.uHada2.value.w, px = .001 * S * b.h / (2 * Math.tan(cam.fov * Math.PI / 360)), on = !!n && this.view === 0 && U.uHada.value.x > 0 && b === this.b && px * HADA_R * U.uHada2.value.z / z > 3; this.hadaPx = px; if (!on) return false;
-    if (!b.mr) { const r = this.r, m = b.mr = new THREE.WebGLMultipleRenderTargets(b.w, b.h, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); m.texture[0] = b.hdr.texture; Object.assign(m.texture[1], { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); b.hs = rt(b.w, b.h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); r.setRenderTarget(b.hdr); r.setRenderTarget(m); }
+    if (!b.mr) { const r = this.r, m = b.mr = new THREE.WebGLRenderTarget(b.w, b.h, { count: 2, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); m.textures[0] = b.hdr.texture; Object.assign(m.textures[1], { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); b.hs = rt(b.w, b.h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); r.setRenderTarget(b.hdr); r.setRenderTarget(m); }
     for (const k of ['hadaH', 'hadaV']) if (this.p[k].mat.defines.HN !== n) { this.p[k].define({ HN: n }); this.p[k].u.uK.value = hadaKernel(n); } return true; }
   hada(b) { const r = this.r, p = this.p, a = this.frame % 8 / 8 * Math.PI / 2, k = this.hadaPx * U.uHada2.value.z, c = Math.cos(a) * k, s = Math.sin(a) * k, z0 = p.lightS.u.uHadaP.value.y; // 二方向の組を毎コマ回し、十字の癖を時間方向の積算で消す
-    const go = (P, src, x, y, out, clear) => { const u = P.u; u.tE.value = src; u.tE0.value = b.mr.texture[1]; u.tG0.value = b.gb.texture[0]; u.tG1.value = b.gb.texture[1]; u.uDir.value.set(x, y); u.uZ0.value = z0; r.setRenderTarget(out); r.autoClear = false; if (clear) { r.setClearColor(0, 1000); r.clear(true, false, false); } r.render(P.scene, fsCam); r.autoClear = true; };
-    go(p.hadaH, b.mr.texture[1], c, s, b.hs, true); /* 前のコマの肌が残らないよう、肌以外の印で消してから書く */ go(p.hadaV, b.hs.texture, -s, c, b.hdr, false); r.setClearColor(0, 0); }
+    const go = (P, src, x, y, out, clear) => { const u = P.u; u.tE.value = src; u.tE0.value = b.mr.textures[1]; u.tG0.value = b.gb.textures[0]; u.tG1.value = b.gb.textures[1]; u.uDir.value.set(x, y); u.uZ0.value = z0; r.setRenderTarget(out); r.autoClear = false; if (clear) { r.setClearColor(0, 1000); r.clear(true, false, false); } r.render(P.scene, fsCam); r.autoClear = true; };
+    go(p.hadaH, b.mr.textures[1], c, s, b.hs, true); /* 前のコマの肌が残らないよう、肌以外の印で消してから書く */ go(p.hadaV, b.hs.texture, -s, c, b.hdr, false); r.setClearColor(0, 0); }
   setQuality(q) { const k = JSON.stringify([q, innerWidth, innerHeight, devicePixelRatio, this.pr]); if (k === this.qKey) { this.shStale = [1, 1, 1, 1]; this.fresh = 1; return; } /* 起動の初めに一度呼んである */ this.Q = { ...q }; this.makeShadows(); this.resize(); this.qKey = k; }
   makeShadows() {
     this.shRT?.forEach((t) => { t.depthTexture.dispose(); t.dispose(); }); const s = this.Q.shadow;
@@ -437,8 +479,8 @@ export class Engine {
     this.shRT.forEach((t, i) => { U['uSh' + i].value = t.depthTexture; }); this.shStale = [1, 1, 1, 1];
   }
   makeGB(w, h) {
-    const g = new THREE.WebGLMultipleRenderTargets(w, h, 3, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
-    g.texture.forEach((t, i) => { t.type = i ? THREE.HalfFloatType : THREE.UnsignedByteType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; });
+    const g = new THREE.WebGLRenderTarget(w, h, { count: 3, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+    g.textures.forEach((t, i) => { t.type = i ? THREE.HalfFloatType : THREE.UnsignedByteType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; });
     g.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType); g.depthTexture.minFilter = g.depthTexture.magFilter = THREE.NearestFilter; return g;
   }
   makeBufs(w, h) {
@@ -478,7 +520,7 @@ export class Engine {
       if(c===1){h.x=ctr.x;h.y=ctr.y;h.z=ctr.z;h.dx=dir.x;h.dy=dir.y;h.dz=dir.z;h.sx=L.x;h.sy=L.y;h.sz=L.z;h.r=R;}
       const tx = 2 * R / S, x = Math.round(ctr.dot(right) / tx) * tx, y = Math.round(ctr.dot(up) / tx) * tx, z = ctr.dot(L), o = this.shCams[c], back = c < 3 ? 2600 + R : 7500;
       o.left = -R; o.right = R; o.top = R; o.bottom = -R; o.near = 0; o.far = back + R + 900; o.position.set(0, 0, 0).addScaledVector(right, x).addScaledVector(up, y).addScaledVector(L, z + back); o.up.copy(up); o.lookAt(v3().copy(o.position).sub(L)); o.updateMatrixWorld(); o.updateProjectionMatrix();
-      U.uShM.value[c].copy(new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1)).multiply(o.projectionMatrix).multiply(o.matrixWorldInverse); U.uShInfo.value[c].set(tx, o.far, S, R); this.renderShadow(c);
+      U.uShM.value[c].copy(new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, ...RZ.row, 0, 0, 0, 1)).multiply(o.projectionMatrix).multiply(o.matrixWorldInverse); U.uShInfo.value[c].set(tx, o.far, S, R); this.renderShadow(c);
     }
   }
   renderShadow(c) {
@@ -488,7 +530,7 @@ export class Engine {
     r.setRenderTarget(this.shRT[c]); r.clear(); r.render(this.scene, o); for (const [m, x] of swap) if (x) m.material = x; else m.visible = true;
   }
   setCam(cam, w, h, jitter) {
-    cam.updateMatrixWorld(); cam.updateProjectionMatrix(); const P = cam.projectionMatrix; U.uVP.value.multiplyMatrices(P, cam.matrixWorldInverse); U.uInvVP.value.copy(U.uVP.value).invert(); U.uCam.value.copy(cam.position); U.uRes.value.set(w, h); U.uNearFar.value.set(cam.near, cam.far);
+    RZ.cam(cam); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); const P = cam.projectionMatrix; U.uVP.value.multiplyMatrices(P, cam.matrixWorldInverse); U.uInvVP.value.copy(U.uVP.value).invert(); U.uCam.value.copy(cam.position); U.uRes.value.set(w, h); U.uNearFar.value.set(cam.near, cam.far);
     if (jitter) { const i = this.frame % 16 + 1, H = (b) => { let f = 1, r = 0, n = i; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - .5; }; P.elements[8] += H(2) * 2 / w; P.elements[9] += H(3) * 2 / h; U.uInvVP.value.multiplyMatrices(P, cam.matrixWorldInverse).invert(); }
   }
   // まだ画面に出ていない物の描画プログラムを、裏で先に翻訳しておく。初めて映った瞬間に1秒ほど止まるのを防ぐ
@@ -507,7 +549,8 @@ export class Engine {
   /** groundDist: 視界の中で最も近い地面までの距離のめやす */
   render(dt, groundDist, still) {
     const r = this.r, cam = this.camera, b = this.b, p = this.p, Q = this.Q; r.info.reset(); this.frame++; U.uFrame.value = this.frame;
-    cam.near = Math.max(.25, Math.min(60, groundDist * .12)); cam.far = 60000;
+    const nz = Math.max(.25, Math.min(60, groundDist * .12)); cam.near = RZ.on ? Math.min(this.lens ?? .25, nz) : nz; cam.far = 60000; // near はふだん .25 m で固定。Reversed-Z と D32F では、近くても遠くの精度が落ちない。lens は寄りの演出で、レンズの前を横切る槍や旗を切る距離の上限（カメラが低い時は短くして、写す相手を切らない）。従来の向きの時だけ、遠くの精度のために動かす
+    U.uKusa.value = RZ.on ? Math.max(.25, Math.min(60, groundDist * .12)) : 0; // near を固定したので、レンズのすぐ前の草はここまで低くする
     this.setCam(cam, b.w, b.h, false); if (this.fresh) U.uPVP.value.copy(U.uVP.value);
     r.setClearColor(0, 0); this.updateSky(U.uSunDir.value, this.haze ?? 1); this.fitCascades(cam, Math.max(6, groundDist));
     this.cloudMap(r); r.setRenderTarget(this.smokeRT); r.clear(); r.autoClear = false; r.render(this.splat, this.smokeCam); r.autoClear = true;
@@ -515,16 +558,16 @@ export class Engine {
     r.setRenderTarget(b.gb); r.clear(); r.render(this.scene, cam); this.tris = r.info.render.triangles; this.calls = r.info.render.calls;
     this.shade(b, cam);
     // 時間方向の積算
-    const h0 = b.hist[b.hi], h1 = b.hist[b.hi ^= 1]; let u = p.taa.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = b.hdr.texture; u.tHist.value = h0.texture; u.tG2.value = b.gb.texture[2]; u.uReset.value = this.fresh; u.uAlpha.value = still ? .045 : .085; p.taa.run(r, h1);
-    let src = h1; if (Q.contact && this.blur !== false && dt > 0) { u = p.mb.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.tG2.value = b.gb.texture[2]; u.uK.value = Math.min(1.1, .0105 / Math.max(dt, .004)); p.mb.run(r, b.mb); src = b.mb; }
-    if (Q.dof && this.dofK > .01) { u = p.dof.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.uFocus.value = this.focus; u.uAper.value = this.dofK; { const k = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1); u.uRayK.value.set(k * cam.aspect, k, cam.near * cam.far, cam.far - cam.near); u.uFarK.value = cam.far; } p.dof.run(r, b.dof); src = b.dof; }
+    const h0 = b.hist[b.hi], h1 = b.hist[b.hi ^= 1]; let u = p.taa.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = b.hdr.texture; u.tHist.value = h0.texture; u.tG2.value = b.gb.textures[2]; u.uReset.value = this.fresh; u.uAlpha.value = still ? .045 : .085; p.taa.run(r, h1);
+    let src = h1; if (Q.contact && this.blur !== false && dt > 0) { u = p.mb.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.tG2.value = b.gb.textures[2]; u.uK.value = Math.min(1.1, .0105 / Math.max(dt, .004)); p.mb.run(r, b.mb); src = b.mb; }
+    if (Q.dof && this.dofK > .01) { u = p.dof.u; u.tDepth.value = b.gb.depthTexture; u.tCol.value = src.texture; u.uFocus.value = this.focus; u.uAper.value = this.dofK; { const k = Math.tan(cam.fov * Math.PI / 360) / (cam.zoom || 1); u.uRayK.value.set(k * cam.aspect, k); } p.dof.run(r, b.dof); src = b.dof; }
     if (this.late.children.some((o) => o.visible)) { this.depthU.value = b.gb.depthTexture; this.volU.value = b.vol.texture; r.autoClear = false; r.setRenderTarget(src); r.render(this.late, cam); r.autoClear = true; } // ピントのぼけの後に重ねる物
     this.post(b, src, dt, null); this.fresh = 0; U.uPVP.value.copy(U.uVP.value); U.uPCam.value.copy(cam.position); cam.updateProjectionMatrix();
   }
   shade(b, cam) {
-    const r = this.r, p = this.p; let u = p.ao.u; u.tDepth.value = b.gb.depthTexture; u.tG1.value = b.gb.texture[1]; u.uPix.value = b.h / (2 * Math.tan(cam.fov * Math.PI / 360)); p.ao.run(r, b.ao);
+    const r = this.r, p = this.p; let u = p.ao.u; u.tDepth.value = b.gb.depthTexture; u.tG1.value = b.gb.textures[1]; u.uPix.value = b.h / (2 * Math.tan(cam.fov * Math.PI / 360)); p.ao.run(r, b.ao);
     p.vol.u.tDepth.value = b.gb.depthTexture; p.vol.run(r, b.vol);
-    const sk = this.hadaOn(b, cam), pl = sk ? p.lightS : p.light; if (sk) pl.u.uHadaP.value.set(this.hadaPx, this.skinZ); u = pl.u; u.tDepth.value = b.gb.depthTexture; u.tG0.value = b.gb.texture[0]; u.tG1.value = b.gb.texture[1]; u.tG2.value = b.gb.texture[2]; u.tAO.value = b.ao.texture; u.tVol.value = b.vol.texture; u.uVolRes.value.set(b.vol.width, b.vol.height); u.uView.value = this.view; pl.run(r, sk ? b.mr : b.hdr); if (sk) this.hada(b); this.hadaRan = sk;
+    const sk = this.hadaOn(b, cam), pl = sk ? p.lightS : p.light; if (sk) pl.u.uHadaP.value.set(this.hadaPx, this.skinZ); u = pl.u; u.tDepth.value = b.gb.depthTexture; u.tG0.value = b.gb.textures[0]; u.tG1.value = b.gb.textures[1]; u.tG2.value = b.gb.textures[2]; u.tAO.value = b.ao.texture; u.tVol.value = b.vol.texture; u.uVolRes.value.set(b.vol.width, b.vol.height); u.uView.value = this.view; pl.run(r, sk ? b.mr : b.hdr); if (sk) this.hada(b); this.hadaRan = sk;
     if (this.view === 0) { this.depthU.value = b.gb.depthTexture; this.volU.value = b.vol.texture; this.plumes?.draw(r, b, cam); r.autoClear = false; r.setRenderTarget(b.hdr); r.render(this.fx, cam); r.autoClear = true; }
   }
   post(b, src, dt, out) {

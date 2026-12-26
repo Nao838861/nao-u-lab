@@ -1,9 +1,9 @@
 // 関ヶ原 1600 — 描画と再生（部隊シミュは sim.js、史実シナリオは scenario.js）
 import * as THREE from 'three';
-import { MapControls } from 'three/addons/controls/MapControls.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { openKaisetsu } from './kaisetsu.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Engine, PRESETS_Q, U } from './engine.js';
+import { Engine, PRESETS_Q, U, RZ } from './engine.js';
 import { makeWorld, rand } from './world.js';
 import { makeOuter } from './outer.js';
 import { makeTroops } from './troops.js';
@@ -69,13 +69,14 @@ const safeFootstep = (() => {
 // ───────────────── レンダラ ─────────────────
 const loadEl = document.getElementById('loading'), loadNote = (t, k) => { loadEl.querySelector('p').textContent = t; loadEl.querySelector('i').style.width = k * 100 + '%'; return new Promise((r) => setTimeout(r, 30)); };
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); if (!renderer.extensions.has('EXT_color_buffer_float')) throw Error('float'); }
+try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: false, reversedDepthBuffer: new URLSearchParams(location.search).get('rz') !== '0' }); if (!renderer.extensions.has('EXT_color_buffer_float')) throw Error('float'); }
 catch (e) { loadEl.querySelector('p').textContent = 'この端末では描画できません（WebGL2 と浮動小数点の描画先が必要です）'; throw e; }
 renderer.extensions.has('OES_texture_float_linear');
 document.getElementById('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 2, 60000);
-const controls = new MapControls(camera, renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement); // 新しい MapControls はドラッグの動き方が違うので、割り当てだけ MapControls と同じにして使う
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.64; // 見上げも許す。地面へのめり込みは毎フレーム防ぐ
@@ -695,7 +696,7 @@ function placeGuardCall(it, anchor, x, y, w, h, limits) {
   const point = tmp.copy(anchor).project(camera);
   const px = (point.x + 1) * innerWidth / 2, py = (1 - point.y) * innerHeight / 2;
   const { left, right, top, bottom } = limits;
-  it.pointer.hidden = point.z < -1 || point.z > 1 || px < left || px > right || py < top || py > bottom;
+  it.pointer.hidden = RZ.out(camera, point.z) || px < left || px > right || py < top || py > bottom;
   if (it.pointer.hidden) return { x, y };
   const lord = labels.find(l => l.V.unitId === 'shimazu').el.getBoundingClientRect();
   const guard = labels.find(l => l.V.unitId === it.unit).el.getBoundingClientRect();
@@ -1110,7 +1111,7 @@ function updateLabels(a) {
     const d = camPos.distanceTo(tmp);
     tmp.project(camera);
     const minor = army.n0 < 3000 && d > 3500;
-    const hide = tmp.z > 1 || state.labels === 'none' || (state.labels === 'major' && minor) ||
+    const hide = RZ.out(camera, tmp.z) || state.labels === 'none' || (state.labels === 'major' && minor) ||
       (column && V.id !== 'ishida' && V.id !== column) ||
       (u.routView ? rout.z >= 7 : st === 'gone' && V.vis < 0.05);
     if (hide || Math.abs(tmp.x) > 1.2 || Math.abs(tmp.y) > 1.2) {
@@ -1685,7 +1686,7 @@ function updateFrontGuide() {
     el.hidden = !point;
     if (!point) continue;
     tmp.set(point.x, heightAt(point.x, point.z) + 5, point.z).project(camera);
-    el.hidden = Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1 || Math.abs(tmp.z) > 1;
+    el.hidden = Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1 || RZ.out(camera, tmp.z);
     el.style.transform = `translate(${(tmp.x+1)*innerWidth/2}px,${(1-tmp.y)*innerHeight/2}px) translate(-50%, 4px)`;
   }
 }
@@ -1835,7 +1836,7 @@ function updateRetreatGuide() {
   if (showTag) {
     const [x,z] = route[3];
     tmp.set(x, heightAt(x,z) + 5, z).project(camera);
-    tag.hidden = Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1 || Math.abs(tmp.z) > 1;
+    tag.hidden = Math.abs(tmp.x) > 1 || Math.abs(tmp.y) > 1 || RZ.out(camera, tmp.z);
     tag.style.transform = `translate(${(tmp.x+1)*innerWidth/2}px,${(1-tmp.y)*innerHeight/2}px) translate(-50%, -100%)`;
   }
 }
@@ -2265,12 +2266,11 @@ function renderMarkers(box, S2) {
 }
 
 // ───────────────── ループ ─────────────────
-const clock = new THREE.Clock();
 let frames = 0, fpsT = 0;
 // 一コマの進み。画面の更新時刻から取り、短い揺れはならす。ならした分の差は owed に貯めて少しずつ返すので、時計は遅れも進みもしない
 let rafAt = 0, frameAvg = 0, owed = 0;
 function frameTime(ts) {
-  const raw = rafAt && ts > rafAt ? (ts - rafAt) / 1000 : 0; if (ts > 0) rafAt = ts; clock.getDelta();
+  const raw = rafAt && ts > rafAt ? (ts - rafAt) / 1000 : 0; if (ts > 0) rafAt = ts;
   if (!raw || raw > .2 || !frameAvg) { frameAvg = Math.min(raw || 1 / 60, .05); owed = 0; return raw || 1 / 60; } // 止まっていた後は、そのまま受ける
   frameAvg += (raw - frameAvg) * .10; const out = Math.max(raw * .25, frameAvg + owed * .12); owed += raw - out; return out;
 }
@@ -2408,7 +2408,7 @@ let slowK = 1;
 let drawnSeek = -1;
 function draw(dt, a, rate = 0) {
   if (drawnSeek !== seekVersion) { drawnSeek = seekVersion; troops.fresh = 1; }
-  world.clearing.value = pv ? pv.view.clear : cine ? cine.e?.clear ?? 6 : hot ? 7 : closeTalk ? 5 : openCam?.view?.clear ?? 0; const Q = eng.Q; world.update(camera.position, heightAt(camera.position.x, camera.position.z), eng.fire ?? 0);
+  world.clearing.value = pv ? pv.view.clear : cine ? cine.e?.clear ?? 6 : hot ? 7 : closeTalk ? 5 : openCam?.view?.clear ?? 0; eng.lens = pv ? .25 : cine ? .65 : closeTalk ? .96 : .25; const Q = eng.Q; world.update(camera.position, heightAt(camera.position.x, camera.position.z), eng.fire ?? 0);
   camera.updateMatrixWorld(); camera.updateProjectionMatrix(); nearGround = nearestGround();
   troops.U.uPxW.value = 2 * Math.tan(camera.fov * Math.PI / 360) / eng.b.h;
   troops.fence = world.fence; world.fence.step(SIM.cohorts, play.gameT, dt * slowK, !pv && !cine, camera.position); troops.update(SIM, dt, a, marchPosition); troops.dust(play.playing, 1 - U.uWet.value * .75); troops.agents.look(controls.target); troops.camera = camera; troops.staged = !!pv; troops.runPose(renderer, play.playing || SIM.t <= T_START || SIM.over ? dt * slowK * ui.tempo : 0, rate / ui.tempo); troops.flash(camera);
