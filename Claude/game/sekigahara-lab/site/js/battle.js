@@ -149,22 +149,39 @@ const ReplayPoints = (() => {
     const json=new TextEncoder().encode(text);
     return new Blob([new Uint32Array([json.byteLength]),json,squeeze(s.footwork.paths)]);
   }
+  // 解析後にオブジェクトだけをたどる。子から先に戻し、既存の実体を参照する。
+  function decode(v,ids) {
+    if (Array.isArray(v)) {
+      for (let i=0;i<v.length;i++) if (v[i]!==null && typeof v[i]==='object') v[i]=decode(v[i],ids);
+      return v;
+    }
+    if (Object.hasOwn(v,'ref')) return ids[v.ref];
+    for (const k of Object.keys(v)) if (v[k]!==null && typeof v[k]==='object') v[k]=decode(v[k],ids);
+    if (Object.hasOwn(v,'map') && Array.isArray(v.map)) return new Map(v.map);
+    if (Object.hasOwn(v,'set') && Array.isArray(v.set)) return new Set(v.set);
+    if (Object.hasOwn(v,'number')) return Number(v.number);
+    return v;
+  }
   function unpack(buffer,s,makeColor) {
     const {ids,fixed}=schema(s);
     const length=new DataView(buffer).getUint32(0,true);
-    const data=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,length)),(_,v)=>{
-      if (v && typeof v==='object' && !Array.isArray(v)) {
-        if (Object.hasOwn(v,'ref')) return ids[v.ref];
-        if (Object.hasOwn(v,'map') && Array.isArray(v.map)) return new Map(v.map);
-        if (Object.hasOwn(v,'set') && Array.isArray(v.set)) return new Set(v.set);
-        if (Object.hasOwn(v,'number')) return Number(v.number);
-      }
-      return v;
-    });
+    const data=decode(JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,length))),ids);
     const lists=[[s],s.units,s.groups,s.companies,s.cohorts];
     data.tables.forEach(({columns,rows},ti)=>rows.forEach((row,i)=>{
       const obj=lists[ti][i],keep=fixed.get(obj);
-      for (const k of Object.keys(obj)) if (!keep?.has(k)) delete obj[k];
+      if (lists[ti]===s.cohorts || lists[ti]===s.companies) {
+        // 隊・組の初期項目を全削除すると、復元後も毎刻みの読み書きが遅くなる。
+        // 固定項目を除く記録順が一致する間は上書きし、異なる末尾だけ従来通り作り直す。
+        let j=0, matching=true;
+        for (const k of Object.keys(obj)) {
+          if (keep?.has(k)) continue;
+          while (j<row.length && row[j]===null) j++;
+          if (matching && columns[j]===k) j++;
+          else { matching=false; delete obj[k]; }
+        }
+      } else {
+        for (const k of Object.keys(obj)) if (!keep?.has(k)) delete obj[k];
+      }
       row.forEach((v,j)=>{if(v!==null) obj[columns[j]]=v?.nil===true?null:v;});
     }));
     s.units.forEach((u,i)=>{const [x,z]=data.homes[i];u.def0x=()=>x;u.def0z=()=>z;});
@@ -218,7 +235,8 @@ const ReplayPoints = (() => {
         script.src=path;document.head.appendChild(script);
       });
       const chars=atob(script.dataset.point);
-      const bytes=Uint8Array.from(chars,c=>c.charCodeAt(0));
+      const bytes=new Uint8Array(chars.length);
+      for (let i=0;i<chars.length;i++) bytes[i]=chars.charCodeAt(i);
       return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     } finally {script.remove();}
   }

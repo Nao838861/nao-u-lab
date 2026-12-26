@@ -47,7 +47,16 @@ export function makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, cohorts, du
     const c = cohorts()[id], g = c.g, start = c.parts[0].s, count = c.parts.reduce((s, p) => s + p.n, 0), G = { g, id, start, list: [], hist: null, ht: 0 }, I = TU.tInst.value.image.data;
     // 1隊分は T.build で連続配置される。行の詰め替えによる差分は先頭で一度だけ求める。
     const row = floor(start / PW), delta = B ? (rowPlan.to[row] - row) * PW : 0; ctx(G);
-    for (let k = 0; k < count; k++) { const q = (start + k) * 8, type = floor(I[q + 6]) % 16, seed = I[q + 7], a = { G, id: start + k, type, seed, sx: I[q], sz: I[q + 1], rank: I[q + 3], foot: I[q + 5], ph: B ? B[1][(start + k + delta) * 4 + 3] : undefined, gv: B ? B[1][(start + k + delta) * 4 + 2] : 0, x: 0, z: 0, yaw: G.yaw, vx: 0, vz: 0, sv: 0, yv: 0, set: [0, 1, 2, 3, 6, 0, 4, 6, 4, 4][type], clip: -1, ct: 0, cd: 0, cr: 1, w: 0, hard: 0, plant: false, ex: 1, age: 0, lean: 0, st: 'form', t: rnd(0, 3), act: rnd(1, 9), nerve: .45 + .55 * random(), brave: random(), tired: random() * .5, pace: .84 + .32 * random(), delay: .15 + random() ** 2 * 2.2 + (type === 6 ? 0 : .35 * max(0, .5 - I[q + 1] * .08)), ox: rnd(-.35, .35), oz: rnd(-.4, .4), role: 'S', tg: null, eng: 0, orb: rnd(-1, 1), mv: false, face: null, sword: (type === 0 || type === 5) && ((seed * 97.3) % 1) < (type === 5 ? .55 : .30), gx: 0, gz: 0, vm: 1 };
+    for (let k = 0; k < count; k++) { const q = (start + k) * 8, type = floor(I[q + 6]) % 16, seed = I[q + 7], a = { G, id: start + k, type, seed, sx: I[q], sz: I[q + 1], rank: I[q + 3], foot: I[q + 5], ph: B ? B[1][(start + k + delta) * 4 + 3] : undefined, gv: B ? B[1][(start + k + delta) * 4 + 2] : 0, x: 0, z: 0, yaw: G.yaw, vx: 0, vz: 0, sv: 0, yv: 0, set: [0, 1, 2, 3, 6, 0, 4, 6, 4, 4][type], clip: -1, ct: 0, cd: 0, cr: 1, w: 0, hard: 0, plant: false, ex: 1, age: 0, lean: 0, st: 'form', t: rnd(0, 3), act: rnd(1, 9), nerve: .45 + .55 * random(), brave: random(), tired: random() * .5, pace: .84 + .32 * random(), delay: .15 + random() ** 2 * 2.2 + (type === 6 ? 0 : .35 * max(0, .5 - I[q + 1] * .08)), ox: rnd(-.35, .35), oz: rnd(-.4, .4), role: 'S', tg: null, eng: 0, orb: rnd(-1, 1), mv: false, face: null, sword: (type === 0 || type === 5) && ((seed * 97.3) % 1) < (type === 5 ? .55 : .30), gx: 0, gz: 0, vm: 1,
+        // 行動で追加される欄も先に揃え、歩兵・騎馬・鉄砲で読み出し方を共通にする。初期値は未設定のまま。
+        ac: undefined, ang: undefined, back: undefined, brake: undefined, by: undefined, dash: undefined, depth: undefined,
+        done: undefined, dx: undefined, dy: undefined, dz: undefined, ev: undefined, evT: undefined, fa: undefined,
+        fd: undefined, fl: undefined, fo: undefined, ft: undefined, fu: undefined, fv: undefined, fv2: undefined, fx: undefined, fz: undefined, hn: undefined, gait: undefined,
+        go: undefined, gw: undefined, halt: undefined, hc: undefined, hold: undefined, hs: undefined, kd: undefined,
+        kind: undefined, lane: undefined, look: undefined, lost: undefined, lot: undefined, mate: undefined, mt: undefined,
+        nw: undefined, off: undefined, off2: undefined, pin: undefined, px: undefined, pz: undefined, rx: undefined,
+        rz: undefined, sd: undefined, shyT: undefined, up: undefined, ur: undefined, ut: undefined, veil: undefined,
+        way: undefined, win: undefined, wk: undefined, wt: undefined };
       if (type === 4) { a.sx *= 1; a.role = 'H'; }
       const alive = a.rank <= g.n / g.cap; if (!alive) { a.st = 'gone'; a.ex = 0; }
       if (B) { const j = (a.id + delta) * 4; a.x = B[0][j]; a.z = B[0][j + 2]; a.yaw = B[0][j + 3]; if (B[1][j] <= 0) { a.ex = 0; if (alive) { const h = home(G, a); a.x = h[0]; a.z = h[1]; a.ex = 1; } } else { const v = B[1][j + 2] * S; a.vx = sin(a.yaw) * v; a.vz = cos(a.yaw) * v; const cl = B[2][j], w = B[2][j + 2]; if (w > .5 && B[2][j + 1] > 4.5 && DB.has(Math.round(cl)) && a.st !== 'gone') { a.st = 'dead'; a.clip = Math.round(cl); a.ct = B[2][j + 1]; a.w = 1; a.cd = 99; a.hold = true; a.t = rnd(6, 16); } else if (w > .3 && LAZY.has(Math.round(cl)) && !G.alarm && a.st === 'form') { a.clip = Math.round(cl); a.ct = B[2][j + 1]; a.cd = 4; a.w = 1; a.plant = true; } } }
@@ -177,7 +186,7 @@ export function makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, cohorts, du
   function shooter(G, a, dt) { // 鉄砲・弓：下がって込め、空いた所へ出て、狙いを定めて放つ
     const bow = a.type === 2, fy = atan2(-G.dx, -G.dz); a.t -= dt; a.nerve = min(1, a.nerve + dt * .02); let bx, bz; if (G.contact) { const L = clamp(a.sx * 1.35, -12, 12) + a.ox * 2; a.off2 = max(0, (a.off2 ?? 0) - dt * .22); const D0 = 15 + a.off2; bx = G.mx + G.dx * D0 + G.dz * L; bz = G.mz + G.dz * D0 - G.dx * L; } else { [bx, bz] = home(G, a); } [bx, bz] = clearOf(G, bx, bz, 13.5);
     if (a.st === 'form' || !['load', 'adv', 'aim', 'back', 'shy'].includes(a.st)) { a.st = 'back'; a.t = rnd(0, 3); a.depth = rnd(1.8, 4.6); a.lane = rnd(-.8, .8); }
-    if (!busy(a) || a.st === 'load') for (const F of G.foes) for (const e of F.list) if (e.role === 'F' && up(e) && !e.mate && dist(a, e) < 5.5 && a.st !== 'shy' && now > (a.shyT ?? 0)) { stop(a); a.st = 'shy'; a.t = rnd(1.2, 2.6); a.shyT = now + rnd(6, 12); a.off2 = min(9, (a.off2 ?? 0) + rnd(3, 5)); a.nerve -= .3; break; }
+    if (!busy(a) || a.st === 'load') for (const F of G.foes) for (const e of F.list) if (e.role === 'F' && up(e) && !e.mate && abs(e.x - a.x) <= 5.5 && abs(e.z - a.z) <= 5.5 && dist(a, e) < 5.5 && a.st !== 'shy' && now > (a.shyT ?? 0)) { stop(a); a.st = 'shy'; a.t = rnd(1.2, 2.6); a.shyT = now + rnd(6, 12); a.off2 = min(9, (a.off2 ?? 0) + rnd(3, 5)); a.nerve -= .3; break; }
     const at = (d) => [bx + G.dx * d + G.dz * a.lane, bz + G.dz * d - G.dx * a.lane];
     switch (a.st) {
       case 'back': { const [x, z] = at(a.depth); if (walkTo(a, x, z, 2.1 * a.pace, fy + a.ox, .9) < 1 || !a.mv) { if (a.t < 0) { a.st = 'load'; if (bow) a.t = rnd(.5, 3); else play(a, 'teppo', { to: 4.75, cr: rnd(.72, 1.05) }); } } break; }
@@ -235,7 +244,31 @@ export function makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, cohorts, du
   function moveMan(a, dt) {
     if (a.st === 'duel' || a.st === 'dead') { a.vx = a.vz = a.sv = 0; if (a.st === 'duel') { const d = wrap(a.dy - a.yaw); a.yaw += clamp(d * dt * 12, -dt * 8, dt * 8); } return; }
     const fe = FE(a.G), ox0 = a.x, oz0 = a.z, by = fe && a.vm > 0 ? fe.via(a.x, a.z, a.gx, a.gz) : null, dx = (by ? by[0] : a.gx) - a.x, dz = (by ? by[1] : a.gz) - a.z, L = hypot(dx, dz), plant = busy(a) || a.pin > now; let wx = 0, wz = 0; if (!plant && L > .12) { const v = by ? min(a.vm, 1 + L * 2.2) : min(a.vm, L * 2.2); wx = dx / L * v; wz = dz / L * v; }
-    let px = 0, pz = 0; const sp = hypot(a.vx, a.vz), wide = a.G?.contact && !A.keep && !A.stage; around(a, 2.6, (b) => { let ex = a.x - b.x, ez = a.z - b.z; if (b.type === 4 || b.type === 7) { const s = sin(b.yaw), c = cos(b.yaw), t = clamp(ex * s + ez * c, -1.9, 2.1); ex -= s * t; ez -= c * t; const l = hypot(ex, ez) || .01; if (l < 1.45) { px += ex / l * (1.45 - l) * 7; pz += ez / l * (1.45 - l) * 7; } return; } const l = hypot(ex, ez) || .01, R = a.mate === b ? .5 : b.st === 'duel' && !a.mate ? 2.5 : wide && b.G?.contact ? 1.7 : 1.02; if (l < R) { const k = (R - l) * 5.5; px += ex / l * k; pz += ez / l * k; } else if (sp > .7 && l < 2.4) { const f = -(ex * a.vx + ez * a.vz) / (l * sp); if (f > .75) { const s = (ex * a.vz - ez * a.vx) > 0 ? 1 : -1; px += a.vz / sp * s * (2.4 - l) * 1.1; pz -= a.vx / sp * s * (2.4 - l) * 1.1; } } });
+    let px = 0, pz = 0;
+    const vx = a.vx, vz = a.vz, sp = hypot(vx, vz), wide = a.G?.contact && !A.keep && !A.stage, mate = a.mate;
+    // 従来の格子順を保ち、既に動いた相手の座標もそのまま読む。閾値の内側・境界では元の hypot と加算順を使う。
+    around(a, 2.6, (b) => {
+      let ex = ox0 - b.x, ez = oz0 - b.z;
+      const d2 = ex * ex + ez * ez;
+      if (b.type === 4 || b.type === 7) {
+        if (d2 > 13) return; // (2.1 + 1.45)^2 < 13
+        const s = sin(b.yaw), c = cos(b.yaw), t = clamp(ex * s + ez * c, -1.9, 2.1);
+        ex -= s * t; ez -= c * t;
+        if (ex * ex + ez * ez > 2.11) return;
+        const l = hypot(ex, ez) || .01;
+        if (l < 1.45) { px += ex / l * (1.45 - l) * 7; pz += ez / l * (1.45 - l) * 7; }
+        return;
+      }
+      if (d2 > 6.26) return; // 最大半径は一騎打ちの 2.5、横よけの 2.4
+      const R = mate === b ? .5 : b.st === 'duel' && !mate ? 2.5 : wide && b.G?.contact ? 1.7 : 1.02;
+      if (d2 > R * R + .001 && (sp <= .7 || d2 > 5.77)) return;
+      const l = hypot(ex, ez) || .01;
+      if (l < R) { const k = (R - l) * 5.5; px += ex / l * k; pz += ez / l * k; }
+      else if (sp > .7 && l < 2.4) {
+        const f = -(ex * vx + ez * vz) / (l * sp);
+        if (f > .75) { const s = (ex * vz - ez * vx) > 0 ? 1 : -1; px += vz / sp * s * (2.4 - l) * 1.1; pz -= vx / sp * s * (2.4 - l) * 1.1; }
+      }
+    });
     { const ex = a.x - cam.x, ez = a.z - cam.z, l = hypot(ex, ez) || .01; if (l < 1.8 && A.low) { px += ex / l * (1.8 - l) * 5; pz += ez / l * (1.8 - l) * 5; } }
     if (A.lens && a.st !== 'align') { const k = lensAt(a.x, a.z); if (k) { const q = A.lens, L = hypot(q.tx - q.x, q.tz - q.z) || 1, m = clamp(k * 3 + (k > 0 ? 1.7 : -1.7), -4.2, 4.2); px += (q.tz - q.z) / L * m; pz -= (q.tx - q.x) / L * m; } }
     if ((plant && hypot(px, pz) < 1.6) || (a.st === 'form' && (!a.G.alarm || A.still) && a.G.v < .35 && (L < .35 || A.still) && hypot(px, pz) < 3.2)) px = pz = a.px = a.pz = 0; if (!A.stage) { const q = 1 - Math.exp(-dt * 10); px = a.px = (a.px ?? 0) + (px - (a.px ?? 0)) * q; pz = a.pz = (a.pz ?? 0) + (pz - (a.pz ?? 0)) * q; } /* 押し合いは少し遅れて効かせ、行き来を抑える */ wx += px; wz += pz; let ax = wx - a.vx, az = wz - a.vz; const al = hypot(ax, az), am = (plant ? 14 : L > .4 ? 7.5 : 11) * dt; if (al > am) { ax *= am / al; az *= am / al; } a.vx += ax; a.vz += az; a.x += a.vx * dt; a.z += a.vz * dt; if (fe) fe.block(a, ox0, oz0, .62); const v = hypot(a.vx, a.vz), s = sin(a.yaw), c = cos(a.yaw);
@@ -245,8 +278,22 @@ export function makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, cohorts, du
   function moveHorse(a, dt) {
     if (a.st === 'dead') { a.sv = max(0, a.sv - (a.brake ?? 12) * dt); a.x += sin(a.yaw) * a.sv * dt; a.z += cos(a.yaw) * a.sv * dt; a.vx = a.vz = 0; a.gait = a.sv; if (a.fd?.length && a.ct > a.fd[0]) { a.fd.shift(); for (let i = 0; i < 4; i++) puff(a.x + rnd(-1.6, 1.6), a.z + rnd(-1.6, 1.6), .36, 1.8); } return; }
     let v = a.sv; const fe = FE(a.G), ox0 = a.x, oz0 = a.z, by = fe && a.vm > 0 ? fe.via(a.x, a.z, a.gx, a.gz) : null, s = sin(a.yaw), c = cos(a.yaw), dx = (by ? by[0] : a.gx) - a.x, dz = (by ? by[1] : a.gz) - a.z, L = hypot(dx, dz); let want = busy(a) || a.pin > now ? 0 : a.dash ? a.vm : min(a.vm, L * 1.2 + (a.st === 'run' ? 6 : 0)), y = a.vm > .1 && L > 1.2 ? atan2(dx, dz) : a.face ?? a.yaw, st = 0, sx = 0, sz = 0, room = 99;
-    around(a, 9, (b) => { const ex = b.x - a.x, ez = b.z - a.z, f = ex * s + ez * c, r = ex * c - ez * s, l = hypot(ex, ez); if (b.type === 4 || b.type === 7) { // 前をふさぐ馬は早めに避け、並べば間を空ける
-        if (f > 0 && f < 9 && abs(r) < 2.6) { if (abs(r) > .6 || !a.sd) a.sd = r > 0 ? -1 : 1; st += a.sd * (1 - f / 9) * 1.1 * min(1, (2.6 - abs(r)) / .8, f / 1.2); if (abs(r) < 1.7) room = min(room, f - 4.6); } const bs = sin(b.yaw), bc = cos(b.yaw); for (const u of [-1.3, 1.3]) { let qx = a.x + s * u - b.x, qz = a.z + c * u - b.z; const t = clamp(qx * bs + qz * bc, -1.6, 1.6); qx -= bs * t; qz -= bc * t; const q = hypot(qx, qz); if (q < 1.75) { const k = (1.75 - q) * 2.4 / max(q, .05); sx += qx * k; sz += qz * k; } } } else if (!a.ram && f > 0 && f < 6 && abs(r) < 1.7) { st += (r > 0 ? -1 : 1) * (1 - f / 6) * .7; if (abs(r) < .8) room = min(room, (f - 2.6) * 2); } });
+    around(a, 9, (b) => {
+      const ex = b.x - ox0, ez = b.z - oz0, f = ex * s + ez * c, r = ex * c - ez * s;
+      if (b.type === 4 || b.type === 7) {
+        // 進路を決めてから、馬体同士の押し合いだけを絞る。
+        if (f > 0 && f < 9 && abs(r) < 2.6) { if (abs(r) > .6 || !a.sd) a.sd = r > 0 ? -1 : 1; st += a.sd * (1 - f / 9) * 1.1 * min(1, (2.6 - abs(r)) / .8, f / 1.2); if (abs(r) < 1.7) room = min(room, f - 4.6); }
+        if (ex * ex + ez * ez > 22) return; // (1.3 + 1.6 + 1.75)^2 < 22
+        const bs = sin(b.yaw), bc = cos(b.yaw);
+        for (let u = -1.3; u <= 1.3; u += 2.6) {
+          let qx = ox0 + s * u - b.x, qz = oz0 + c * u - b.z;
+          const t = clamp(qx * bs + qz * bc, -1.6, 1.6); qx -= bs * t; qz -= bc * t;
+          if (qx * qx + qz * qz > 3.07) continue;
+          const q = hypot(qx, qz);
+          if (q < 1.75) { const k = (1.75 - q) * 2.4 / max(q, .05); sx += qx * k; sz += qz * k; }
+        }
+      } else if (!a.ram && f > 0 && f < 6 && abs(r) < 1.7) { st += (r > 0 ? -1 : 1) * (1 - f / 6) * .7; if (abs(r) < .8) room = min(room, (f - 2.6) * 2); }
+    });
     { const ex = a.x - cam.x, ez = a.z - cam.z, l = hypot(ex, ez) || .01; if (l < 5.4 && A.low) { sx += ex / l * (5.4 - l) * 2; sz += ez / l * (5.4 - l) * 2; } if (A.low && l < 22) { const f = -(ex * s + ez * c), r = -(ex * c - ez * s); if (f > -1 && f < 20 && abs(r) < 5) { st += (r > 0 ? -1 : 1) * (1 - max(0, f) / 20) * 1.7; if (abs(r) < 2.6) room = min(room, f - 4.2); } } } // カメラは立ち木のように早めによけて走る
     if (A.lens) { const k = lensAt(a.x, a.z, 1.8); if (k) { const q = A.lens, L = hypot(q.tx - q.x, q.tz - q.z) || 1, m = k > 0 ? 2.2 : -2.2; sx += (q.tz - q.z) / L * m; sz -= (q.tx - q.x) / L * m; } }
     if (v < .5 && a.vm < .1) st = 0; let d = wrap(y - a.yaw + clamp(st, -1.1, 1.1)); want *= 1 - .65 * clamp((abs(d) - .5) / 1.1, 0, 1); want = min(want, max(0, room * 1.8)); v += clamp(want - v, -(a.brake ?? 8) * dt, (v < 4 ? 4.2 : 3.4) * dt); const wm = min(1.6, 6.2 / max(v, 2)) * (.45 + .55 * min(1, v / 1.5)), tv = clamp(d * 2.4, -wm, wm); a.yv += clamp(tv - a.yv, -5 * dt, 5 * dt); if (abs(d) < .04 && v < .3) a.yv = 0; a.yaw += a.yv * dt; const q = hypot(sx, sz); if (q > 2.4) { sx *= 2.4 / q; sz *= 2.4 / q; } if (q < .25) sx = sz = 0; a.x += (sin(a.yaw) * v + sx) * dt; a.z += (cos(a.yaw) * v + sz) * dt; a.vx = sin(a.yaw) * v; a.vz = cos(a.yaw) * v; if (fe && fe.block(a, ox0, oz0, 1.3)) v = max(0, min(v, hypot(a.vx, a.vz))); a.sv = v; { const f = v < .9 && (abs(a.yv) > (a.fu ? .05 : .15) || q > (a.fu ? .25 : .3)); if (f === !!a.fu) a.ft = 0; else if (f || (a.ft = (a.ft ?? 0) + dt) > .3) { a.fu = f; a.ft = 0; } a.gait = a.fu ? max(.9, v) : v; } } // その場の踏みかえは、始める値とやめる値を分け、やめる前に少し待つ
@@ -277,7 +324,7 @@ export function makeAgents({ TU, CL, ZE, U, heightAt, state, T, tex, cohorts, du
     S = state.scale; if (!agM) sizeM(); if (dt > 0 && !T.fresh) sync(r, rt); if (A.stage) { if (dt > 0) stageTick(dt); return; } A.low = cam.y - heightAt(cam.x, cam.z) < 4.2 * S; if (T.fresh) { if (A.freshed !== T.freshId) { A.freshed = T.freshId; mem.clear(); pend = null; scanT = 0; } }
     A.rate = rate; A.fast = rate > 3.2 && cam.y - heightAt(cam.x, cam.z) > 75; /* 地表の近くでは、時計が速くても個別に動かす */ if (A.fast && !mem.size) { if (A.actor && dt > 0) actor(dt); else { act = null; TU.uLeadAg.value.set(-1, 0, 0, 0); } return; } if (dt <= 0) return; now += dt; scanT -= dt; poll(); if (scanT <= 0) { scanT = .25; scan(r, rt, !!T.fresh); }
     if (!mem.size) { actor(dt); foley(dt); return; } for (const G of mem.values()) { ctx(G); const c = G.contact; if (c && G.was === false) { G.rush = now + 5; say('roar', { x: G.mx, z: G.mz }, .9); } G.was = !!c; } fronts.W.length = fronts.E.length = 0; for (const G of mem.values()) if (G.contact) (fronts[side(G.g)] ??= []).push(G); for (let i = A.puffs.length - 1; i >= 0; i--) if ((A.puffs[i].t += dt) > A.puffs[i].life) A.puffs.splice(i, 1); hash(); foeT -= dt; const re = foeT <= 0; if (re) foeT = .5;
-    for (const G of mem.values()) { G.foes = []; let hc = null, hd = 62; for (const F of mem.values()) if (side(F.g) !== side(G.g)) { const d = hypot(F.x - G.x, F.z - G.z); if (F.brk) { if (d < hd && now - (F.brkT ?? now) < 13) { hd = d; hc = F; } } else if (d < 75) G.foes.push(F); } G.chase = G.brk || G.foes.length > 1 ? null : hc; if (re) { let b = null, bd = 260; for (const { g } of cohorts()) if (g.n && side(g) !== side(G.g) && !broke(g) && live(g)) { const d = hypot(g.x - G.x, g.z - G.z); if (d < bd) { bd = d; b = g; } } G.foeYaw = b ? atan2(b.x - G.x, b.z - G.z) : null; if (!b) G.foeYaw = undefined; }
+    for (const G of mem.values()) { G.foes = []; let hc = null, hd = 62; for (const F of mem.values()) if (side(F.g) !== side(G.g)) { const d = hypot(F.x - G.x, F.z - G.z); if (F.brk) { if (d < hd && now - (F.brkT ?? now) < 13) { hd = d; hc = F; } } else if (d < 75) G.foes.push(F); } G.chase = G.brk || G.foes.length > 1 ? null : hc; if (re) { let b = null, bd = 260; for (const { g } of cohorts()) if (abs(g.x - G.x) <= bd && abs(g.z - G.z) <= bd && g.n && side(g) !== side(G.g) && !broke(g) && live(g)) { const d = hypot(g.x - G.x, g.z - G.z); if (d < bd) { bd = d; b = g; } } G.foeYaw = b ? atan2(b.x - G.x, b.z - G.z) : null; if (!b) G.foeYaw = undefined; }
       if (G.seedMe) { G.seedMe = false; if (G.contact && G.foes.length) seedFight(G); settleRear(G); }
       let nF = 0, n = 0; G.duels = 0; G.runs = 0; for (const a of G.list) { if (a.st === 'run' || a.st === 'stab') G.runs++; if (!up(a)) continue; if (melee(a)) { n++; if (a.role === 'F') nF++; if (a.mate) G.duels++; } } G.duels /= 2;
       if (G.contact && G.foes.length && re) { let oth = 0; for (const H of mem.values()) if (H !== G && H.nF && hypot(H.mx - G.mx, H.mz - G.mz) < 13) oth += H.nF; const want = max(4, min(G.rush > now ? 22 : 14, Math.ceil(n * (G.rush > now ? .75 : .45)) - floor(oth * .22))); while (nF < want) { let b = null, bs = -1; for (const a of G.list) if (up(a) && melee(a) && a.role === 'S' && a.st === 'support' && !busy(a) && a.tired < .7) { const s = a.nerve + a.brave * .6 + random() * .5; if (s > bs) { bs = s; b = a; } } if (!b) break; b.role = 'F'; nF++; } G.nF = nF; } else if (!G.contact) for (const a of G.list) if (a.role === 'F') a.role = 'S'; }

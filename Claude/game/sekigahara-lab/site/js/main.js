@@ -2770,9 +2770,48 @@ function soundStep(dt) {
 // 群れで描く鉄砲組の銃声。列ごとに火を噴く頃合い（troops.js の姿勢の計算と同じ周期）に合わせ、近い組から鳴らす
 const VOLLEY = { ishida_attack: ['kuroda', 'hosokawa', 'sakon', 'gamo', 'ishida'], ishida_fence: ['ishida', 'kuroda', 'sakon', 'gamo'], sakon: ['kuroda', 'sakon'], sakon_voice: ['kuroda', 'sakon'], ishida_hold: ['ishida', 'kuroda', 'hosokawa'], fukushima_clash: ['fukushima', 'ukita_front', 'ukita'], otani_front: ['todo', 'kyogoku', 'otani2'], konishi_pressure: ['konishi', 'tsutsui', 'oda'], ishida_isolated: ['ishida', 'kuroda', 'tanaka'] };
 let moreT = 0, moreId = null, shotTok = 0;
+// 斉射の演出だけに使う。候補の敵を一度だけ区画に分け、元の隊順で先頭8組を取る。
+// 128mの区画なので、縦横とも95m未満の候補は自区画と周囲8区画に必ず入る。
+function volleyGroups(units) {
+  const cells = new Map(), key = (g) => Math.floor(g.x / 128) + 1024 * Math.floor(g.z / 128);
+  for (const f of SIM.cohorts) {
+    if (!f.n || f.role === 'nimotsu') continue;
+    const k = key(f);
+    let cell = cells.get(k);
+    if (!cell) cells.set(k, cell = []);
+    cell.push(f);
+  }
+  function hasEnemy(g) {
+    const k = key(g), side = g.company.unit.side;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const cell = cells.get(k + dz * 1024 + dx);
+      if (!cell) continue;
+      for (const f of cell) {
+        if (f.company.unit.side !== side && Math.abs(f.x - g.x) < 95 && Math.abs(f.z - g.z) < 95) return true;
+      }
+    }
+    return false;
+  }
+  const out = [];
+  for (const id of units) {
+    const u = SIM.byId[id];
+    if (!u) continue;
+    let n = 0;
+    for (const g of u.cohorts ?? u.parts?.flatMap(p => p.cohorts) ?? []) {
+      if (!g.n || g.role !== 'teppo' || !hasEnemy(g)) continue;
+      out.push(g.id);
+      if (++n === 8) break;
+    }
+  }
+  return out;
+}
 function crowdShots(dt) {
   const id = activeScene?.info ? cameraScene?.event?.id : null;
-  if ((moreT -= dt) <= 0 || id !== moreId) { moreT = 1; moreId = id; const L = id && VOLLEY[id]; troops.fireMore = !L ? null : L.flatMap((u) => { const q = SIM.byId[u]; return q ? (q.cohorts ?? q.parts?.flatMap((p) => p.cohorts) ?? []).filter((g) => g.n && g.role === 'teppo' && SIM.cohorts.some((f) => f.n && f.role !== 'nimotsu' && f.company.unit.side !== g.company.unit.side && Math.abs(f.x - g.x) < 95 && Math.abs(f.z - g.z) < 95)).slice(0, 8).map((g) => g.id) : []; }); }
+  if ((moreT -= dt) <= 0 || id !== moreId) {
+    moreT = 1; moreId = id;
+    const units = id && VOLLEY[id];
+    troops.fireMore = units ? volleyGroups(units) : null;
+  }
   if (cine || pv || !play.playing || !troops.fire?.size) return; const c = camera.position, h = clearance(), now = SHARED.uAnim.value, ag = troops.agents.mem(); if (h > 300) return; shotTok = Math.min(3, shotTok + dt * 5.5); if (shotTok < 1) return; // 一秒に五、六発まで
   for (const g0 of troops.fire) { const g = SIM.cohorts[g0]; if (!g?.n || ag.has(g0) || g.role !== 'teppo') continue; const d = Math.hypot(g.x - c.x, g.z - c.z, h); if (d > 300 || shotTok < 1) continue; for (let r = 0; r < 3; r++) { const ph = (now + g0 + r * 3) % 9, w = ph > 5.0 && ph < 6.6; if (!w || shotTok < 1 || Math.random() > dt * 2.4 * (1 - d / 330)) continue; shotTok--; sound.at('gun', g.x + (Math.random() - .5) * 14, g.z + (Math.random() - .5) * 14, .8 + Math.random() * .4, 0); } }
 }
@@ -2833,6 +2872,7 @@ buildMarkers();
 }
 eng.warm(2, troops.warmList());
 for (;;) { const P = renderer.info.programs, k = P.filter((p) => p.isReady()).length; if (k === P.length) break; await loadNote(`描画の準備をしています（シェーダー ${k} / ${P.length}）`, .9 + .1 * k / P.length); }
+eng.plumes?.warmLocations?.();
 loadEl.remove(); eng.nearWarm = window.__manual ? eng.warm(3) : new Promise((ok) => setTimeout(() => ok(eng.warm(3)), 200));
 window.__ready = true; window.__snd = sound; if (!window.__manual) setTimeout(() => sound.load(), 700); window.__loop = loop; window.__seek = seek; if (window.__manual) { window.__sim = () => SIM; window.__record = () => { return ReplayPoints.pack(SIM, replayVisual()); }; } window.__g = { eng, world, troops, camera, controls, play, U, PRESETS, heightAt, ll2xz, startTour, stopTour, setPlaying, T3: THREE };
 window.__sim = () => SIM;

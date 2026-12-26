@@ -495,6 +495,8 @@ export class Engine {
   // step 1＝画面全体のパス、2＝場面にある物（寄りだけで使う材 material.userData.near は除く）、3＝残り全部。すでに出した物は three が使い回す
   warm(step = 3, more = []) {
     const r = this.r, keep = r.getRenderTarget(), jobs = [], go = (rt, sc) => { r.setRenderTarget(rt); jobs.push(r.compileAsync(sc, this.camera).catch(() => {})); };
+    // 近距離の発砲煙。合成板は下の this.fx に含まれる。
+    if (step === 2 && this.plumes?.warmScene) go(this.b.smk, this.plumes.warmScene);
     for (const [rt, sc] of more) go(rt, sc); for (const k in this.p) if (step > 2 || !/^(lightS|hada|dof)/.test(k)) go(k === 'final' ? null : this.b.hdr, this.p[k].scene);
     if (step > 1) { const off = []; if (step < 3) this.scene.traverse((m) => { if (m.material?.userData?.near) { off.push([m, m.material]); m.material = null; } }); go(this.b.gb, this.scene); go(this.b.hdr, this.fx); go(this.b.hdr, this.late); go(this.smokeRT, this.splat);
       const swap = []; this.scene.traverse((m) => { const s = m.isMesh && m.material?.userData?.shadow; if (s) { swap.push([m, m.material]); m.material = s; } }); go(this.shRT[0], this.scene); for (const [m, x] of [...swap, ...off]) m.material = x; }
