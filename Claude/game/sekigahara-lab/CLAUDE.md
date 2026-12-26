@@ -6,7 +6,7 @@
 
 - 公開先: https://claude.ai/artifact/MFuQofGikbETgBAtXkChwv （slug a40b7c2c-3c74-4049-8849-aaab29ba2179、公開中の版 1798157990-99b6＝開発版 61c48e6671＋解説動画の無い時の文だけ、2026-12-25 に了承を得て更新、公開範囲 public、title「関ヶ原 1600 極」、capabilities downloads）
 - `site/` … 開発中（未公開）。`site_published_ref/` … 公開中に近い版の比較用（data と img は省略。公開版はこれに品質の自動引き下げ廃止を加えたもの）
-- 公開用の写し: `python tools/kokai.py <出力>`。lab*.html と使わない絵を外し、head.bin・hands.bin を data/bins.js に変える。一度に 64MB までなので、data/replay と、それ以外の二回に分けて出す（顔の絵は変わらなければ送らない）。古い replay は消す。
+- 公開用の写し: `python tools/kokai.py <出力>`。lab*.html と使わない絵を外し、head.bin・hands.bin・motion.bin・hero-mid.lod（近い兵の LOD）を data/bins.js に変える。一度に 64MB までなので、data/replay と、それ以外の二回に分けて出す（顔の絵は変わらなければ送らない）。古い replay は消す。
 - 動かし方: `start-server.bat`、または `python serve.py` → http://localhost:8765/ （three.js は cdn.jsdelivr.net から読む）。Windows の `python -m http.server` は .js を text/plain で返し、読み込めないことがある
 - 品質は URL の `?q=light|high|ultra|insane`
 

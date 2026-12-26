@@ -1,11 +1,11 @@
 // Precomputed index-only LODs. All visible material, morph and skin vertex streams are shared.
 import {MeshoptDecoder as decoder} from './heroMidDecoder.js';
 import rows from './heroMidMeta.js';
-import {BufferAttribute} from 'three';
+import {BufferAttribute} from 'three'; import {bin} from './bin.js';
 let binary;
 export async function loadHeroMids() {
   try { if (!decoder.supported) return null; await decoder.ready;
-    binary ??= fetch(new URL('../data/hero-mid.lod',import.meta.url)).then(r=>{if(!r.ok)throw Error('hero-mid: '+r.status);return r.arrayBuffer()});return new Uint8Array(await binary);
+    binary ??= bin('hero-mid','lod');return new Uint8Array(await binary);
   } catch(e) { console.warn('Optional hero LOD pack unavailable; using original geometry.',e);return null }
 }
 export function heroIndices(pack,t,g) {
