@@ -158,6 +158,9 @@ const K = bake(), CL = K.id, F1 = (x) => x.toFixed(4);
 const DUETS = [['d0', 1.50], ['d1', 1.55], ['d2', 3.60], ['d3', 3.10], ['d4', 1.40], ['d5', 3.40], ['d6', 3.40], ['d7', 4.30], ['d8', 1.55]], ND = DUETS.length;
 const SETS = ['yari', 'teppo', 'yumi', 'nimotsu', 'nob', 'kata', 'yc', 'kc']; // 移動の型。6 は馬
 // 速さから使う歩様2つと混ぜ具合を決める。x:下の段 y:混ぜ具合（馬は 静止・常歩・速歩・駈歩・襲歩）
+// 一人ずつの体：x 大きさ、y 幅と厚み。足が前後に動く長さも x*y 倍になるので、歩幅にも掛ける（掛けないと足が滑る）。
+// 足音の時刻を出す agents.js の bodyK と 1 ビットも違わない値が要るので、GPU で答えの変わる sin は使わない
+const BODYGLSL = 'vec2 bodyK(int ty,float seed){ if(ty>5) return vec2(1.); float a=fract(seed*331.),b=fract(seed*757.); return vec2((.95+.10*b)*(ty==4?1.:.965+.07*a),.93+.15*a); }';
 const GAITGLSL = `
 vec2 hgait(float v){ return v<1.?vec2(0.,smoothstep(.10,.55,v)):v<2.6?vec2(1.,smoothstep(1.65,2.05,v)):v<5.2?vec2(2.,smoothstep(3.7,4.4,v)):vec2(3.,smoothstep(6.0,6.9,v)); }`;
 const CLIPGLSL = `
@@ -199,6 +202,7 @@ out vec3 vc,vn,vl,vwp; out vec2 vu; flat out vec4 vk; flat out vec3 vfc,vcc; fla
 ${CLIPGLSL}
 vec2 rotY(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(c*v.x+s*v.y,-s*v.x+c*v.y);}
 float hash1(float n){return fract(sin(n)*43758.5453);}
+${BODYGLSL}
 vec4 qmul(vec4 a,vec4 b){ return vec4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w*b.w-dot(a.xyz,b.xyz)); }
 // 焼いた動きの上に、息・重心のふらつき・目配り・猫背や反り身の癖・力みの震えを一人ずつ違う調子で重ねる
 struct Alive{ vec4 c; vec4 h; vec3 o; float on; };
@@ -302,7 +306,7 @@ void main(){
   #ifdef SHADOW
   if(kind==4&&position.y>.85) p-=normal*.042*smoothstep(.85,1.,position.y); // 影は粗い体で落とす。近景の体のくぼみに影の殻が突き出ないよう、少し痩せさせる
   #endif
-  float S=uScale[type]*(type<6?.95+.10*h2:1.); vec3 nn; vec3 bw=type<6?vec3(.93+.15*h1,1.,.93+.15*h1):vec3(1.); if(type<6&&type!=4) S*=.965+.07*h1;
+  vec2 bdy=bodyK(type,seed); float S=uScale[type]*bdy.x; vec3 nn,bw=vec3(bdy.y,1.,bdy.y);
   #ifdef FALLEN
   S=f1.z; bw=vec3(1.);
   #endif
@@ -554,6 +558,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     const float DA[${ND}]=float[${ND}](${DUETS.map((d) => F1(CL[d[0] + 'A'])).join(',')}),DB[${ND}]=float[${ND}](${DUETS.map((d) => F1(CL[d[0] + 'B'])).join(',')}),DD[${ND}]=float[${ND}](${DUETS.map((d) => F1(d[1])).join(',')});
     const vec2 ZE[${ND}]=vec2[${ND}](${DUETS.map((d) => `vec2(${F1(ZE[d[0]][0])},${F1(ZE[d[0]][1])})`).join(',')}); const float ASET[${ND}]=float[${ND}](5.,5.,0.,5.,5.,0.,0.,0.,5.),BSET[${ND}]=float[${ND}](5.,5.,0.,0.,5.,0.,0.,0.,5.);
     ${GAITGLSL}
+    ${BODYGLSL}
     const float SETOF[10]=float[10](0.,1.,2.,3.,6.,0.,4.,6.,4.,4.);
     layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
     void main(){ ivec2 q=ivec2(gl_FragCoord.xy); int id=q.y*${PW}+q.x; o0=vec4(0,-500,0,0); o1=vec4(0); o2=vec4(0); if(id>=uCount) return;
@@ -563,7 +568,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
       if(sl>=0){
         ivec2 b0=ivec2(sl%512,(sl/512)*3); vec4 A0=texelFetch(tAg,b0,0),A1=texelFetch(tAg,b0+ivec2(0,1),0),A2=texelFetch(tAg,b0+ivec2(0,2),0); if(A2.y<=0.) return;
           bool nw=uFresh>.5||s1.x<=0.||!(abs(s0.x)<1e6)||!(abs(s0.w)<1e6); float dt=uDt,k=nw||A2.z>1.2?1.:1.-exp(-dt*(4.+16.*A2.z)); vec2 mv=aCohort<0.?uLeadAg.zw:vec2(0); if(aCohort<0.) k=nw?1.:1.-exp(-dt*7.); vec2 p=nw?A0.xy:mix(s0.xz+mv,A0.xy,k); if(length(p-A0.xy)>12.) p=A0.xy; float y=nw?A0.z:s0.w+wrapA(A0.z-s0.w)*k;
-          float sp=abs(A0.w)/S,v=nw?sp:mix(s1.z,sp,1.-exp(-dt*12.)),stride; if(type==4||type==7){ vec2 gt=hgait(v); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(gt.x); stride=mix(ST[i],ST[i+1],gt.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,v));
+          float sp=abs(A0.w)/S,v=nw?sp:mix(s1.z,sp,1.-exp(-dt*12.)),stride; if(type==4||type==7){ vec2 gt=hgait(v); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(gt.x); stride=mix(ST[i],ST[i+1],gt.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,v)); vec2 bdy=bodyK(type,seed); stride*=bdy.x*bdy.y;
           float ph=nw?seed*7.:s1.w; ph=fract(ph+min(v*dt/stride,dt*2.4)*(A0.w<0.?-1.:1.)+1.);
           float c2=A1.x,t2=A1.y,w2; if(!nw&&s2.z>.12&&abs(c2-s2.x)>.4&&A1.w<.5){ c2=s2.x; t2=s2.y+dt; w2=max(0.,s2.z-dt*7.); } else { float br=A1.w<-.1?-A1.w:7.; w2=nw||A1.w>1.5?A1.z:s2.z+clamp(A1.z-s2.z,-dt*br,dt*(A1.w>.5?14.:br)); } /* 負の値はつなぎの速さ */ // 技が変わる時は一度構えに戻してつなぐ
           float ln=nw?0.:mix(fract(s2.w)-.5,A2.w,1.-exp(-dt*7.)),bk=type==4||type==7?(nw?0.:mix(s1.x-2.,clamp(-wrapA(A0.z-s0.w)/max(dt,.001)*v*S*.022,-.22,.22),1.-exp(-dt*4.))):0.; if(type==4||type==7){ vec2 e=vec2(sin(y),cos(y))*1.3*S; ln=nw?0.:mix(fract(s2.w)-.5,clamp(atan(demH(p+e)-demH(p-e),2.6*S)/.9,-.45,.45),1.-exp(-dt*5.)); }
@@ -640,7 +645,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
       }
       if(horse&&grid) ex=min(ex,s1.y<.02&&jam>.5?0.:clamp(s1.y+(jam>.5?-1.6:.8)*dt,0.,1.)); // どうしても重なる馬は、片方が退く
       p+=pu; vec2 pq=p; if(dt>1e-5){ if(fnc) p=fnBlock(p00,p,horse?2.:.62); if(obs&&(ob.z<50.||ob.z>=100.)) p=obBlock(ob,p00,p,horse?2.2:.62); } float v=dt>1e-5?length(p-p00)/dt/S:s1.z; if(away) v=min(v,horse?9.6:4.1); if(horse&&p!=pq) v=min(v,(hback?length(pq-p00):max(0.,dot(p-p00,fwd)))/dt/S); /* 壁に押し戻された分は、歩いた速さに入れない */ float sp=snap?0.:mix(s1.z-e0,v,1.-exp(-dt*14.)); if(horse&&!snap) ev=mix(e0,max(0.,tw-sp),1.-exp(-dt*7.)); if(planted&&length(pu)<.002) sp=min(sp,v+.0);
-      float stride; if(set>5.5&&horse){ vec2 g=hgait(sp+ev); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(g.x); stride=mix(ST[i],ST[i+1],g.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,sp)); float ph=snap?seed*7.:s1.w; ph=nat?fract(ph+min(v*dt/stride,dt*3.)*(dot(p-p00,vec2(sin(y0),cos(y0)))<0.?-1.:1.)+ev*dt/stride*(hback?-1.:1.)+1.):fract(ph+min(sp*dt/stride,dt*mix(2.4,1.5,fr))*(hback?-1.:1.)+ev*dt/stride*(hback?-1.:1.)+1.); // 進んだ分だけ脚を進める
+      float stride; if(set>5.5&&horse){ vec2 g=hgait(sp+ev); float ST[5]=float[5](${[STRIDE.hwalk, STRIDE.hwalk, STRIDE.htrot, STRIDE.hcant, STRIDE.hrun].map(F1).join(',')}); int i=int(g.x); stride=mix(ST[i],ST[i+1],g.y); } else stride=mix(${F1(STRIDE.walk)},${F1(STRIDE.run)},smoothstep(1.6,2.35,sp)); vec2 bdy=bodyK(type,seed); stride*=bdy.x*bdy.y; float ph=snap?seed*7.:s1.w; ph=nat?fract(ph+min(v*dt/stride,dt*3.)*(dot(p-p00,vec2(sin(y0),cos(y0)))<0.?-1.:1.)+ev*dt/stride*(hback?-1.:1.)+1.):fract(ph+min(sp*dt/stride,dt*mix(2.4,1.5,fr))*(hback?-1.:1.)+ev*dt/stride*(hback?-1.:1.)+1.); // 進んだ分だけ脚を進める
       float ready=duel?near:.30*S; if(horse) ready=near; float wt=clip>=0.&&(hold||planted||L<ready)?1.:0.; if(horse&&sp>.35) wt=0.; if(!duel&&!horse&&!planted&&sp>.6) wt=0.; float ws=duel?6.:3.2,w=snap?wt:clamp(s2.z+clamp(wt-s2.z,-dt*ws,dt*ws),0.,1.);
       if(clip<0.){ clip=s2.x; ct=s2.y; } if(horse){ if(w<=0.) ct=ev; else ev=0.; }
       o0=vec4(p.x,demH(p)+relief(p)*.85,p.y,y0); o1=vec4(vis>0.?2.+bank:0.,ex,sp+ev,ph); o2=vec4(clip,ct,w,floor(set+.5)+.5+clamp(lean,-.45,.45)); }`, { ...TU, ...OBS.U, uCount: { value: 0 }, tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, uCrowd: { value: 1 }, uLeadP: { value: new Float32Array(256) }, uLoose: { value: 420 }, uSee: { value: new THREE.Matrix4() }, uRate: { value: 0 }, uDt: { value: 0 }, uFresh: { value: 1 }, uVmax: { value: 8 }, uEye: { value: new THREE.Vector3() }, uFnA: { value: new Float32Array(32) }, uFnI: { value: new Int32Array(4) } }, { mrt: true }); T.eye = pose.u.uEye.value;
