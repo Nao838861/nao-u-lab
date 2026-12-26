@@ -182,6 +182,7 @@ void bone(int b,vec4 s1,vec4 s2,float now,float seed,out vec4 q,out vec3 p){ int
   q=normalize(q); }
 vec3 qrot(vec4 q,vec3 v){vec3 t=2.*cross(q.xyz,v);return v+q.w*t+cross(q.xyz,t);}
 `;
+const NF = 48; // 細かい形で描く、倒れた兵の上限
 const TROOP_VS = `
 in vec3 color; in vec4 a0; in vec3 bn; in float iid;
 #if defined(HERO)||defined(FUR)
@@ -202,7 +203,7 @@ vec4 qmul(vec4 a,vec4 b){ return vec4(a.w*b.xyz+b.w*a.xyz+cross(a.xyz,b.xyz),a.w
 // 焼いた動きの上に、息・重心のふらつき・目配り・猫背や反り身の癖・力みの震えを一人ずつ違う調子で重ねる
 struct Alive{ vec4 c; vec4 h; vec3 o; float on; };
 Alive alive(vec4 s1,vec4 s2,float now,float seed,bool needHead){ Alive a; a.on=0.; a.c=a.h=vec4(0,0,0,1); a.o=vec3(0); 
-  #if LOD<2
+  #if LOD<2 && !defined(FALLEN)
   int set=int(s2.w); float w=s2.z,oy=.86; vec3 o=vec3(0,set==6?1.70:.86,0); if(w>.5){ vec4 c=uClip[int(s2.x+.5)]; float f=s2.y/c.z; f=(c.w>.5?fract(f):clamp(f,0.,1.))*c.y; o=texelFetch(tClip,ivec2(1,int(c.x)+min(int(f),int(c.y)-1)),0).xyz; }
   float up=set==6?.6:smoothstep(.42,.72,o.y); a.o=o+vec3(0,.10,0); a.on=1.; float s=seed*61.,f1=.7+.5*fract(seed*7.1),tired=fract(seed*13.7),fight=w>.5||set>6?1.:0.; bool fine=w>.5&&(set==1||set==2);
   float br=sin(now*(fight>.5?3.2+1.8*tired:1.7+.8*tired)+s),k=up*(fine?.35:1.);
@@ -245,12 +246,24 @@ vec3 place(vec3 v,vec3 nr,vec4 s1,vec4 s2,float now,float seed,out vec3 n2){ int
   if(int(s2.w)==6){ float a=(fract(s2.w)-.5)*.9,c=cos(a),s=sin(a); if(b0<9||(b0>14&&b0<18)){ float u=-a*(b0==0?.35:.70),cu=cos(u),su=sin(u); vec3 e=r-vec3(0,1.60,-.05); r=vec3(0,1.60,-.05)+vec3(e.x,cu*e.y+su*e.z,cu*e.z-su*e.y); n2.yz=vec2(cu*n2.y+su*n2.z,cu*n2.z-su*n2.y); } /* 坂では馬だけが傾き、乗り手は腰から起きる */ r.yz=vec2(c*r.y+s*r.z,c*r.z-s*r.y); n2.yz=vec2(c*n2.y+s*n2.z,c*n2.z-s*n2.y); a=s1.x-2.; c=cos(a); s=sin(a); r.xy=vec2(c*r.x-s*r.y,c*r.y+s*r.x); n2.xy=vec2(c*n2.x-s*n2.y,c*n2.y+s*n2.x); } // 坂と曲がりに合わせて傾く
   return r; }
 uniform float uFlag;
+#ifdef FALLEN
+uniform sampler2D tFal; // 倒れた兵。一人に3つ：(x,y,z,向き) (動きの番号, 坂の傾き, 大きさ, 兵種) (具足の色, 個体の値)
+#endif
 void main(){
+  #ifdef FALLEN
+  int id=int(iid); vec4 p0=texelFetch(tFal,ivec2(0,id),0),f1=texelFetch(tFal,ivec2(1,id),0),f2=texelFetch(tFal,ivec2(2,id),0),p1=vec4(1,1,0,0),p2=vec4(f1.x,8.,1.,.5),t0=p0,c0=vec4(f2.rgb,1),c1=vec4(.12,.05,.03,1),c2=vec4(0); int type=int(f1.w+.5); float seed=f2.w;
+  gl_Position=vec4(0,0,-9,1); vCur=vPrv=vec4(1); vc=vn=vl=vec3(0); vu=vec2(0); vk=vec4(0); vfc=vcc=vm=vec3(0); vec4 t1=vec4(0);
+  #else
   int id=int(iid); ivec2 pi=ivec2(id%${PW},id/${PW}); vec4 p0=texelFetch(tP0,pi,0),p1=texelFetch(tP1,pi,0),p2=texelFetch(tP2,pi,0);
   gl_Position=vec4(0,0,-9,1); vCur=vPrv=vec4(1); vc=vn=vl=vec3(0); vu=vec2(0); vk=vec4(0); vfc=vcc=vm=vec3(0); if(p1.x<=0.) return;
   ivec2 ii=ivec2((id*2)%${IW},(id*2)/${IW}); vec4 t0=texelFetch(tInst,ii,0),t1=texelFetch(tInst,ii+ivec2(1,0),0); int clan=int(t1.z)/16,type=int(t1.z)%16; float seed=t1.w;
   vec4 c0=texelFetch(tClan,ivec2(0,clan),0),c1=texelFetch(tClan,ivec2(1,clan),0),c2=texelFetch(tClan,ivec2(2,clan),0);
-  float h1=hash1(seed*91.7),h2=hash1(seed*37.3),dist=distance(uCam,p0.xyz); int bi=int(bn.x+.5),kind=int(a0.z+.5); vec3 p=position,n=normal;
+  #endif
+  float h1=hash1(seed*91.7),h2=hash1(seed*37.3),dist=distance(uCam,p0.xyz);
+  #ifdef FALLEN
+  h1=.47+.22*fract(seed*7.3); h2=.47+.33*fract(seed*3.7); // 布の色は、離れた時の粗い形と同じ系統にそろえる
+  #endif
+  int bi=int(bn.x+.5),kind=int(a0.z+.5); vec3 p=position,n=normal;
   #if defined(HERO)||defined(FUR)
   vfu=0.; if(bi>=18&&bi<=33) for(int i=0;i<8;i++) if(uFurI[i].x==float(id)) vfu=uFurI[i].y; // 馬の骨に付く面だけ。陣羽織はたてがみと同じ材質の印を持つので、乗り手の物を巻き込まない
   #endif
@@ -265,7 +278,18 @@ void main(){
   #ifdef HERO
   vH0=vec4(1,1,1,0); vH1=vec4(0,0,1,1); if(type==7){ int li=int(-t1.x+.5)-1; vH0=texelFetch(tLord,ivec2(5,li),0); vH1=texelFetch(tLord,ivec2(6,li),0); }
   { int bd=h2<.30?0:h2<.55?1:h2<.85?3:7; if((kind==2&&(bd&1)==0)||(kind==22&&(bd&2)==0)||(kind==23&&(bd&4)==0)) return;
-    vec4 fw=vec4(max(0.,h1*1.5-.45),(hash1(seed*61.3)-.45)*.9,(hash1(seed*17.9)-.25)*1.1,(hash1(seed*43.7)-.35)*.9); bool alv=p1.x>0.; float fight=type<7&&(p2.z>.5||p2.w>7.)?1.:0.,yell=fight*smoothstep(.45,.80,sin(uAct*(.8+h1)+seed*50.)),bl=fract(uAct/(2.4+2.2*h1)+seed*9.); yell=max(yell,.22*fight); if(type==7&&p2.z>.5) yell=.22*max(0.,sin(uAct*9.)*sin(uAct*2.3+1.)); /* 台詞の身振りの間だけ口を動かす */ p+=m0*fw.x+m1*fw.y+m2*fw.z+m4*yell; float bk=(1.-smoothstep(0.,.035,abs(bl-.05)))*(1.-yell); p+=m5*bk; if(type==7) n=normalize(n+m3*bk*2.); else p+=m3*fw.w; } // 武将の m3 は、まぶたを閉じた時の法線との差
+    vec4 fw=vec4(max(0.,h1*1.5-.45),(hash1(seed*61.3)-.45)*.9,(hash1(seed*17.9)-.25)*1.1,(hash1(seed*43.7)-.35)*.9); bool alv=p1.x>0.; float fight=type<7&&(p2.z>.5||p2.w>7.)?1.:0.,yell=fight*smoothstep(.45,.80,sin(uAct*(.8+h1)+seed*50.)),bl=fract(uAct/(2.4+2.2*h1)+seed*9.); yell=max(yell,.22*fight);
+    #ifdef FALLEN
+    yell=.12; // 口はわずかに開き、目は閉じる
+    #endif
+    if(type==7&&p2.z>.5) yell=.22*max(0.,sin(uAct*9.)*sin(uAct*2.3+1.)); /* 台詞の身振りの間だけ口を動かす */ p+=m0*fw.x+m1*fw.y+m2*fw.z+m4*yell; float bk=(1.-smoothstep(0.,.035,abs(bl-.05)))*(1.-yell);
+    #ifdef FALLEN
+    bk=1.;
+    #endif
+    p+=m5*bk; if(type==7) n=normalize(n+m3*bk*2.); else p+=m3*fw.w; } // 武将の m3 は、まぶたを閉じた時の法線との差
+  #endif
+  #ifdef FALLEN
+  if(kind==5||a0.y>.5||(bi==15&&type!=1)) return; // 旗と、手から離れた槍は描かない（粗い形と同じ）
   #endif
   if(type<6&&(kind==5||a0.y>.5)){ float hf=hash1(seed*151.3),near=type==4?.80:type==5?.85:.13,fr=uFlag<.5?0.:uFlag>1.5?1.5:mix(near,type==4||type==5?1.4:.72,smoothstep(90.,340.,dist)),k=smoothstep(0.,.10,fr-hf); if(k<=0.) return; vec3 an=vec3(0,1.35,-.185); p=an+(p-an)*k; }
   if(bi==15&&a0.w>.4){ float k=clamp(uPxW*dist*.62/.018,1.,5.); p.xz*=k; }
@@ -275,11 +299,26 @@ void main(){
   #ifdef SHADOW
   if(kind==4&&position.y>.85) p-=normal*.042*smoothstep(.85,1.,position.y); // 影は粗い体で落とす。近景の体のくぼみに影の殻が突き出ないよう、少し痩せさせる
   #endif
-  float S=uScale[type]*(type<6?.95+.10*h2:1.); vec3 nn; vec3 bw=type<6?vec3(.93+.15*h1,1.,.93+.15*h1):vec3(1.); if(type<6&&type!=4) S*=.965+.07*h1; vec3 lp=place(p,n,p1,p2,uAct,seed,nn); lp*=S*bw; vec2 w=rotY(lp.xz,p0.w); nn.xz=rotY(nn.xz,p0.w); vec3 W=vec3(p0.x+w.x,p0.y+lp.y,p0.z+w.y),PW=W;
-  #if LOD<2 && !defined(SHADOW)
+  float S=uScale[type]*(type<6?.95+.10*h2:1.); vec3 nn; vec3 bw=type<6?vec3(.93+.15*h1,1.,.93+.15*h1):vec3(1.); if(type<6&&type!=4) S*=.965+.07*h1;
+  #ifdef FALLEN
+  S=f1.z; bw=vec3(1.);
+  #endif
+  vec3 lp=place(p,n,p1,p2,uAct,seed,nn); lp*=S*bw;
+  #ifdef FALLEN
+  lp.y+=.02*S;
+  #endif
+  vec2 w=rotY(lp.xz,p0.w); nn.xz=rotY(nn.xz,p0.w);
+  #ifdef FALLEN
+  { float c=cos(f1.y),s=sin(f1.y); vec2 a=vec2(c*lp.y-s*w.y,s*lp.y+c*w.y); lp.y=a.x; w.y=a.y; nn.yz=vec2(c*nn.y-s*nn.z,s*nn.y+c*nn.z); } // 坂に合わせて傾ける
+  #endif
+  vec3 W=vec3(p0.x+w.x,p0.y+lp.y,p0.z+w.y),PW=W;
+  #if LOD<2 && !defined(SHADOW) && !defined(FALLEN)
   { vec4 q0=texelFetch(tQ0,pi,0),q1=texelFetch(tQ1,pi,0),q2=texelFetch(tQ2,pi,0); if(q1.x>0.&&distance(q0.xz,p0.xz)<4.&&abs(q2.x-p2.x)<.5){ vec3 dn; vec3 lq=place(p,n,q1,q2,uActP,seed,dn)*S*bw; vec2 v=rotY(lq.xz,q0.w); PW=vec3(q0.x+v.x,q0.y+lq.y,q0.z+v.y); if(distance(PW,W)>3.)PW=W; } }
   #endif
   float v=1.+(h1-.5)*.4; vec3 arm=c0.rgb*v; if(c0.a<.5){ arm=mix(arm,h2<.34?vec3(.030,.034,.055):h2<.62?vec3(.075,.030,.020):vec3(.045,.036,.028),.62)*v; } if(type==5||type==4) arm*=1.25; if(type==7) arm=l1.rgb;
+  #ifdef FALLEN
+  arm=f2.rgb;
+  #endif
   vc=color; if(a0.x>.5) vc*=arm; else if(kind==27) vc=l4.rgb; else if(kind==32||kind==36) vc=l2.rgb; else if(kind==35) vc*=l0.rgb; else if(kind==37) vc*=l3.rgb;
   #ifdef HERO
   else if(kind==22||kind==23||kind==2) vc=mix(vc,vec3(.42,.40,.37),smoothstep(.80,1.,h1)*.6*(.5+.5*hash1(position.x*911.+position.y*377.)));
@@ -292,6 +331,9 @@ void main(){
   #endif
   }
   if(type==7&&a0.w>.225&&a0.w<.42&&a0.y<.5) vc*=mix(vec3(1.),texelFetch(tLord,ivec2(5,int(-t1.x+.5)-1),0).rgb,uHito.x); // 地の色は、遠くの粗い体でも同じにする
+  #ifdef FALLEN
+  if(kind==6) vc=vec3(.55,.52,.45); // 袖印は生成りの白布。家の色は記録に無い
+  #endif
   float ex=p1.y;
   #ifndef SHADOW
   ex*=smoothstep(.55,1.25,distance(uCam,W));
@@ -308,6 +350,11 @@ void main(){
   emit(W,PW);
 }`;
 const TROOP_FS = `
+#ifdef FALLEN
+#define MONZ -9. /* 倒れた兵の記録には家の別が無いので、紋は描かない */
+#else
+#define MONZ 0.
+#endif
 #if defined(HERO)||defined(FUR)
 flat in float vfu;
 #endif
@@ -391,7 +438,7 @@ void main(){ float cls=0.; float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if
       #endif
     } // 毛並み
     else if(gl>.175){ float w=abs(fract(vu.x+.5*floor(vu.y))-.5)+abs(fract(vu.y)-.5); c=mix(c,c*vec3(.45,.22,.16),smoothstep(.36,.30,w)*smoothstep(.10,.16,w)); ro=.7; tr=.2; }
-    else { float w=texture(tGrain,vl.xy*vec2(9.,14.)).g; c*=.80+.34*w; vec2 e=vu; if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))&&vl.z<0.){ vec2 t=(vec2(mod(vk.z,uCrestN.x),floor(vk.z/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; c=mix(c,vec3(.62,.57,.46),texture(tCrest,vec2(t.x,1.-t.y)).r); } ro=.86; tr=.25; }
+    else { float w=texture(tGrain,vl.xy*vec2(9.,14.)).g; c*=.80+.34*w; vec2 e=vu; if(all(greaterThan(e,vec2(.02)))&&all(lessThan(e,vec2(.98)))&&vl.z<MONZ){ vec2 t=(vec2(mod(vk.z,uCrestN.x),floor(vk.z/uCrestN.x))+vec2(e.x,1.-e.y))/uCrestN; c=mix(c,vec3(.62,.57,.46),texture(tCrest,vec2(t.x,1.-t.y)).r); } ro=.86; tr=.25; }
   } else if(vk.x<.5&&gl>1.05){ // 寄りの具足（yoroi.js）
     float px=max(length(dFdx(vwp)),length(dFdy(vwp))),g=texture(tGrain,vl.xy*6.3+vl.z*4.7).g,b1=texture(tGrain,vl.zy*1.9+vl.x*1.3).b,f1=texture(tGrain,vl.xy*23.+vl.z*19.).r,dust=smoothstep(.10,.95,n.y)*smoothstep(.30,.70,b1*.6+g*.4); vec3 dc=vec3(.20,.165,.115);
     if(gl<1.15){ // 絹の組紐：糸の束が山形に交わる。一本ずつ染めと色あせが違う
@@ -474,6 +521,8 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
   T.regularTris = () => [REGM, REGC, REG1].map(a => a.map(i => meshes[i]?.m.geometry.index.count / 3));
   const HMid = new Array(10), hPrev = new Map(), extraH = []; let pickBand; T.hMid = true; T.hMidPreset='crowd4k';
   const matH = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, HERO: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), HM = new Array(10).fill(null), FUR = [], matF = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: TU, defines: { LOD: 0, FUR: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }); T.heroLodStats=()=>HM.map((h,t)=>h?[h,...HMid[t]??[]].map(x=>({n:x.n,tri:x.m.geometry.index.count/3})):[]); T.hMax = 60; T.furMax = 3;
+  const FAL = new Float32Array(NF * 12), tFal = { value: tex(FAL, 3, NF) }, matX = gMaterial({ vs: TROOP_VS, fs: TROOP_FS, uniforms: { ...TU, tFal }, defines: { LOD: 0, HERO: 1, FALLEN: 1 }, side: THREE.DoubleSide, cut: '#define CUT\n' }), FA = {}; T.fallenHero = true; T.fallenPx = 120; T.fallenN = 0; // 倒れた兵の寄りの形
+  T.fallenStats = () => Object.entries(FA).flatMap(([t, L]) => L.map((h, i) => ({ t: +t, band: i + 2, n: h.n, tri: h.m.geometry.index.count / 3 }))).filter((x) => x.n);
   // 画面でいちばん大きい数頭だけに重ねる毛並み：0 殻（外側から内側へ描き、隠れる画素を早く捨てる） 1 たてがみと尾の毛束
   const furLate = new URLSearchParams(location.search).get('furLate') !== '0'; // 毛は、近い兵と馬の体の後に描く（隠れる毛の計算を省く）。?furLate=0 で前の描き方
   const makeFur = () => { for (const g of [furGeo(), hairGeo()]) { const q = new THREE.InstancedBufferGeometry(); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); weld(q); const m = new THREE.Mesh(q, matF); m.frustumCulled = false; m.visible = false; m.renderOrder = furLate ? -.8 : -1; m.userData.shMax = -1; const side = FUR.length || !furLate ? THREE.DoubleSide : THREE.FrontSide; m.onBeforeRender = () => { matF.side = side; }; /* 殻は面の向きが全部そろっているので表だけ、毛束の板は両面 */ scene.add(m); FUR.push({ m, a: new THREE.InstancedBufferAttribute(new Float32Array(8 * 64), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }); } T.furTris = () => FUR.map((f) => f.m.geometry.index.count / 3); }; T.hero = true;
@@ -482,6 +531,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
         for(const k in g.attributes)q1.setAttribute(k,g.attributes[k]);const m1=new THREE.Mesh(q1,matH);
         m1.frustumCulled=false;m1.userData.shMax=-1;m1.renderOrder=m.renderOrder;m1.visible=false;scene.add(m1);
         const h={m:m1,a:new THREE.InstancedBufferAttribute(new Float32Array(400),1).setUsage(THREE.DynamicDrawUsage),n:0};extraH.push(h);return h;});
+      if ((t === 0 || t === 1 || t === 5) && HMid[t].length === 5) FA[t] = HMid[t].slice(1).map((s) => { const q1 = new THREE.InstancedBufferGeometry(); q1.setIndex(s.m.geometry.index); for (const k in g.attributes) q1.setAttribute(k, g.attributes[k]); const m1 = new THREE.Mesh(q1, matX); m1.frustumCulled = false; m1.userData.shMax = -1; m1.renderOrder = m.renderOrder; m1.visible = false; scene.add(m1); const h = { m: m1, a: new THREE.InstancedBufferAttribute(new Float32Array(NF), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; extraH.push(h); return h; });
       await note?.(t); } makeFur(); await note?.(4);
     TU.tHada.value = await new THREE.TextureLoader().loadAsync('img/hada_map.jpg'); Object.assign(TU.tHada.value, { anisotropy: 4, flipY: false }); KIT = { H, saihai }; for (const id in WHO) { const q = instanced(lordKit(id, H, false, saihai)), m = new THREE.Mesh(q, mats[1]); m.frustumCulled = false; m.userData.shMax = 2; m.visible = false; m.renderOrder = -.8; scene.add(m); LOW[id] = meshes.length; meshes.push({ m, buf: {} }); } TU.uKit.value = 1; await note?.(8); };
   // 大将の頭・羽織・持ち物。中ほどの距離の粗い形は全員分を先に作り、寄りの形は映る人の分だけ作って使い回す
@@ -600,14 +650,32 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
   const mkPose = (h) => { const r = new THREE.WebGLRenderTarget(PW, h, { count: 3, depthBuffer: false }); r.textures.forEach((t) => { t.type = THREE.FloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; }); return r; };
   // 倒れた兵
   // 5通りの倒れ方 × 3段の細かさ。盆地じゅうに数千体あるので、見える所だけを距離に応じた細かさで描く
-  const fallen = [['d0B', 8], ['d2B', 8], ['d1B', 8], ['d6B', 8], ['d4B', 8]].map(([c, t], q) => [1, 2, 3].map((lod) => { const src = footman(q === 1 ? 'teppo' : 'none', lod, q === 2), o = skin(src, K, c, t), A = src.attributes.a0, keep = []; for (let i = 0; i < A.count; i += 3) if (A.getY(i) < .5 && A.getZ(i) !== 5 && o.attributes.position.getY(i) > -5) keep.push(i, i + 1, i + 2); const g = new THREE.BufferGeometry(), pick = (at, n) => { const a = new Float32Array(keep.length * n); keep.forEach((i, k) => { for (let c = 0; c < n; c++) a[k * n + c] = at.array[i * n + c]; }); return new THREE.BufferAttribute(a, n); }; g.setAttribute('position', pick(o.attributes.position, 3)); g.setAttribute('normal', pick(o.attributes.normal, 3)); g.setAttribute('color', pick(o.attributes.color, 3)); g.setAttribute('armor', new THREE.BufferAttribute(new Float32Array(keep.map((i) => A.getX(i))), 1)); g.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(keep.length), 1)); g.translate(0, .02, 0); return g; }));
+  const fallen = [['d0B', 8], ['d2B', 8], ['d1B', 8], ['d6B', 8], ['d4B', 8]].map(([c, t], q) => [1, 2, 3].map((lod) => { const src = footman(q === 1 ? 'teppo' : 'none', lod, q === 2), o = skin(src, K, c, t), A = src.attributes.a0, keep = []; for (let i = 0; i < A.count; i += 3) if (A.getY(i) < .5 && A.getZ(i) !== 5 && o.attributes.position.getY(i) > -5) keep.push(i, i + 1, i + 2); const g = new THREE.BufferGeometry(), pick = (at, n) => { const a = new Float32Array(keep.length * n); keep.forEach((i, k) => { for (let c = 0; c < n; c++) a[k * n + c] = at.array[i * n + c]; }); return new THREE.BufferAttribute(a, n); }; g.setAttribute('position', pick(o.attributes.position, 3)); g.setAttribute('normal', pick(o.attributes.normal, 3)); g.setAttribute('color', pick(o.attributes.color, 3)); keep.forEach((i, k) => { if (A.getZ(i) === 6) g.attributes.color.setXYZ(k, .55, .52, .45); }); g.setAttribute('armor', new THREE.BufferAttribute(new Float32Array(keep.map((i) => A.getX(i))), 1)); g.translate(0, .02, 0); return g; }));
+  const FCLIP = ['d0B', 'd2B', 'd1B', 'd6B', 'd4B'].map((k) => CL[k]), fallMat = gMaterial({ side: THREE.DoubleSide, cut: '#define CUT\n', vs: `in vec3 color; in float armor; out vec3 sc,sn; flat out float fx;
+  void main(){ mat4 m=mat4(1.); fx=0.; sc=color;
+    #ifdef USE_INSTANCING
+    m=instanceMatrix; fx=m[0][3]; m[0][3]=0.; // 使わない升に、寄りの形へ替わった割合を入れてある
+    #endif
+    #ifdef USE_INSTANCING_COLOR
+    sc*=mix(vec3(1.),instanceColor,armor);
+    #endif
+    m=modelMatrix*m; vec3 w=(m*vec4(position,1.)).xyz; sn=normalize(mat3(m)*normal); emit(w,w); }`, fs: `in vec3 sc,sn; flat in float fx; uniform float uFrame; void main(){ if(fx<0.&&ign(gl_FragCoord.xy,uFrame)<-fx) discard; vec3 n=normalize(sn); if(!gl_FrontFacing)n=-n; gbuf(sc,n,.85,0.,0.,0.); }` });
   const d3 = new THREE.Object3D(), cc = new THREE.Color(), CELL = 100;
-  T.resetCorpses = () => { corpses ??= fallen.map((ls) => ls.map((g) => { const m = new THREE.InstancedMesh(g, W.staticMat, 1); m.count = 0; m.visible = false; m.frustumCulled = false; m.userData.shMax = 1; m.userData.buf = {}; scene.add(m); return m; })); corpseCells = new Map(); corpseN = 0; };
-  T.addCorpse = (x, z, yaw, color) => { { const w = T.obst?.clear(x, z, 1.9); if (w) [x, z] = w; } const k = corpseN++ % fallen.length, e = 1.2, h = (a, b) => heightAt(x + a, z + b), y = h(0, 0), id = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); d3.position.set(x, y, z); d3.rotation.set(Math.atan2(h(0, e) - h(0, -e), 2 * e) * -1, yaw * 7.3, 0, 'XYZ'); d3.scale.setScalar(state.scale); d3.updateMatrix(); cc.copy(color).multiplyScalar(.8); let c = corpseCells.get(id); if (!c) corpseCells.set(id, c = { x: (Math.floor(x / CELL) + .5) * CELL, z: (Math.floor(z / CELL) + .5) * CELL, y0: y, y1: y, L: [] }); c.y0 = Math.min(c.y0, y); c.y1 = Math.max(c.y1, y); c.L.push({ k, x, y, z, m: Float32Array.from(d3.matrix.elements), c: [cc.r, cc.g, cc.b] }); };
+  T.resetCorpses = () => { corpses ??= fallen.map((ls) => ls.map((g) => { const m = new THREE.InstancedMesh(g, fallMat, 1); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3); m.count = 0; m.visible = false; m.frustumCulled = false; m.userData.shMax = 1; m.userData.buf = {}; scene.add(m); return m; })); corpseCells = new Map(); corpseN = 0; };
+  T.addCorpse = (x, z, yaw, color) => { { const w = T.obst?.clear(x, z, 1.9); if (w) [x, z] = w; } const k = corpseN++ % fallen.length, e = 1.2, h = (a, b) => heightAt(x + a, z + b), y = h(0, 0), id = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); d3.position.set(x, y, z); d3.rotation.set(Math.atan2(h(0, e) - h(0, -e), 2 * e) * -1, yaw * 7.3, 0, 'XYZ'); d3.scale.setScalar(state.scale); d3.updateMatrix(); cc.copy(color).multiplyScalar(.8); let c = corpseCells.get(id); if (!c) corpseCells.set(id, c = { x: (Math.floor(x / CELL) + .5) * CELL, z: (Math.floor(z / CELL) + .5) * CELL, y0: y, y1: y, L: [] }); c.y0 = Math.min(c.y0, y); c.y1 = Math.max(c.y1, y); c.L.push({ k, x, y, z, m: Float32Array.from(d3.matrix.elements), c: [cc.r, cc.g, cc.b], rx: d3.rotation.x, ry: d3.rotation.y % (Math.PI * 2) }); }; // 向きは大きな数なので、一周の中へ畳んでから GPU へ渡す
+  // 画に大きく映る順に、寄りの兵と同じ形（hero-mid の 16,044〜約2,500 三角形）で描く。人数は T.hMax の4割まで。立っている兵で枠が埋まっていても、その3分の1は残す
+  const fCand = []; let fTick = 0;
+  const pickFallen = (cam, room, alive) => { fTick++; T.fallenN = 0; if (!corpses || !T.hero || !T.hMid || !T.fallenHero || !FA[0] || !pickBand) return Infinity;
+    const H = U.uRes.value.y, K = H * cam.projectionMatrix.elements[5] * 1.75 * state.scale / 2, R = K * Math.min(1, 1080 / Math.max(1, H)) / T.fallenPx, e = cam.position, L = fCand; L.length = 0;
+    for (const c of corpseCells.values()) { if (hyp(c.x - e.x, c.z - e.z) - CELL * .72 > R) continue; for (const q of c.L) { const d = hyp(q.x - e.x, q.y + .3 - e.y, q.z - e.z); if (d > R || (T.bare && hyp(q.x - T.bare.x, q.z - T.bare.z) < T.bare.r)) continue; sp.center.set(q.x, q.y + .3, q.z); sp.radius = 1.7 * state.scale; if (fr.intersectsSphere(sp)) L.push([q.ft === fTick - 1 ? d / 1.06 : d, d, q]); } }
+    L.sort((a, b) => a[0] - b[0]); const cap = Math.min(NF, Math.max(2, Math.round(T.hMax * .4))), n = Math.min(L.length, cap, Math.max(Math.ceil(cap / 3), room)), lim = Math.min(R, L[n]?.[0] ?? R);
+    for (let i = 0; i < n; i++) { const [s, d, q] = L[i], w = fade(s, lim); if (!w) continue; const t = q.k === 1 ? 1 : q.k === 2 ? 5 : 0, b = Math.max(2, pickBand(K / Math.max(.1, d), q.fb ?? -1, 'crowd4k', false, H, i + 1, alive + n)), h = FA[t]?.[b - 2]; if (!h) continue;
+      q.s ??= Math.abs(Math.sin(q.x * 12.9898 + q.z * 78.233) * 43758.5453) % 1; FAL.set([q.x, q.y, q.z, q.ry, FCLIP[q.k], q.rx, state.scale, t, q.c[0], q.c[1], q.c[2], q.s], T.fallenN * 12); h.a.array[h.n++] = T.fallenN++ + (w < 16 ? w / 32 : 0); q.ft = fTick; q.fw = w; q.fb = b; } if (T.fallenN) tFal.value.needsUpdate = true;
+    return n ? L[0][1] : Infinity; };
   function lodCorpses(view, sh, e, A) { // 視錐は呼び元で決めてある
-    if (!corpses || sh > 1) return; for (const ls of corpses) for (const m of ls) { const b = m.userData.buf[view] ??= { m: null, c: null, n: 0, q: [] }; b.n = 0; b.lo = 1e9; b.hi = 0; }
+    if (!corpses || sh > 1) return; for (const ls of corpses) for (const m of ls) { const b = m.userData.buf[view] ??= { m: null, c: null, n: 0, q: [], f: [] }; b.n = 0; b.lo = 1e9; b.hi = 0; }
     for (const c of corpseCells.values()) { sp.center.set(c.x, (c.y0 + c.y1) / 2, c.z); sp.radius = CELL * .72 + (c.y1 - c.y0) / 2 + 3; if (!fr.intersectsSphere(sp) || (sh >= 0 && CULL.sh && !CULL.casts(sp.center.x, sp.center.y, sp.center.z, sp.radius, c.y1 + 3, CULL.m))) continue; const far = hyp(c.x - e.x, c.z - e.z) - CELL * .72;
-      for (const q of c.L) { if (T.bare && hyp(q.x - T.bare.x, q.z - T.bare.z) < T.bare.r) continue; let l = far > A[2] ? 2 : far > A[1] ? 1 : 0; if (l < 2) { const d = hyp(q.x - e.x, q.y - e.y, q.z - e.z); l = d > A[2] ? 2 : d > A[1] ? 1 : 0; } if (sh === 1) l = Math.max(1, l); const b = corpses[q.k][l].userData.buf[view], i = b.n++; if (!b.m || i >= b.m.count) { const N = Math.max(64, (b.m?.count ?? 0) * 2), nm = new Float32Array(N * 16), nc = new Float32Array(N * 3); if (b.m) { nm.set(b.m.array); nc.set(b.c.array); } b.m = new THREE.InstancedBufferAttribute(nm, 16).setUsage(THREE.DynamicDrawUsage); b.c = new THREE.InstancedBufferAttribute(nc, 3).setUsage(THREE.DynamicDrawUsage); } if (b.q[i] !== q) { b.q[i] = q; b.m.array.set(q.m, i * 16); b.c.array.set(q.c, i * 3); if (i < b.lo) b.lo = i; if (i >= b.hi) b.hi = i + 1; } } }
+      for (const q of c.L) { if (T.bare && hyp(q.x - T.bare.x, q.z - T.bare.z) < T.bare.r) continue; const fw = sh < 0 && q.ft === fTick ? q.fw : 0; if (fw === 16) continue; let l = far > A[2] ? 2 : far > A[1] ? 1 : 0; if (l < 2) { const d = hyp(q.x - e.x, q.y - e.y, q.z - e.z); l = d > A[2] ? 2 : d > A[1] ? 1 : 0; } if (sh === 1) l = Math.max(1, l); const b = corpses[q.k][l].userData.buf[view], i = b.n++; if (!b.m || i >= b.m.count) { const N = Math.max(64, (b.m?.count ?? 0) * 2), nm = new Float32Array(N * 16), nc = new Float32Array(N * 3); if (b.m) { nm.set(b.m.array); nc.set(b.c.array); } b.m = new THREE.InstancedBufferAttribute(nm, 16).setUsage(THREE.DynamicDrawUsage); b.c = new THREE.InstancedBufferAttribute(nc, 3).setUsage(THREE.DynamicDrawUsage); } if (b.q[i] !== q || b.f[i] !== fw) { b.q[i] = q; b.f[i] = fw; b.m.array.set(q.m, i * 16); if (fw) b.m.array[i * 16 + 3] = -fw / 16 - .001; b.c.array.set(q.c, i * 3); if (i < b.lo) b.lo = i; if (i >= b.hi) b.hi = i + 1; } } }
     for (const ls of corpses) for (const m of ls) { const b = m.userData.buf[view]; m.visible = b.n > 0; m.count = b.n; if (!b.n) continue; m.instanceMatrix = b.m; m.instanceColor = b.c; if (b.hi > b.lo) { sendPart(b.m, b.lo, b.hi, 16); sendPart(b.c, b.lo, b.hi, 3); } } }
   T.build = (SIM, Footsteps) => {
     const S = state.scale, L = [], VIS = [], jm = [], fires = []; OBS.camps = []; OBS.of = {}; OBS.stamp++; cohorts = SIM.cohorts.map((g) => ({ g, parts: [] })); let total = 0, ln = 0; clan = new Float32Array(SIM.units.length * 3 * 4); fight = new Float32Array(64 * Math.ceil(SIM.cohorts.length / 64) * 4); duel = new Float32Array(128 * Math.ceil(SIM.cohorts.length / 64) * 8); pairOf = new Map(); lead = new Float32Array(128 * 2 * 4); T.leads = [];
@@ -774,7 +842,7 @@ export function makeTroops({ scene, eng, W, UNITS, ll2xz, heightAt, state, SHARE
     cam.getWorldDirection(csDir); const h = Math.max(5, cam.position.y - heightAt(cam.position.x, cam.position.z)), D = Math.min(2600, h / Math.max(.05, -csDir.y)), k = D * hyp(csDir.x, csDir.z) / (hyp(csDir.x, csDir.z) || 1), size = 2 ** (Math.ceil(Math.log2(Math.min(6200, Math.max(500, D * 2.5))) * 2) / 2), tx = size / 4096, f = (v) => Math.round(v / tx) * tx;
     c.set(f(cam.position.x + csDir.x * k), f(cam.position.z + csDir.z * k), size, 0); const l = hyp(L.x, L.z) || 1; csMat.uniforms.uSun.value.set(-L.x / l, -L.z / l, l / L.y, state.scale); csMat.uniforms.tS0.value = P2[hi].textures[0]; csMat.uniforms.tS1.value = P2[hi].textures[1];
     const o = r.getRenderTarget(), ac = r.autoClear; r.setRenderTarget(csRT); r.setClearColor(0, 0); r.clear(); r.autoClear = false; r.render(csScene, gridCam); r.autoClear = ac; r.setRenderTarget(o); };
-  for (const m of [mats[0], mats[1], matH, matF]) m.userData.near = true; // 寄った時だけ使う材
+  for (const m of [mats[0], mats[1], matH, matF, matX]) m.userData.near = true; // 寄った時だけ使う材
   T.warmList = () => [[mkPose(8), pose.scene], [gridRT, gridScene], [trRT, trScene], [csRT, csScene]];
   // 群衆の方式。false で前の追い方（?crowd=old）。staged は予告編など、前の追い方で組んだ場面
   T.natural = new URLSearchParams(location.search).get('crowd') !== 'old'; T.staged = false; T.loose = 420; T.camera = null;
@@ -816,7 +884,7 @@ function stableRanks(rows,k,prior){const scores=[.89,.93,.96,.98,1],bucket=r=>r=
       const d=Math.hypot(x-e.x,y-e.y,z-e.z),npx=540*visualCamera.projectionMatrix.elements[5]*h/Math.max(1,d-.35*margin-h*3);
       if(npx>(ty===4?185:145))return l; if(npx<42&&shadowPx<112)return 2;return regFast?4:l;
     };  pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm, cam.coordinateSystem, cam.reversedDepth); const e = U.uCam.value, sh = view[0] === 's' ? +view[1] : -1, zm = Math.max(.22, Math.tan(cam.fov ? cam.fov * Math.PI / 360 : .344) / .344), zf = sh < 0 ? (T.zoom = Math.min(1, zm)) : T.zoom ?? 1, A = [24 * Math.min(bias, 1.6) / zf, 92 * bias / zf, 480 * bias / zf];
-    const cs = sh >= 0 && CULL.sh, vis = () => fr.intersectsSphere(sp) && (!cs || CULL.casts(sp.center.x, sp.center.y, sp.center.z, sp.radius, sp.center.y + sp.radius + 3, CULL.m)); lodCorpses(view, sh, e, A); let skinZ = Infinity; // いちばん近い、作り込んだ人までの距離。肌の散乱を動かすかを決める
+    const cs = sh >= 0 && CULL.sh, vis = () => fr.intersectsSphere(sp) && (!cs || CULL.casts(sp.center.x, sp.center.y, sp.center.z, sp.radius, sp.center.y + sp.radius + 3, CULL.m)); if (sh >= 0) lodCorpses(view, sh, e, A); let skinZ = Infinity; // いちばん近い、作り込んだ人までの距離。肌の散乱を動かすかを決める
     const crowd = (id) => NR.at.get(id);
     if (sh < 0) { tick++; HS.clear(); HF.clear(); FL.length = 0; for (const h of [...HM, ...extraH, ...NEAR.values()]) if (h) h.n = 0; const e0 = cam.position, RH = 20 * Math.min(bias, 1.8) / zf, L = [], own = T.agents?.mem();
       const see = (a) => { if (a.ex < .5 || a.veil || !HM[a.type]) return; const d = hyp(a.x - e0.x, a.z - e0.z), q = d / BIG[a.type]; if (q > RH) return; sp.center.set(a.x, heightAt(a.x, a.z) + 1.6, a.z); sp.radius = 3.2; if (fr.intersectsSphere(sp)) { const v=cam.matrixWorldInverse.elements, depth=-(v[2]*sp.center.x+v[6]*sp.center.y+v[10]*sp.center.z+v[14]);
@@ -829,7 +897,8 @@ function stableRanks(rows,k,prior){const scores=[.89,.93,.96,.98,1],bucket=r=>r=
       if (T.hero) { for (const G of own?.values() ?? []) for (const a of G.list) see(a); for (const [id, G] of NR.at) if (!own?.has(id)) for (const a of G.list) see(a); } L.sort((a, b) => a[0] - b[0]);
       // 作り込んだ馬は人の三倍近い三角形を持つので、枠もその分だけ使う。枠からあふれる所を境にして、なだらかに粗い段へ替える
       let use = 0, k = 0; for (; k < L.length; k++) { use += L[k][2] === 4 ? 2.6 : 1; if (use > T.hMax) break; } const lim = Math.min(RH, L[k]?.[0] ?? RH); denseHero=k>=12||(denseHero&&k>9);const keep=T.hMidPreset==='crowd4k'&&denseHero?stableRanks(L,k,prevVisualRank):null;prevVisualRank=keep?.next??new Map(); for (let i = 0; i < k; i++) { const [q,id,t,d,px,fp]=L[i], w=fade(q,lim), band0=T.hMid&&HMid[t]?.length===5?pickBand(px,hPrev.get(id),T.hMidPreset,t===4,U.uRes.value.y,keep?.rank.get(id)??i,denseHero?Math.max(12,k):k):0,
-     band=!T.protectFaces?band0:Math.min(band0,fp>=665?0:fp>=355?1:fp>=220?2:fp>=145?3:5), h=band?HMid[t][band-1]:HM[t];hPrev.set(id,band); if (!w || h.n >= 400) continue; HS.add(id); if (t !== 4) skinZ = Math.min(skinZ, Math.hypot(d, e0.y - heightAt(e0.x, e0.z) - 2.2)); if (w < 16) HF.set(id, w); h.a.array[h.n++] = id + (w < 16 ? w / 32 : 0); if (t === 4 && w === 16) FL.push([d, id]); } }
+     band=!T.protectFaces?band0:Math.min(band0,fp>=665?0:fp>=355?1:fp>=220?2:fp>=145?3:5), h=band?HMid[t][band-1]:HM[t];hPrev.set(id,band); if (!w || h.n >= 400) continue; HS.add(id); if (t !== 4) skinZ = Math.min(skinZ, Math.hypot(d, e0.y - heightAt(e0.x, e0.z) - 2.2)); if (w < 16) HF.set(id, w); h.a.array[h.n++] = id + (w < 16 ? w / 32 : 0); if (t === 4 && w === 16) FL.push([d, id]); }
+      skinZ = Math.min(skinZ, pickFallen(cam, Math.max(0, Math.floor(T.hMax - use)), k)); lodCorpses(view, sh, e, A); }
     for (const t of meshes) { const b = t.buf[view] ??= { a: new THREE.InstancedBufferAttribute(new Float32Array(2048), 1).setUsage(THREE.DynamicDrawUsage), n: 0 }; b.n = 0; b.lo = 1e9; b.hi = 0; } if (sh === 3 || (sh >= 0 && U.uCs.value.z > 0 && U.uShInfo.value[sh].x > 1)) { /* 一マスが兵より粗い影の絵には、描いても写らない */ for (const t of meshes) t.m.visible = false; return; }
     const fov = (cam.fov ?? 38) * Math.PI / 360;
     if (sh < 0) T.regularPx = (eng.r.domElement.height || 1080) * state.scale * 1.7 / (2 * Math.tan(fov));
