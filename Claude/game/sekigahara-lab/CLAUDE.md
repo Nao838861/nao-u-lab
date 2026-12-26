@@ -84,7 +84,7 @@
 - **刀と槍（motion.js, gripfix.js）**：握りを刀に固定し、振りは振りかぶり→手の内→残心の鍵にした。手首の補正表 gripfix.js は `node tools/grip_fix.mjs` で焼く。型の鍵を変えたら焼き直す。残る弱点は d4A など 119 コマ。
 - **地面（data/ground.js, data/trees.js, world.js）**：地表の絵は `tools/bake_ground.py` で焼く。近い所は octave() が 1 画素の大きさから模様の周期を決めて細部を足す。遠くには最遠段の草（3.1m 間隔、128〜527m）。木を置く場所は data/trees.js の絵、稲むらは window.WARA。
 - **武将の姿（lords.js）**：WHO の表に顔・兜・具足・羽織を一人ずつ書く。話す人の姿へ着替えるのは main.js の dress / undress。
-- **馬（horse.js, horselod.js）**：遠目の馬は horselod.js、画面で大きい順に 3 頭だけ毛並み（殻 14 層）。
+- **馬（horse.js, horselod.js）**：遠目の馬は horselod.js、近い順に毛並みを重ねる（light 1 頭・8 層／high 3・14／ultra 5・18／insane 8・26）。殻は表の面だけを、体の後に描く（`?furLate=0` で前の描き方）。
 - **柵（fence.js）**：竹矢来は切れ目と破れ口からだけ抜ける。破れる時刻の表は `node tests/fence_bake.mjs` で焼く。**battle.js を変えたら、時刻の記録（bake_replay）と柵の表の両方を焼き直す**。
 - **ドラマ（main.js）**：上の説明が出る→カメラが向かう→寄る、の順。説明は寄りの間も残し、時間は必要な時だけ止める。流れの検査は `node tests/flow.mjs <出力> <h:mm> <秒>`。
 - **冒頭とタイトル**：短い開戦の映像と「いざ、合戦へ」「武将図鑑」。曲は `tools/prelude.mjs` で data/prelude.js に焼く。
