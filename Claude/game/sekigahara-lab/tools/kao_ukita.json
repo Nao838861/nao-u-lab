@@ -118,6 +118,14 @@
 [
 "az = ab(atan2(dx, dz)) * DEG, el = Math.asin(dy / r) * DEG, cs",
 "az = max(-179.99, min(179.99, ab(atan2(dx, dz)) * DEG)), el = Math.asin(dy / r) * DEG, cs"
+],
+[
+"[c[0] * li, c[1] * li, c[2] * li], 0]); } } }",
+"[c[0] * li, c[1] * li, c[2] * li], YV(s * X, y + v)]); } } }"
+],
+[
+"if (!k.fd) { const b = k.br; for (const s of [-1, 1]) {",
+"if (!k.fd) { const b = k.br, YV = (x, y) => { const q = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, c]) => K.yell(x + a * .002, y + c * .002)); return [0, 1, 2].map((d) => (q[0][d] + q[1][d] + q[2][d] + q[3][d]) / 4); }; for (const s of [-1, 1]) {"
 ]
 ]
 }
