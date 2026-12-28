@@ -429,7 +429,6 @@ void main(){ float cls=0.; float dq=ign(gl_FragCoord.xy,uFrame); if(vk.w<0.){ if
         vec3 k=mix(vec3(1.),vec3(1.06,.92,.92),red*.6*(1.-hC)*(lord?smoothstep(1.425,1.442,Y):1.)); k*=mix(vec3(1.),vec3(.88,.84,.92),eyeb*.55*(1.-hC)); k*=mix(vec3(1.),vec3(.86,.93,.99),jaw*.42*(1.-hC)*(lord?smoothstep(1.425,1.442,Y):1.)); k*=mix(vec3(1.02,1.01,1.),vec3(.95,.90,.84),tan1*.6*(1.-hC)); k*=mix(vec3(1.03,.99,.97),vec3(.97,1.,1.02),mix(lo,.5,hC)); k*=lord?vec3(1.03,.93,.76):vec3(.96,.87,.74); c*=mix(vec3(1.),k,uHada.w);
         c*=hR;
 
-        if(lord&&hd){ float ana=(abs(HBAN-1.)<.5||abs(HBAN-12.)<1.5?0.:fr)*sat(1.6*exp(-pow((X-.0112)/.0046,2.)-pow((Y-1.5004)/.0030,2.))-.35)*step(.085,Z); c*=mix(vec3(1.),vec3(.20,.12,.10),ana*uHada.w); ro=mix(ro,.95,ana); } // 鼻の穴：奥が浅いので、地の色で暗くし、艶を消す
 
         // 厚み(mm)。頭の三角形へ光線を飛ばして測った値（耳 4.5〜8、小鼻 4〜6）に合わせる。指は面の曲がりから
         float th=40.; if(ear>0.) th=mix(40.,mix(8.5,4.8,smoothstep(.083,.090,X)),smoothstep(.15,.7,ear)); float ala=fr*hG(X,.0145,.0065)*hG(Y,1.496,.006); th=min(th,mix(40.,11.,smoothstep(.25,.8,ala)));
