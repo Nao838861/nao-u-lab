@@ -42,7 +42,9 @@ const men = (P, b, n, ix, N) => { N.fill(0); for (let t = 0; t < ix.length; t +=
 export function ugokasu(o, BS, w) {
   const { geo, P, P0, N0, m4, m5, id3, act, eye, info, D } = o, HY = geo.attributes.hy.array, N = geo.attributes.normal.array, B = w.B ?? 0, jw = (w.J ?? 0) + (w.Y ?? 0); blend(BS, w, D);
   // 見開く時（B が負）は、上まぶたのように下へ閉じる点だけを逆へ動かす。閉じる時に奥へ退く下まぶたの点まで逆へ動かすと、段になって出る
-  o.m5u ??= m5.map((v, i) => { const e = i - i % 3, l = Math.hypot(m5[e], m5[e + 1], m5[e + 2]), t = Math.min(1, Math.max(0, -m5[e + 1] / (l || 1) / .5)); return v * t * t * (3 - 2 * t); }); const MB = B < 0 ? o.m5u : m5;
+  o.m5u ??= m5.map((v, i) => { const e = i - i % 3, l = Math.hypot(m5[e], m5[e + 1], m5[e + 2]), t = Math.min(1, Math.max(0, -m5[e + 1] / (l || 1) / .5)); return v * t * t * (3 - 2 * t); });
+  if (B < 0 && !o.ge) { o.ge = 1; const M = o.m5u, h0 = o.base * 3, h1 = h0 + o.nh * 3; for (const i of act) { const e = i * 3; if (e >= h0 && e < h1 || id3[e] <= 0 || !m5[e + 1]) continue; const r = [0, 1, 2].map((q) => h0 + (id3[e + q] - 1) * 3), v = [0, 1, 2].map((d) => (M[r[0] + d] + M[r[1] + d] + M[r[2] + d]) / 3), j = P0[e] > 0 ? 1 : 0, u = [0, 1, 2].map((d) => P0[e + d] - info[j].C[d]), l = Math.hypot(...u); for (let d = 0; d < 3; d++) M[e + d] = (v[d] + m5[e + d]) / 2 - u[d] / l * .0018; } } // まつ毛は、根元の肌の動きへ半分寄せて、少し外へ出す（まぶたに埋まると、縁に黒い点が並ぶ）
+  const MB = B < 0 ? o.m5u : m5;
   for (const i of act) { const a = (id3[i * 3] - 1) * 3, b = (id3[i * 3 + 1] - 1) * 3, c = (id3[i * 3 + 2] - 1) * 3; for (let d = 0; d < 3; d++) P[i * 3 + d] = P0[i * 3 + d] + (a >= 0 ? (D[a + d] + D[b + d] + D[c + d]) / 3 : m4[i * 3 + d] * jw) + MB[i * 3 + d] * B; } // 顎紐・歯は、元の叫びの動きを顎の開きの分だけ
   // 上の歯：笑って上唇が上がる時に、歯も少し上へ動かして、歯ぐきの上と両脇にすき間を見せない
   const lr = (k) => w[k] ?? ((w['L' + k] ?? 0) + (w['R' + k] ?? 0)) / 2, op = Math.min(1, (w.J ?? 0) / .35), up = (2.4 * lr(12) + 3.2 * lr(10)) * op / 1000, yk = 1 + .09 * lr(12) * op; for (const i of o.ue) { P[i * 3] = P0[i * 3] * yk; P[i * 3 + 1] = P0[i * 3 + 1] + up; }
