@@ -27,7 +27,7 @@ function ik(a, t, l1, l2, pole, back) {
 }
 let warm = null; /* 直前のコマの手の向き。続きのコマはここから解き始める */
 /** 握りの位置。遠すぎる時も、肩に寄りすぎる時も、柄に沿って手を滑らせる */
-const slide = (p, s, sh, wp, ax, gp) => { if (p.wy <= -5) return gp; const r = V.sub(sh, wp), c = V.dot(r, ax), h2 = V.dot(r, r) - c * c, w = sqrt(max(0, .575 ** 2 - h2)); if (w > 0) { const x = gp - c; gp = c + Math.sign(x) * soft(abs(x), w, min(w, .08)); } const D = s * (gp - c), m2 = .25 ** 2 - h2; if (m2 > 0) { const v = sqrt(m2); if (D > -.5 * v) gp = c + s * smax(D, v, .06); } return gp; };
+const slide = (p, s, sh, wp, ax, gp) => { if (p.wy <= -5 || (p.arm && s < 0)) return gp; const r = V.sub(sh, wp), c = V.dot(r, ax), h2 = V.dot(r, r) - c * c, w = sqrt(max(0, .575 ** 2 - h2)); if (w > 0) { const x = gp - c; gp = c + Math.sign(x) * soft(abs(x), w, min(w, .08)); } const D = s * (gp - c), m2 = .25 ** 2 - h2; if (m2 > 0) { const v = sqrt(m2); if (D > -.5 * v) gp = c + s * smax(D, v, .06); } return gp; };
 /** 目標が遠すぎる時は、伸び切る手前で滑らかに抑える。伸び切りで膝や肘の角度が跳ぶのを防ぐ */
 const smax = (a, b, s) => (a + b + sqrt((a - b) * (a - b) + s * s)) / 2; /* 角の取れた max */
 const soft = (L, R, s) => L <= R - s ? L : R - s * Math.exp(-(L - R + s) / s);
@@ -282,6 +282,33 @@ const MAAI = {
   d8B: [[1.86, 0, 0, 0, 0, 0, 0], [2.10, .04, 7, 4, 0, 0, .045], [2.24, .05, 8, 4, 10, 0, .045], [2.60, .05, 8, 4, 14, 0, .045], [2.84, .05, 8, 4, 14, 0, .045], [3.00, 0, 0, 0, 0, 0, 0]] };
 for (const k in MAAI) { const f = C[k].at, T = MAAI[k], n = T.length - 1; C[k].at = (t) => { const p = { ...f(t) }; let i = 1; while (i < n && T[i][0] < t) i++; const a = T[i - 1], b = T[i], u = smooth(a[0], b[0], t), v = (j) => a[j] + (b[j] - a[j]) * u; p.z -= v(1); p.Lz -= v(6); p.Rz -= v(6); p.cp -= v(2); p.hp -= v(3); p.we += v(4); p.wz -= v(5); return p; }; }
 
+// ───────── 押し合い（鍔迫り） ─────────
+/* 腰を引いて間を空け、腕を前へ張り、刀を相手の方へ寝かせて × に組む。わずかに横へも傾け、切っ先が相手の笠の外を通るようにする。押す側と押される側を入れ替えながら揺れる
+   [秒, 効き 0〜1, 押し（＋は前へ乗る）] */
+const TSUBA = {
+  d1A: [[.36, 0, 0], [.62, 1, 0], [1.20, 1, 1], [1.80, 1, -.8], [2.40, 1, 1], [2.72, 1, .2], [2.96, 0, 0]], d1B: [[.36, 0, 0], [.62, 1, 0], [1.20, 1, -1], [1.80, 1, .8], [2.40, 1, -1], [2.72, 1, -.2], [2.96, 0, 0]],
+  d8A: [[1.90, 0, 0], [2.14, 1, 0], [2.42, 1, -.8], [2.70, 1, 1], [2.84, 1, .4], [3.02, 0, 0]], d8B: [[1.90, 0, 0], [2.14, 1, 0], [2.42, 1, .8], [2.70, 1, -1], [2.84, 1, -.4], [3.02, 0, 0]] };
+const KUMU = { z: -.02, y: -.17, py: -4, pp: 6, cp: 14, cy: 2, cr: 0, hp: 2, wx: .045, wy: 1.10, wz: .47, we: 52, wd: 0, wr: 0, wt: 5, Lz: .12, Ly: 0, Lp: 0, Rz: -.62, Ry: .03, Rp: 24 };
+for (const k in TSUBA) { const f = C[k].at, T = TSUBA[k], n = T.length - 1; C[k].at = (t) => { const p = { ...f(t) }; let i = 1; while (i < n && T[i][0] < t) i++; const a = T[i - 1], b = T[i], u = smooth(a[0], b[0], t), w = a[1] + (b[1] - a[1]) * u, o = a[2] + (b[2] - a[2]) * u; if (w <= 0) return p;
+  const q = { ...KUMU }; q.z += .075 * o; q.wz += .075 * o + .012 * sin(t * 31); q.cp += 5 * o; q.y -= .02 * o; q.we += 3 * o + 1.2 * sin(t * 27); q.cy += 2 * o; q.wy += .010 * sin(t * 23);
+  for (const j in q) p[j] = (p[j] ?? 0) + (q[j] - (p[j] ?? 0)) * w; return p; }; }
+
+// ───────── 二人一組の斬り込み ─────────
+/* 体の運びと間合いは元のまま、決め技の前後だけ、腕と刀を右腕の関節の角度から作り直す。途中の打ち込みは、刀どうしの当たる位置に合わせてあるので触らない
+   [秒, 面の傾き, 振り抜いた後の間, 腰を引く（刃が深く入りすぎない所まで）] */
+const KASANE = { d0A: [[4.86, 30, .55, 0]], d1A: [[3.90, -82, .55, .16]], d3A: [[3.24, 26, .60, .20]], d8A: [[3.90, 28, .60, .04]] };
+for (const k in KASANE) C[k].ude = (p, t) => { for (const [T, wt, ma, hiku] of KASANE[k]) {
+  const on = smooth(T - .56, T - .28, t) * (1 - smooth(T + ma, T + ma + .38, t)); if (on <= 0) continue; const s = wt > 0 ? 1 : -1, hz = abs(wt) > 60;
+  const v0 = yama(t, T - .10, .08, .075), m = [yama(t, T, .085, .075), yama(t, T - .040, .055, .050), yama(t, T - .012, .045, .055)], tw = hz ? 14 : 7;
+  p.z -= hiku * v0 * on; p.py += s * tw * (-.6 + 1.0 * v0) * on; p.cy += s * tw * (-1 + 1.5 * m[1]) * on; if (!hz) p.cp += (-4 + 6 * m[1]) * on;
+  const [A0, A2, E0, E1, W0, W1] = hz ? [92, 34, 80, 12, 46, 25] : [100, 24, 82, 10, 48, 27];
+  const A = A0 + (A2 - A0) * m[0], E = E0 + (E1 - E0) * m[1] + 12 * yama(t, T + .13, .06, .09), W = W0 + (W1 - W0) * m[2] + 12 * Math.exp(-(((t - T + .095) / .045) ** 2)), [f0, h0, el] = ude(A, E), Sr = shoulder(p, -1);
+  const y0 = hz ? -.14 : 0, w = V.add(V.add(shoulderMid(p), Q.rot(Q.ax(0, 0, 1, wt), [0, h0, f0])), [0, y0 * m[0], 0]), r = V.sub(w, Sr), l = V.len(r), W2 = V.add(Sr, V.mul(r, soft(l, .612, .04) / l)); // 右腕の届く所まで
+  /* 前後の姿勢とは、手の位置と刀の角度でつなぐ */
+  p.wx += (W2[0] - p.wx) * on; p.wy += (W2[1] - p.wy) * on; p.wz += (W2[2] - p.wz) * on;
+  const to = { wd: 0, we: el + W, wr: 0, wt }; for (const c in to) p[c] = (p[c] ?? 0) + (to[c] - (p[c] ?? 0)) * on;
+  p.fl *= 1 - on; p.gr += (.02 - p.gr) * on; p.gl += (-.17 - p.gl) * on; p.arm = on > .5 ? 1 : 0; p.eo = (p.eo ?? 0) * (1 - on) - .15 * m[0] * on; } };
+
 // 旗持ちが倒れる。石突きを地に残したまま、旗竿が前へゆっくり傾いて倒れ込む。手が離れるのは半ばから
 const pole = (we, wd = 22) => { const c = .98 * cos(we * R); return { we, wd, wx: -.04 + c * sin(wd * R), wy: .05 + .98 * sin(we * R), wz: .31 + c * cos(wd * R) }; };
 add('dNob', [[0, { fl: 0, gl: .27, gr: -.10, ...pole(88), cp: 4, y: -.03, Lz: .07, Rz: -.06 }], [.12, { cp: -12, hp: -14, cy: 14, z: -.05, ...pole(89) }], [.36, { cp: 18, hp: 22, cy: 6, y: -.16, z: .0, ...pole(82) }], [.66, { y: -.36, cp: 26, Rz: -.40, Rp: 40, Ry: .04, Lz: .12, Lp: 14, ...pole(66) }], [.88, { y: -.44, Lz: .05, Lp: 40, Ly: .05, Rz: -.80, Rp: 62, Ry: .06, cp: 30, ...pole(46), fl: .5, fr: .5, lx: .20, ly: .92, lz: .55, rx: -.10, ry: .86, rz: .50 }], [1.10, { ...pole(22), fl: 1, fr: 1, cp: 34, lx: .24, ly: .62, lz: .48, rx: -.16, ry: .55, rz: .40 }], [1.24, { ...pole(3) }], [1.33, { ...pole(7) }], [1.44, { ...pole(1.5), hp: 30 }], // 旗を失い、膝をついたまま手をつく。力が抜けて、横ざまにゆっくり崩れる
@@ -515,6 +542,88 @@ const KAMAE = { yJodan: { wy: 1.60, wz: .20, we: -4, wd: 4, gl: .20, y: -.10, cp
   kHasso: { wx: -.21, wy: 1.34, wz: .16, we: 92, wd: -6, cy: -14 }, kJodan: { wy: 1.60, wz: .22, we: 124, wx: -.03, cp: -3 }, kGedan: { we: -14, wy: .84, wz: .42, cp: 12, y: -.12 }, kWakiG: { wx: -.27, wy: .88, wz: .04, we: -16, wd: -130, cy: -28, py: -22, hy: 32, y: -.16 } };
 for (const [k, p] of Object.entries(KAMAE)) { const B = k[0] === 'k' ? KG : YG, q = { ...B, ...p }; add(k, [[0, B], [.6, q], [1.5, { y: q.y - .02, cp: q.cp + 3, hy: q.hy - 10, we: q.we + 3, z: .02 }], [2.5, { y: q.y + .01, cp: q.cp, hy: q.hy + 9, we: q.we - 2, z: -.02 }], [3.3, q], [3.9, B], [4, B]], 4, k[0] === 'k' ? K1 : {}); }
 Object.assign(HITS, { yRen: [.50, .84, 1.50], yNagi: [1.0], kTsuki: [.72], kDou: [.74], kAge: [.74] });
+// ───────── 刀の振り ─────────
+// 刀は、傾けた一つの面の上を回す。刃はいつもその面の中にあるので、どの向きに斬っても刀の腹で払わない。
+// 腰、胸、腕、刀のそれぞれに「速さの山」を一つずつ置き、山の頂上を順に遅らせる。刀の頂上が当たる瞬間に来る。姿勢を並べて間をつなぐ作りはしない。
+/** 速さが頂上 c、手前の幅 a、後ろの幅 b の山になる動きの、進み具合 0〜1 */
+const yama = (t, c, a, b) => { const x = (t - c) / (t < c ? a : b), z = abs(x) / 1.41421356, k = 1 / (1 + .3275911 * z), e = 1 - (((((1.061405429 * k - 1.453152027) * k) + 1.421413741) * k - .284496736) * k + .254829592) * k * Math.exp(-z * z), f = a / (a + b); return t < c ? f * (1 - e) : f + (1 - f) * e; };
+const KIRE = .92, U1 = .27, U2 = .325; /* 上腕と、前腕＋掌。肩幅の分だけ、振る面の上では少し短い */
+/** 肩と肘の角度 → 手の [前, 上, 前腕の仰角] */
+const ude = (A, E) => { const a = (A - 90) * R, b = a + E * R; return [U1 * cos(a) + U2 * cos(b), U1 * sin(a) + U2 * sin(b), A - 90 + E]; };
+/** 手の位置と刀の仰角 → 肩・肘・手首の角度 */
+const udeG = (f, h, we) => { const r = min(hypot(f, h), U1 + U2 - .002), E = Math.acos(max(-1, min(1, (r * r - U1 * U1 - U2 * U2) / (2 * U1 * U2)))) / R, a = Math.atan2(h, f) / R - Math.atan2(U2 * sin(E * R), U1 + U2 * cos(E * R)) / R; return [a + 90, E, we - a - E]; };
+/** o: wt 振る面の傾き（0＝縦、正＝右上から左下へ）／h0,h1,h2 手の角度（振りかぶり、当たり、振り抜き）／r0,r1,r2 肩からの遠さ／b0,b1 刀の角度（振りかぶり、振り抜き）
+ *  py,cy,cp,pp 腰と胸の [溜め, 振り抜き]／z,y 腰の [溜め, 踏み込み]／o 振る面の中心のずれ／na 振り過ぎて流れる量 */
+function kiru(name, o) {
+  const B = C[name], T = o.T ?? HITS[name][0], len = o.len ?? B.len, G = { ...DEF, ...KG }, na = o.na ?? 1, lag = o.lag ?? 12, sp = o.sp ?? 1, up0 = T - .50, ret = o.ret ?? T + .80, old = B.at(T), F = o.feet ?? ((t) => { const p = ASHI.s.at(t - T + .74); return p; });
+  const Gz = shoulderMid(G), g0 = V.sub([G.wx, G.wy, G.wz], Gz), g3 = udeG(g0[2], g0[1], G.we);
+  const tip = (p) => V.add([p.wx, p.wy, p.wz], V.mul(Q.rot(weaponQ(p.wd, p.we, 0, p.wt), [0, 1, 0]), KIRE)); let dz = 0;
+  /* 体の姿勢 p に、腕と刀を載せる。均しや踏み込みで体が動いた後に、もう一度これを呼ぶ */
+  const ude2 = (p, t) => {
+    const back = yama(t, ret, .15, .19), keep = 1 - back;
+    // 腕：右腕の関節の角度を先に決める（肩 A：0 が真下、90 が正面、180 が真上／肘 E：0 が伸び切り／手首 W：前腕に対する刀の起き）。刀はその先に付いて動くだけ。左手は柄を持って付いていく
+    // 振り下ろしは、肩→肘→手首の順に始まる。刀は手首の所で遅れ、肘が伸び切る頃に前へ返る
+    const m = [yama(t, T + (o.sA ?? .000), .085 * sp, .075), yama(t, T - .040 * sp, .055 * sp, .050), yama(t, T - .012, .045 * sp, .055), yama(t, T + .13, .06, .09)], [A0, A2] = o.A, [E0, E1, E2] = o.E, [W0, W1] = o.W;
+    const u = yama(t, up0, .115, .105), v = m[0], w = m[3], ue = yama(t, up0 - .02, .105, .10), uw = yama(t, up0 + .05, .10, .10);
+    const A = ((g3[0] + (A0 - g3[0]) * u + (A2 - A0) * m[0]) * keep + g3[0] * back), E = ((g3[1] + (E0 - g3[1]) * ue + (E1 - E0) * m[1] + (E2 - E1) * m[3]) * keep + g3[1] * back), W = ((g3[2] + (W0 - g3[2]) * uw + (W1 - W0) * m[2] + lag * Math.exp(-(((t - T + .095 * sp) / (.045 * sp)) ** 2))) * keep + g3[2] * back);
+    p.wt = o.wt * (abs(o.wt) > 100 ? yama(t, up0 + .03, .115, .125) : yama(t, up0 - .02, .10, .10)) * keep; /* 斬り上げは返す角度が大きいので、時間をかける */
+    const [f0, h0, el] = ude(A, E), Sm = shoulderMid(p), of = o.o ?? [0, 0, 0], on = u * keep, d = Q.rot(Q.ax(0, 0, 1, p.wt), [0, h0, f0]); p.we = el + W;
+    p.wd = G.wd * (1 - u * keep); p.wr = 0; [p.wx, p.wy, p.wz] = V.add(V.add(Sm, d), V.mul(of, on)); p.wx += g0[0] * (1 - on);
+    /* 片手の時は、真ん中ではなく右肩から腕を伸ばす。両手の時は、右腕の届く所まで刀ごと引き寄せる */
+    const Sr = shoulder(p, -1); if (o.one) [p.wx, p.wy, p.wz] = V.add([p.wx, p.wy, p.wz], V.mul(V.sub(Sr, Sm), on * .85));
+    { const r = V.sub([p.wx, p.wy, p.wz], Sr), l = V.len(r), n = soft(l, .612, .04); [p.wx, p.wy, p.wz] = V.add(Sr, V.mul(r, n / l)); }
+    p.arm = 1; p.eo = (.25 * u * (1 - v) - .15 * v) * (o.eo ?? 1) * keep; o.more?.(p, t, T, keep); };
+  const at = (t) => {
+    const f = F(t), p = { ...G }; for (const k of ['Lx', 'Ly', 'Lz', 'Lt', 'Lp', 'Rx', 'Ry', 'Rz', 'Rt', 'Rp']) p[k] = f[k];
+    const back = yama(t, ret, .15, .19), keep = 1 - back, L = (c, a, b, A, D = [.10, .10], K = [.085, .075]) => { const u = yama(t, up0 + c, ...D), v = yama(t, T + a, K[0] * sp, K[1]); return (A[0] * u + (A[1] - A[0]) * v) * keep + (b ?? 0); };
+    // 腰→胸。振り上げの途中から、腰だけが先に前へ出始める（腰と肩がねじれる）
+    p.py = G.py + L(.02, -.150, 0, o.py); p.pp = G.pp + L(.0, -.130, 0, o.pp ?? [-5, 9]); p.cy = G.cy + L(.05, -.095, 0, o.cy); p.cp = G.cp + L(.05, -.070, 0, o.cp); p.cr = L(.05, -.08, 0, o.cr ?? [3, -4]);
+    p.z = (o.z ? L(-.02, -.125, 0, [o.z[0], o.z[1] + dz], [.10, .10], [.10, .085]) : 0); p.x = L(0, -.1, 0, o.x ?? [-.02, .02]);
+    // 沈む：振り上げで少し伸び、踏み込みが着いてから腰が落ちる。振り抜いた後に、体が前へ流れて止まる
+    const y = o.y ?? [.035, -.15], land = yama(t, T + .045, .055, .07); p.y = G.y + (y[0] * yama(t, up0 + .06, .11, .10) * (1 - yama(t, T - .10, .06, .07)) + y[1] * land) * keep;
+    const nag = yama(t, T + .20, .07, .10) * (1 - yama(t, T + .60, .14, .14)); p.z += .055 * na * nag; p.cp += 4 * na * nag; p.py += (o.wt >= 0 ? 5 : -5) * na * nag;
+    ude2(p, t); p.hp = G.hp + 5 * yama(t, up0, .115, .105) * (1 - yama(t, T, .085, .075)) - (o.hp ?? 8) * yama(t, T + .13, .06, .09) * keep; p.hy = -(p.py - G.py + p.cy) * .10; return p; };
+  // 切っ先が当たる所の前後の位置は、元の型と同じにする（間合いの表がこれに合わせてある）
+  const zt = tip(old)[2] + (name === 'kSlash' ? 0 : .10); for (let i = 0; i < 4; i++) dz += max(-.25, min(.25, zt - tip(at(T))[2])) * .9; dz = max(-.26, min(.16, dz));
+  C[name] = { ...B, len, at, ude: ude2 }; delete TIPS[name]; return { dz, tip: tip(at(T)), old: tip(old) };
+}
+/** 突き。腰の横へ引いてから、腰→胸→腕の順に押し出し、伸び切った瞬間に当てて、すぐ引く。刀は回さず、切っ先を相手へ向けたまま。
+ *  y0,x0 引いた時の手の高さと横／y1 当たる時の手の高さ／e0,e1 刀の角度（引き、当たり）／a 肩からの伸び */
+function tsuku(name, o) {
+  const B = C[name], T = o.T ?? HITS[name][0], len = o.len ?? B.len, G = { ...DEF, ...KG }, up0 = T - .46, F = o.feet ?? ((t) => ASHI.s.at(t - T + .74)), g0 = [G.wx, G.wy, G.wz], zt = V.add([0, 0, 0], ((q) => V.add([q.wx, q.wy, q.wz], V.mul(Q.rot(weaponQ(q.wd, q.we, 0, q.wt), [0, 1, 0]), KIRE)))(B.at(T))); let dz = 0;
+  const at = (t) => { const f = F(t), p = { ...G }; for (const k of ['Lx', 'Ly', 'Lz', 'Lt', 'Lp', 'Rx', 'Ry', 'Rz', 'Rt', 'Rp']) p[k] = f[k];
+    const back = yama(t, o.ret ?? T + .72, .15, .18), keep = 1 - back, L = (c, a, A, D = [.10, .10], K = [.075, .06]) => (A[0] * yama(t, up0 + c, ...D) + (A[1] - A[0]) * yama(t, T + a, ...K)) * keep, hiki = yama(t, T + .17, .055, .07) * keep;
+    p.py = G.py + L(.02, -.125, o.py ?? [-34, 10]); p.pp = G.pp + L(0, -.11, [2, 8]); p.cy = G.cy + L(.04, -.085, o.cy ?? [-24, 12]); p.cp = G.cp + L(.05, -.065, o.cp ?? [5, 15]) - 4 * hiki; p.cr = L(.05, -.07, [4, 1]); p.hy = -(p.py - G.py + p.cy) * .10; p.hp = G.hp - 6 * yama(t, T - .06, .07, .06) * keep;
+    p.z = L(-.02, -.10, [(o.z ?? [-.08, .42])[0], (o.z ?? [-.08, .42])[1] + dz]) - .05 * hiki; const y = o.y ?? [-.05, -.13]; p.y = G.y + (y[0] * yama(t, up0, .1, .1) + (y[1] - y[0]) * yama(t, T + .01, .06, .07)) * keep;
+    const u = yama(t, up0 + .02, .10, .10), v = yama(t, T - .030, .055, .045), Sm = shoulderMid(p), P0 = [o.x0 ?? -.14, o.y0 ?? .98, p.z + (o.z0 ?? .13)], P1 = [o.x1 ?? 0, o.y1 ?? 1.20, 0], a = o.a ?? .66, dy = P1[1] + p.y - Sm[1]; P1[1] += p.y; P1[2] = Sm[2] + Math.sqrt(max(.05, a * a - dy * dy)); P0[1] += p.y;
+    const m = (i) => { const q = g0[i] + (i === 1 ? p.y - G.y : i === 2 ? p.z : 0), h = q + (P0[i] - q) * u, e = h + (P1[i] - h) * v; return e + (q - e) * back; }; p.wx = m(0); p.wy = m(1); p.wz = m(2) - .22 * hiki;
+    p.we = G.we + ((o.e0 ?? 12) - G.we) * u * keep + ((o.e1 ?? 6) - (o.e0 ?? 12)) * v * keep; p.wd = G.wd * (1 - u * keep) + (o.d0 ?? 5) * u * (1 - v) * keep; p.wt = 0; p.wr = 0; p.eo = -.25 * v * keep; o.more?.(p, t, T, keep); return p; };
+  const tip = (p) => V.add([p.wx, p.wy, p.wz], V.mul(Q.rot(weaponQ(p.wd, p.we, 0, p.wt), [0, 1, 0]), KIRE));
+  for (let i = 0; i < 4; i++) dz += max(-.2, min(.2, zt[2] + (o.fukaku ?? .06) - tip(at(T))[2])) * .9; dz = max(-.24, min(.14, dz)); C[name] = { ...B, len, at }; delete TIPS[name]; return { dz, tip: tip(at(T)), old: zt };
+}
+const shoulderMid = (p) => { const qp = Q.euler(p.py, p.pp, p.pr ?? 0), qc = Q.mul(qp, Q.euler(p.cy, p.cp, p.cr ?? 0)); return V.add(V.add([p.x, .86 + p.y, p.z], Q.rot(qp, [0, .12, 0])), Q.rot(qc, [0, .35, 0])); };
+const ASHI = { s: C.kSlash, n: C.kSune };
+const HIRAKU = (p, t, T, k) => { const f = yama(t, T - .40, .06, .06) * (1 - yama(t, T + .62, .08, .08)); p.fl = f; const s = shoulder(p, 1), v = yama(t, T - .06, .08, .08) * k; [p.lx, p.ly, p.lz] = V.add(s, [.10 + .24 * v, -.30 + .10 * v, .26 - .52 * v]); }; // 左手を離して後ろへ開く
+export const KIRU_LOG = {}; const KIRI = {
+  // 真っ向：頭の上から、へその下まで
+  kSlash: { wt: 5, A: [102, 22], E: [80, 10, 20], W: [48, 27], py: [-12, 2], cy: [-10, 5], cp: [-9, 15], pp: [-4, 9], cr: [2, 2], y: [.035, -.115], z: [-.06, .34] },
+  // 袈裟：右肩の上から左の腰へ
+  kKesa: { wt: 38, A: [98, 24], E: [84, 10, 22], W: [48, 27], py: [-26, 13], cy: [-20, 17], cp: [-6, 15], cr: [4, 1], y: [.035, -.125], z: [-.05, .32] },
+  // 逆袈裟：左肩の上から右の腰へ
+  kGyaku: { wt: -36, A: [98, 26], E: [84, 10, 24], W: [48, 27], py: [18, -20], cy: [20, -16], cp: [-5, 14], cr: [-3, 1], y: [.035, -.125], z: [-.05, .32] },
+  // 胴：右の脇から左へ。腰で運ぶ
+  kDou: { wt: 80, A: [90, 32], E: [80, 12, 30], W: [46, 25], py: [-34, 24], cy: [-26, 22], cp: [4, 9], pp: [0, 4], cr: [5, 1], y: [-.02, -.15], o: [0, -.20, .02], z: [-.04, .28] },
+  // 脇構えから：後ろに隠した刀を、大きく横へ
+  kWaki: { wt: 98, A: [102, 30], E: [78, 10, 30], W: [54, 24], py: [-42, 26], cy: [-30, 24], cp: [6, 9], pp: [0, 4], cr: [6, 0], y: [-.05, -.13], o: [.02, -.24, .02], z: [-.05, .30], sp: 1.12 },
+  // 脛：沈みながら低く払う
+  kSune: { wt: 70, A: [86, 34], E: [74, 10, 26], W: [46, 25], py: [-26, 26], cy: [-20, 24], cp: [6, 32], pp: [0, 14], y: [-.05, -.32], o: [0, -.34, .04], z: [-.03, .22], hp: 14, feet: (t) => ASHI.n.at(t) },
+  // 斬り上げ：左下へ沈めてから、立ち上がる力で右上へ
+  kAge: { wt: -134, A: [90, 28], E: [70, 12, 30], W: [46, 25], py: [22, -14], cy: [18, -18], cp: [24, -9], pp: [6, -3], cr: [-4, 4], y: [-.15, .02], o: [0, -.10, .03], z: [.02, .22], hp: -4 },
+  // 片手：右手だけで横に薙ぐ。左手は後ろへ開く
+  kKatate: { wt: 64, A: [96, 32], E: [82, 8, 22], W: [50, 25], py: [-30, 24], cy: [-28, 26], cp: [-2, 12], cr: [3, 2], z: [-.04, .30], o: [0, -.04, 0], sp: 1.08, lag: 16, one: 1, more: HIRAKU },
+};
+for (const k in KIRI) KIRU_LOG[k] = kiru(k, KIRI[k]);
+KIRU_LOG.kTsuki = tsuku('kTsuki', {});
 // ───────── 人ごとの癖 ─────────
 // 一つの型から、性格の違う型を式で作る。当たる瞬間の時刻と穂先の位置は、ねらいを変える時だけ動かす。
 // 間（sp：正＝早く構えて溜める、負＝溜めずに急ぐ）、腰の沈み ky、踏み込み kz・ks、ひねり kt、前かがみ cp、頭 hp、息 br、震え fu、得物 wy・we、残心の流れ na、ねらい to=[高さ, 奥]
@@ -616,6 +725,15 @@ const ZEN = globalThis.__zen === "a", ERABI = ZEN ? [] : /*ERABI*/'yZ-aL-oku yH-
 if (ZEN) { const Y = { N: 'tA tM tL kt', J: 'tM tL dn kt aR', G: 'up tA sL sR', T: 'dn sL sR tL aL', K: 'dn sL sR', H: 'sR aR tM up', R: 'sL aL tM up', Z: 'tA up tM aL' }, Q = { H: 'dL dn hL ts as', J: 'dn dL dR ts', G: 'uR uL tu hL', W: 'hL uR dL as', L: 'dR dn hR as', M: 'hR uL dR', N: 'ts tu' };
   for (const a in Y) for (const e of Y[a].split(' ')) for (const f in Z_YF) ERABI.push(`y${a}-${e}-${f}`); for (const a in Q) for (const e of Q[a].split(' ')) for (const f in Z_KF) { ERABI.push(`k${a}-${e}-${f}`); if (/h|d[LR]|ts/.test(e)) ERABI.push(`k${a}-${e}-${f}-1`); } }
 const ZNAME = {}; ERABI.forEach((id) => { const [ks, len, T] = zou(id), n = id[0] + 'Z' + id.slice(1).replace(/-/g, '_'); ZNAME[n] = id; add(n, ks, len, id[0] === 'k' ? K1 : {}); HITS[n] = [T]; });
+// 組み合わせの型のうち、刀で斬る物は、同じ「面の上の振り」で組み直す。起こりは溜めの深さ、軌道は面の傾き、足は元の型の足
+const KZ_O = { H: [96, 80, 46], J: [106, 84, 54], G: [90, 78, 42], W: [100, 80, 56], L: [96, 80, 46], M: [103, 86, 54], N: [92, 76, 44] }, KZ_E = { dn: [5, 22, 27], dL: [40, 24, 27], dR: [-38, 26, 27], hL: [84, 32, 25], hR: [-84, 32, 25], uR: [-134, 28, 25], uL: [134, 28, 25], as: [68, 34, 25] };
+for (const n in ZNAME) { const [a, e, f, one] = ZNAME[n].split('-'); if (a[0] !== 'k' || !KZ_E[e]) continue;
+  const [A0, E0, W0] = KZ_O[a[1]], [wt, A2, W1] = KZ_E[e], B = C[n], T = HITS[n][0], ph = B.at(T), pw = B.at(.45), s = wt > 0 ? 1 : -1, w = min(1, abs(sin(wt * R)) + .25), up = abs(wt) > 100, low = e === 'as', hz = abs(wt) > 60 && !up;
+  KIRU_LOG[n] = kiru(n, { wt, A: [A0, A2], E: [E0, one ? 8 : 10, hz || up ? 28 : 22], W: [W0, W1], py: [-30 * w * s, 14 * w * s], cy: [-24 * w * s, 18 * w * s], cp: up ? [20, -7] : low ? [6, 30] : [hz ? 3 : -8, hz ? 9 : 16], pp: up ? [5, -2] : low ? [0, 12] : [-2, 7], cr: [3 * s, 1 * s],
+    y: [pw.y - KG.y, ph.y - KG.y], x: [pw.x ?? 0, ph.x ?? 0], z: [pw.z ?? 0, ph.z ?? 0], one: !!one, o: [0, low ? -.36 : hz ? -.24 : up ? -.10 : 0, .02], feet: (t) => B.at(t), ret: T + .72, hp: low ? 14 : up ? -4 : 8, more: one ? HIRAKU : undefined }); }
+for (const n in ZNAME) { const [a, e, f, one] = ZNAME[n].split('-'); if (a[0] !== 'k' || (e !== 'ts' && e !== 'tu')) continue; // 突き
+  const B = C[n], T = HITS[n][0], ph = B.at(T), pw = B.at(.45), hi = a[1] === 'J' || a[1] === 'H'; // 高い起こりは、顔の横から突き下ろす
+  KIRU_LOG[n] = tsuku(n, { feet: (t) => B.at(t), y: [pw.y - KG.y, ph.y - KG.y], z: [pw.z ?? 0, ph.z ?? 0], y0: hi ? 1.27 : .98, z0: hi ? .27 : .13, x0: hi ? -.17 : -.14, e0: hi ? 2 : e === 'tu' ? 4 : 12, y1: hi ? 1.26 : e === 'tu' ? 1.14 : 1.20, e1: hi ? -4 : e === 'tu' ? 20 : 6, a: one ? .68 : .66, more: one ? HIRAKU : undefined }); }
 // ───────── 組み合わせで作るやられ：体 × 足 × 手（構えからの差） ─────────
 const U_T = { U: { cp: -28, hp: -18, pp: -5 }, M: { cp: 27, hp: 14, pp: 8 }, L: { cy: 36, cp: 8, hy: -18, py: 14 }, R: { cy: -30, cp: 8, hy: 22, py: -16 }, l: { cr: -24, hr: -10, cp: 5 }, r: { cr: 24, hr: 12, cp: 5 }, S: { y: -.22, cp: 28, hp: 18 } };
 const U_F = { ush: { Rz: -.32, z: -.24, y: -.05 }, hdr: { Lx: .38, x: .24, y: -.12, z: -.05 }, mgi: { Rx: -.38, x: -.24, y: -.12, z: -.05 }, hzR: { y: -.42, Rz: -.16, Rp: 50, Ry: .05, z: .02 }, hzL: { y: -.42, Lz: -.44, Lp: 56, Ly: .05, Rz: .10, z: .0 }, ipp: { Ly: .34, Lz: -.10, z: -.14, y: -.02 }, tat: { y: .05, z: -.05 } };
@@ -736,7 +854,7 @@ function tidy(name, c) {
     const tipAt = (i) => V.add([D.wx[i], D.wy[i], D.wz[i]], V.mul(Q.rot(weaponQ(D.wd[i], D.we[i], 0, D.wt[i]), [0, 1, 0]), LW)), dl = new Float64Array(n + 1), wt = new Float64Array(n + 1);
     for (let i = 1; i < n; i++) { const v = V.mul(V.sub(tipAt(i + 1), tipAt(i - 1)), HZ / 2), sp = V.len(v); if (D.wy[i] < -4 || sp < 3) continue; const q = weaponQ(D.wd[i], D.we[i], D.wr[i], D.wt[i]); let a = Math.atan2(V.dot(v, Q.rot(q, [1, 0, 0])), V.dot(v, Q.rot(q, [0, 0, 1]))) / R; a -= 180 * Math.round(a / 180); wt[i] = smooth(3, 8, sp) * smooth(75, 55, abs(a)); dl[i] = a * wt[i]; }
     const a = gauss((i) => dl[i], .022), b = gauss((i) => wt[i], .022); for (let i = 0; i <= n; i++) D.wr[i] += a[i] / max(b[i], .15) * min(1, b[i] / .5); }
-  return (t) => { const u = max(0, min(n, t * HZ)), i = min(n - 1, Math.floor(u)), e = u - i, p = c.f(t); for (const k in D) p[k] = D[k][i] + (D[k][i + 1] - D[k][i]) * e; return p; };
+  return (t) => { const u = max(0, min(n, t * HZ)), i = min(n - 1, Math.floor(u)), e = u - i, p = c.f(t); for (const k in D) p[k] = D[k][i] + (D[k][i + 1] - D[k][i]) * e; c.ude?.(p, t); return p; };
 }
 /** 肘の張り出しを時間で均す。手首と肩はそのまま、肘だけを腕の軸のまわりに滑らかに回す（一コマで肘が裏返るのを防ぐ） */
 function easeArms(F, dt, loop, kind, outer = false, sg = .055) {
@@ -791,7 +909,7 @@ export function bake(raw) { if (!raw && PACKED) return PACKED; ngRaw = !!raw; co
   const list = []; for (const k of KINDS) { list.push([k + 'Idle', { len: 9, f: (t) => idle(t, 9, k), kata: k === 'kata' }], [k + 'Walk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD[k]), kata: k === 'kata' }], [k + 'Run', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD[k]), kata: k === 'kata' }]); }
   list.push(['yuWalk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD.yu) }], ['yuRun', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD.yu) }]);
   list.push(['ycIdle', { len: 4, f: C.yGuard.at }], ['ycWalk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD.yc) }], ['ycRun', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD.yc) }], ['kcIdle', { len: 4, f: C.kGuard.at, kata: 1 }], ['kcWalk', { len: 1.1, phase: 1, n: 48, f: (t) => gait(t / 1.1, false, HOLD.kc), kata: 1 }], ['kcRun', { len: .72, phase: 1, n: 48, f: (t) => gait(t / .72, true, HOLD.kc), kata: 1 }]);
-  for (const k in C) list.push([k, { len: C[k].len, f: C[k].at, kata: C[k].kata, n: /^kSlash/.test(k) ? 110 : /^(yThrust|yBeat)/.test(k) ? 240 : /^yRen/.test(k) ? 174 : /^yNagi/.test(k) ? 120 : /^k(Tsuki|Dou|Age|Kesa|Gyaku|Waki$|Sune|Katate|Atari)/.test(k) ? 110 : /^kZ/.test(k) ? 84 : /^yZ/.test(k) ? 88 : /^y(Ue|Shita|Katate|Sukui|Oshi|Tobi|Gyaku)/.test(k) ? 140 : undefined, hold: /^d|^yRe|^zS|^.Hit/.test(k) }]); for (const k in H) list.push([k, { ...H[k], horse: 1 }]);
+  for (const k in C) list.push([k, { len: C[k].len, f: C[k].at, ude: C[k].ude, kata: C[k].kata, n: /^kSlash/.test(k) ? 110 : /^(yThrust|yBeat)/.test(k) ? 240 : /^yRen/.test(k) ? 174 : /^yNagi/.test(k) ? 120 : /^k(Tsuki|Dou|Age|Kesa|Gyaku|Waki$|Sune|Katate|Atari)/.test(k) ? 110 : /^kZ/.test(k) ? 84 : /^yZ/.test(k) ? 88 : /^y(Ue|Shita|Katate|Sukui|Oshi|Tobi|Gyaku)/.test(k) ? 140 : undefined, hold: /^d|^yRe|^zS|^.Hit/.test(k) }]); for (const k in H) list.push([k, { ...H[k], horse: 1 }]);
   for (const e of list) if (!e[1].horse && !e[1].phase) { e[1].f = tidy(e[0], { ...e[1] }); if (TAORE.includes(e[0]) || /^.Hit(Yotsu|Shiri|Z)/.test(e[0])) e[1].f = ageru({ ...e[1] }); }
   let rows = 0; const id = {}, info = []; for (const [k, c] of list) { const n = (c.n ?? Math.max(2, Math.round(c.len * FPS))) + 1; id[k] = info.length; info.push([rows, n - 1, c.len, c.hold ? 0 : 1]); rows += n; }
   const W = NB * 2, data = new Float32Array(W * rows * 4); let r = 0;
