@@ -42,7 +42,8 @@ export function makeWorld({ renderer, scene, M, DEM, heightAt, ll2xz, outer }) {
   uniform sampler2D tClear; // 本編で木を払った所
   float glade(vec2 p){ float g=textureLod(tClear,p/uDemInfo.zw+.5,0.).r; if(uGlade[0].w<.5) return g; for(int i=0;i<3;i++){ vec4 a=uGlade[i],b=uGlade[i+1]; if(b.w<.5) break; vec2 e=b.xy-a.xy; float t=clamp(dot(p-a.xy,e)/dot(e,e),0.,1.); g=max(g,1.-smoothstep(.78,1.08,length(p-a.xy-e*t)/mix(a.z,b.z,t))); } return g; }
   ${WORKSGLSL}
-  float relief(vec2 p){ float bare,wk=wkH(p,bare); vec2 uv=mapUV(p); float l=leveeD(uv),w=textureLod(tWater,uv,0.).r*24.-12.; return .34*smoothstep(1.25,.35,l)-1.15*smoothstep(1.6,-1.2,w)+wk; }`;
+  float relief(vec2 p){ float bare,wk=wkH(p,bare); vec2 uv=mapUV(p); float l=leveeD(uv),w=textureLod(tWater,uv,0.).r*24.-12.; return .34*smoothstep(1.25,.35,l)-1.15*smoothstep(1.6,-1.2,w)+wk; }
+  float reliefM(vec2 p,float y,float v,float S){ vec2 e=vec2(sin(y),cos(y))*mix(.45,1.15,smoothstep(2.,8.,v))*S; return .25*relief(p)+.19*(relief(p+e)+relief(p-e))+.125*(relief(p+2.*e)+relief(p-2.*e))+.06*(relief(p+3.*e)+relief(p-3.*e)); }`;
   W.DEMGLSL = DEMGLSL; W.RELIEFGLSL = RELIEFGLSL;
   const TU = W.TU = { uDem: { value: demTex }, uDemInfo: { value: new THREE.Vector4(DW, DH, SX, SY) }, tLevee: { value: null }, tWater: { value: null }, tMask: { value: null }, tMap: { value: null }, tGrain: { value: null }, tFar: { value: null }, uGlade: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, tClear: { value: null }, uMz: { value: new THREE.Vector4() }, uMw: { value: new THREE.Vector4() } };
 
