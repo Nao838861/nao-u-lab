@@ -1,5 +1,5 @@
 // 保存先を切り替える小さなUI。ゲーム本体の画面・入力とは独立させる。
-import {SaveStore, databaseRoot, newRoom, sharedConfig, sharedLink, emptyDB} from './save-store.mjs?v=1';
+import {SaveStore, databaseRoot, newRoom, sharedConfig, sharedLink, emptyDB} from './save-store.mjs?v=2';
 
 const labels = {local: 'この端末に保存', loading: '共有を読み込み中', syncing: '共有に同期中',
   saved: '共有に保存済み', pending: '共有への送信待ち', offline: '通信待ち・端末に保存',

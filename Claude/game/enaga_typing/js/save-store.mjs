@@ -56,6 +56,10 @@ export function sharedLink(url, config) {
   return u.href;
 }
 const replace = (target, value) => { for (const k of Object.keys(target)) delete target[k]; Object.assign(target, value); };
+// 名前の選択は端末設定。学習記録は今まで通り players に共有保存する。
+// 旧版との互換性のため、共有側の last.name は空文字で保持する。
+const sharedPayload = data => JSON.stringify({...data,last:{...data.last,name:''}});
+
 
 // 三者比較: 一方だけ変更されたプレイヤーはそのまま採用。両方変更された同名は自動で上書きしない。
 export function mergePlayers(base, local, remote) {
@@ -79,6 +83,16 @@ export class SaveStore {
     timeout = 10000, onStatus = () => {}} = {}) {
     Object.assign(this, {key, config, storage, fetcher, timeout, onStatus});
     this.cacheKey = config ? `${key}:shared:${config.root}:${config.room}` : key;
+    this.nameKey = config ? this.cacheKey + ':device-name' : null;
+    this.deviceName = '';
+    if (config) {
+      try {
+        const name = storage.getItem(this.nameKey);
+        // 移行時は共有中の名前ではなく、元の端末記録の名前を優先する。
+        const initial = name === null ? this.localData().last.name : name;
+        if (usableName(initial)) this.deviceName = initial;
+      } catch { /* 端末記録がない場合は新規選択 */ }
+    }
     this.data = emptyDB(); this.base = null; this.payload = JSON.stringify(this.data);
     this.revision = 0; this.etag = null; this.dirty = false; this.canPlay = !config;
     this.status = config ? 'loading' : 'local'; this.error = ''; this.busy = null;
@@ -94,6 +108,15 @@ export class SaveStore {
     data.players ||= {}; data.last ||= emptyDB().last; data.opt ||= emptyDB().opt;
     return parseDB(JSON.stringify(data));
   }
+  applyDeviceName() {
+    if (this.config) this.data.last.name = usableName(this.deviceName) &&
+      Object.hasOwn(this.data.players,this.deviceName) ? this.deviceName : '';
+  }
+  rememberDeviceName() {
+    if (!this.config) return;
+    this.deviceName = usableName(this.data.last.name) ? this.data.last.name : '';
+    try { this.storage.setItem(this.nameKey,this.deviceName); } catch { /* メモリ中でも個別選択を維持する */ }
+  }
   persist() {
     try {
       this.storage.setItem(this.cacheKey, this.config ? JSON.stringify({v: 1, base: this.base, payload: this.payload,
@@ -106,10 +129,13 @@ export class SaveStore {
       const c = JSON.parse(this.storage.getItem(this.cacheKey));
       if (!c || c.v !== 1 || typeof c.payload !== 'string' ||
           (c.base !== null && typeof c.base !== 'string') || !Number.isSafeInteger(c.revision) || c.revision < 0) return;
-      const data = parseDB(c.payload); if (c.base !== null) parseDB(c.base);
-      Object.assign(this, {payload: c.payload, base: c.base, revision: c.revision, etag: c.etag,
-        dirty: c.payload !== c.base, hasCache: true, canPlay: true});
-      replace(this.data, data);
+      const data = parseDB(c.payload);
+      const baseData = c.base !== null ? parseDB(c.base) : null;
+      // 更新前の端末キャッシュが未送信でも、旧共有名だけの変更は送らない。
+      const payload = baseData && sharedPayload(baseData) === sharedPayload(data) ? c.base : sharedPayload(data);
+      Object.assign(this, {payload, base: c.base, revision: c.revision, etag: c.etag,
+        dirty: payload !== c.base, hasCache: true, canPlay: true});
+      replace(this.data, data); this.applyDeviceName();
     } catch { /* 壊れたキャッシュをオンライン記録へ送らない。 */ }
   }
   async request(method, body, etag) {
@@ -145,6 +171,7 @@ export class SaveStore {
   adopt(remote, notifyRemote = false) {
     const payload = remote.value?.payload ?? JSON.stringify(emptyDB());
     if (JSON.stringify(this.data) !== payload) replace(this.data, parseDB(payload));
+    this.applyDeviceName();
     Object.assign(this, {base: payload, payload, revision: remote.value?.revision || 0, etag: remote.etag,
       dirty: false, canPlay: true, hasCache: true, remotePending: false});
     this.persist(); this.notify('saved');
@@ -152,11 +179,13 @@ export class SaveStore {
   }
   save() {
     if (!this.canPlay) return;
-    const payload = JSON.stringify(this.data);
     if (!this.config) {
-      this.payload = payload; this.notify(this.persist() ? 'local' : 'error', this.cacheFailed ? '端末に保存できません' : ''); return;
+      this.payload = JSON.stringify(this.data); this.notify(this.persist() ? 'local' : 'error', this.cacheFailed ? '端末に保存できません' : ''); return;
     }
-    if (payload === this.payload) return;
+    this.rememberDeviceName();
+    const payload = sharedPayload(this.data);
+    // 名前を選び直すだけでは通信・ランキング内容を変更しない。
+    if (payload === sharedPayload(parseDB(this.payload))) return;
     this.payload = payload; this.dirty = payload !== this.base; this.persist();
     if (this.status === 'conflict') { this.notify('conflict'); return; }
     this.notify(this.cacheFailed ? 'error' : 'pending', this.cacheFailed ? '端末にも保存できていません。記録を書き出してください' : '');
@@ -189,7 +218,7 @@ export class SaveStore {
       if (rp && this.base && acceptRemote) {
         const m=mergePlayers(parseDB(this.base),parseDB(this.payload),parseDB(rp));
         if (!m.conflicts.length) {
-          replace(this.data,m.result);this.base=rp; this.payload=JSON.stringify(this.data);
+          replace(this.data,m.result);this.applyDeviceName();this.base=rp; this.payload=sharedPayload(this.data);
           this.revision=remote.value.revision;this.etag=remote.etag;this.dirty=this.payload!==rp;this.persist();
           this.onRemote();
           if(!this.dirty){this.notify('saved');return;}
@@ -210,10 +239,10 @@ export class SaveStore {
     const candidate = new SaveStore({key: this.key, config, storage: this.storage, fetcher: this.fetcher, timeout: this.timeout});
     const current = await candidate.request('GET');
     if (current.value !== null) throw new Error('この共有先には記録があります。新しいリンクを作り直してください');
-    const payload = JSON.stringify(data); parseDB(payload);
+    const payload = sharedPayload(data); parseDB(payload);
     const result = await candidate.request('PUT', {v: 1, revision: 1, updatedAt: {'.sv': 'timestamp'}, payload}, current.etag);
     if (result.conflict) throw new Error('保存先が更新されました。もう一度作成してください');
-    candidate.adopt(result); return candidate;
+    candidate.deviceName=usableName(data.last.name)?data.last.name:'';candidate.adopt(result);candidate.rememberDeviceName();return candidate;
   }
   start({isIdle, onRemote, interval = 15000}) {
     this.isIdle = isIdle; this.onRemote = onRemote;

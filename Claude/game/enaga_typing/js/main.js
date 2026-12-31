@@ -1,5 +1,5 @@
-import {openBrowserSave} from './cloud-save.mjs?v=1';
-import {usableName} from './save-store.mjs?v=1';
+import {openBrowserSave} from './cloud-save.mjs?v=2';
+import {usableName} from './save-store.mjs?v=2';
 // シマエナガの えいご タイピング：画面・入力・記録・描画
 import {drawEnaga, snowyBranch, blinkNow, LINE, rr} from './enaga.js';
 import {snd, sfx, say, preload, ac} from './sound.js?v=heart';

@@ -20,7 +20,7 @@ await A.create(config,A.localData());assert.equal(writes.length,1);
 assert(!writes[0].url.includes(room));assert(!writes[0].data.payload.includes('こども'));
 assert.equal(local.getItem(key),JSON.stringify(old));
 assert.deepEqual(sharedConfig(new URL(sharedLink('https://example.com/game/',config)).hash),config);
-const B=new SaveStore({key,storage:new Storage(),fetcher,config});await B.open();assert.deepEqual(B.data,old);
+const B=new SaveStore({key,storage:new Storage(),fetcher,config});await B.open();assert.deepEqual(B.data.players,old.players);assert.equal(B.data.last.name,'');
 B.data.players['こどもB']={enaga:88,plays:2};B.save();await B.sync({acceptRemote:true});assert.equal(B.status,'saved');
 const C=new SaveStore({key,storage:local,fetcher,config});await C.open();assert.equal(C.data.players['こどもB'].enaga,88);
 B.data.players['こどもB'].enaga=99;B.save();
@@ -34,5 +34,24 @@ network=false; D.data.players['こどもB'].enaga=110;D.save(); await D.sync({ac
 network=true;await D.sync({acceptRemote:true});assert.equal(D.status,'saved');
 const E=new SaveStore({key,storage:new Storage(),fetcher,config});await E.open();assert.equal(E.data.players['こどもB'].enaga,110);
 const missing=new SaveStore({key,storage:new Storage(),fetcher,config:{root,room:newRoom()}});await missing.open();assert.equal(missing.canPlay,false);assert.equal(missing.status,'error');
-for(const x of [A,B,C,D,E,missing])x.close();
-console.log('PASS: local unchanged; encrypted import, two devices, separate-name merge, same-name conflict, offline recovery, missing-link safety');
+// Two existing names, two independent devices. Selection does not write cloud.
+const before=writes.length;
+B.data.last.name='こどもB';B.save();await B.sync({acceptRemote:true});
+const local2=new Storage();local2.setItem(key,JSON.stringify(old));const c2=new SaveStore({key,storage:local2,fetcher,config});await c2.open();c2.data.last.name='こどもA';c2.save();
+await c2.sync({acceptRemote:true});assert.equal(writes.length,before);assert.equal(B.data.last.name,'こどもB');assert.equal(c2.data.last.name,'こどもA');
+B.data.players['こどもB'].enaga=120;B.save();await B.sync({acceptRemote:true});await c2.sync({acceptRemote:true});assert.equal(c2.data.last.name,'こどもA');assert.equal(c2.data.players['こどもB'].enaga,120);
+const b2=new SaveStore({key,storage:B.storage,fetcher,config});await b2.open();assert.equal(b2.data.last.name,'こどもB');
+const cc=new SaveStore({key,storage:local2,fetcher,config});await cc.open();assert.equal(cc.data.last.name,'こどもA');
+// Old remote has selected name in payload; new clean device ignores it. Legacy old normal local selection remains.
+const oldconfig={root,room:newRoom()},utf=new TextEncoder();
+const digest=str=>crypto.subtle.digest('SHA-256',utf.encode(str));
+const oldId=Buffer.from(await digest('enaga-english-room-v1:'+oldconfig.room)).toString('hex');
+const oldKey=await crypto.subtle.importKey('raw',await digest('enaga-english-key-v1:'+oldconfig.room),'AES-GCM',false,['encrypt']);
+const iv=crypto.getRandomValues(new Uint8Array(12)), ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},oldKey,utf.encode(JSON.stringify(old)));
+records.set(root+'/enagaKanji/'+oldId+'.json',{data:{v:1,revision:1,payload:'e1.'+Buffer.from(iv).toString('base64')+'.'+Buffer.from(ciphertext).toString('base64')},etag:'"1"'});
+const migrated=new SaveStore({key,storage:new Storage(),config:oldconfig,fetcher});await migrated.open();
+assert.equal(migrated.data.last.name,'');assert.equal(migrated.data.players['こどもA'].enaga,123);
+const beforeMigrate=writes.length;migrated.data.last.name='こどもA';migrated.save();await migrated.sync({acceptRemote:true});assert.equal(writes.length,beforeMigrate);
+migrated.data.players['こどもA'].enaga++;migrated.save();await migrated.sync({acceptRemote:true});assert.equal(migrated.data.last.name,'こどもA');assert.equal(JSON.parse(migrated.base).last.name,'');
+for(const x of [A,B,C,D,E,missing,c2,b2,cc,migrated])x.close();
+console.log('PASS: local unchanged; encrypted import, two devices, separate-name merge, same-name conflict, offline recovery, missing-link safety, device-local name, legacy migration');
