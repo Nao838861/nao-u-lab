@@ -1,3 +1,5 @@
+import {openBrowserSave} from './cloud-save.mjs?v=1';
+import {usableName} from './save-store.mjs?v=1';
 // シマエナガの えいご タイピング：画面・入力・記録・描画
 import {drawEnaga, snowyBranch, blinkNow, LINE, rr} from './enaga.js';
 import {snd, sfx, say, preload, ac} from './sound.js?v=heart';
@@ -27,11 +29,11 @@ const titleCount = p => TITLES.filter(t => p.titles?.[t.id]).length;
 
 // ---------- 記録 ----------
 const KEY = 'enaga_typing_v1';
-let S;
-try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { S = {}; }
+const saveStore = await openBrowserSave({key: KEY});
+let S=saveStore.data;
 S.players ||= {}; S.last ||= {name: '', stage: 'elem', mode: 'see'}; S.opt ||= {voiceOn: true, voiceVol: 1, sfxVol: .8};
-Object.assign(snd, S.opt);
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+Object.assign(snd,S.opt);
+const save=()=>saveStore.save();
 const blankPlayer = () => ({best: {}, words: {}, enaga: 0, titles: {}, tSeen: {}, equip: null, days: {}, dayModes: {}, dayStreak: 0, lastDay: '',
   plays: 0, perfect: 0, streakMax: 0, comeback: 0, secret: {}});
 const P = () => { const n = S.last.name || 'ゲスト'; return S.players[n] ||= blankPlayer(); };
@@ -102,11 +104,12 @@ function renderTitle() {
   const ni = $('#nameIn');
   const picker = $('#namePicker'), toggle = picker.querySelector('summary'), choices = $('#names');
   function setName(name) {
+    if(name && !usableName(name)) {ni.value=S.last.name;return;}
     ni.value = name;
     if (name === S.last.name) return;
     S.last.name = name;
-    save();
     refreshTitlePlayer();
+    save();
   }
   ni.onchange = () => setName(ni.value.trim());
   ni.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) ni.blur(); };
@@ -228,6 +231,7 @@ function afterExam(g) {
 // ---------- プレイ ----------
 let G = null;
 function startGame(onlyWeak = false, exam = null) {
+  if(!saveStore.canPlay || !$('#saveOverlay').hidden)return;
   if (needName()) return;
   const p = P(), before = rememberProgress(p,DATA.elem.words);
   const retake = !!(exam && p.certificates?.[exam.level]);
@@ -555,7 +559,7 @@ function rankingRows(players, valueOf, unit) {
   }).join('');
 }
 function openRanking() {
-  rankingFrom = scene;
+  if(scene!=='ranking') rankingFrom = scene;
   go('ranking');
   // 旧版が作った、誰も遊んでいないゲストの記録は表示しない。
   const players = Object.entries(S.players).filter(([name, p]) => name !== 'ゲスト' || p.plays > 0 || S.last.name === name);
@@ -567,7 +571,7 @@ function openRanking() {
       `<div class="rank-goal"><canvas width="224" height="160" aria-hidden="true"></canvas>
         <b>最初の1語にチャレンジ！</b>同じ単語を3回続けてミスなく打とう</div>`}</section>`;
   $('#ranking').innerHTML = `<div class="full panel">
-    <div class="rank-head"><div><h2 tabindex="-1">みんなのランキング</h2><p class="legend">このブラウザーに残っている記録</p></div>
+    <div class="rank-head"><div><h2 tabindex="-1">みんなのランキング</h2><p class="legend">${saveStore.config?'家族の共有記録':'このブラウザーに残っている記録'}</p></div>
     <button class="btn small" id="rankBack">もどる <span class="kbd">Esc</span></button></div>
     ${players.length ? `<div class="rank-grid">
       <section class="rank-card score">
@@ -717,6 +721,7 @@ addEventListener('pointerdown', e => {
   if (picker && !picker.contains(e.target)) picker.open = false;
 });
 addEventListener('keydown', e => {
+  if(!saveStore.canPlay || !$('#saveOverlay').hidden)return;
   if (scene === 'awards') {
     if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) closeAward(); }
     else bonusKey?.(e);
@@ -902,3 +907,7 @@ $('#pQuit').onmousedown = e => { e.preventDefault(); G = null; go('title'); rend
 // テスト用の のぞき口
 window.__typing = {get S() { return S; }, get G() { return G; }, get scene() { return scene; }, TITLES, words};
 renderTitle(); go('title');
+saveStore.start({isIdle:()=>['title','ranking'].includes(scene) && $('#saveOverlay').hidden && document.activeElement?.id !== 'nameIn',
+  onRemote:()=>{if(scene==='title'){Object.assign(snd,S.opt);renderTitle();}else if(scene==='ranking'){openRanking();}}});
+
+
